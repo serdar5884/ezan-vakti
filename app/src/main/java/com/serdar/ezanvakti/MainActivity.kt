@@ -919,9 +919,50 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ ZİKİRMATİK
 
-    private val ZIKIRLER = listOf("Serbest", "Sübhânallah", "Elhamdülillah", "Allâhu Ekber", "Lâ ilâhe illallah",
-        "Estağfirullah", "Salavat")
-    private val HEDEFLER = listOf(33, 99, 100, 0)
+    /** Hazır zikirler: ad, Arapça, okunuş (sıra: İhlâs, Yûnus duası, Salavat, diğerleri) */
+    private val ZIKIRLER = listOf(
+        Triple("İhlâs", "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ",
+            "Kul hüvallâhü ehad. Allâhüssamed. Lem yelid ve lem yûled. Ve lem yekün lehû küfüven ehad."),
+        Triple("Lâ ilâhe illâ ente", "لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ",
+            "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn."),
+        Triple("Salavat", "اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ", "Allâhümme salli alâ seyyidinâ Muhammed."),
+        Triple("Sübhânallah", "سُبْحَانَ اللَّهِ", "Sübhânallah."),
+        Triple("Elhamdülillah", "الْحَمْدُ لِلَّهِ", "Elhamdülillâh."),
+        Triple("Allâhu Ekber", "اللَّهُ أَكْبَرُ", "Allâhu ekber."),
+        Triple("Lâ ilâhe illallah", "لَا إِلَٰهَ إِلَّا اللَّهُ", "Lâ ilâhe illallâh."),
+        Triple("Estağfirullah", "أَسْتَغْفِرُ اللَّهَ", "Estağfirullâh."),
+        Triple("Serbest", "", "")
+    )
+    private val HEDEFLER = listOf(11, 33, 99, 100, 0)
+
+    private fun sayiSor(baslik: String, mevcut: Int, kaydet: (Int) -> Unit) {
+        val e = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(if (mevcut > 0) mevcut.toString() else ""); setSelection(text.length)
+            hint = "Sayı yazın"
+        }
+        val kap = FrameLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(e) }
+        AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle(baslik).setView(kap)
+            .setPositiveButton("Kaydet") { _, _ -> e.text.toString().trim().toIntOrNull()?.let { if (it >= 0) kaydet(it) } }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun zikirEkle() {
+        val ad = EditText(this).apply { hint = "Zikrin adı (ör. Hasbünallah)"; setSingleLine() }
+        val hedef = EditText(this).apply { hint = "Hedef sayı (ör. 100) — boş bırakılabilir"; inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0); addView(ad); addView(hedef) }
+        AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle("Yeni zikir").setView(kap)
+            .setPositiveButton("Ekle") { _, _ ->
+                val isim = ad.text.toString().trim()
+                if (isim.isEmpty()) { toast("Zikir adı boş olamaz"); return@setPositiveButton }
+                if (ZIKIRLER.none { it.first == isim } && isim !in ayar.ozelZikirler) ayar.ozelZikirler = ayar.ozelZikirler + isim
+                hedef.text.toString().trim().toIntOrNull()?.let { ayar.setZikirHedefi(isim, it) }
+                ayar.seciliZikir = isim; goster(Sayfa.ZIKIR)
+            }
+            .setNegativeButton("Vazgeç", null).show()
+    }
 
     private fun titret(ms: Long) {
         if (!ayar.titresim) return
@@ -934,70 +975,117 @@ class MainActivity : Activity(), SensorEventListener {
     private fun zikirmatik(): View {
         val k = kolon()
         k.addView(baslik("Zikirmatik", "Dokunarak sayın, hedefe ulaşınca titreşir"))
+        val secili = ayar.seciliZikir
 
         val seritKaydir = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val serit = LinearLayout(this)
-        for (z in ZIKIRLER) {
-            val secili = z == ayar.zikirAdi
-            serit.addView(yazi(z, 14f, if (secili) VURGU_YAZI else YAZI, true).apply {
-                background = if (secili) yuvarlak(VURGU, dpf(18)) else yuvarlak(KART, dpf(18), dp(1), CIZGI)
+        fun cip(m: String, sec: Boolean, tikla: () -> Unit, uzun: (() -> Unit)? = null) {
+            serit.addView(yazi(m, 14f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                background = if (sec) yuvarlak(VURGU, dpf(18)) else yuvarlak(KART, dpf(18), dp(1), CIZGI)
                 setPadding(dp(16), dp(9), dp(16), dp(9))
-                setOnClickListener {
-                    if (ayar.zikirAdi != z) { ayar.zikirAdi = z; ayar.zikirSayi = 0 }
-                    goster(Sayfa.ZIKIR)
-                }
+                setOnClickListener { tikla() }
+                if (uzun != null) setOnLongClickListener { uzun(); true }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
+        val hazir = ZIKIRLER.filter { it.first != "Serbest" }
+        for ((ad, _, _) in hazir) cip(ad, ad == secili, { ayar.seciliZikir = ad; goster(Sayfa.ZIKIR) })
+        for (ad in ayar.ozelZikirler) cip("★ $ad", ad == secili, { ayar.seciliZikir = ad; goster(Sayfa.ZIKIR) }) {
+            AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setMessage("\"$ad\" zikri silinsin mi?")
+                .setPositiveButton("Sil") { _, _ ->
+                    ayar.ozelZikirler = ayar.ozelZikirler - ad
+                    if (ayar.seciliZikir == ad) ayar.seciliZikir = "İhlâs"
+                    goster(Sayfa.ZIKIR)
+                }.setNegativeButton("Vazgeç", null).show()
+        }
+        cip("Serbest", secili == "Serbest", { ayar.seciliZikir = "Serbest"; goster(Sayfa.ZIKIR) })
+        cip("＋ Yeni zikir", false, { zikirEkle() })
         seritKaydir.addView(serit)
-        k.addView(seritKaydir, lp(alt = 22))
+        k.addView(seritKaydir, lp(alt = 12))
+        if (ayar.ozelZikirler.isNotEmpty())
+            k.addView(yazi("Eklediğiniz zikri silmek için üzerine basılı tutun.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 8))
 
-        val hedef = ayar.zikirHedef
+        // Seçili zikrin Arapçası ve okunuşu
+        ZIKIRLER.firstOrNull { it.first == secili && it.second.isNotEmpty() }?.let { (_, ar, ok) ->
+            val c = kart(14)
+            c.addView(TextView(this).apply {
+                text = ar; textSize = 22f; setTextColor(YAZI); gravity = Gravity.CENTER
+                textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(5), 1f)
+            })
+            c.addView(yazi(ok, 13.5f, YAZI2).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
+            k.addView(c)
+        }
+
+        val hedef = ayar.zikirHedefi(secili)
         val kutu = FrameLayout(this)
         val zh = ZikirHalka(this, tema)
-        kutu.addView(zh, FrameLayout.LayoutParams(dp(270), dp(270), Gravity.CENTER))
+        kutu.addView(zh, FrameLayout.LayoutParams(dp(260), dp(260), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        ic.addView(yazi(ayar.zikirAdi.uppercase(java.util.Locale("tr")), 12f, VURGU, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.12f })
-        val sayi = yazi("", 66f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
+        ic.addView(yazi(secili.uppercase(java.util.Locale("tr")), 12f, VURGU, true).apply {
+            gravity = Gravity.CENTER; letterSpacing = 0.1f; maxLines = 2; maxWidth = dp(190)
+        })
+        val sayi = yazi("", 64f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
         val hedefYazi = yazi("", 14f, YAZI2).apply { gravity = Gravity.CENTER }
         ic.addView(sayi, lp(ust = 4))
         ic.addView(hedefYazi)
         kutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         val bilgi = yazi("", 13.5f, YAZI2).apply { gravity = Gravity.CENTER }
         fun yaz() {
-            val s = ayar.zikirSayi
+            val s = ayar.zikirSayisi(secili)
             if (hedef > 0) {
                 sayi.text = (if (s > 0 && s % hedef == 0) hedef else s % hedef).toString()
                 hedefYazi.text = "/ $hedef"
                 zh.oran = if (s > 0 && s % hedef == 0) 1f else (s % hedef).toFloat() / hedef
             } else { sayi.text = s.toString(); hedefYazi.text = "hedefsiz"; zh.oran = 0f }
-            bilgi.text = "Bu zikir: $s   •   Tamamlanan tur: ${if (hedef > 0) s / hedef else 0}\nToplam zikir: ${ayar.zikirToplam}"
+            bilgi.text = "Bu zikir toplam: $s   •   Tamamlanan tur: ${if (hedef > 0) s / hedef else 0}\nTüm zikirler: ${ayar.zikirToplam}"
         }
         yaz()
         kutu.isClickable = true
         kutu.setOnClickListener {
-            ayar.zikirSayi = ayar.zikirSayi + 1
+            ayar.setZikirSayisi(secili, ayar.zikirSayisi(secili) + 1)
             ayar.zikirToplam = ayar.zikirToplam + 1
             yaz()
             kutu.animate().scaleX(0.97f).scaleY(0.97f).setDuration(60).withEndAction {
                 kutu.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
             }.start()
-            if (hedef > 0 && ayar.zikirSayi % hedef == 0) { titret(450); toast("Tur tamamlandı ✓ (${ayar.zikirSayi / hedef}. tur)") }
+            val s = ayar.zikirSayisi(secili)
+            if (hedef > 0 && s % hedef == 0) { titret(450); toast("Tur tamamlandı ✓ (${s / hedef}. tur)") }
             else titret(20)
         }
-        k.addView(kutu, lp(-1, dp(280)))
-        k.addView(bilgi, lp(ust = 10, alt = 18))
+        k.addView(kutu, lp(-1, dp(270)))
+        k.addView(bilgi, lp(ust = 8, alt = 16))
 
-        val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        alt.addView(secimSeridi(HEDEFLER.map { if (it == 0) "∞" else it.toString() }, HEDEFLER.indexOf(hedef).coerceAtLeast(0)) {
-            ayar.zikirHedef = HEDEFLER[it]; goster(Sayfa.ZIKIR)
+        // Hedef
+        k.addView(yazi("Hedef", 15.5f, YAZI, true), lp(alt = 8))
+        val hs = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        hs.addView(secimSeridi(HEDEFLER.map { if (it == 0) "∞" else it.toString() }, HEDEFLER.indexOf(hedef)) {
+            ayar.setZikirHedefi(secili, HEDEFLER[it]); goster(Sayfa.ZIKIR)
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-        alt.addView(yuvarlakIkon("↺") {
+        hs.addView(yazi(if (hedef !in HEDEFLER) "✎ $hedef" else "✎ Yaz", 13.5f, if (hedef !in HEDEFLER) VURGU_YAZI else YAZI, true).apply {
+            gravity = Gravity.CENTER
+            background = if (hedef !in HEDEFLER) yuvarlak(VURGU, dpf(14)) else yuvarlak(KART, dpf(14), dp(1), CIZGI)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener { sayiSor("Hedef sayıyı yazın", hedef) { ayar.setZikirHedefi(secili, it); goster(Sayfa.ZIKIR) } }
+        })
+        k.addView(hs)
+
+        // Sayıyı elle yaz / sıfırla
+        val alt = LinearLayout(this)
+        alt.addView(ikinciButon("✎  Sayıyı elle yaz") {
+            sayiSor("Çektiğiniz sayıyı yazın", ayar.zikirSayisi(secili)) { yeni ->
+                val fark = yeni - ayar.zikirSayisi(secili)
+                ayar.setZikirSayisi(secili, yeni)
+                ayar.zikirToplam = (ayar.zikirToplam + fark).coerceAtLeast(0)
+                goster(Sayfa.ZIKIR)
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        alt.addView(ikinciButon("↺  Sıfırla") {
             AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setMessage("Sayaç sıfırlansın mı?")
-                .setPositiveButton("Sıfırla") { _, _ -> ayar.zikirSayi = 0; goster(Sayfa.ZIKIR) }
+                .setMessage("\"$secili\" sayacı sıfırlansın mı?")
+                .setPositiveButton("Sıfırla") { _, _ -> ayar.setZikirSayisi(secili, 0); goster(Sayfa.ZIKIR) }
                 .setNegativeButton("Vazgeç", null).show()
-        }, LinearLayout.LayoutParams(dp(46), dp(46)))
-        k.addView(alt)
+        }, LinearLayout.LayoutParams(0, -2, 0.8f))
+        k.addView(alt, lp(ust = 14))
         k.addView(anahtar("Titreşim", "Her dokunuşta hafif titreşim", ayar.titresim) { ayar.titresim = it }, lp(ust = 10))
         return kaydirma(k)
     }

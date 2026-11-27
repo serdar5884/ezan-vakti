@@ -127,4 +127,16 @@ class Ayarlar(ctx: Context) {
     var bildirimdeDua: Boolean
         get() = sp.getBoolean("bildirimdeDua", true)
         set(v) = sp.edit().putBoolean("bildirimdeDua", v).apply()
+
+    // Zikir: her zikrin kendi sayısı ve hedefi
+    fun zikirSayisi(ad: String) = sp.getInt("zs_$ad", 0)
+    fun setZikirSayisi(ad: String, v: Int) = sp.edit().putInt("zs_$ad", v).apply()
+    fun zikirHedefi(ad: String) = sp.getInt("zh_$ad", if (ad == "İhlâs") 11 else 33)
+    fun setZikirHedefi(ad: String, v: Int) = sp.edit().putInt("zh_$ad", v).apply()
+    var ozelZikirler: List<String>
+        get() = sp.getString("ozelZikir", "")!!.split("\n").filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("ozelZikir", v.joinToString("\n")).apply()
+    var seciliZikir: String
+        get() = sp.getString("seciliZikir", "İhlâs")!!
+        set(v) = sp.edit().putString("seciliZikir", v).apply()
 }
