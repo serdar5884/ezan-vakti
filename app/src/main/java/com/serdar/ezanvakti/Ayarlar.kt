@@ -20,7 +20,7 @@ class Ayarlar(ctx: Context) {
 
     /** Hicri tarih düzeltmesi (gün, -2..+2) */
     var hicriFark: Int
-        get() = sp.getInt("hicriFark", 0)
+        get() = sp.getInt("hicriFark", 1)
         set(v) = sp.edit().putInt("hicriFark", v).apply()
 
     fun duzeltme(i: Int) = sp.getInt("duz$i", 0)

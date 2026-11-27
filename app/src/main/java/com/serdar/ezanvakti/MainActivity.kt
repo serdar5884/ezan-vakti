@@ -454,8 +454,9 @@ class MainActivity : Activity(), SensorEventListener {
         halkaKutu.addView(halka, FrameLayout.LayoutParams(dp(270), dp(270), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         sayacEtiket = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER }
-        sayacYazi = yazi("", 54f, YAZI, true).apply {
-            gravity = Gravity.CENTER
+        sayacYazi = yazi("", 50f, YAZI, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(28, 50, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             fontFeatureSettings = "tnum"
         }
@@ -465,7 +466,7 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
         ic.addView(sayacEtiket)
-        ic.addView(sayacYazi, lp(ust = 6))
+        ic.addView(sayacYazi, LinearLayout.LayoutParams(dp(200), dp(66)).apply { topMargin = dp(4) })
         ic.addView(sayacAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         k.addView(halkaKutu, lp(-1, dp(280)))

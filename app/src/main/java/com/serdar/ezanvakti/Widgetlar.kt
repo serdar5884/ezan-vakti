@@ -91,7 +91,7 @@ object WidgetGuncelle {
 
         val buyukIds = m.getAppWidgetIds(ComponentName(ctx, WidgetBuyuk::class.java))
         for (id in buyukIds) {
-            val ince = yukseklikDp(m, id) < 100
+            val ince = yukseklikDp(m, id) < 64
             val rv = RemoteViews(ctx.packageName, if (ince) R.layout.widget_ince else R.layout.widget_buyuk)
             renkle(rv, t, d, true)
             rv.setTextViewText(R.id.w_etiket, if (ince) "$etiket kalan" else etiket)

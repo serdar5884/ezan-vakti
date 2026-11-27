@@ -70,7 +70,7 @@ class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
 class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private val rnd = java.util.Random(7)
-    private val yildizlar = List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.6f, 0.6f + rnd.nextFloat() * 1.6f, 0.3f + rnd.nextFloat() * 0.7f) }
+    private val yildizlar = List(40) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.5f + rnd.nextFloat() * 1.0f, 0.2f + rnd.nextFloat() * 0.8f) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(c: Canvas) {
@@ -80,14 +80,12 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
         p.shader = null
         if (t.koyu) {
             for (y in yildizlar) {
-                p.color = Color.argb((y[3] * 200).toInt(), 255, 255, 255)
+                p.color = Color.argb((y[3] * 45).toInt(), 255, 255, 255)
                 c.drawCircle(y[0] * w, y[1] * h, y[2] * d, p)
             }
             // hilal
-            val hx = w - 58 * d; val hy = 70 * d; val hr = 22 * d
-            p.color = Color.parseColor("#F6E7B0")
-            p.shader = RadialGradient(hx, hy, hr * 3, intArrayOf(Color.parseColor("#33F6E7B0"), 0), null, Shader.TileMode.CLAMP)
-            c.drawCircle(hx, hy, hr * 3, p); p.shader = null
+            val hx = w - 34 * d; val hy = h * 0.42f; val hr = 16 * d
+            p.color = Color.argb(38, 246, 231, 176)
             val hilal = Path().apply {
                 addCircle(hx, hy, hr, Path.Direction.CW)
                 op(Path().apply { addCircle(hx + hr * 0.45f, hy - hr * 0.25f, hr * 0.85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
@@ -95,7 +93,7 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
             c.drawPath(hilal, p)
         }
         // cami silüeti
-        p.color = if (t.koyu) Color.argb(70, 0, 0, 0) else Color.argb(18, 0, 0, 0)
+        p.color = if (t.koyu) Color.argb(28, 0, 0, 0) else Color.argb(9, 0, 0, 0)
         val taban = h
         val sil = Path()
         val kubbeX = w * 0.5f; val kubbeR = w * 0.16f

@@ -1,54 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/w_zemin" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil" android:scaleType="fitXY" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:padding="7dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="5dp" android:paddingBottom="5dp">
         <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.8">
             <ImageView android:id="@+id/w_kutu" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_kutu" android:scaleType="fitXY" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="4dp">
-                <TextView android:id="@+id/w_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:maxLines="1" />
-                <TextView android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" />
+                <TextView android:id="@+id/w_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="30sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
                 <TextView android:id="@+id/w_konum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:maxLines="1" />
             </LinearLayout>
         </FrameLayout>
-        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.1" android:layout_marginStart="7dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.1" android:layout_marginStart="7dp" android:orientation="vertical" android:paddingTop="2dp" android:paddingBottom="2dp">
         <FrameLayout android:id="@+id/w_satir0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad0" style="@style/WAd" android:text="İmsak" />
                 <TextView android:id="@+id/w_saat0" style="@style/WSaat" />
             </LinearLayout>
         </FrameLayout>
         <FrameLayout android:id="@+id/w_satir1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad1" style="@style/WAd" android:text="Güneş" />
                 <TextView android:id="@+id/w_saat1" style="@style/WSaat" />
             </LinearLayout>
         </FrameLayout>
         <FrameLayout android:id="@+id/w_satir2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad2" style="@style/WAd" android:text="Öğle" />
                 <TextView android:id="@+id/w_saat2" style="@style/WSaat" />
             </LinearLayout>
         </FrameLayout>
         <FrameLayout android:id="@+id/w_satir3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl3" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad3" style="@style/WAd" android:text="İkindi" />
                 <TextView android:id="@+id/w_saat3" style="@style/WSaat" />
             </LinearLayout>
         </FrameLayout>
         <FrameLayout android:id="@+id/w_satir4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl4" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad4" style="@style/WAd" android:text="Akşam" />
                 <TextView android:id="@+id/w_saat4" style="@style/WSaat" />
             </LinearLayout>
         </FrameLayout>
         <FrameLayout android:id="@+id/w_satir5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl5" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="6dp">
                 <TextView android:id="@+id/w_ad5" style="@style/WAd" android:text="Yatsı" />
                 <TextView android:id="@+id/w_saat5" style="@style/WSaat" />
             </LinearLayout>
