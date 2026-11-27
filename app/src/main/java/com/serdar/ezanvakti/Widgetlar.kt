@@ -6,7 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
+import android.app.AlarmManager
+import android.os.Build
 import android.widget.RemoteViews
 
 class WidgetBuyuk : AppWidgetProvider() {
@@ -35,8 +36,7 @@ object WidgetGuncelle {
         val m = AppWidgetManager.getInstance(ctx)
         val d = Vakit.durum(ctx)
         val p = Ayarlar(ctx)
-        val kalan = d.sonrakiZaman - System.currentTimeMillis()
-        val base = SystemClock.elapsedRealtime() + kalan
+        val kalan = kalanYazi(d.sonrakiZaman - System.currentTimeMillis())
         val etiket = VakitHesap.YONELME[d.sonrakiIndex]
         // Gece yarısı sonrası imsaktan önce de "bugünün" listesi gösterilir; vurgulu satır yatsı olur.
         val vurgulu = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
@@ -45,8 +45,7 @@ object WidgetGuncelle {
         if (buyukIds.isNotEmpty()) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_buyuk)
             rv.setTextViewText(R.id.w_etiket, etiket)
-            rv.setChronometer(R.id.w_sayac, base, null, true)
-            rv.setChronometerCountDown(R.id.w_sayac, true)
+            rv.setTextViewText(R.id.w_sayac, kalan)
             rv.setTextViewText(R.id.w_konum, p.konumAdi)
             for (i in 0 until 6) {
                 rv.setTextViewText(AD[i], VakitHesap.ADLAR[i])
@@ -61,12 +60,35 @@ object WidgetGuncelle {
         if (kucukIds.isNotEmpty()) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_kucuk)
             rv.setTextViewText(R.id.w_etiket, "$etiket kalan")
-            rv.setChronometer(R.id.w_sayac, base, null, true)
-            rv.setChronometerCountDown(R.id.w_sayac, true)
+            rv.setTextViewText(R.id.w_sayac, kalan)
             rv.setTextViewText(R.id.w_sonraki, "${VakitHesap.ADLAR[d.sonrakiIndex]} ${Alarmlar.saat(d.sonrakiZaman)}")
             rv.setTextViewText(R.id.w_konum, p.konumAdi)
             rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
             m.updateAppWidget(kucukIds, rv)
+        }
+        dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty())
+    }
+
+    /** Kalan süre "SS:DD" (saniyesiz, yukarı yuvarlanmış dakika). */
+    fun kalanYazi(ms: Long): String {
+        val dk = ((ms.coerceAtLeast(0) + 59_999) / 60_000)
+        return String.format("%02d:%02d", dk / 60, dk % 60)
+    }
+
+    /** Ekran açıkken her dakika başında widget'ı yenile (uyandırmayan alarm, pil harcamaz). */
+    private fun dakikaPlanla(ctx: Context, aktif: Boolean) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(ctx, 103,
+            Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "DAKIKA" },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        am.cancel(pi)
+        if (!aktif) return
+        val t = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, t, pi)
+            else am.set(AlarmManager.RTC, t, pi)
+        } catch (e: SecurityException) {
+            am.set(AlarmManager.RTC, t, pi)
         }
     }
 }

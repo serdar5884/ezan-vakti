@@ -313,7 +313,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sayacEtiket = yazi("", 17f, KART_YAZI, true)
-        sayacYazi = yazi("", 44f, KART_YAZI, true).apply {
+        sayacYazi = yazi("", 50f, KART_YAZI, true).apply {
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             fontFeatureSettings = "tnum"
         }
@@ -391,9 +391,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val e = sayacEtiket ?: return
         val simdi = System.currentTimeMillis()
-        val kalan = ((d.sonrakiZaman - simdi) / 1000).coerceAtLeast(0)
         e.text = "${VakitHesap.ADLAR[d.sonrakiIndex]} vaktine kalan"
-        sayacYazi?.text = String.format("%02d:%02d:%02d", kalan / 3600, (kalan % 3600) / 60, kalan % 60)
+        sayacYazi?.text = WidgetGuncelle.kalanYazi(d.sonrakiZaman - simdi)
         halka?.oran = (simdi - d.oncekiZaman).toFloat() / (d.sonrakiZaman - d.oncekiZaman).toFloat()
     }
 
@@ -777,21 +776,37 @@ class MainActivity : Activity(), SensorEventListener {
                 "Pusula sapıyorsa telefonu havada 8 çizerek kalibre edin; metal eşyalardan uzak durun.",
             13f, Color.parseColor("#CDE7DD")))
 
+        // Kalibrasyon ve ince ayar
+        val ayarKart = kart()
+        ayarKart.addView(yazi(if (ayar.magKalibre) "✓ Pusula bu telefon için kalibre edildi" else "Pusula henüz kalibre edilmedi",
+            15f, if (ayar.magKalibre) ALTIN else Color.parseColor("#FFE08A"), true))
+        ayarKart.addView(yazi("⟳  Pusulayı kalibre et", 17f, KOYU, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(ALTIN, dpf(14)); setPadding(0, dp(13), 0, dp(13))
+            setOnClickListener { kalibrasyonBaslat() }
+        }, lp(ust = 10, alt = 6))
+        ayarKart.addView(adimlayici("İnce ayar", ayar.pusulaDuzeltme, "°", -45, 45) { ayar.pusulaDuzeltme = it })
+        ayarKart.addView(yazi("İnce ayar: Kalibrasyondan sonra hâlâ bilinen bir yönle (caminin mihrabı vb.) fark varsa derece ekleyip çıkarın.",
+            12f, Color.parseColor("#CDE7DD")))
+        k.addView(ayarKart, lp(ust = 12))
+
         val sm = getSystemService(SensorManager::class.java)
         val ivme = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val manyetik = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        val hamManyetik = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED)
         if (ivme == null || manyetik == null) {
             kibleDurum?.text = "Cihazınızda pusula sensörü yok"
         } else {
             yercekimi = null; manyetikAlan = null; magDogruluk = 3
             sensorYoneticisi = sm
             sm.registerListener(this, ivme, SensorManager.SENSOR_DELAY_GAME)
-            sm.registerListener(this, manyetik, SensorManager.SENSOR_DELAY_GAME)
+            val kaynak = if (ayar.magKalibre && ayar.magKaynak == 1 && hamManyetik != null) hamManyetik else manyetik
+            sm.registerListener(this, kaynak, SensorManager.SENSOR_DELAY_GAME)
         }
         return kaydirma(k)
     }
 
     private fun sensorKapat() {
+        kalibrasyon = false
         sensorYoneticisi?.unregisterListener(this)
         sensorYoneticisi = null
     }
@@ -800,6 +815,57 @@ class MainActivity : Activity(), SensorEventListener {
     private var manyetikAlan: FloatArray? = null
     private var magDogruluk = 3
     private var sonCizim = 0L
+    private var kalibrasyon = false
+    private var kalKaynak = 0
+    private var kalBaslangic = 0L
+    private val kalMin = FloatArray(3)
+    private val kalMax = FloatArray(3)
+
+    private fun beklenenAlan(): Float =
+        GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()).fieldStrength / 1000f
+
+    private fun kalibrasyonBaslat() {
+        val sm = sensorYoneticisi ?: return toast("Pusula sensörü yok")
+        val ham = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED)
+        val normal = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        sm.unregisterListener(this)
+        sm.registerListener(this, sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME)
+        kalKaynak = if (ham != null) 1 else 0
+        sm.registerListener(this, ham ?: normal, SensorManager.SENSOR_DELAY_GAME)
+        for (i in 0 until 3) { kalMin[i] = Float.MAX_VALUE; kalMax[i] = -Float.MAX_VALUE }
+        kalBaslangic = SystemClock.uptimeMillis()
+        kalibrasyon = true
+        kibleDurum?.apply { setTextColor(Color.parseColor("#FFE08A")); text = "Kalibrasyon başladı…" }
+    }
+
+    private fun kalibrasyonAdim(v: FloatArray) {
+        for (i in 0 until 3) { kalMin[i] = minOf(kalMin[i], v[i]); kalMax[i] = maxOf(kalMax[i], v[i]) }
+        val alan = beklenenAlan()
+        // Her eksende toplam aralık yaklaşık 2×alan olmalı (telefon tüm yönlere çevrilince)
+        val oranlar = FloatArray(3) { ((kalMax[it] - kalMin[it]) / (1.6f * alan)).coerceIn(0f, 1f) }
+        val ilerleme = (oranlar.minOrNull() ?: 0f)
+        val sure = (SystemClock.uptimeMillis() - kalBaslangic) / 1000
+        val simdi = SystemClock.uptimeMillis()
+        if (simdi - sonCizim > 100) {
+            sonCizim = simdi
+            kibleDurum?.text = "Telefonu yavaşça HER YÖNE çevirin:\nöne-arkaya devirin, sağa-sola yatırın, ekran yukarı-aşağı bakacak şekilde döndürün.\n" +
+                "İlerleme: %${(ilerleme * 100).toInt()}   (${sure} sn)"
+        }
+        if (ilerleme >= 1f || sure >= 45) {
+            kalibrasyon = false
+            if (ilerleme < 0.6f) {
+                toast("Kalibrasyon tamamlanamadı. Telefonu daha çok yönde çevirerek tekrar deneyin.")
+            } else {
+                val ofset = FloatArray(3) { (kalMax[it] + kalMin[it]) / 2f }
+                val yaricap = FloatArray(3) { (kalMax[it] - kalMin[it]) / 2f }
+                val ort = yaricap.average().toFloat()
+                val olcek = FloatArray(3) { if (yaricap[it] > 1f) ort / yaricap[it] else 1f }
+                ayar.magKaydet(ofset, olcek, kalKaynak)
+                toast("Pusula kalibre edildi ✓")
+            }
+            sensorKapat(); goster(Sayfa.KIBLE)
+        }
+    }
 
     private fun suz(onceki: FloatArray?, yeni: FloatArray, a: Float): FloatArray {
         if (onceki == null) return yeni.copyOf(3)
@@ -811,11 +877,15 @@ class MainActivity : Activity(), SensorEventListener {
         val p = pusula ?: return
         when (e.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> yercekimi = suz(yercekimi, e.values, 0.12f)
-            Sensor.TYPE_MAGNETIC_FIELD -> {
-                manyetikAlan = suz(manyetikAlan, e.values, 0.12f)
-                if (e.accuracy < magDogruluk || e.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) magDogruluk = e.accuracy
+            Sensor.TYPE_MAGNETIC_FIELD, Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED -> {
+                val ham = floatArrayOf(e.values[0], e.values[1], e.values[2])
+                if (kalibrasyon) { kalibrasyonAdim(ham); return }
+                val duz = if (ayar.magKalibre) FloatArray(3) { (ham[it] - ayar.magOfset(it)) * ayar.magOlcek(it) } else ham
+                manyetikAlan = suz(manyetikAlan, duz, 0.12f)
+                if (e.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) magDogruluk = e.accuracy
             }
         }
+        if (kalibrasyon) return
         val g = yercekimi ?: return
         val m = manyetikAlan ?: return
         val r = FloatArray(9)
@@ -827,7 +897,7 @@ class MainActivity : Activity(), SensorEventListener {
         val manyetikYon = if (yYatay > 0.5) Math.toDegrees(Math.atan2(r[1].toDouble(), r[4].toDouble()))
         else Math.toDegrees(Math.atan2(-r[2].toDouble(), -r[5].toDouble()))
         val sapma = GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()).declination
-        val az = ((manyetikYon.toFloat() + sapma) % 360f + 360f) % 360f
+        val az = ((manyetikYon.toFloat() + sapma + ayar.pusulaDuzeltme) % 360f + 360f) % 360f
 
         var fark = az - yumusakAci
         if (fark > 180) fark -= 360f
@@ -843,12 +913,13 @@ class MainActivity : Activity(), SensorEventListener {
         while (d < -180) d += 360f
 
         val siddet = Math.sqrt((m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).toDouble())
-        val parazit = siddet < 20 || siddet > 70
+        val beklenen = beklenenAlan()
+        val parazit = siddet < beklenen * 0.6 || siddet > beklenen * 1.4
         kibleDurum?.apply {
             val yonBilgi = "\nTelefonun yönü: ${yumusakAci.toInt()}°  •  Kıble: ${p.kible.toInt()}°"
             when {
-                parazit -> { text = "⚠ Manyetik parazit var. Metal eşyalardan, kılıftaki mıknatıstan uzaklaşın.$yonBilgi"; setTextColor(Color.parseColor("#FFB4A2")) }
-                magDogruluk < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> { text = "⚠ Pusula kalibre değil: telefonu havada 8 çizerek birkaç kez çevirin.$yonBilgi"; setTextColor(Color.parseColor("#FFE08A")) }
+                parazit -> { text = (if (ayar.magKalibre) "⚠ Manyetik parazit var. Metal eşyalardan, kılıftaki mıknatıstan uzaklaşın." else "⚠ Pusula ayarsız. Aşağıdaki \"Pusulayı kalibre et\" düğmesine basın.") + yonBilgi; setTextColor(Color.parseColor("#FFB4A2")) }
+                !ayar.magKalibre && magDogruluk < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> { text = "⚠ Pusula ayarsız. Aşağıdaki \"Pusulayı kalibre et\" düğmesine basın.$yonBilgi"; setTextColor(Color.parseColor("#FFE08A")) }
                 abs(d) < 4 -> { text = "✓ Kıbleye dönüksünüz$yonBilgi"; setTextColor(ALTIN) }
                 else -> { text = (if (d > 0) "Sağa dönün (${abs(d).toInt()}°)" else "Sola dönün (${abs(d).toInt()}°)") + yonBilgi; setTextColor(BEYAZ) }
             }

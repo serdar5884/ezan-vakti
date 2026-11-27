@@ -56,4 +56,22 @@ class Ayarlar(ctx: Context) {
     var zikirToplam: Int
         get() = sp.getInt("zikirToplam", 0)
         set(v) = sp.edit().putInt("zikirToplam", v).apply()
+
+    // Pusula kalibrasyonu (sert/yumuşak demir düzeltmesi)
+    var magKalibre: Boolean
+        get() = sp.getBoolean("magKal", false)
+        set(v) = sp.edit().putBoolean("magKal", v).apply()
+    var magKaynak: Int
+        get() = sp.getInt("magKaynak", 0)
+        set(v) = sp.edit().putInt("magKaynak", v).apply()
+    fun magOfset(i: Int) = sp.getFloat("magOf$i", 0f)
+    fun magOlcek(i: Int) = sp.getFloat("magOl$i", 1f)
+    fun magKaydet(ofset: FloatArray, olcek: FloatArray, kaynak: Int) {
+        val e = sp.edit()
+        for (i in 0 until 3) { e.putFloat("magOf$i", ofset[i]); e.putFloat("magOl$i", olcek[i]) }
+        e.putInt("magKaynak", kaynak).putBoolean("magKal", true).apply()
+    }
+    var pusulaDuzeltme: Int
+        get() = sp.getInt("pusDuz", 0)
+        set(v) = sp.edit().putInt("pusDuz", v).apply()
 }

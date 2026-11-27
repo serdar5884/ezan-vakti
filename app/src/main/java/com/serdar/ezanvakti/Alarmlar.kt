@@ -126,6 +126,7 @@ object Alarmlar {
 
 class VakitAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == "DAKIKA") { WidgetGuncelle.hepsi(ctx); return }
         val p = Ayarlar(ctx)
         when (intent.action) {
             "VAKIT" -> {
