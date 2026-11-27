@@ -1,0 +1,162 @@
+package com.serdar.ezanvakti
+
+import android.app.*
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+
+object Alarmlar {
+    const val KANAL = "vakit_bildirim"
+    private const val REQ_VAKIT = 100
+    private const val REQ_HATIRLAT = 101
+    private const val REQ_GECE = 102
+
+    fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
+
+    fun kanalOlustur(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(KANAL) == null) {
+            val k = NotificationChannel(KANAL, "Vakit bildirimleri", NotificationManager.IMPORTANCE_HIGH)
+            k.description = "Namaz vakitleri ve hatırlatmalar"
+            k.enableVibration(true)
+            k.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            nm.createNotificationChannel(k)
+        }
+    }
+
+    fun tamZamanliIzinVar(ctx: Context): Boolean {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+    }
+
+    private fun kur(ctx: Context, req: Int, zaman: Long, intent: Intent, kesin: Boolean = true) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(ctx, req, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        am.cancel(pi)
+        try {
+            if (kesin && tamZamanliIzinVar(ctx)) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi)
+            }
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi)
+        }
+    }
+
+    /** Bir sonraki vakit, hatırlatma ve gece yarısı yenilemesi için alarm kurar. */
+    fun planla(ctx: Context) {
+        val p = Ayarlar(ctx)
+        val simdi = System.currentTimeMillis()
+        val bugun = LocalDate.now()
+        val gunler = (0..2).map { bugun.plusDays(it.toLong()) }
+        val vakitler = gunler.map { Vakit.bugunIcin(ctx, it) }
+
+        // 1) Sonraki vakit (bildirim + widget yenileme)
+        loop@ for ((gi, v) in vakitler.withIndex()) {
+            for (i in 0 until 6) if (v[i] > simdi + 1000) {
+                val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
+                    action = "VAKIT"; putExtra("i", i); putExtra("t", v[i])
+                    putExtra("cuma", gunler[gi].dayOfWeek == DayOfWeek.FRIDAY)
+                }
+                kur(ctx, REQ_VAKIT, v[i], ni)
+                break@loop
+            }
+        }
+
+        // 2) En yakın hatırlatma
+        var enYakin: Long = Long.MAX_VALUE
+        var metin = ""
+        for ((gi, v) in vakitler.withIndex()) {
+            for (i in 0 until 6) {
+                val dk = p.onceDk(i)
+                if (dk > 0) {
+                    val t = v[i] - dk * 60_000L
+                    if (t > simdi + 1000 && t < enYakin) {
+                        enYakin = t; metin = "${VakitHesap.ADLAR[i]} vaktine $dk dakika kaldı (${saat(v[i])})"
+                    }
+                }
+            }
+            if (p.cumaHatirlat && gunler[gi].dayOfWeek == DayOfWeek.FRIDAY) {
+                val t = v[2] - 45 * 60_000L
+                if (t > simdi + 1000 && t < enYakin) {
+                    enYakin = t; metin = "Cuma namazına 45 dakika kaldı (${saat(v[2])}). Hayırlı Cumalar."
+                }
+            }
+        }
+        if (enYakin != Long.MAX_VALUE) {
+            val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
+                action = "HATIRLAT"; putExtra("metin", metin)
+            }
+            kur(ctx, REQ_HATIRLAT, enYakin, ni)
+        }
+
+        // 3) Gece yarısı widget yenilemesi
+        val geceYarisi = bugun.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000
+        kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" }, false)
+    }
+
+    fun bildir(ctx: Context, id: Int, baslik: String, metin: String) {
+        kanalOlustur(ctx)
+        val ac = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, KANAL)
+            .setSmallIcon(R.drawable.ic_bildirim)
+            .setContentTitle(baslik)
+            .setContentText(metin)
+            .setStyle(Notification.BigTextStyle().bigText(metin))
+            .setColor(0xFF0B4A3C.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(ac)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .build()
+        try {
+            ctx.getSystemService(NotificationManager::class.java).notify(id, n)
+        } catch (_: SecurityException) { }
+    }
+}
+
+class VakitAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val p = Ayarlar(ctx)
+        when (intent.action) {
+            "VAKIT" -> {
+                val i = intent.getIntExtra("i", 0)
+                val t = intent.getLongExtra("t", 0)
+                // Geç tetiklenmişse (10 dk'dan fazla) bildirim gösterme
+                if (p.bildirim(i) && System.currentTimeMillis() - t < 10 * 60_000L) {
+                    val cuma = intent.getBooleanExtra("cuma", false) && i == 2
+                    val baslik = when {
+                        cuma -> "Cuma vakti"
+                        i == 1 -> "Güneş doğdu"
+                        else -> "${VakitHesap.ADLAR[i]} vakti girdi"
+                    }
+                    val metin = when (i) {
+                        0 -> "İmsak vakti: ${Alarmlar.saat(t)} • ${p.konumAdi}. Sabah namazı vakti başladı."
+                        1 -> "Güneş: ${Alarmlar.saat(t)} • ${p.konumAdi}. Sabah namazının vakti çıktı."
+                        else -> "${VakitHesap.ADLAR[i]}: ${Alarmlar.saat(t)} • ${p.konumAdi}"
+                    }
+                    Alarmlar.bildir(ctx, 10 + i, baslik, metin)
+                }
+            }
+            "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")
+        }
+        WidgetGuncelle.hepsi(ctx)
+        Alarmlar.planla(ctx)
+    }
+}
+
+class SystemEventReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        WidgetGuncelle.hepsi(ctx)
+        Alarmlar.planla(ctx)
+    }
+}

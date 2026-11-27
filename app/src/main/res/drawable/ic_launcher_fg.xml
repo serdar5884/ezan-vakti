@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cami kubbesi, minare ve hilal -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- hilal -->
+    <path android:fillColor="#C9A44C"
+        android:pathData="M58,26 A9,9 0 1,0 66,39 A7,7 0 1,1 58,26 Z" />
+    <!-- kubbe -->
+    <path android:fillColor="#F3EBD3"
+        android:pathData="M36,66 C36,52 46,46 54,42 C62,46 72,52 72,66 Z" />
+    <!-- gövde -->
+    <path android:fillColor="#F3EBD3"
+        android:pathData="M32,66 L76,66 L76,80 L32,80 Z" />
+    <!-- kapı -->
+    <path android:fillColor="#0B4A3C"
+        android:pathData="M50,80 L50,72 C50,69 58,69 58,72 L58,80 Z" />
+    <!-- minare -->
+    <path android:fillColor="#F3EBD3"
+        android:pathData="M25,80 L25,50 L27,44 L29,50 L29,80 Z" />
+    <path android:fillColor="#F3EBD3"
+        android:pathData="M79,80 L79,50 L81,44 L83,50 L83,80 Z" />
+</vector>

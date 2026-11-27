@@ -1,0 +1,133 @@
+package com.serdar.ezanvakti
+
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.math.*
+
+/**
+ * Diyanet İşleri Başkanlığı yöntemine uygun namaz vakti hesabı.
+ * İmsak: güneş ufkun 18° altında, Yatsı: 17° altında, İkindi: asr-ı evvel (gölge = 1 boy).
+ * Diyanet temkinleri: Güneş -7 dk, Öğle +5 dk, İkindi +4 dk, Akşam +7 dk.
+ * Sonuçlar dakikaya aşağı yuvarlanır (Diyanet takvimi ile birebir eşleşir).
+ */
+object VakitHesap {
+
+    val ADLAR = arrayOf("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
+    /** Widget / sayaç için yönelme hali: "Öğleye kalan" */
+    val YONELME = arrayOf("İmsaka", "Güneşe", "Öğleye", "İkindiye", "Akşama", "Yatsıya")
+    private val TEMKIN = intArrayOf(0, -7, 5, 4, 7, 0)
+
+    /** Verilen gün için 6 vaktin epoch milisaniye karşılığı. */
+    fun vakitler(
+        tarih: LocalDate,
+        enlem: Double,
+        boylam: Double,
+        zone: ZoneId = ZoneId.systemDefault(),
+        duzeltme: IntArray = IntArray(6)
+    ): LongArray {
+        val gece = tarih.atStartOfDay(zone)
+        val tz = zone.rules.getOffset(gece.plusHours(12).toInstant()).totalSeconds / 3600.0
+        val saatler = hamSaatler(tarih.year, tarih.monthValue, tarih.dayOfMonth, enlem, boylam, tz)
+        val sonuc = LongArray(6)
+        for (i in 0 until 6) {
+            val saniye = saatler[i] * 3600.0 + TEMKIN[i] * 60.0
+            val dakika = floor(saniye / 60.0).toLong() + duzeltme[i]
+            sonuc[i] = gece.toInstant().toEpochMilli() + dakika * 60_000L
+        }
+        return sonuc
+    }
+
+    private fun julian(y0: Int, m0: Int, d: Int): Double {
+        var y = y0; var m = m0
+        if (m <= 2) { y -= 1; m += 12 }
+        val a = y / 100
+        val b = 2 - a + a / 4
+        return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + d + b - 1524.5
+    }
+
+    private fun gunes(jd: Double): Pair<Double, Double> {
+        val d = jd - 2451545.0
+        val g = Math.toRadians((357.529 + 0.98560028 * d).mod(360.0))
+        val q = (280.459 + 0.98564736 * d).mod(360.0)
+        val l = Math.toRadians((q + 1.915 * sin(g) + 0.020 * sin(2 * g)).mod(360.0))
+        val e = Math.toRadians(23.439 - 0.00000036 * d)
+        val ra = (Math.toDegrees(atan2(cos(e) * sin(l), cos(l))) / 15.0).mod(24.0)
+        val dek = asin(sin(e) * sin(l))
+        var eqt = q / 15.0 - ra
+        eqt = (eqt + 12.0).mod(24.0) - 12.0
+        return Pair(dek, eqt)
+    }
+
+    private fun hamSaatler(y: Int, m: Int, d: Int, lat: Double, lng: Double, tz: Double): DoubleArray {
+        val jd = julian(y, m, d) - lng / 360.0
+        val (dek, eqt) = gunes(jd + 0.5)
+        val ogle = 12.0 + tz - lng / 15.0 - eqt
+        val la = Math.toRadians(lat)
+        fun aci(derece: Double): Double {
+            val c = (-sin(Math.toRadians(derece)) - sin(la) * sin(dek)) / (cos(la) * cos(dek))
+            return Math.toDegrees(acos(c.coerceIn(-1.0, 1.0))) / 15.0
+        }
+        val dogus = 0.833
+        val ikindiYukseklik = Math.toDegrees(atan(1.0 / (1.0 + tan(abs(la - dek)))))
+        return doubleArrayOf(
+            ogle - aci(18.0),
+            ogle - aci(dogus),
+            ogle,
+            ogle + aci(-ikindiYukseklik),
+            ogle + aci(dogus),
+            ogle + aci(17.0)
+        )
+    }
+
+    /** Kâbe'ye kıble açısı (kuzeyden saat yönünde derece). */
+    fun kibleAcisi(enlem: Double, boylam: Double): Double {
+        val kLat = Math.toRadians(21.4225)
+        val kLng = Math.toRadians(39.8262)
+        val la = Math.toRadians(enlem)
+        val dl = kLng - Math.toRadians(boylam)
+        val y = sin(dl)
+        val x = cos(la) * tan(kLat) - sin(la) * cos(dl)
+        return (Math.toDegrees(atan2(y, x)) + 360.0).mod(360.0)
+    }
+
+    /** Kâbe'ye uzaklık (km). */
+    fun kabeUzaklik(enlem: Double, boylam: Double): Double {
+        val r = 6371.0
+        val la1 = Math.toRadians(enlem); val la2 = Math.toRadians(21.4225)
+        val dla = la2 - la1; val dlo = Math.toRadians(39.8262 - boylam)
+        val a = sin(dla / 2).pow(2) + cos(la1) * cos(la2) * sin(dlo / 2).pow(2)
+        return 2 * r * asin(sqrt(a))
+    }
+}
+
+/** Şu anki durum: içinde bulunulan vakit, sonraki vakit ve zamanları. */
+data class Durum(
+    val bugun: LongArray,
+    val simdikiIndex: Int,      // -1: imsaktan önce (dünün yatsısı)
+    val sonrakiIndex: Int,      // 0..5
+    val sonrakiZaman: Long,
+    val oncekiZaman: Long
+)
+
+object Vakit {
+    fun bugunIcin(ctx: android.content.Context, tarih: LocalDate = LocalDate.now()): LongArray {
+        val p = Ayarlar(ctx)
+        return VakitHesap.vakitler(tarih, p.enlem, p.boylam, ZoneId.systemDefault(), p.duzeltmeler())
+    }
+
+    fun durum(ctx: android.content.Context, simdi: Long = System.currentTimeMillis()): Durum {
+        val bugunTarih = ZonedDateTime.now().toLocalDate()
+        val bugun = bugunIcin(ctx, bugunTarih)
+        var sonraki = bugun.indexOfFirst { it > simdi }
+        return if (sonraki == -1) {
+            val yarin = bugunIcin(ctx, bugunTarih.plusDays(1))
+            Durum(bugun, 5, 0, yarin[0], bugun[5])
+        } else if (sonraki == 0) {
+            val dun = bugunIcin(ctx, bugunTarih.minusDays(1))
+            Durum(bugun, -1, 0, bugun[0], dun[5])
+        } else {
+            Durum(bugun, sonraki - 1, sonraki, bugun[sonraki], bugun[sonraki - 1])
+        }
+    }
+}

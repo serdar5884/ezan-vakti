@@ -1,0 +1,59 @@
+package com.serdar.ezanvakti
+
+import android.content.Context
+
+class Ayarlar(ctx: Context) {
+    private val sp = ctx.applicationContext.getSharedPreferences("ezan", Context.MODE_PRIVATE)
+
+    var konumAdi: String
+        get() = sp.getString("konumAdi", "İstanbul")!!
+        set(v) = sp.edit().putString("konumAdi", v).apply()
+    var enlem: Double
+        get() = sp.getFloat("enlem", 41.0082f).toDouble()
+        set(v) = sp.edit().putFloat("enlem", v.toFloat()).apply()
+    var boylam: Double
+        get() = sp.getFloat("boylam", 28.9784f).toDouble()
+        set(v) = sp.edit().putFloat("boylam", v.toFloat()).apply()
+    var ilkAcilis: Boolean
+        get() = sp.getBoolean("ilkAcilis", true)
+        set(v) = sp.edit().putBoolean("ilkAcilis", v).apply()
+
+    /** Hicri tarih düzeltmesi (gün, -2..+2) */
+    var hicriFark: Int
+        get() = sp.getInt("hicriFark", 0)
+        set(v) = sp.edit().putInt("hicriFark", v).apply()
+
+    fun duzeltme(i: Int) = sp.getInt("duz$i", 0)
+    fun setDuzeltme(i: Int, v: Int) = sp.edit().putInt("duz$i", v).apply()
+    fun duzeltmeler() = IntArray(6) { duzeltme(it) }
+
+    /** Vakit girince bildirim (varsayılan: Güneş hariç hepsi açık) */
+    fun bildirim(i: Int) = sp.getBoolean("bil$i", i != 1)
+    fun setBildirim(i: Int, v: Boolean) = sp.edit().putBoolean("bil$i", v).apply()
+
+    /** Vakitten önce hatırlatma (dk, 0 = kapalı) */
+    fun onceDk(i: Int) = sp.getInt("once$i", 0)
+    fun setOnceDk(i: Int, v: Int) = sp.edit().putInt("once$i", v).apply()
+
+    var cumaHatirlat: Boolean
+        get() = sp.getBoolean("cuma", true)
+        set(v) = sp.edit().putBoolean("cuma", v).apply()
+
+    var titresim: Boolean
+        get() = sp.getBoolean("titresim", true)
+        set(v) = sp.edit().putBoolean("titresim", v).apply()
+
+    // Zikirmatik
+    var zikirSayi: Int
+        get() = sp.getInt("zikirSayi", 0)
+        set(v) = sp.edit().putInt("zikirSayi", v).apply()
+    var zikirHedef: Int
+        get() = sp.getInt("zikirHedef", 33)
+        set(v) = sp.edit().putInt("zikirHedef", v).apply()
+    var zikirAdi: String
+        get() = sp.getString("zikirAdi", "Sübhânallah")!!
+        set(v) = sp.edit().putString("zikirAdi", v).apply()
+    var zikirToplam: Int
+        get() = sp.getInt("zikirToplam", 0)
+        set(v) = sp.edit().putInt("zikirToplam", v).apply()
+}

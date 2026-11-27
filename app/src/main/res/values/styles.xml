@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="koyu">#06261F</color>
+    <color name="ana">#0B4A3C</color>
+    <color name="acik">#13906F</color>
+    <color name="altin">#C9A44C</color>
+
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:statusBarColor">@color/koyu</item>
+        <item name="android:navigationBarColor">@color/koyu</item>
+        <item name="android:colorAccent">@color/altin</item>
+        <item name="android:colorPrimary">@color/ana</item>
+        <item name="android:colorPrimaryDark">@color/koyu</item>
+    </style>
+</resources>
