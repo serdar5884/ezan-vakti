@@ -97,7 +97,8 @@ class MainActivity : Activity(), SensorEventListener {
         setContentView(kok)
         temaUygula()
 
-        if (savedInstanceState == null) acilisGoster()
+        // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil)
+        if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
 
         if (ayar.ilkAcilis) {
             ayar.ilkAcilis = false
@@ -111,6 +112,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        if (acilisOrtu != null && SystemClock.uptimeMillis() >= acilisBitis) acilisKaldir()
+        else if (acilisOrtu != null) handler.postDelayed({ acilisKaldir() }, acilisBitis - SystemClock.uptimeMillis())
         if (cizilenGun != null && cizilenGun != LocalDate.now()) seciliGun = LocalDate.now()
         goster(sayfa)
         handler.removeCallbacks(tik); handler.post(tik)
@@ -119,6 +122,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
+        acilisKaldir()
         handler.removeCallbacks(tik)
         sensorKapat()
     }
@@ -312,9 +316,18 @@ class MainActivity : Activity(), SensorEventListener {
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         k.alpha = 0f; k.translationY = dpf(20)
         k.animate().alpha(1f).translationY(0f).setDuration(600).start()
-        ortu.animate().alpha(0f).setStartDelay(1700).setDuration(500).setListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(a: Animator) { kok.removeView(ortu) }
-        }).start()
+        acilisOrtu = ortu
+        acilisBitis = SystemClock.uptimeMillis() + 2300
+        handler.postDelayed({ ortu.animate().alpha(0f).setDuration(450).start() }, 1700)
+        handler.postDelayed({ acilisKaldir() }, 2300)
+    }
+
+    private var acilisOrtu: View? = null
+    private var acilisBitis = 0L
+
+    private fun acilisKaldir() {
+        acilisOrtu?.let { it.animate().cancel(); kok.removeView(it) }
+        acilisOrtu = null
     }
 
     // ------------------------------------------------------------------ gezinme
