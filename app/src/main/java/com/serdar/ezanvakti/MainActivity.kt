@@ -292,13 +292,9 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.addView(ArkaPlanView(this, t), FrameLayout.LayoutParams(-1, -1))
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         k.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher_fg)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                colors = intArrayOf(Color.parseColor("#0B4A3C"), Color.parseColor("#06261F"))
-                setStroke(dp(3), t.vurgu)
-            }
-        }, LinearLayout.LayoutParams(dp(112), dp(112)))
+            setImageResource(R.drawable.logo)
+            elevation = dpf(12)
+        }, LinearLayout.LayoutParams(dp(124), dp(124)))
         k.addView(yazi("Ezan Vakti", 32f, Color.WHITE, true).apply {
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); gravity = Gravity.CENTER
         }, lp(ust = 20))
