@@ -142,6 +142,8 @@ class MainActivity : Activity(), SensorEventListener {
         kok.removeView(arka)
         arka = ArkaPlanView(this, tema)
         kok.addView(arka, 0, FrameLayout.LayoutParams(-1, -1))
+        // Pencere zemini de temanın rengi olsun (arka plan çizilmeden önce bile doğru renk)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(tema.orta))
         window.statusBarColor = tema.ust
         window.navigationBarColor = if (tema.koyu) tema.menu else Color.WHITE
         var bayrak = window.decorView.systemUiVisibility

@@ -75,6 +75,10 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
+        // Not: gradyan, kalemin saydamlığıyla çarpılır; önceki çizimden kalan düşük alfa
+        // arka planı saydam yapıyordu. Her çizimde tam opak başla.
+        p.color = Color.BLACK
+        p.alpha = 255
         p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(t.ust, t.orta, t.alt), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, p)
         p.shader = null
