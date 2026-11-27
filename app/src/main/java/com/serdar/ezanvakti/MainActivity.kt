@@ -767,23 +767,26 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi(ayar.konumAdi, 16f, ALTIN, true).apply { gravity = Gravity.CENTER }, lp(alt = 14))
         pusula = PusulaView(this).apply { kible = aci.toFloat() }
         k.addView(pusula, LinearLayout.LayoutParams(dp(310), dp(310)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        kibleDurum = yazi("Pusula hazırlanıyor…", 19f, BEYAZ, true).apply { gravity = Gravity.CENTER }
+        kibleDurum = yazi("Pusula hazırlanıyor…", 17f, BEYAZ, true).apply { gravity = Gravity.CENTER }
         k.addView(kibleDurum, lp(ust = 18))
         val bilgi = kart()
         bilgi.addView(yazi("Kıble açısı: ${aci.toInt()}° (kuzeyden saat yönünde)", 16f, BEYAZ))
         bilgi.addView(yazi("Kâbe'ye uzaklık: ${String.format("%,d", uz.toInt()).replace(',', '.')} km", 16f, BEYAZ), lp(ust = 6))
         k.addView(bilgi, lp(ust = 16))
-        k.addView(yazi("Telefonu yere paralel tutun. Kâbe simgesi ekranın üstüne geldiğinde kıbleye dönmüş olursunuz. " +
+        k.addView(yazi("Telefonu yere paralel tutun (ya da dik tutup arka kamerayla bakın). Kâbe simgesi ekranın üstüne geldiğinde kıbleye dönmüş olursunuz. Kılıfınızda mıknatıs varsa çıkarın. " +
                 "Pusula sapıyorsa telefonu havada 8 çizerek kalibre edin; metal eşyalardan uzak durun.",
             13f, Color.parseColor("#CDE7DD")))
 
         val sm = getSystemService(SensorManager::class.java)
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (sensor == null) {
+        val ivme = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val manyetik = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        if (ivme == null || manyetik == null) {
             kibleDurum?.text = "Cihazınızda pusula sensörü yok"
         } else {
+            yercekimi = null; manyetikAlan = null; magDogruluk = 3
             sensorYoneticisi = sm
-            sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+            sm.registerListener(this, ivme, SensorManager.SENSOR_DELAY_GAME)
+            sm.registerListener(this, manyetik, SensorManager.SENSOR_DELAY_GAME)
         }
         return kaydirma(k)
     }
@@ -793,29 +796,68 @@ class MainActivity : Activity(), SensorEventListener {
         sensorYoneticisi = null
     }
 
+    private var yercekimi: FloatArray? = null
+    private var manyetikAlan: FloatArray? = null
+    private var magDogruluk = 3
+    private var sonCizim = 0L
+
+    private fun suz(onceki: FloatArray?, yeni: FloatArray, a: Float): FloatArray {
+        if (onceki == null) return yeni.copyOf(3)
+        for (i in 0 until 3) onceki[i] = onceki[i] + a * (yeni[i] - onceki[i])
+        return onceki
+    }
+
     override fun onSensorChanged(e: SensorEvent) {
         val p = pusula ?: return
-        val rm = FloatArray(9)
-        SensorManager.getRotationMatrixFromVector(rm, e.values)
-        val o = FloatArray(3)
-        SensorManager.getOrientation(rm, o)
+        when (e.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> yercekimi = suz(yercekimi, e.values, 0.12f)
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                manyetikAlan = suz(manyetikAlan, e.values, 0.12f)
+                if (e.accuracy < magDogruluk || e.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) magDogruluk = e.accuracy
+            }
+        }
+        val g = yercekimi ?: return
+        val m = manyetikAlan ?: return
+        val r = FloatArray(9)
+        if (!SensorManager.getRotationMatrix(r, null, g, m)) return
+
+        // R: cihaz ekseni -> dünya (Doğu, Kuzey, Yukarı).
+        // Telefon yatıksa üst kenarın (Y ekseni), dikse arka kameranın (-Z) baktığı yönü kullan.
+        val yYatay = Math.hypot(r[1].toDouble(), r[4].toDouble())
+        val manyetikYon = if (yYatay > 0.5) Math.toDegrees(Math.atan2(r[1].toDouble(), r[4].toDouble()))
+        else Math.toDegrees(Math.atan2(-r[2].toDouble(), -r[5].toDouble()))
         val sapma = GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()).declination
-        val az = ((Math.toDegrees(o[0].toDouble()).toFloat() + sapma) + 360f) % 360f
+        val az = ((manyetikYon.toFloat() + sapma) % 360f + 360f) % 360f
+
         var fark = az - yumusakAci
         if (fark > 180) fark -= 360f
         if (fark < -180) fark += 360f
-        yumusakAci = (yumusakAci + fark * 0.15f + 360f) % 360f
+        yumusakAci = ((yumusakAci + fark * 0.2f) % 360f + 360f) % 360f
+
+        val simdi = SystemClock.uptimeMillis()
+        if (simdi - sonCizim < 40) return
+        sonCizim = simdi
         p.kuzey = yumusakAci
         var d = p.kible - yumusakAci
         while (d > 180) d -= 360f
         while (d < -180) d += 360f
+
+        val siddet = Math.sqrt((m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).toDouble())
+        val parazit = siddet < 20 || siddet > 70
         kibleDurum?.apply {
-            if (abs(d) < 4) { text = "✓ Kıbleye dönüksünüz"; setTextColor(ALTIN) }
-            else { text = if (d > 0) "Sağa dönün (${abs(d).toInt()}°)" else "Sola dönün (${abs(d).toInt()}°)"; setTextColor(BEYAZ) }
+            val yonBilgi = "\nTelefonun yönü: ${yumusakAci.toInt()}°  •  Kıble: ${p.kible.toInt()}°"
+            when {
+                parazit -> { text = "⚠ Manyetik parazit var. Metal eşyalardan, kılıftaki mıknatıstan uzaklaşın.$yonBilgi"; setTextColor(Color.parseColor("#FFB4A2")) }
+                magDogruluk < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> { text = "⚠ Pusula kalibre değil: telefonu havada 8 çizerek birkaç kez çevirin.$yonBilgi"; setTextColor(Color.parseColor("#FFE08A")) }
+                abs(d) < 4 -> { text = "✓ Kıbleye dönüksünüz$yonBilgi"; setTextColor(ALTIN) }
+                else -> { text = (if (d > 0) "Sağa dönün (${abs(d).toInt()}°)" else "Sola dönün (${abs(d).toInt()}°)") + yonBilgi; setTextColor(BEYAZ) }
+            }
         }
     }
 
-    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {
+        if (s?.type == Sensor.TYPE_MAGNETIC_FIELD) magDogruluk = a
+    }
 
     // ------------------------------------------------------------------ AYARLAR
 
