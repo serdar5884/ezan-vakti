@@ -7,45 +7,118 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Vaktin ne kadarının geçtiğini gösteren halka; ortasında kıble oku. */
-class HalkaView(ctx: Context) : View(ctx) {
+/** Geri sayım halkası: geçen süre kadar dolan halka, ucunda güneş/ay. */
+class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
     var oran = 0f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    var gece = false
     private val d = ctx.resources.displayMetrics.density
     private val arka = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 9 * d; color = Color.parseColor("#D9CFA8")
+        style = Paint.Style.STROKE; strokeWidth = 7 * d
+        color = if (t.koyu) Color.parseColor("#26FFFFFF") else Color.parseColor("#1F000000")
     }
     private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 9 * d; color = Color.parseColor("#B08D35")
-        strokeCap = Paint.Cap.ROUND
+        style = Paint.Style.STROKE; strokeWidth = 7 * d; strokeCap = Paint.Cap.ROUND
     }
-    private val ic = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val ok = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0B4A3C"); style = Paint.Style.STROKE
-        strokeWidth = 3.5f * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
-    }
-    private val yazi = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0B4A3C"); textAlign = Paint.Align.CENTER; textSize = 10 * d
-        typeface = Typeface.DEFAULT_BOLD
-    }
+    private val gunes = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hale = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(c: Canvas) {
         val cx = width / 2f; val cy = height / 2f
-        val r = min(cx, cy) - 6 * d
+        val r = min(cx, cy) - 16 * d
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        c.drawArc(rect, 0f, 360f, false, arka)
+        on.shader = SweepGradient(cx, cy, intArrayOf(t.vurgu and 0x55FFFFFF, t.vurgu, t.vurgu), floatArrayOf(0f, 0.6f, 1f))
+            .also { val m = Matrix(); m.setRotate(-90f, cx, cy); it.setLocalMatrix(m) }
+        c.drawArc(rect, -90f, 360f * oran, false, on)
+        val aci = Math.toRadians((-90.0 + 360.0 * oran))
+        val gx = cx + r * cos(aci).toFloat(); val gy = cy + r * sin(aci).toFloat()
+        val renk = if (gece) Color.parseColor("#F4F1DE") else Color.parseColor("#FFD86B")
+        hale.shader = RadialGradient(gx, gy, 18 * d, intArrayOf(renk and 0x88FFFFFF.toInt(), 0), null, Shader.TileMode.CLAMP)
+        c.drawCircle(gx, gy, 18 * d, hale)
+        gunes.color = renk
+        c.drawCircle(gx, gy, 10 * d, gunes)
+    }
+}
+
+/** Zikirmatik halkası. */
+class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
+    var oran = 0f
+        set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    private val d = ctx.resources.displayMetrics.density
+    private val zemin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (t.koyu) Color.parseColor("#14FFFFFF") else Color.parseColor("#FFFFFF")
+    }
+    private val arka = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 10 * d
+        color = if (t.koyu) Color.parseColor("#22FFFFFF") else Color.parseColor("#14000000")
+    }
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 10 * d; strokeCap = Paint.Cap.ROUND; color = t.vurgu
+    }
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f
+        val r = min(cx, cy) - 10 * d
+        c.drawCircle(cx, cy, r, zemin)
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         c.drawArc(rect, 0f, 360f, false, arka)
         c.drawArc(rect, -90f, 360f * oran, false, on)
-        c.drawCircle(cx, cy, r - 9 * d, ic)
-        // kıble oku
-        val p = Path()
-        val s = r * 0.32f
-        p.moveTo(cx, cy - s - 4 * d)
-        p.lineTo(cx + s * 0.7f, cy + s * 0.5f - 4 * d)
-        p.lineTo(cx, cy + s * 0.1f - 4 * d)
-        p.lineTo(cx - s * 0.7f, cy + s * 0.5f - 4 * d)
-        p.close()
-        c.drawPath(p, ok)
-        c.drawText("KIBLE", cx, cy + s + 8 * d, yazi)
+    }
+}
+
+/** Tema arka planı: gradyan, yıldızlar, hilal ve cami silüeti. */
+class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val rnd = java.util.Random(7)
+    private val yildizlar = List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.6f, 0.6f + rnd.nextFloat() * 1.6f, 0.3f + rnd.nextFloat() * 0.7f) }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(t.ust, t.orta, t.alt), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, p)
+        p.shader = null
+        if (t.koyu) {
+            for (y in yildizlar) {
+                p.color = Color.argb((y[3] * 200).toInt(), 255, 255, 255)
+                c.drawCircle(y[0] * w, y[1] * h, y[2] * d, p)
+            }
+            // hilal
+            val hx = w - 58 * d; val hy = 70 * d; val hr = 22 * d
+            p.color = Color.parseColor("#F6E7B0")
+            p.shader = RadialGradient(hx, hy, hr * 3, intArrayOf(Color.parseColor("#33F6E7B0"), 0), null, Shader.TileMode.CLAMP)
+            c.drawCircle(hx, hy, hr * 3, p); p.shader = null
+            val hilal = Path().apply {
+                addCircle(hx, hy, hr, Path.Direction.CW)
+                op(Path().apply { addCircle(hx + hr * 0.45f, hy - hr * 0.25f, hr * 0.85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+            }
+            c.drawPath(hilal, p)
+        }
+        // cami silüeti
+        p.color = if (t.koyu) Color.argb(70, 0, 0, 0) else Color.argb(18, 0, 0, 0)
+        val taban = h
+        val sil = Path()
+        val kubbeX = w * 0.5f; val kubbeR = w * 0.16f
+        sil.moveTo(0f, taban)
+        sil.lineTo(0f, taban - 40 * d)
+        sil.lineTo(kubbeX - kubbeR * 2.2f, taban - 40 * d)
+        sil.lineTo(kubbeX - kubbeR * 2.2f, taban - 60 * d)
+        sil.quadTo(kubbeX - kubbeR * 1.6f, taban - 95 * d, kubbeX - kubbeR, taban - 60 * d)
+        sil.lineTo(kubbeX - kubbeR, taban - 70 * d)
+        sil.cubicTo(kubbeX - kubbeR, taban - 70 * d - kubbeR * 1.1f, kubbeX + kubbeR, taban - 70 * d - kubbeR * 1.1f, kubbeX + kubbeR, taban - 70 * d)
+        sil.lineTo(kubbeX + kubbeR, taban - 60 * d)
+        sil.quadTo(kubbeX + kubbeR * 1.6f, taban - 95 * d, kubbeX + kubbeR * 2.2f, taban - 60 * d)
+        sil.lineTo(kubbeX + kubbeR * 2.2f, taban - 40 * d)
+        sil.lineTo(w, taban - 40 * d)
+        sil.lineTo(w, taban)
+        sil.close()
+        c.drawPath(sil, p)
+        for (mx in floatArrayOf(kubbeX - kubbeR * 2.7f, kubbeX + kubbeR * 2.7f)) {
+            c.drawRect(mx - 5 * d, taban - 170 * d, mx + 5 * d, taban - 40 * d, p)
+            val uc = Path().apply { moveTo(mx - 6 * d, taban - 170 * d); lineTo(mx, taban - 200 * d); lineTo(mx + 6 * d, taban - 170 * d); close() }
+            c.drawPath(uc, p)
+            c.drawRect(mx - 8 * d, taban - 140 * d, mx + 8 * d, taban - 134 * d, p)
+        }
     }
 }
 

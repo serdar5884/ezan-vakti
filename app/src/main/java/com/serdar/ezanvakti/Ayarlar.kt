@@ -74,4 +74,19 @@ class Ayarlar(ctx: Context) {
     var pusulaDuzeltme: Int
         get() = sp.getInt("pusDuz", 0)
         set(v) = sp.edit().putInt("pusDuz", v).apply()
+
+    var tema: String
+        get() = sp.getString("tema", "Kabul Kapısı")!!
+        set(v) = sp.edit().putString("tema", v).apply()
+
+    /** Bildirim çubuğu: 0 Sayaç+Tablo, 1 Sayaç, 2 Tablo, 3 Kapalı */
+    var durumModu: Int
+        get() = sp.getInt("durumModu", 0)
+        set(v) = sp.edit().putInt("durumModu", v).apply()
+    var sonSaatDakika: Boolean
+        get() = sp.getBoolean("sonSaat", true)
+        set(v) = sp.edit().putBoolean("sonSaat", v).apply()
+    var duyuru: Boolean
+        get() = sp.getBoolean("duyuru", true)
+        set(v) = sp.edit().putBoolean("duyuru", v).apply()
 }

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:id="@+id/n_baslik" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:maxLines="1" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+    <LinearLayout android:id="@+id/n_tablo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İmsak" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl1" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Güneş" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl2" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Öğle" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl3" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İkindi" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl4" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Akşam" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <ImageView android:id="@+id/w_hl5" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+                <TextView android:id="@+id/w_ad5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yatsı" android:textSize="9sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+                <TextView android:id="@+id/w_saat5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

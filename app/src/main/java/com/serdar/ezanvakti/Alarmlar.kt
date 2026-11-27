@@ -17,6 +17,7 @@ object Alarmlar {
     private const val REQ_VAKIT = 100
     private const val REQ_HATIRLAT = 101
     private const val REQ_GECE = 102
+    private const val REQ_DUYURU = 104
 
     fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
 
@@ -99,7 +100,21 @@ object Alarmlar {
             kur(ctx, REQ_HATIRLAT, enYakin, ni)
         }
 
-        // 3) Gece yarısı widget yenilemesi
+        // 3) Dini gün duyurusu (o gün saat 10:00)
+        if (p.duyuru) {
+            val zone = ZoneId.systemDefault()
+            val dg = Takvim.diniGunler(bugun, p.hicriFark)
+                .firstOrNull { it.tarih.atTime(10, 0).atZone(zone).toInstant().toEpochMilli() > simdi }
+            if (dg != null) {
+                val t = dg.tarih.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+                val metin = if (dg.gece) "Bu gece ${dg.ad}. Hayırlı kandiller." else "Bugün ${dg.ad}. Hayırlı olsun."
+                kur(ctx, REQ_DUYURU, t, Intent(ctx, VakitAlarmReceiver::class.java).apply {
+                    action = "DUYURU"; putExtra("metin", metin); putExtra("baslik", dg.ad)
+                }, false)
+            }
+        }
+
+        // 4) Gece yarısı widget yenilemesi
         val geceYarisi = bugun.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000
         kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" }, false)
     }
@@ -149,6 +164,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 }
             }
             "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")
+            "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
         WidgetGuncelle.hepsi(ctx)
         Alarmlar.planla(ctx)

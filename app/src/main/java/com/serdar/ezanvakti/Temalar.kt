@@ -1,0 +1,52 @@
+package com.serdar.ezanvakti
+
+import android.content.Context
+import android.graphics.Color
+
+data class Tema(
+    val ad: String,
+    val ust: Int, val orta: Int, val alt: Int,   // arka plan gradyanı
+    val koyu: Boolean,                           // koyu tema mı (yıldızlar, beyaz yazı)
+    val vurgu: Int,                              // altın / ana vurgu rengi
+    val vurguYazi: Int,                          // vurgu üstündeki yazı
+    val yazi: Int,                               // ana yazı
+    val yazi2: Int,                              // ikincil yazı
+    val kart: Int,                               // kart zemini
+    val kartCizgi: Int,                          // kart kenarı
+    val menu: Int                                // alt menü / widget zemini
+)
+
+object Temalar {
+    private fun c(s: String) = Color.parseColor(s)
+
+    private fun koyuTema(ad: String, u: String, o: String, a: String, v: String, y2: String, menu: String) =
+        Tema(ad, c(u), c(o), c(a), true, c(v), c("#1A1A1A"), Color.WHITE, c(y2),
+            c("#1CFFFFFF"), c("#2EFFFFFF"), c(menu))
+
+    val liste: List<Tema> = listOf(
+        Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
+            c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
+            c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
+        koyuTema("Mavi Hilal", "#0A1230", "#18265A", "#3B3566", "#F2C94C", "#AFC0E8", "#0B1129"),
+        koyuTema("Altın Hilal", "#140E05", "#33240E", "#5E421A", "#F5B942", "#E3CFA4", "#120C04"),
+        koyuTema("Zümrüt Gece", "#04201A", "#0B3D31", "#13644F", "#E9C46A", "#A9D6C6", "#031A15"),
+        koyuTema("Mor Şafak", "#170D2E", "#35205E", "#74407F", "#F4C27A", "#CDB8EA", "#130A26"),
+        koyuTema("Çöl Günbatımı", "#24110A", "#5E2A13", "#B35E28", "#FFD27A", "#F1C8A8", "#1E0E08"),
+        koyuTema("Gece Siyahı", "#050505", "#101010", "#1D1D1D", "#E6C25C", "#B5B5B5", "#000000"),
+        koyuTema("Okyanus", "#021C29", "#064663", "#0E7C99", "#7FE0E8", "#A7D3E0", "#01161F"),
+        koyuTema("Gül Kurusu", "#2A0F17", "#572331", "#94495D", "#F6C1CC", "#E7B9C3", "#220B12"),
+        koyuTema("Ramazan Feneri", "#1C0606", "#4A1010", "#8A281C", "#FFC145", "#F1C2A8", "#160404"),
+        koyuTema("Medine Yeşili", "#05190F", "#0D4429", "#1B7345", "#F2D16B", "#B4DCC3", "#04140C"),
+        Tema("Gündüz", c("#BFDDF7"), c("#D9EBFB"), c("#EEF6FE"), false,
+            c("#1E6FD9"), Color.WHITE, c("#0E2238"), c("#4A6382"),
+            c("#E6FFFFFF"), c("#C9DDF0"), c("#FFFFFF")),
+        Tema("Sabah Aydınlık", c("#F7D1A9"), c("#FCE5C9"), c("#FFF6E8"), false,
+            c("#C9701F"), Color.WHITE, c("#3A2414"), c("#8A6A50"),
+            c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
+    )
+
+    fun secili(ctx: Context): Tema {
+        val ad = Ayarlar(ctx).tema
+        return liste.firstOrNull { it.ad == ad } ?: liste[0]
+    }
+}
