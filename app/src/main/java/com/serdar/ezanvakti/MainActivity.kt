@@ -129,6 +129,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (hikayeKapat()) return
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.KIBLE, Sayfa.IZIN -> goster(geriSayfa)
@@ -482,6 +483,20 @@ class MainActivity : Activity(), SensorEventListener {
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         k.addView(halkaKutu, lp(-1, dp(280)))
 
+        // Kerahat vakti uyarısı
+        if (bugunMu) {
+            val kd = ayar.kerahatDk * 60_000L
+            val araliklar = listOf(vakitler[1] to vakitler[1] + kd, vakitler[2] - kd to vakitler[2], vakitler[4] - kd to vakitler[4])
+            val simdi = System.currentTimeMillis()
+            araliklar.firstOrNull { simdi in it.first until it.second }?.let { (b, e) ->
+                k.addView(yazi("⚠  Kerahat vakti: ${Alarmlar.saat(b)} – ${Alarmlar.saat(e)}\nBu sürede namaz kılmak mekruhtur.", 13.5f, UYARI, true).apply {
+                    gravity = Gravity.CENTER
+                    background = yuvarlak((UYARI and 0x00FFFFFF) or 0x22000000, dpf(14), dp(1), UYARI)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }, lp(alt = 12))
+            }
+        }
+
         // İmsak / Akşam mini kartlar
         val mini = LinearLayout(this)
         fun miniKart(ikon: String, ad: String, alt: String, saat: Long) = LinearLayout(this).apply {
@@ -567,7 +582,12 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val e = sayacEtiket ?: return
         val simdi = System.currentTimeMillis()
-        e.text = "${VakitHesap.ADLAR[d.sonrakiIndex]} vaktine kalan süre"
+        val ramazan = Takvim.hicri(LocalDate.now(), ayar.hicriFark).ay == 8
+        e.text = when {
+            ramazan && d.sonrakiIndex == 4 -> "İftara kalan süre"
+            ramazan && d.sonrakiIndex == 0 -> "Sahura (imsaka) kalan süre"
+            else -> "${VakitHesap.ADLAR[d.sonrakiIndex]} vaktine kalan süre"
+        }
         sayacYazi?.text = WidgetGuncelle.kalanYazi(d.sonrakiZaman - simdi)
         sayacAlt?.text = "◷ ${VakitHesap.ADLAR[d.sonrakiIndex]} • ${Alarmlar.saat(d.sonrakiZaman)}"
         halka?.gece = d.sonrakiIndex == 0 || d.sonrakiIndex == 1 || d.simdikiIndex >= 4
@@ -605,7 +625,135 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi("Rabbim Cumamızı bereketli, dualarımızı makbul eylesin. Âmin.", 13f, YAZI2).apply {
             gravity = Gravity.CENTER
         }, lp(ust = 6, alt = 4))
+        c.addView(paylasSatiri {
+            val metin = Dualar.CUMA_SUNNETLERI.mapIndexed { i, (m, k) -> "${i + 1}. $m\n     $k" }.joinToString("\n")
+            hikayeGoster("CUMA GÜNÜNÜN 6 SÜNNETİ", metin, null, null, "Rabbim Cumamızı bereketli, dualarımızı makbul eylesin. Âmin.")
+        }, lp(ust = 8))
         return c
+    }
+
+    private fun instagramAc() {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Dualar.INSTAGRAM))) }
+            .onFailure { toast("Bağlantı açılamadı") }
+    }
+
+    private fun paylasSatiri(paylas: () -> Unit): View {
+        val s = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        s.addView(yazi("➦  Paylaş", 14f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20)); setPadding(dp(16), dp(10), dp(16), dp(10))
+            setOnClickListener { paylas() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        s.addView(yazi("◎  Instagram'da Takip Et", 13f, YAZI, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1
+            background = yuvarlak(Color.TRANSPARENT, dpf(20), dp(1), if (tema.koyu) Color.parseColor("#55FFFFFF") else CIZGI)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener { instagramAc() }
+        }, LinearLayout.LayoutParams(0, -2, 1.5f))
+        return s
+    }
+
+    private var hikayeOrtu: View? = null
+    private var ayarKaydirma = 0
+
+    /** Tam ekran paylaşım kartı (Instagram hikâyesi tarzı). */
+    private fun hikayeGoster(ust: String, ana: String, arapca: String?, okunus: String?, alt: String) {
+        hikayeOrtu?.let { kok.removeView(it) }
+        val ortu = FrameLayout(this).apply { isClickable = true; setBackgroundColor(Color.BLACK) }
+        val kartAlan = FrameLayout(this)
+        val gece = if (tema.koyu) tema else Temalar.liste[1]
+        kartAlan.addView(ArkaPlanView(this, gece), FrameLayout.LayoutParams(-1, -1))
+        kartAlan.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#33000000"), Color.parseColor("#11000000"), Color.parseColor("#D9000000")))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+        val ic = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM
+            setPadding(dp(30), dp(60), dp(30), dp(36))
+        }
+        ic.addView(yazi(ust, 13f, Color.parseColor("#E2C27A"), true).apply { letterSpacing = 0.25f })
+        ic.addView(View(this).apply { setBackgroundColor(Color.parseColor("#99E2C27A")) },
+            LinearLayout.LayoutParams(dp(36), dp(1)).apply { topMargin = dp(10); bottomMargin = dp(22) })
+        if (!arapca.isNullOrEmpty()) ic.addView(TextView(this).apply {
+            text = arapca; textSize = 24f; setTextColor(Color.parseColor("#F1E3BC"))
+            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1f)
+        }, lp(alt = 18))
+        ic.addView(TextView(this).apply {
+            text = ana; typeface = serif; setTextColor(Color.parseColor("#F7F3EA"))
+            textSize = when { ana.length > 220 -> 18f; ana.length > 120 -> 22f; else -> 28f }
+            setLineSpacing(dpf(4), 1f)
+        })
+        if (!okunus.isNullOrEmpty()) ic.addView(yazi(okunus, 13.5f, Color.parseColor("#CCF7F3EA")).apply {
+            setTypeface(serif, Typeface.ITALIC); setLineSpacing(dpf(2), 1f)
+        }, lp(ust = 14))
+        ic.addView(yazi(alt.uppercase(java.util.Locale("tr")), 11.5f, Color.parseColor("#B3FFFFFF"), true).apply {
+            letterSpacing = 0.12f
+        }, lp(ust = 18))
+        val marka = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        marka.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
+        val mk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        mk.addView(yazi("Kabul Kapısı", 15f, Color.WHITE, true))
+        mk.addView(yazi("@kabulkapisi", 12f, Color.parseColor("#B3FFFFFF")), lp(ust = 2))
+        marka.addView(mk)
+        ic.addView(marka, lp(ust = 26))
+        kartAlan.addView(ic, FrameLayout.LayoutParams(-1, -1))
+
+        val dikey = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        dikey.addView(kartAlan, LinearLayout.LayoutParams(-1, 0, 1f))
+        val butonlar = LinearLayout(this).apply { setPadding(dp(18), dp(14), dp(18), dp(22)); gravity = Gravity.CENTER_VERTICAL }
+        butonlar.addView(yazi("➦  Paylaş", 17f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#F26B2F"), dpf(28)); setPadding(0, dp(15), 0, dp(15))
+            setOnClickListener { hikayePaylas(kartAlan, ana) }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        butonlar.addView(yazi("◎  Instagram'da Takip Et", 14.5f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1
+            background = yuvarlak(Color.TRANSPARENT, dpf(28), dp(1), Color.parseColor("#66FFFFFF")); setPadding(dp(6), dp(15), dp(6), dp(15))
+            setOnClickListener { instagramAc() }
+        }, LinearLayout.LayoutParams(0, -2, 1.45f))
+        dikey.addView(butonlar)
+        ortu.addView(dikey, FrameLayout.LayoutParams(-1, -1))
+        ortu.addView(yazi("✕", 22f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#33FFFFFF"), dpf(20))
+            setOnClickListener { hikayeKapat() }
+        }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(16), dp(16), 0) })
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        ortu.alpha = 0f; ortu.animate().alpha(1f).setDuration(200).start()
+        hikayeOrtu = ortu
+    }
+
+    private fun hikayeKapat(): Boolean {
+        val o = hikayeOrtu ?: return false
+        kok.removeView(o); hikayeOrtu = null
+        return true
+    }
+
+    private fun hikayePaylas(kartAlan: View, metin: String) {
+        val yaziMetni = "$metin\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}"
+        try {
+            if (Build.VERSION.SDK_INT >= 29 && kartAlan.width > 0) {
+                val bmp = android.graphics.Bitmap.createBitmap(kartAlan.width, kartAlan.height, android.graphics.Bitmap.Config.ARGB_8888)
+                kartAlan.draw(android.graphics.Canvas(bmp))
+                val cv = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "kabulkapisi_${System.currentTimeMillis()}.png")
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KabulKapisi")
+                }
+                val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
+                if (uri != null) {
+                    contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, yaziMetni)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }, "Paylaş"))
+                    return
+                }
+            }
+        } catch (_: Exception) { }
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, yaziMetni)
+        }, "Paylaş"))
     }
 
     private fun duaKarti(d: Dua, ust: String, kisa: Boolean = false): View {
@@ -622,6 +770,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 12))
         c.addView(yazi(d.anlam, 14.5f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
         c.addView(yazi(d.kaynak, 12f, VURGU, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        c.addView(paylasSatiri { hikayeGoster("DUA", d.anlam, d.arapca, d.okunus, d.baslik + " • " + d.kaynak) }, lp(ust = 12))
         if (kisa) c.addView(yazi("Tüm dualar  ›", 13.5f, VURGU, true).apply {
             gravity = Gravity.CENTER
             background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), VURGU)
@@ -858,9 +1007,20 @@ class MainActivity : Activity(), SensorEventListener {
     private fun dualar(): View {
         val k = kolon()
         k.addView(baslik("Dualar", "Arapça, okunuş ve anlam"))
+        val ig = kart()
+        val igu = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        igu.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+        val igk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        igk.addView(yazi("Kabul Kapısı", 16.5f, YAZI, true))
+        igk.addView(yazi("Her gün yeni dualar için Instagram'da takip edin", 12.5f, YAZI2), lp(ust = 3))
+        igu.addView(igk, LinearLayout.LayoutParams(0, -2, 1f))
+        ig.addView(igu)
+        ig.addView(anaButon("◎  Instagram'da Takip Et") { instagramAc() }, lp(ust = 12))
+        k.addView(ig)
         k.addView(duaKarti(Dualar.gunun(), "Günün Duası"))
         k.addView(duaKarti(Dualar.haftanin(), "Haftanın Duası"))
         if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) k.addView(cumaKarti())
+        k.addView(duaKarti(Dualar.EZAN_DUASI, "Ezandan Sonra Okunan Dua"))
         k.addView(etiket("Kur'ân-ı Kerîm'den Dualar"), lp(ust = 10, alt = 10))
         for (d in Dualar.liste) k.addView(duaKarti(d, d.kaynak))
         if (LocalDate.now().dayOfWeek != DayOfWeek.FRIDAY) k.addView(cumaKarti())
@@ -966,6 +1126,11 @@ class MainActivity : Activity(), SensorEventListener {
             "Bulunduğunuz yerin vakitlerini en doğru şekilde hesaplamak içindir. Vermezseniz şehri listeden seçebilirsiniz.",
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 3)
+        }
+        izinKarti("☾", "Rahatsız Etmeyin erişimi",
+            "Cuma namazında ve vakitlerde telefonu tam sessize alabilmek içindir. Vermezseniz telefon titreşime alınır.",
+            Sessiz.dndIzniVar(this)) {
+            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
         }
         val dk = kart()
         dk.addView(anahtar("Duyuru bildirimleri", "Kandil, bayram ve önemli günlerden haberdar olun", ayar.duyuru) { ayar.duyuru = it; degisti() })
@@ -1259,6 +1424,55 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 6))
         k.addView(bc)
 
+        // Sessize alma
+        val sk = kart()
+        sk.addView(etiket("Sessize alma"))
+        sk.addView(anahtar("Cuma vaktinde otomatik sessiz",
+            "Cuma günü öğle vaktinden itibaren ${ayar.cumaSessizDk} dk telefon sessize alınır, sonra eski haline döner", ayar.cumaSessiz) {
+            ayar.cumaSessiz = it; degisti(); goster(Sayfa.AYAR)
+        }, lp(ust = 6))
+        if (ayar.cumaSessiz) {
+            val cs = listOf(30, 45, 60, 75, 90)
+            sk.addView(secimSeridi(cs.map { "$it dk" }, cs.indexOf(ayar.cumaSessizDk).coerceAtLeast(0)) {
+                ayar.cumaSessizDk = cs[it]; degisti(); goster(Sayfa.AYAR)
+            }, lp(alt = 6))
+        }
+        sk.addView(anahtar("Vakitlerde telefonu sessize al",
+            "Her farz vakit girdiğinde ${ayar.vakitSessizDk} dk sessiz", ayar.vakitSessiz) {
+            ayar.vakitSessiz = it; degisti(); goster(Sayfa.AYAR)
+        })
+        if (ayar.vakitSessiz) {
+            val vs = listOf(10, 15, 20, 30, 40)
+            sk.addView(secimSeridi(vs.map { "$it dk" }, vs.indexOf(ayar.vakitSessizDk).coerceAtLeast(0)) {
+                ayar.vakitSessizDk = vs[it]; degisti(); goster(Sayfa.AYAR)
+            }, lp(alt = 6))
+        }
+        sk.addView(yazi("Sessiz modu", 15.5f, YAZI, true), lp(ust = 6, alt = 8))
+        sk.addView(secimSeridi(listOf("Titreşim", "Tam sessiz"), ayar.sessizTur) {
+            ayar.sessizTur = it
+            if (it == 1 && !Sessiz.dndIzniVar(this)) {
+                toast("Tam sessiz için \"Rahatsız Etmeyin\" erişimini Ezan Vakti'ye verin")
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+            }
+            degisti(); goster(Sayfa.AYAR)
+        })
+        if (ayar.sessizTur == 1 && !Sessiz.dndIzniVar(this))
+            sk.addView(yazi("Rahatsız Etmeyin erişimi verilene kadar titreşim kullanılır.", 12.5f, UYARI), lp(ust = 6))
+        k.addView(sk)
+
+        // Kerahat ve bildirim içeriği
+        val ok = kart()
+        ok.addView(etiket("Kerahat ve bildirim içeriği"))
+        ok.addView(yazi("Kerahat vakti süresi", 15.5f, YAZI, true), lp(ust = 10, alt = 4))
+        ok.addView(yazi("Güneş doğduktan sonra, öğleden önce ve akşamdan önce", 12.5f, YAZI2), lp(alt = 8))
+        val ks = listOf(30, 40, 45, 50)
+        ok.addView(secimSeridi(ks.map { "$it dk" }, ks.indexOf(ayar.kerahatDk).coerceAtLeast(0)) {
+            ayar.kerahatDk = ks[it]; goster(Sayfa.AYAR)
+        })
+        ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
+        ok.addView(anahtar("Bildirimlerde dua göster", "Vakit bildirimlerine günün duasını ekle", ayar.bildirimdeDua) { ayar.bildirimdeDua = it })
+        k.addView(ok)
+
         // Menüler
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
@@ -1294,9 +1508,14 @@ class MainActivity : Activity(), SensorEventListener {
 
         val hak = kart()
         hak.addView(etiket("Hakkında"))
+        hak.addView(yazi("Kabul Kapısı • @kabulkapisi", 13.5f, VURGU, true).apply { setOnClickListener { instagramAc() } }, lp(ust = 8))
         hak.addView(yazi("Namaz vakitleri Diyanet İşleri Başkanlığı'nın hesap yöntemiyle (İmsak 18°, Yatsı 17°, " +
                 "temkinler dahil) cihazınızda hesaplanır. İnternet bağlantısı gerekmez.", 13.5f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
         k.addView(hak)
-        return kaydirma(k)
+        val sv = kaydirma(k)
+        val hedefY = ayarKaydirma
+        sv.post { sv.scrollTo(0, hedefY) }
+        sv.setOnScrollChangeListener { _, _, y, _, _ -> ayarKaydirma = y }
+        return sv
     }
 }

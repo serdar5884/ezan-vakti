@@ -89,4 +89,42 @@ class Ayarlar(ctx: Context) {
     var duyuru: Boolean
         get() = sp.getBoolean("duyuru", true)
         set(v) = sp.edit().putBoolean("duyuru", v).apply()
+
+    // Sessize alma
+    var cumaSessiz: Boolean
+        get() = sp.getBoolean("cumaSessiz", true)
+        set(v) = sp.edit().putBoolean("cumaSessiz", v).apply()
+    var cumaSessizDk: Int
+        get() = sp.getInt("cumaSessizDk", 60)
+        set(v) = sp.edit().putInt("cumaSessizDk", v).apply()
+    var vakitSessiz: Boolean
+        get() = sp.getBoolean("vakitSessiz", false)
+        set(v) = sp.edit().putBoolean("vakitSessiz", v).apply()
+    var vakitSessizDk: Int
+        get() = sp.getInt("vakitSessizDk", 20)
+        set(v) = sp.edit().putInt("vakitSessizDk", v).apply()
+    /** 0: titreşim, 1: tam sessiz (Rahatsız Etmeyin erişimi gerekir) */
+    var sessizTur: Int
+        get() = sp.getInt("sessizTur", 0)
+        set(v) = sp.edit().putInt("sessizTur", v).apply()
+    var oncekiZil: Int
+        get() = sp.getInt("oncekiZil", -1)
+        set(v) = sp.edit().putInt("oncekiZil", v).apply()
+    var sessizBitis: Long
+        get() = sp.getLong("sessizBitis", 0L)
+        set(v) = sp.edit().putLong("sessizBitis", v).apply()
+    var sessizUygulanan: Long
+        get() = sp.getLong("sessizUyg", 0L)
+        set(v) = sp.edit().putLong("sessizUyg", v).apply()
+
+    // Diğer
+    var kerahatDk: Int
+        get() = sp.getInt("kerahatDk", 45)
+        set(v) = sp.edit().putInt("kerahatDk", v).apply()
+    var ezanDuasi: Boolean
+        get() = sp.getBoolean("ezanDuasi", true)
+        set(v) = sp.edit().putBoolean("ezanDuasi", v).apply()
+    var bildirimdeDua: Boolean
+        get() = sp.getBoolean("bildirimdeDua", true)
+        set(v) = sp.edit().putBoolean("bildirimdeDua", v).apply()
 }

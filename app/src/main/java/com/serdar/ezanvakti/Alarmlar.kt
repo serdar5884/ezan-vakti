@@ -114,20 +114,23 @@ object Alarmlar {
             }
         }
 
-        // 4) Gece yarısı widget yenilemesi
+        // 4) Cuma / vakit sessizliği
+        Sessiz.planla(ctx)
+
+        // 5) Gece yarısı widget yenilemesi
         val geceYarisi = bugun.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000
         kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" }, false)
     }
 
-    fun bildir(ctx: Context, id: Int, baslik: String, metin: String) {
-        kanalOlustur(ctx)
+    fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null) {
+        kanalOlustur(ctx); DurumBildirimi.kanal(ctx)
         val ac = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, KANAL)
+        val n = Notification.Builder(ctx, if (sessiz) DurumBildirimi.KANAL else KANAL)
             .setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle(baslik)
             .setContentText(metin)
-            .setStyle(Notification.BigTextStyle().bigText(metin))
+            .setStyle(Notification.BigTextStyle().bigText(uzun ?: metin))
             .setColor(0xFF0B4A3C.toInt())
             .setAutoCancel(true)
             .setContentIntent(ac)
@@ -141,7 +144,15 @@ object Alarmlar {
 
 class VakitAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == "DAKIKA") { WidgetGuncelle.hepsi(ctx); return }
+        when (intent.action) {
+            "DAKIKA" -> { WidgetGuncelle.hepsi(ctx); return }
+            "SESSIZ_BASLA" -> {
+                val b = intent.getLongExtra("b", 0); val s = intent.getLongExtra("s", 0)
+                if (System.currentTimeMillis() < s) Sessiz.uygula(ctx, Sessiz.Pencere(b, s, intent.getStringExtra("n") ?: "Namaz"))
+                Sessiz.planla(ctx); return
+            }
+            "SESSIZ_BITIR" -> { Sessiz.geriAl(ctx); Sessiz.planla(ctx); return }
+        }
         val p = Ayarlar(ctx)
         when (intent.action) {
             "VAKIT" -> {
@@ -160,7 +171,10 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                         1 -> "Güneş: ${Alarmlar.saat(t)} • ${p.konumAdi}. Sabah namazının vakti çıktı."
                         else -> "${VakitHesap.ADLAR[i]}: ${Alarmlar.saat(t)} • ${p.konumAdi}"
                     }
-                    Alarmlar.bildir(ctx, 10 + i, baslik, metin)
+                    val ek = StringBuilder(metin)
+                    if (p.ezanDuasi && i != 1) ek.append("\n\nEzan Duası: ").append(Dualar.EZAN_DUASI.okunus)
+                    if (p.bildirimdeDua) Dualar.gunun().let { ek.append("\n\n").append(it.anlam).append(" (").append(it.kaynak).append(")") }
+                    Alarmlar.bildir(ctx, 10 + i, baslik, metin, uzun = ek.toString())
                 }
             }
             "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")

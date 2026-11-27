@@ -6,6 +6,14 @@ import java.time.temporal.IsoFields
 data class Dua(val baslik: String, val arapca: String, val okunus: String, val anlam: String, val kaynak: String)
 
 object Dualar {
+    const val INSTAGRAM = "https://www.instagram.com/kabulkapisi"
+
+    val EZAN_DUASI = Dua("Ezan Duası",
+        "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ",
+        "Allâhümme Rabbe hâzihi'd-da'veti't-tâmmeti ve's-salâti'l-kâimeti, âti Muhammedeni'l-vesîlete ve'l-fadîlete, veb'ashü makâmen mahmûdeni'llezî vaadteh.",
+        "Ey bu eksiksiz davetin ve kılınacak namazın Rabbi olan Allah'ım! Hz. Muhammed'e vesîleyi ve fazileti ver; onu vaat ettiğin Makâm-ı Mahmûd'a ulaştır.",
+        "Buhârî, Ezân, 8")
+
     val liste = listOf(
         Dua("Dünya ve Âhiret İyiliği",
             "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
