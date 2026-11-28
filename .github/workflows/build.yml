@@ -23,7 +23,16 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > app/release.jks; echo "Yeni anahtar kullanılacak"; else echo "Secrets yok, eski anahtar"; fi
+
       - name: APK derle
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: gradle assembleRelease bundleRelease --stacktrace
 
       - name: APK adını düzenle

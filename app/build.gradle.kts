@@ -17,10 +17,21 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("ezan.jks")
-            storePassword = "ezanvakti123"
-            keyAlias = "ezan"
-            keyPassword = "ezanvakti123"
+            // Yeni imza anahtarı GitHub Secrets'tan gelir (KEYSTORE_B64 → CI'da app/release.jks olarak açılır).
+            // Secrets tanımlı değilse eski anahtarla imzalanır (geçiş dönemi).
+            val yeni = file("release.jks")
+            val sifre = System.getenv("KEYSTORE_PASS")
+            if (yeni.exists() && !sifre.isNullOrEmpty()) {
+                storeFile = yeni
+                storePassword = sifre
+                keyAlias = System.getenv("KEY_ALIAS") ?: "ezanvakti"
+                keyPassword = sifre
+            } else {
+                storeFile = file("ezan.jks")
+                storePassword = "ezanvakti123"
+                keyAlias = "ezan"
+                keyPassword = "ezanvakti123"
+            }
         }
     }
 
