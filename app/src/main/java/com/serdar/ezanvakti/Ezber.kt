@@ -105,7 +105,7 @@ object Ezber {
         }
         // Canlı modda okunanın en iyi bittiği beklenen kelimeyi bul
         var son = n
-        if (!bitti) { var en = Int.MAX_VALUE; for (k in 0..n) if (dp[k][m] < en) { en = dp[k][m]; son = k } }
+        if (!bitti) { var en = Int.MAX_VALUE; for (k in 0..n) if (dp[k][m] <= en) { en = dp[k][m]; son = k } }
         val durum = IntArray(n)
         val eslesen = arrayOfNulls<String>(n)
         var i = son; var j = m

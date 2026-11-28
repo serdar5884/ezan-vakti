@@ -2687,8 +2687,11 @@ class MainActivity : Activity(), SensorEventListener {
                 if (tanima !== t || !dinliyor) return
                 val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
                 ezberCanliTv?.text = m
-                val kars = Ezber.karsilastir(pencere(), m, false)
-                ezKismi = kars
+                val yeni = Ezber.karsilastir(pencere(), m, false)
+                // açılan kelimeler geri kapanmasın: oturumdaki en ileri sonucu tut
+                val onceki = ezKismi
+                if (onceki == null || yeni.son >= onceki.son) ezKismi = yeni
+                val kars = ezKismi ?: return
                 val g = HashMap<Int, Int>()
                 for (k in 0 until kars.son) g[ezImlec + k] = kars.durumlar[k]
                 ezBoya(g)
@@ -2699,11 +2702,12 @@ class MainActivity : Activity(), SensorEventListener {
                 val adaylar = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
                 val pen = pencere()
                 // en çok doğru kelimeyi ve en az hatayı veren aday
-                val en = adaylar.map { it to Ezber.karsilastir(pen, it, false) }
-                    .maxByOrNull { (_, k) -> k.durumlar.take(k.son).count { it == 1 } * 2 - k.durumlar.take(k.son).count { it != 1 } }
-                val kismi = ezKismi; ezKismi = null
                 fun puan(k: Karsilastirma) = k.durumlar.take(k.son).count { it == 1 }
-                val sec = when { en == null -> kismi; kismi != null && puan(kismi) > puan(en.second) -> kismi; else -> en.second }
+                val en = adaylar.map { Ezber.karsilastir(pen, it, false) }
+                    .maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
+                val kismi = ezKismi; ezKismi = null
+                // en ileri giden sonucu işle; eşitse daha çok doğru kelimesi olanı
+                val sec = listOfNotNull(en, kismi).maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
                 if (sec != null) ezIslendi(sec)
                 if (dinliyor && ezImlec < ezKelime.size) tanimaAc() else if (ezImlec >= ezKelime.size) sureBitti()
             }
