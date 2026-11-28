@@ -2493,7 +2493,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(tv)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(16)) }
         ic.addView(c)
-        ic.addView(yazi(if (ezGizli) "Kelimeler okudukça açılır · takılırsanız metne dokunup göz atın" else "Okudukça kelimeler işaretlenir",
+        ic.addView(yazi(if (ezGizli) "Kelimeler okudukça açılır · takılırsanız metne dokunup göz atın" else "Okudukça kelimeler takip edilir: okunanlar renkli zeminle, sıradaki kelime altı çizili gösterilir",
             11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         ezberCanliTv = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
         ic.addView(ezberCanliTv, lp(ust = 6))
@@ -2553,6 +2553,10 @@ class MainActivity : Activity(), SensorEventListener {
             val d = gecici[i] ?: ezDurum[i]
             // görünüm kodu: 0 gizli, 1 normal, 2 hata, 5 son okunan, 6 açık bekleyen
             val g = when {
+                !ezGizli && (d == 2 || d == 3) -> 12
+                !ezGizli && d == 1 && i == sonAcik -> 15
+                !ezGizli && (d == 1 || d == 4) -> 11
+                !ezGizli && i == sonAcik + 1 -> 17
                 d == 2 || d == 3 -> 2
                 d == 1 && i == sonAcik -> 5
                 d == 1 || d == 4 -> 1
@@ -2566,6 +2570,10 @@ class MainActivity : Activity(), SensorEventListener {
                 0 -> arrayOf(android.text.style.ForegroundColorSpan(Color.TRANSPARENT))
                 2 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan())
                 5 -> arrayOf(android.text.style.ForegroundColorSpan(VURGU))
+                11 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI), android.text.style.BackgroundColorSpan((VURGU and 0x00FFFFFF) or 0x2E000000))
+                15 -> arrayOf(android.text.style.ForegroundColorSpan(Color.WHITE), android.text.style.BackgroundColorSpan(VURGU))
+                12 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan(), android.text.style.BackgroundColorSpan(0x33E5484D))
+                17 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI), android.text.style.BackgroundColorSpan((YAZI and 0x00FFFFFF) or 0x14000000), android.text.style.UnderlineSpan())
                 6 -> arrayOf(android.text.style.ForegroundColorSpan(if (ezGizli) YAZI2 else YAZI))
                 else -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
             }
