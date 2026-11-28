@@ -186,6 +186,16 @@ class Ayarlar(ctx: Context) {
         get() = sp.getString("hafiz", "Ghamadi_40kbps")!!
         set(v) = sp.edit().putString("hafiz", v).apply()
 
+    /** Mushaf dinlerken her ayetin tekrar sayısı */
+    var ayetTekrar: Int
+        get() = sp.getInt("ayetTekrar", 1)
+        set(v) = sp.edit().putInt("ayetTekrar", v).apply()
+
+    /** Okuma (çalma) hızı ×100 */
+    var okumaHizi: Int
+        get() = sp.getInt("okumaHizi", 100)
+        set(v) = sp.edit().putInt("okumaHizi", v).apply()
+
     // Ezan
     var ezanAcik: Boolean
         get() = sp.getBoolean("ezanAcik", true)

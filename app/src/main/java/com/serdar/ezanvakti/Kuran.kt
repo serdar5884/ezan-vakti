@@ -271,3 +271,69 @@ object Takip {
         return n
     }
 }
+
+/** Hafız seslerini telefonda saklar (bir kez dinlenen ayet internetsiz de çalar). */
+object SesOnbellek {
+    private fun dosya(ctx: Context, hafiz: String, sure: Int, ayet: Int) =
+        File(File(ctx.filesDir, "ses/$hafiz").apply { mkdirs() }, "%03d%03d.mp3".format(sure, ayet))
+
+    /** Yerelde varsa dosya yolu, yoksa internet adresi */
+    fun kaynak(ctx: Context, hafiz: String, sure: Int, ayet: Int): String {
+        val f = dosya(ctx, hafiz, sure, ayet)
+        return if (f.exists() && f.length() > 1000) f.absolutePath else Mushaf.sesAdresi(hafiz, sure, ayet)
+    }
+
+    /** Arka planda indirip saklar */
+    fun indir(ctx: Context, hafiz: String, sure: Int, ayet: Int): Boolean {
+        val f = dosya(ctx, hafiz, sure, ayet)
+        if (f.exists() && f.length() > 1000) return true
+        return runCatching {
+            val c = java.net.URL(Mushaf.sesAdresi(hafiz, sure, ayet)).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 30000
+            try {
+                if (c.responseCode != 200) return false
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                tmp.renameTo(f)
+            } finally { c.disconnect() }
+        }.getOrDefault(false)
+    }
+
+    fun arkaplandaIndir(ctx: Context, hafiz: String, sure: Int, ayet: Int) {
+        val uc = ctx.applicationContext
+        Thread { indir(uc, hafiz, sure, ayet) }.start()
+    }
+
+    fun boyutMB(ctx: Context): Long = File(ctx.filesDir, "ses").walkTopDown().filter { it.isFile }.sumOf { it.length() } / (1024 * 1024)
+    fun temizle(ctx: Context) { File(ctx.filesDir, "ses").deleteRecursively() }
+}
+
+/** Hatim takibi: okunan sayfalar, günlük okuma hedefi, tamamlanan hatimler. */
+object Hatim {
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("hatim", Context.MODE_PRIVATE)
+    private fun dizi(ctx: Context) = sp(ctx).getString("sayfalar", "")!!.padEnd(Mushaf.SAYFA_SAYISI, '0')
+
+    fun okunanSayi(ctx: Context) = dizi(ctx).count { it == '1' }
+    fun okunduMu(ctx: Context, sayfa: Int) = dizi(ctx).getOrNull(sayfa - 1) == '1'
+    fun tamamlanan(ctx: Context) = sp(ctx).getInt("tamam", 0)
+    fun hedef(ctx: Context) = sp(ctx).getInt("hedef", 5)
+    fun setHedef(ctx: Context, v: Int) = sp(ctx).edit().putInt("hedef", v).apply()
+    fun bugun(ctx: Context) = sp(ctx).getInt("g_${java.time.LocalDate.now()}", 0)
+    fun ilkOkunmamis(ctx: Context) = dizi(ctx).indexOf('0').let { if (it < 0) 1 else it + 1 }
+
+    /** Sayfa okundu: true dönerse hatim tamamlandı */
+    fun okundu(ctx: Context, sayfa: Int): Boolean {
+        val d = StringBuilder(dizi(ctx))
+        if (d[sayfa - 1] == '1') return false
+        d.setCharAt(sayfa - 1, '1')
+        val gk = "g_${java.time.LocalDate.now()}"
+        sp(ctx).edit().putString("sayfalar", d.toString()).putInt(gk, sp(ctx).getInt(gk, 0) + 1).apply()
+        return d.all { it == '1' }
+    }
+
+    fun yeniHatim(ctx: Context, tamamlandi: Boolean) {
+        val e = sp(ctx).edit().putString("sayfalar", "")
+        if (tamamlandi) e.putInt("tamam", tamamlanan(ctx) + 1)
+        e.apply()
+    }
+}

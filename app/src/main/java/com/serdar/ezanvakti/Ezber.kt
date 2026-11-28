@@ -144,18 +144,87 @@ object Ezber {
     fun programdanCikar(ctx: Context, sure: Int) = sp(ctx).edit().putString("program", program(ctx).filter { it != sure }.joinToString(",")).apply()
 
     fun dogruSayisi(ctx: Context, sure: Int, ayet: Int) = sp(ctx).getInt("d_${sure}_$ayet", 0)
-    fun ezberlendi(ctx: Context, sure: Int, ayet: Int) = dogruSayisi(ctx, sure, ayet) >= 3
+    /** Bir ayetin ezberlendi sayılması için gereken hatasız okuma sayısı */
+    fun tekrarHedefi(ctx: Context) = sp(ctx).getInt("tekrarHedefi", 3)
+    fun setTekrarHedefi(ctx: Context, v: Int) = sp(ctx).edit().putInt("tekrarHedefi", v).apply()
+    fun ezberlendi(ctx: Context, sure: Int, ayet: Int) = dogruSayisi(ctx, sure, ayet) >= tekrarHedefi(ctx)
+
+    // ---- Çalışma aralığı (ör. 2:1-20)
+    fun aralik(ctx: Context, sure: Int): IntRange? = sp(ctx).getString("r_$sure", null)?.split("-")?.let {
+        val a = it.getOrNull(0)?.toIntOrNull(); val b = it.getOrNull(1)?.toIntOrNull()
+        if (a != null && b != null && a <= b) a..b else null
+    }
+    fun setAralik(ctx: Context, sure: Int, r: IntRange?) =
+        sp(ctx).edit().apply { if (r == null) remove("r_$sure") else putString("r_$sure", "${r.first}-${r.last}") }.apply()
+
+    // ---- Aralıklı tekrar (ezberlenen ayetler 1-3-7-14-30-60 gün arayla tekrar edilir)
+    private val ARALIKLAR = intArrayOf(1, 3, 7, 14, 30, 60, 120)
+    private fun bugunGun() = LocalDate.now().toEpochDay()
+    fun tekrarZamani(ctx: Context, sure: Int, ayet: Int) = sp(ctx).getLong("n_${sure}_$ayet", -1)
+    /** Bugün tekrar edilmesi gereken ayetler: sure → ayet listesi */
+    fun bugunTekrar(ctx: Context): Map<Int, List<Int>> {
+        val b = bugunGun()
+        return sp(ctx).all.entries.filter { it.key.startsWith("n_") && (it.value as? Long ?: Long.MAX_VALUE) <= b }
+            .mapNotNull { e -> e.key.removePrefix("n_").split("_").let { p -> p.getOrNull(0)?.toIntOrNull()?.let { s -> s to (p.getOrNull(1)?.toIntOrNull() ?: 0) } } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+    }
+    private fun tekrarIlerle(ctx: Context, sure: Int, ayet: Int, dogru: Boolean) {
+        val lk = "l_${sure}_$ayet"
+        if (dogru) {
+            if (!ezberlendi(ctx, sure, ayet)) return
+            val oncekiZaman = tekrarZamani(ctx, sure, ayet)
+            if (oncekiZaman > bugunGun()) return               // vakti gelmeden okunan tekrar seviyeyi artırmaz
+            val l = (sp(ctx).getInt(lk, -1) + 1).coerceAtMost(ARALIKLAR.size - 1)
+            sp(ctx).edit().putInt(lk, l).putLong("n_${sure}_$ayet", bugunGun() + ARALIKLAR[l]).apply()
+        } else if (tekrarZamani(ctx, sure, ayet) >= 0) {
+            sp(ctx).edit().putInt(lk, -1).putLong("n_${sure}_$ayet", bugunGun() + 1).apply()
+        }
+    }
+
+    // ---- Hata geçmişi (en çok takılınan kelimeler)
+    fun hataKaydet(ctx: Context, sure: Int, ayet: Int, kelime: String) {
+        val j = JSONObject(sp(ctx).getString("hg", "{}")!!)
+        val k = "$sure:$ayet:$kelime"
+        j.put(k, j.optInt(k, 0) + 1)
+        sp(ctx).edit().putString("hg", j.toString()).apply()
+    }
+    data class Takilma(val sure: Int, val ayet: Int, val kelime: String, val sayi: Int)
+    fun enCokTakilinan(ctx: Context, n: Int = 8): List<Takilma> {
+        val j = JSONObject(sp(ctx).getString("hg", "{}")!!)
+        return j.keys().asSequence().mapNotNull { k ->
+            val p = k.split(":", limit = 3); val s = p.getOrNull(0)?.toIntOrNull(); val a = p.getOrNull(1)?.toIntOrNull()
+            if (s == null || a == null) null else Takilma(s, a, p.getOrElse(2) { "" }, j.optInt(k))
+        }.sortedByDescending { it.sayi }.take(n).toList()
+    }
+    fun hataGecmisiSil(ctx: Context) = sp(ctx).edit().remove("hg").apply()
+
+    // ---- Oturum geçmişi
+    data class Oturum(val sure: Int, val tarih: String, val sn: Int, val dogruluk: Int, val kelime: Int)
+    fun oturumKaydet(ctx: Context, o: Oturum) {
+        val a = org.json.JSONArray(sp(ctx).getString("ot", "[]")!!)
+        val yeni = org.json.JSONArray().put(JSONObject().put("s", o.sure).put("t", o.tarih).put("sn", o.sn).put("d", o.dogruluk).put("k", o.kelime))
+        for (i in 0 until minOf(a.length(), 19)) yeni.put(a.get(i))
+        sp(ctx).edit().putString("ot", yeni.toString()).apply()
+    }
+    fun oturumlar(ctx: Context): List<Oturum> {
+        val a = org.json.JSONArray(sp(ctx).getString("ot", "[]")!!)
+        return (0 until a.length()).map { val o = a.getJSONObject(it); Oturum(o.optInt("s"), o.optString("t"), o.optInt("sn"), o.optInt("d"), o.optInt("k")) }
+    }
     fun ezberlenenSayi(ctx: Context, sure: Int, toplam: Int) = (1..toplam).count { ezberlendi(ctx, sure, it) }
     fun hataSayisi(ctx: Context, sure: Int, ayet: Int) = sp(ctx).getInt("h_${sure}_$ayet", 0)
 
     fun dogruOkundu(ctx: Context, sure: Int, ayet: Int) {
-        sp(ctx).edit().putInt("d_${sure}_$ayet", dogruSayisi(ctx, sure, ayet) + 1).apply(); calisildi(ctx, sure, ayet)
+        sp(ctx).edit().putInt("d_${sure}_$ayet", dogruSayisi(ctx, sure, ayet) + 1).commit(); calisildi(ctx, sure, ayet)
+        tekrarIlerle(ctx, sure, ayet, true)
     }
     fun hataliOkundu(ctx: Context, sure: Int, ayet: Int) {
         sp(ctx).edit().putInt("h_${sure}_$ayet", hataSayisi(ctx, sure, ayet) + 1).apply(); calisildi(ctx, sure, ayet)
+        tekrarIlerle(ctx, sure, ayet, false)
     }
     fun elleEzberlendi(ctx: Context, sure: Int, ayet: Int, evet: Boolean) {
-        sp(ctx).edit().putInt("d_${sure}_$ayet", if (evet) 3 else 0).apply(); if (evet) calisildi(ctx, sure, ayet)
+        sp(ctx).edit().putInt("d_${sure}_$ayet", if (evet) tekrarHedefi(ctx) else 0).commit()
+        if (evet) { calisildi(ctx, sure, ayet); tekrarIlerle(ctx, sure, ayet, true) }
+        else sp(ctx).edit().remove("n_${sure}_$ayet").remove("l_${sure}_$ayet").apply()
     }
 
     /** Bugün çalışılan farklı ayetler */
