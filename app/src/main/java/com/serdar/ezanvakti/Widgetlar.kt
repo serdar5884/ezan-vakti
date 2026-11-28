@@ -48,15 +48,21 @@ object WidgetGuncelle {
     }
 
     /** Widget renkleri: koyu temada temanın gece rengi, açık temada temanın vurgu renginin koyusu. */
+    private fun karistir(a: Int, b: Int, o: Float) = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * o).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * o).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * o).toInt())
+
     private fun koyulas(c: Int, k: Float) = Color.rgb((Color.red(c) * k).toInt(), (Color.green(c) * k).toInt(), (Color.blue(c) * k).toInt())
 
     private fun renkle(rv: RemoteViews, t: Tema, d: Durum, tablolu: Boolean) {
-        val zemin = if (t.koyu) t.ust else koyulas(t.vurgu, 0.62f)
-        val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#F2D58A")
+        // Daha açık ve renkli zemin: koyu temalarda temanın açık tonları, açık temalarda vurgu renginin beyaza karışmış hali
+        val zemin = if (t.koyu) karistir(t.orta, t.alt, 0.7f) else karistir(t.vurgu, Color.WHITE, 0.18f)
+        val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#FFE08A")
         rv.setInt(R.id.w_zemin, "setColorFilter", zemin)
         rv.setInt(R.id.w_zemin, "setImageAlpha", 242)
         rv.setInt(R.id.w_cami, "setColorFilter", Color.WHITE)
-        rv.setInt(R.id.w_cami, "setImageAlpha", 26)
+        rv.setInt(R.id.w_cami, "setImageAlpha", 45)
         rv.setInt(R.id.w_cerceve, "setColorFilter", vurgu)
         rv.setInt(R.id.w_cerceve, "setImageAlpha", 120)
         rv.setTextColor(R.id.w_etiket, vurgu)
@@ -66,14 +72,14 @@ object WidgetGuncelle {
         rv.setTextColor(R.id.w_kaldi, Color.parseColor("#CCFFFFFF"))
         rv.setTextColor(R.id.w_konum, Color.parseColor("#B3FFFFFF"))
         if (tablolu) {
-            rv.setInt(R.id.w_tablo, "setColorFilter", Color.BLACK)
-            rv.setInt(R.id.w_tablo, "setImageAlpha", 55)
+            rv.setInt(R.id.w_tablo, "setColorFilter", Color.WHITE)
+            rv.setInt(R.id.w_tablo, "setImageAlpha", 38)
             val vurgulu = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
             for (i in 0 until 6) {
                 val aktif = i == d.sonrakiIndex
                 rv.setViewVisibility(HL[i], if (aktif) View.VISIBLE else View.GONE)
                 rv.setInt(HL[i], "setColorFilter", vurgu)
-                rv.setInt(HL[i], "setImageAlpha", 50)
+                rv.setInt(HL[i], "setImageAlpha", 70)
                 rv.setTextColor(AD[i], if (aktif) vurgu else Color.parseColor("#B3FFFFFF"))
                 rv.setTextColor(SAAT[i], if (aktif) vurgu else if (i == vurgulu) Color.WHITE else Color.parseColor("#E6FFFFFF"))
                 rv.setTextViewText(AD[i], VakitHesap.ADLAR[i])
