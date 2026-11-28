@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -122,6 +122,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
+        tanimaDurdur()
         acilisKaldir()
         handler.removeCallbacks(tik)
         sensorKapat()
@@ -133,7 +134,8 @@ class MainActivity : Activity(), SensorEventListener {
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
-            Sayfa.SURE -> goster(Sayfa.KURAN)
+            Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
+            Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             else -> goster(Sayfa.VAKIT)
         }
     }
@@ -339,6 +341,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun goster(s: Sayfa) {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) medyaDurdur()
+        if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
         sayfa = s
         sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null
         icerik.removeAllViews()
@@ -358,6 +361,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.EZAN -> ezanSayfasi()
             Sayfa.TEBRIK -> tebrikSayfasi()
             Sayfa.ESMA -> esmaSayfasi()
+            Sayfa.EZBER -> ezberSayfasi()
+            Sayfa.EZBER_CALIS -> ezberCalis()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
@@ -380,7 +385,7 @@ class MainActivity : Activity(), SensorEventListener {
         )
         val aktif = when (sayfa) {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
-            Sayfa.SURE -> Sayfa.KURAN
+            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS -> Sayfa.KURAN
             else -> sayfa
         }
         for ((ikon, ad, hedef) in ogeler) {
@@ -995,6 +1000,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(code: Int, izinler: Array<out String>, sonuc: IntArray) {
         super.onRequestPermissionsResult(code, izinler, sonuc)
+        if (code == 5 && sonuc.any { it == PackageManager.PERMISSION_GRANTED }) { dinlemeBaslat(); return }
         if (code == 2) {
             if (sonuc.any { it == PackageManager.PERMISSION_GRANTED }) gpsBul()
             else { toast("Konum izni verilmedi, listeden seçebilirsiniz"); konumSec() }
@@ -1604,6 +1610,19 @@ class MainActivity : Activity(), SensorEventListener {
             c.addView(r, lp(ust = 8))
             k.addView(c)
         }
+        val ez = kart(14).apply { setOnClickListener { goster(Sayfa.EZBER) } }
+        val ezr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ezr.addView(yazi("🎙\uFE0E", 22f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+        val ezk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ezk.addView(yazi("Kur'an Ezber", 17f, YAZI, true))
+        ezk.addView(yazi("Ayeti gizle, oku; hatalarını anında gör · Seri ${Ezber.seri(this)} gün", 12.5f, YAZI2), lp(ust = 2))
+        ezr.addView(ezk, LinearLayout.LayoutParams(0, -2, 1f))
+        ezr.addView(yazi("›", 24f, YAZI2))
+        ez.addView(ezr)
+        k.addView(ez)
+
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(secimSeridi(listOf("Sûreler", "Cüz", "Yer İmleri"), kuranSekme) { kuranSekme = it; goster(Sayfa.KURAN) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
@@ -2260,6 +2279,404 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(r, lp(alt = 7))
         }
         return kaydirma(k)
+    }
+
+    // ------------------------------------------------------------------ KUR'AN EZBER
+
+    private var ezberSure = 112
+    private var ezberAyet = 0
+    private var ezberMod = 0
+    private var ezberAyetler: List<EzberAyet> = emptyList()
+    private var tanima: android.speech.SpeechRecognizer? = null
+    private var dinliyor = false
+    private var birikmis = ""
+    private var ezberMetinTv: TextView? = null
+    private var ezberCanliTv: TextView? = null
+    private var ezberSonucKap: LinearLayout? = null
+    private var mikDugme: TextView? = null
+    private var mikYazi: TextView? = null
+    private var gozAt = false
+    private var ezberTekrar = 3
+    private var tekrarKalan = 0
+
+    private fun ezberSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Kur'an Ezber", "Oku, hatalarını anında gör", geri = true))
+        val bugun = LocalDate.now()
+        val hedef = Ezber.hedef(this)
+        val bugunSayi = Ezber.gunlukSayi(this, bugun)
+
+        // Seri kartı
+        val sk = kart(14)
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val solK = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        solK.addView(AlevHalka(this, bugunSayi.toFloat() / hedef, VURGU, CIZGI), LinearLayout.LayoutParams(dp(84), dp(84)))
+        solK.addView(yazi("${Ezber.seri(this)} Gün", 18f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        r.addView(solK, LinearLayout.LayoutParams(dp(100), -2).apply { marginEnd = dp(10) })
+        val sagK = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val hafta = LinearLayout(this).apply {
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x14000000, dpf(14)); setPadding(dp(6), dp(8), dp(6), dp(8))
+        }
+        for (g in -3..3) {
+            val t = bugun.plusDays(g.toLong())
+            val tamam = Ezber.hedefTamam(this, t)
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            col.addView(yazi(Takvim.GUNLER_KISA[t.dayOfWeek.value - 1], 10.5f, if (g == 0) YAZI else YAZI2, g == 0).apply { gravity = Gravity.CENTER })
+            col.addView(yazi(if (tamam) "✓" else if (g > 0) "" else "", 13f, VURGU_YAZI, true).apply {
+                gravity = Gravity.CENTER; rotation = 0f
+                background = GradientDrawable().apply {
+                    cornerRadius = dpf(7)
+                    if (tamam) setColor(VURGU) else { setColor(Color.TRANSPARENT); setStroke(dp(2), if (g == 0) VURGU else CIZGI) }
+                }
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { topMargin = dp(5) })
+            hafta.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        sagK.addView(hafta)
+        sagK.addView(yazi("En uzun seri ${Ezber.enUzunSeri(this)} gün", 14f, VURGU, true), lp(ust = 8))
+        sagK.addView(yazi("Bugün $bugunSayi / $hedef ayet", 12.5f, YAZI2), lp(ust = 2))
+        r.addView(sagK, LinearLayout.LayoutParams(0, -2, 1f))
+        sk.addView(r)
+        sk.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, dp(1), ust = 14, alt = 10))
+        sk.addView(yazi("Günlük ilerleme", 16f, YAZI, true))
+        val oranlar = (6 downTo 0).map { Ezber.gunlukSayi(this, bugun.minusDays(it.toLong())).toFloat() / hedef }
+        val etiketler = (6 downTo 0).map { val t = bugun.minusDays(it.toLong()); "${t.dayOfMonth}/${t.monthValue}" }
+        sk.addView(IlerlemeGrafik(this, oranlar, etiketler, VURGU, YAZI2), lp(-1, dp(150), ust = 8))
+        sk.addView(yazi("Okuma, kontrol ve dinleme ilerlemeniz otomatik kaydedilir.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        k.addView(sk)
+
+        val hk = kart(14)
+        hk.addView(yazi("Günlük hedef (ayet)", 15.5f, YAZI, true), lp(alt = 8))
+        val hs = listOf(3, 5, 10, 20)
+        hk.addView(secimSeridi(hs.map { "$it ayet" }, hs.indexOf(hedef)) { Ezber.setHedef(this, hs[it]); goster(Sayfa.EZBER) })
+        k.addView(hk)
+
+        val pb = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        pb.addView(yazi("Ezber programım", 18f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        pb.addView(yazi("＋ Sure ekle", 14f, VURGU, true).apply {
+            background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), VURGU); setPadding(dp(12), dp(7), dp(12), dp(7))
+            setOnClickListener {
+                val sirali = (78..114).toList() + (1..77).toList()
+                AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Sure seçin (Amme cüzü önce)")
+                    .setItems(sirali.map { "${it}. ${Kuran.sureler[it - 1].ad} (${Kuran.sureler[it - 1].ayetSayisi} ayet)" }.toTypedArray()) { _, w ->
+                        Ezber.programaEkle(this@MainActivity, sirali[w]); goster(Sayfa.EZBER)
+                    }.setNegativeButton("Kapat", null).show()
+            }
+        })
+        k.addView(pb, lp(ust = 6, alt = 10))
+        for (no in Ezber.program(this)) {
+            val su = Kuran.sureler[no - 1]
+            val ez = Ezber.ezberlenenSayi(this, no, su.ayetSayisi)
+            val c = kart(12).apply {
+                setOnClickListener { ezberSure = no; ezberAyet = 0; goster(Sayfa.EZBER_CALIS) }
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("${su.ad} programdan çıkarılsın mı?")
+                        .setPositiveButton("Çıkar") { _, _ -> Ezber.programdanCikar(this@MainActivity, no); goster(Sayfa.EZBER) }
+                        .setNegativeButton("Vazgeç", null).show(); true
+                }
+            }
+            val ur = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ur.addView(yazi(no.toString(), 13f, VURGU, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), VURGU)
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
+            val uk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            uk.addView(yazi("${su.ad} Sûresi", 16f, YAZI, true))
+            uk.addView(yazi("$ez / ${su.ayetSayisi} ayet ezberlendi", 12.5f, YAZI2), lp(ust = 2))
+            ur.addView(uk, LinearLayout.LayoutParams(0, -2, 1f))
+            ur.addView(yazi(if (ez == su.ayetSayisi) "✓" else "›", 20f, if (ez == su.ayetSayisi) VURGU else YAZI2, true))
+            c.addView(ur)
+            val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(3)) }
+            val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(3)) }
+            bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
+            c.addView(bar, lp(-1, dp(6), ust = 10))
+            bar.post { dolu.layoutParams.width = bar.width * ez / su.ayetSayisi; dolu.requestLayout() }
+            k.addView(c)
+        }
+        k.addView(yazi("Sureyi programdan çıkarmak için basılı tutun.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        return kaydirma(k)
+    }
+
+    // ---- Çalışma ekranı
+    private fun ezberCalis(): View {
+        val k = kolon()
+        val su = Kuran.sureler[ezberSure - 1]
+        k.addView(baslik("${su.ad} Sûresi", "Yükleniyor…", geri = true))
+        val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(alan)
+        val no = ezberSure
+        Thread {
+            val l = runCatching { Ezber.sure(applicationContext, no) }.getOrNull()
+            runOnUiThread {
+                if (sayfa != Sayfa.EZBER_CALIS || ezberSure != no) return@runOnUiThread
+                if (l == null) {
+                    alan.addView(yazi("Sure indirilemedi. İnternet bağlantınızı kontrol edin.", 15f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 12))
+                    alan.addView(anaButon("Tekrar dene") { goster(Sayfa.EZBER_CALIS) }); return@runOnUiThread
+                }
+                ezberAyetler = l
+                ezberAyet = ezberAyet.coerceIn(0, l.size - 1)
+                ezberCiz(alan)
+                ((k.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? TextView)?.text =
+                    "${Ezber.ezberlenenSayi(this, no, l.size)} / ${l.size} ayet ezberlendi"
+            }
+        }.start()
+        return kaydirma(k)
+    }
+
+    private fun ezberCiz(alan: LinearLayout) {
+        alan.removeAllViews()
+        val a = ezberAyetler[ezberAyet]
+        alan.addView(secimSeridi(listOf("Oku & Kontrol", "Gizli Ayet", "Dinle & Tekrar"), ezberMod) {
+            ezberMod = it; tanimaDurdur(); medyaDurdur(); ezberCiz(alan)
+        }, lp(alt = 12))
+
+        // ayet gezinme
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        nav.addView(yuvarlakIkon("‹") { if (ezberAyet > 0) { ezberAyet--; tanimaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val ez = Ezber.ezberlendi(this, ezberSure, a.no)
+        nav.addView(yazi("${ezberSure}:${a.no}  ·  Ayet ${ezberAyet + 1} / ${ezberAyetler.size}" + if (ez) "  ✓" else "", 15f, if (ez) VURGU else YAZI, true).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; tanimaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        alan.addView(nav, lp(alt = 10))
+
+        // ayet kartı
+        val c = kart(16).apply {
+            setOnClickListener { if (ezberMod == 1) { gozAt = !gozAt; ezberMetniGuncelle(null) } }
+        }
+        ezberMetinTv = TextView(this).apply {
+            typeface = bilgisayarYazi ?: mushafYazi; textSize = 30f; setTextColor(YAZI)
+            textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START; setLineSpacing(dpf(12), 1f)
+        }
+        c.addView(ezberMetinTv)
+        if (ayar.mealGoster && a.meal.isNotEmpty() && ezberMod != 1)
+            c.addView(yazi(a.meal, 13.5f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 10))
+        if (ezberMod == 1) c.addView(yazi(if (gozAt) "Gizlemek için dokunun" else "Göz atmak için dokunun · okudukça kelimeler açılır", 11.5f, YAZI2).apply {
+            gravity = Gravity.CENTER
+        }, lp(ust = 8))
+        alan.addView(c)
+        ezberMetniGuncelle(null)
+
+        ezberCanliTv = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
+        alan.addView(ezberCanliTv, lp(ust = 6))
+        ezberSonucKap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        alan.addView(ezberSonucKap, lp(ust = 6))
+
+        if (ezberMod == 2) {
+            alan.addView(yazi("Tekrar sayısı", 15f, YAZI, true), lp(ust = 10, alt = 8))
+            val ts = listOf(1, 3, 5, 10)
+            alan.addView(secimSeridi(ts.map { "${it}×" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) })
+            mikDugme = yazi(if (medya != null) "■" else "▶", 34f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#5BE3A0"), VURGU)).apply { shape = GradientDrawable.OVAL }
+                elevation = dpf(8)
+                setOnClickListener { if (medya != null) { medyaDurdur(); text = "▶" } else { tekrarKalan = ezberTekrar; ezberSesCal(alan) } }
+            }
+            alan.addView(mikDugme, LinearLayout.LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
+            alan.addView(yazi("${hafizAdi()} · ayeti $ezberTekrar kez dinleyin, sonra kendiniz okuyun", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        } else {
+            mikYazi = yazi(if (dinliyor) "Dinleniyor… bitirince dokunun" else "Mikrofona dokun ve oku", 15f, YAZI, true).apply { gravity = Gravity.CENTER }
+            alan.addView(mikYazi, lp(ust = 14))
+            mikDugme = yazi("🎙︎", 34f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#C6F432"), Color.parseColor("#3DD68C"))).apply {
+                    shape = GradientDrawable.OVAL; setStroke(dp(6), Color.parseColor("#553DD68C"))
+                }
+                elevation = dpf(8)
+                setOnClickListener { if (dinliyor) dinlemeBitir() else dinlemeBaslat() }
+            }
+            alan.addView(mikDugme, LinearLayout.LayoutParams(dp(104), dp(104)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10) })
+        }
+
+        val alt = LinearLayout(this)
+        alt.addView(ikinciButon(if (ez) "Ezberden çıkar" else "✓ Ezberledim") {
+            Ezber.elleEzberlendi(this, ezberSure, a.no, !ez); ezberCiz(alan)
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        alt.addView(ikinciButon("Sonraki ayet ›") {
+            if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; tanimaDurdur(); ezberCiz(alan) } else toast("Sure tamamlandı")
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        alan.addView(alt, lp(ust = 18))
+        alan.addView(yazi("Ses tanıma telefonun Google ses hizmetiyle yapılır; internet gerekir. Tecvid hataları değil kelime hataları kontrol edilir.",
+            11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+    }
+
+    /** Ayet metnini kelime durumlarına göre renklendirir. */
+    private fun ezberMetniGuncelle(kars: Karsilastirma?) {
+        val tv = ezberMetinTv ?: return
+        val a = ezberAyetler.getOrNull(ezberAyet) ?: return
+        val kel = Ezber.kelimeler(a.metin)
+        val ssb = SpannableStringBuilder()
+        val yesil = Color.parseColor("#1FA65A"); val kirmizi = Color.parseColor("#E5484D")
+        kel.forEachIndexed { i, w ->
+            val d = kars?.durumlar?.getOrNull(i) ?: 0
+            val bas = ssb.length
+            ssb.append(w)
+            val gizli = ezberMod == 1 && !gozAt && d == 0
+            when {
+                gizli -> {
+                    ssb.setSpan(android.text.style.ForegroundColorSpan(Color.TRANSPARENT), bas, ssb.length, 0)
+                    ssb.setSpan(android.text.style.BackgroundColorSpan((YAZI and 0x00FFFFFF) or 0x1A000000), bas, ssb.length, 0)
+                }
+                d == 1 -> ssb.setSpan(android.text.style.ForegroundColorSpan(yesil), bas, ssb.length, 0)
+                d == 2 || d == 3 -> {
+                    ssb.setSpan(android.text.style.ForegroundColorSpan(kirmizi), bas, ssb.length, 0)
+                    ssb.setSpan(android.text.style.UnderlineSpan(), bas, ssb.length, 0)
+                }
+            }
+            ssb.append(" ")
+        }
+        ssb.append(" ")
+        val isaret = ssb.length
+        ssb.append("○")
+        ssb.setSpan(AyetSpan(a.no, VURGU), isaret, ssb.length, 0)
+        tv.text = ssb
+    }
+
+    // ---- Ses tanıma
+    private fun dinlemeBaslat() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 5); return
+        }
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Telefonunuzda ses tanıma hizmeti yok (Google uygulaması gerekli)"); return
+        }
+        medyaDurdur()
+        birikmis = ""
+        ezberSonucKap?.removeAllViews()
+        dinliyor = true
+        mikYazi?.text = "Dinleniyor… bitirince dokunun"
+        mikDugme?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.setDuration(300)?.start()
+        tanimaAc()
+    }
+
+    private fun tanimaAc() {
+        tanima?.destroy()
+        val t = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+        tanima = t
+        t.setRecognitionListener(object : android.speech.RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(r: Float) { mikDugme?.let { val o = 1.08f + (r.coerceIn(0f, 10f) / 60f); it.scaleX = o; it.scaleY = o } }
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(e: Int, p: Bundle?) {}
+            override fun onPartialResults(p: Bundle?) {
+                val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                canliGuncelle((birikmis + " " + m).trim(), false)
+            }
+            override fun onResults(p: Bundle?) {
+                val adaylar = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
+                val a = ezberAyetler.getOrNull(ezberAyet) ?: return
+                // En az hatalı adayı seç
+                val en = adaylar.minByOrNull { ad -> Ezber.karsilastir(a.metin, (birikmis + " " + ad).trim(), false).durumlar.count { it == 2 || it == 3 } } ?: ""
+                birikmis = (birikmis + " " + en).trim()
+                val kars = Ezber.karsilastir(a.metin, birikmis, false)
+                val tamamlandi = kars.durumlar.isNotEmpty() && kars.durumlar.last() != 0
+                if (dinliyor && !tamamlandi) { canliGuncelle(birikmis, false); tanimaAc() } // okumaya devam ediliyor
+                else dinlemeBitir()
+            }
+            override fun onError(e: Int) {
+                if (!dinliyor) return
+                if ((e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) && birikmis.isNotEmpty()) { dinlemeBitir(); return }
+                tanimaDurdur()
+                toast(when (e) {
+                    android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "İnternet bağlantısı gerekli"
+                    android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Ses algılanamadı, tekrar deneyin"
+                    android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli"
+                    else -> "Ses tanıma hatası ($e)"
+                })
+            }
+        })
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000)
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000)
+        }
+        runCatching { t.startListening(i) }.onFailure { toast("Ses tanıma başlatılamadı"); tanimaDurdur() }
+    }
+
+    private fun canliGuncelle(metin: String, bitti: Boolean) {
+        val a = ezberAyetler.getOrNull(ezberAyet) ?: return
+        ezberCanliTv?.text = metin
+        ezberMetniGuncelle(Ezber.karsilastir(a.metin, metin, bitti))
+    }
+
+    private fun dinlemeBitir() {
+        val a = ezberAyetler.getOrNull(ezberAyet)
+        val metin = birikmis
+        tanimaDurdur()
+        if (a == null || metin.isBlank()) return
+        val kars = Ezber.karsilastir(a.metin, metin, true)
+        ezberMetniGuncelle(kars)
+        val kap = ezberSonucKap ?: return
+        kap.removeAllViews()
+        if (kars.ilkHata < 0) {
+            Ezber.dogruOkundu(this, ezberSure, a.no)
+            val n = Ezber.dogruSayisi(this, ezberSure, a.no)
+            kap.addView(yazi(if (n >= 3) "✓ Doğru okudunuz · Bu ayet ezberlendi!" else "✓ Doğru okudunuz ($n/3)", 16f, Color.parseColor("#1FA65A"), true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#221FA65A"), dpf(14)); setPadding(dp(12), dp(12), dp(12), dp(12))
+            })
+            titret(60)
+            // Tarteel gibi: sonraki ayete geç
+            if (ezberAyet < ezberAyetler.size - 1) handler.postDelayed({
+                if (sayfa == Sayfa.EZBER_CALIS && !dinliyor) { ezberAyet++; (ezberMetinTv?.parent?.parent as? LinearLayout)?.let { ezberCiz(it) } }
+            }, 1600)
+        } else {
+            Ezber.hataliOkundu(this, ezberSure, a.no)
+            val c = kart(14)
+            val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            bas.addView(yazi("${ezberSure}:${a.no}", 13f, YAZI, true).apply {
+                background = yuvarlak(Color.TRANSPARENT, dpf(8), dp(1), CIZGI); setPadding(dp(8), dp(4), dp(8), dp(4))
+            })
+            val tur = if (kars.durumlar[kars.ilkHata] == 3) "Eksik kelime" else "Kelime hatası"
+            bas.addView(yazi("  $tur", 18f, YAZI, true))
+            c.addView(bas)
+            fun satir(etiket: String, metinR: String, renk: Int) = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(10), dp(4), dp(10))
+                addView(yazi(etiket, 14f, YAZI2), LinearLayout.LayoutParams(dp(80), -2))
+                addView(TextView(this@MainActivity).apply {
+                    text = metinR; typeface = bilgisayarYazi; textSize = 24f; setTextColor(renk)
+                    gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            c.addView(satir("Beklenen", kars.beklenenParca, YAZI), lp(ust = 6))
+            c.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, dp(1)))
+            c.addView(satir("Okunan", kars.okunanParca, Color.parseColor("#E5484D")))
+            c.addView(yazi("Tekrar okumak için mikrofona dokunun", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            kap.addView(c)
+            titret(200)
+        }
+    }
+
+    private fun tanimaDurdur() {
+        dinliyor = false
+        tanima?.let { runCatching { it.stopListening(); it.destroy() } }
+        tanima = null
+        mikYazi?.text = "Mikrofona dokun ve oku"
+        mikDugme?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(200)?.start()
+    }
+
+    // ---- Dinle & Tekrar
+    private fun ezberSesCal(alan: LinearLayout) {
+        val a = ezberAyetler.getOrNull(ezberAyet) ?: return
+        medya?.let { runCatching { it.stop() }; it.release() }
+        val mp = android.media.MediaPlayer(); medya = mp
+        mikDugme?.text = "■"
+        try {
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(Mushaf.sesAdresi(ayar.hafiz, ezberSure, a.no))
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener {
+                if (medya !== mp) return@setOnCompletionListener
+                tekrarKalan--
+                Ezber.calisildi(this, ezberSure, a.no)
+                if (tekrarKalan > 0) ezberSesCal(alan) else { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
+            }
+            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); mikDugme?.text = "▶"; true }
+            mp.prepareAsync()
+        } catch (e: Exception) { medyaDurdur(); mikDugme?.text = "▶" }
     }
 
     // ------------------------------------------------------------------ TEBRİK KARTLARI

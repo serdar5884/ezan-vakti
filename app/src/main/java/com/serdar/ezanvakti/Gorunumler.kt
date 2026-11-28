@@ -422,3 +422,48 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         c.restore()
     }
 }
+
+/** Seri halkası: günlük hedefin dolum oranı, ortada alev. */
+class AlevHalka(ctx: Context, private val oran: Float, private val renk: Int, private val bos: Int) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9 * d; strokeCap = Paint.Cap.ROUND }
+    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val r = min(cx, cy) - 7 * d
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        p.color = bos; c.drawArc(rect, 0f, 360f, false, p)
+        p.color = Color.parseColor("#F5B400"); c.drawArc(rect, -90f, 360f * oran.coerceIn(0f, 1f), false, p)
+        t.textSize = r * 0.9f
+        t.alpha = if (oran >= 1f) 255 else 110
+        c.drawText("🔥", cx, cy - (t.descent() + t.ascent()) / 2, t)
+    }
+}
+
+/** Basit sütun grafiği (0..1 oranlar). */
+class IlerlemeGrafik(ctx: Context, private val oranlar: List<Float>, private val etiketler: List<String>,
+                     private val renk: Int, private val yaziRenk: Int) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(c: Canvas) {
+        val sol = 34 * d; val alt = 22 * d; val ust = 8 * d
+        val w = width - sol; val h = height - alt - ust
+        p.textSize = 10.5f * d; p.color = yaziRenk; p.textAlign = Paint.Align.RIGHT
+        for (k in 0..4) {
+            val y = ust + h - h * k / 4f
+            c.drawText("%${k * 25}", sol - 6 * d, y + 4 * d, p)
+            p.strokeWidth = 1 * d; p.alpha = 50; c.drawLine(sol, y, width.toFloat(), y, p); p.alpha = 255
+        }
+        val n = oranlar.size
+        val bw = w / n
+        p.textAlign = Paint.Align.CENTER
+        for (i in 0 until n) {
+            val x = sol + bw * i + bw * 0.15f
+            val bh = h * oranlar[i].coerceIn(0f, 1f)
+            p.shader = LinearGradient(0f, ust + h - bh, 0f, ust + h, (renk and 0x00FFFFFF) or 0x66000000, (renk and 0x00FFFFFF) or 0x10000000, Shader.TileMode.CLAMP)
+            c.drawRect(x, ust + h - bh, x + bw * 0.7f, ust + h, p)
+            p.shader = null; p.color = renk; p.strokeWidth = 2.5f * d
+            if (bh > 0) c.drawLine(x, ust + h - bh, x + bw * 0.7f, ust + h - bh, p)
+            p.color = yaziRenk; c.drawText(etiketler[i], x + bw * 0.35f, height - 6 * d, p)
+        }
+    }
+}
