@@ -860,6 +860,37 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ KONUM
 
+    /** Açıklama + seçenek listesi birlikte gösteren pencere (AlertDialog'da mesaj listeyi gizlediği için). */
+    private fun secenekPenceresi(baslik: String, aciklama: String?, secenekler: List<String>, sec: (Int) -> Unit) {
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = yuvarlak(if (tema.koyu) tema.orta else Color.WHITE, dpf(22))
+            setPadding(dp(18), dp(18), dp(18), dp(12))
+        }
+        val yaziRenk = if (tema.koyu) Color.WHITE else Color.parseColor("#1E2622")
+        val ikincil = if (tema.koyu) Color.parseColor("#B3FFFFFF") else Color.parseColor("#66706B")
+        k.addView(yazi(baslik, 18f, yaziRenk, true))
+        if (!aciklama.isNullOrEmpty()) k.addView(yazi(aciklama, 14f, ikincil).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
+        k.addView(View(this).apply { setBackgroundColor((yaziRenk and 0x00FFFFFF) or 0x22000000) }, lp(-1, dp(1), ust = 12, alt = 4))
+        secenekler.forEachIndexed { i, m ->
+            k.addView(yazi(m, 16f, yaziRenk).apply {
+                setPadding(dp(6), dp(14), dp(6), dp(14))
+                background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((VURGU and 0x00FFFFFF) or 0x33000000), null,
+                    android.graphics.drawable.ColorDrawable(Color.WHITE))
+                setOnClickListener { dlg.dismiss(); sec(i) }
+            })
+        }
+        k.addView(yazi("Kapat", 15f, VURGU, true).apply {
+            gravity = Gravity.END; setPadding(dp(6), dp(12), dp(6), dp(6)); setOnClickListener { dlg.dismiss() }
+        })
+        dlg.setContentView(ScrollView(this).apply { addView(k) })
+        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dlg.window?.setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), -2)
+        dlg.show()
+    }
+
     private fun diyalogTema() = if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
 
     private fun konumSec(ilk: Boolean = false) {
@@ -1786,18 +1817,15 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ayetMenusu(i: Int) {
         val a = sayfaAyetleri.getOrNull(i) ?: return
         val su = Kuran.sureler[a.sure - 1]
-        val secenekler = arrayOf("▶  Bu ayetten dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle")
-        AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
-            .setTitle("${su.ad} Sûresi, ${a.ayet}. ayet")
-            .setMessage(if (a.meal.isNotEmpty()) a.meal else null)
-            .setItems(secenekler) { _, w ->
-                when (w) {
-                    0 -> sayfaDinle(i)
-                    1 -> { Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Yer imlerine eklendi"); barGuncelle() }
-                    2 -> hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
-                    3 -> { ayar.kaldigiSayfa = okunanSayfa; toast("Kaldığınız yer kaydedildi") }
-                }
-            }.show()
+        val secenekler = listOf("▶  Bu ayetten dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle")
+        secenekPenceresi("${su.ad} Sûresi, ${a.ayet}. ayet", a.meal.ifEmpty { null }, secenekler) { w ->
+            when (w) {
+                0 -> sayfaDinle(i)
+                1 -> { Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Yer imlerine eklendi"); barGuncelle() }
+                2 -> hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
+                3 -> { ayar.kaldigiSayfa = okunanSayfa; toast("Kaldığınız yer kaydedildi") }
+            }
+        }
     }
 
     // ---- Dinleme (sayfa sayfa, ayet ayet)
@@ -2087,19 +2115,19 @@ class MainActivity : Activity(), SensorEventListener {
         val mevcut = ayar.ezanSes(i)
         val sec = mutableListOf("📁  Telefondan ezan kaydı seç")
         if (mevcut.isNotEmpty()) { sec += "▶  Dinle (dene)"; sec += "⇉  Bu sesi tüm vakitlere uygula"; sec += "✕  Sesi kaldır" }
-        AlertDialog.Builder(this, diyalogTema())
-            .setTitle("${EzanServisi.ADLAR[i]} · ${EzanServisi.MAKAMLAR[i]} makamı")
-            .setMessage(if (mevcut.isEmpty()) "Henüz ses seçilmedi." else "Seçili: ${dosyaAdi(mevcut)}")
-            .setItems(sec.toTypedArray()) { _, w ->
-                when (sec[w].substring(0, 1)) {
-                    "📁".substring(0, 1) -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        secenekPenceresi("${EzanServisi.ADLAR[i]} · ${EzanServisi.MAKAMLAR[i]} makamı",
+            if (mevcut.isEmpty()) "Henüz ses seçilmedi. Telefonunuzdaki bir ezan kaydını (mp3) seçin." else "Seçili: ${dosyaAdi(mevcut)}", sec) { w ->
+            when (w) {
+                0 -> runCatching {
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"
                     }, 300 + i)
-                    "▶" -> startForegroundService(Intent(this, EzanServisi::class.java).putExtra("ses", mevcut).putExtra("ad", EzanServisi.ADLAR[i]))
-                    "⇉" -> { for (j in 0 until 5) ayar.setEzanSes(j, mevcut); toast("Tüm vakitlere uygulandı"); goster(Sayfa.EZAN) }
-                    "✕" -> { ayar.setEzanSes(i, ""); goster(Sayfa.EZAN) }
-                }
-            }.setNegativeButton("Kapat", null).show()
+                }.onFailure { toast("Dosya seçici açılamadı") }
+                1 -> startForegroundService(Intent(this, EzanServisi::class.java).putExtra("ses", mevcut).putExtra("ad", EzanServisi.ADLAR[i]))
+                2 -> { for (j in 0 until 5) ayar.setEzanSes(j, mevcut); toast("Tüm vakitlere uygulandı"); goster(Sayfa.EZAN) }
+                3 -> { ayar.setEzanSes(i, ""); goster(Sayfa.EZAN) }
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")
