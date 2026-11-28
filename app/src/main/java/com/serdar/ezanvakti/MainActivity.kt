@@ -2512,22 +2512,22 @@ class MainActivity : Activity(), SensorEventListener {
         ezSayacTv = yazi("●  00:00", 14f, Color.parseColor("#E5484D"), true).apply { visibility = View.INVISIBLE }
         solK.addView(ezSayacTv, lp(alt = 6))
         val dugmeler = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun kucuk(m: String, tikla: () -> Unit) = yazi(m, 18f, YAZI, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(24), dp(2), CIZGI)
-            minWidth = dp(50); minHeight = dp(48)
-            setPadding(dp(14), dp(9), dp(14), dp(9)); setOnClickListener { tikla() }
+        fun kucuk(m: String, tikla: () -> Unit) = yazi(m, 19f, YAZI, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false
+            background = yuvarlak(Color.TRANSPARENT, dpf(24), dp(2), CIZGI)
+            setPadding(0, 0, 0, 0); setOnClickListener { tikla() }
         }
-        ezHataTv = kucuk("Hatalar") { hatalarGoster() }
-        dugmeler.addView(ezHataTv, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        dugmeler.addView(kucuk(if (ezGizli) "👁︎" else "◌") { ezGizli = !ezGizli; gozAt = false; ezberCiz(alan) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        dugmeler.addView(kucuk("‹") { ezAyetAtla(-1) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        dugmeler.addView(kucuk("›") { ezAyetAtla(1) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        dugmeler.addView(kucuk("⟲") {
+        fun ekle(v: View) = dugmeler.addView(v, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
+        ezHataTv = kucuk("✗") { hatalarGoster() }
+        ekle(ezHataTv!!)
+        ekle(kucuk(if (ezGizli) "👁︎" else "◌") { ezGizli = !ezGizli; gozAt = false; ezberCiz(alan) })
+        ekle(kucuk("‹") { ezAyetAtla(-1) })
+        ekle(kucuk("›") { ezAyetAtla(1) })
+        ekle(kucuk("⟲") {
             AlertDialog.Builder(this, diyalogTema()).setMessage("Sure baştan başlasın mı?")
                 .setPositiveButton("Baştan") { _, _ -> tanimaDurdur(); ezSifirla(); ezberCiz(alan) }.setNegativeButton("Vazgeç", null).show()
         })
-        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(dugmeler) }
-        solK.addView(hs)
+        solK.addView(dugmeler, LinearLayout.LayoutParams(-1, -2))
         bar.addView(solK, LinearLayout.LayoutParams(0, -2, 1f))
         mikDugme = yazi("🎙︎", 34f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
@@ -2614,7 +2614,7 @@ class MainActivity : Activity(), SensorEventListener {
         "${ezberSure}:${a.no}   ${ezKelime[it]}  ←  " + (if (ezDurum[it] == 3) "(atlandı)" else ezOkunan[it] ?: "?")
     }
 
-    private fun hataSayisiGuncelle() { val n = ezHatalar().size; ezHataTv?.text = if (n > 0) "Hatalar $n" else "Hatalar" }
+    private fun hataSayisiGuncelle() { val n = ezHatalar().size; ezHataTv?.text = if (n > 0) "✗$n" else "✗"; ezHataTv?.setTextColor(if (n > 0) Color.parseColor("#E5484D") else YAZI) }
 
     private fun hatalarGoster() {
         val l = ezHatalar()
