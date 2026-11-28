@@ -47,6 +47,6 @@ object Temalar {
 
     fun secili(ctx: Context): Tema {
         val ad = Ayarlar(ctx).tema
-        return liste.firstOrNull { it.ad == ad } ?: liste[0]
+        return liste.firstOrNull { it.ad == ad } ?: liste.first { it.ad == "Medine Yeşili" }
     }
 }
