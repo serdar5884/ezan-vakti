@@ -101,6 +101,17 @@ object WidgetGuncelle {
             rv.setTextViewText(R.id.w_sonraki_ad, VakitHesap.ADLAR[d.sonrakiIndex])
             rv.setTextViewText(R.id.w_sonraki_saat, Alarmlar.saat(d.sonrakiZaman))
             rv.setTextViewText(R.id.w_sayac, kalan)
+            rv.setTextViewText(R.id.w_sayac2, kalan)
+            // Son 15 dakika: çerçeve ve kalan süre yanıp söner
+            val kalanMs = d.sonrakiZaman - System.currentTimeMillis()
+            val uyari = kalanMs in 1..15 * 60_000L
+            val aralik = if (uyari) 700 else 3_600_000
+            rv.setInt(R.id.w_flip_cerceve, "setFlipInterval", aralik)
+            rv.setInt(R.id.w_flip_sayac, "setFlipInterval", aralik)
+            rv.setViewVisibility(R.id.w_uyari, if (uyari) View.VISIBLE else View.INVISIBLE)
+            rv.setInt(R.id.w_uyari, "setColorFilter", Color.parseColor("#FFC83D"))
+            rv.setTextColor(R.id.w_sayac, if (uyari) Color.parseColor("#FFD866") else Color.WHITE)
+            rv.setTextColor(R.id.w_sayac2, if (uyari) Color.parseColor("#33FFFFFF") else Color.WHITE)
             rv.setTextViewText(R.id.w_konum, "⌖ $konum")
             rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
         }
