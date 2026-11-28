@@ -357,7 +357,8 @@ function guncelle(){const simdi=Date.now(),bugun=new Date(),v=vakitler(bugun,kon
   document.getElementById('eIzgara').innerHTML=v.map((t,k)=>`<div class="${k===i&&hedef===t?'siradaki':''}">${ADLAR[k]}<b>${saat(t)}</b></div>`).join('')}
 guncelle();setInterval(guncelle,15000);
 document.getElementById('konumBtn').onclick=()=>{if(!navigator.geolocation)return;
-  navigator.geolocation.getCurrentPosition(p=>{konum={ad:'Konumunuz',lat:p.coords.latitude,lng:p.coords.longitude};guncelle()},()=>alert('Konum alınamadı'))};
+  const b=document.getElementById('konumBtn');b.textContent='Konum alınıyor…';
+  try{navigator.geolocation.getCurrentPosition(p=>{konum={ad:'Konumunuz',lat:p.coords.latitude,lng:p.coords.longitude};b.textContent='📍 Konumunuz';guncelle()},()=>{b.textContent='Konum izni verilmedi'})}catch(e){b.textContent='Konum kullanılamıyor'}};
 
 // ---------- ezber demosu: kelimeler okudukça açılır
 (()=>{const kel='قُلْ هُوَ اللّٰهُ اَحَدٌ ۚ اَللّٰهُ الصَّمَدُ ۚ لَمْ يَلِدْ وَلَمْ يُولَدْ ۙ وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ'.split(' ').filter(k=>!/^[ۚۙ]$/.test(k));
