@@ -47,37 +47,38 @@ object WidgetGuncelle {
         return String.format("%02d:%02d", dk / 60, dk % 60)
     }
 
-    private fun yukseklikDp(m: AppWidgetManager, id: Int): Int {
-        val o = m.getAppWidgetOptions(id)
-        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-        return if (maxH > 0) maxH else if (minH > 0) minH else 120
-    }
+    /** Widget renkleri: koyu temada temanın gece rengi, açık temada temanın vurgu renginin koyusu. */
+    private fun koyulas(c: Int, k: Float) = Color.rgb((Color.red(c) * k).toInt(), (Color.green(c) * k).toInt(), (Color.blue(c) * k).toInt())
 
-    private fun renkle(rv: RemoteViews, t: Tema, d: Durum, satirli: Boolean) {
-        val zemin = if (t.koyu) t.orta else t.menu
-        val kutu = if (t.koyu) t.ust else t.vurgu
+    private fun renkle(rv: RemoteViews, t: Tema, d: Durum, tablolu: Boolean) {
+        val zemin = if (t.koyu) t.ust else koyulas(t.vurgu, 0.62f)
+        val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#F2D58A")
         rv.setInt(R.id.w_zemin, "setColorFilter", zemin)
-        rv.setInt(R.id.w_zemin, "setImageAlpha", 238)
-        rv.setTextColor(R.id.w_etiket, Color.WHITE)
-        rv.setTextColor(R.id.w_sayac, if (t.koyu) t.vurgu else Color.WHITE)
-        rv.setTextColor(R.id.w_konum, Color.parseColor("#CCFFFFFF"))
-        if (satirli) {
-            rv.setInt(R.id.w_kutu, "setColorFilter", kutu)
+        rv.setInt(R.id.w_zemin, "setImageAlpha", 242)
+        rv.setInt(R.id.w_cami, "setColorFilter", Color.WHITE)
+        rv.setInt(R.id.w_cami, "setImageAlpha", 26)
+        rv.setInt(R.id.w_cerceve, "setColorFilter", vurgu)
+        rv.setInt(R.id.w_cerceve, "setImageAlpha", 120)
+        rv.setTextColor(R.id.w_etiket, vurgu)
+        rv.setTextColor(R.id.w_sonraki_ad, Color.WHITE)
+        rv.setTextColor(R.id.w_sonraki_saat, vurgu)
+        rv.setTextColor(R.id.w_sayac, Color.WHITE)
+        rv.setTextColor(R.id.w_kaldi, Color.parseColor("#CCFFFFFF"))
+        rv.setTextColor(R.id.w_konum, Color.parseColor("#B3FFFFFF"))
+        if (tablolu) {
+            rv.setInt(R.id.w_tablo, "setColorFilter", Color.BLACK)
+            rv.setInt(R.id.w_tablo, "setImageAlpha", 55)
             val vurgulu = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
             for (i in 0 until 6) {
-                val aktif = i == vurgulu
+                val aktif = i == d.sonrakiIndex
                 rv.setViewVisibility(HL[i], if (aktif) View.VISIBLE else View.GONE)
-                rv.setInt(HL[i], "setColorFilter", t.vurgu)
-                val renk = if (aktif) t.vurguYazi else t.yazi
-                rv.setTextColor(AD[i], renk)
-                rv.setTextColor(SAAT[i], renk)
+                rv.setInt(HL[i], "setColorFilter", vurgu)
+                rv.setInt(HL[i], "setImageAlpha", 50)
+                rv.setTextColor(AD[i], if (aktif) vurgu else Color.parseColor("#B3FFFFFF"))
+                rv.setTextColor(SAAT[i], if (aktif) vurgu else if (i == vurgulu) Color.WHITE else Color.parseColor("#E6FFFFFF"))
                 rv.setTextViewText(AD[i], VakitHesap.ADLAR[i])
                 rv.setTextViewText(SAAT[i], Alarmlar.saat(d.bugun[i]))
             }
-        } else {
-            rv.setInt(R.id.w_zemin, "setColorFilter", kutu)
-            rv.setTextColor(R.id.w_sonraki, Color.WHITE)
         }
     }
 
@@ -87,28 +88,27 @@ object WidgetGuncelle {
         val p = Ayarlar(ctx)
         val t = Temalar.secili(ctx)
         val kalan = kalanYazi(d.sonrakiZaman - System.currentTimeMillis())
-        val etiket = VakitHesap.YONELME[d.sonrakiIndex]
+        val konum = p.konumAdi.replace(" (Konumum)", "")
+
+        fun doldur(rv: RemoteViews, tablolu: Boolean) {
+            renkle(rv, t, d, tablolu)
+            rv.setTextViewText(R.id.w_sonraki_ad, VakitHesap.ADLAR[d.sonrakiIndex])
+            rv.setTextViewText(R.id.w_sonraki_saat, Alarmlar.saat(d.sonrakiZaman))
+            rv.setTextViewText(R.id.w_sayac, kalan)
+            rv.setTextViewText(R.id.w_konum, "⌖ $konum")
+            rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
+        }
 
         val buyukIds = m.getAppWidgetIds(ComponentName(ctx, WidgetBuyuk::class.java))
         for (id in buyukIds) {
-            val ince = yukseklikDp(m, id) < 64
-            val rv = RemoteViews(ctx.packageName, if (ince) R.layout.widget_ince else R.layout.widget_buyuk)
-            renkle(rv, t, d, true)
-            rv.setTextViewText(R.id.w_etiket, if (ince) "$etiket kalan" else etiket)
-            rv.setTextViewText(R.id.w_sayac, kalan)
-            rv.setTextViewText(R.id.w_konum, p.konumAdi)
-            rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
+            val rv = RemoteViews(ctx.packageName, R.layout.widget_buyuk)
+            doldur(rv, true)
             m.updateAppWidget(id, rv)
         }
-
         val kucukIds = m.getAppWidgetIds(ComponentName(ctx, WidgetKucuk::class.java))
         for (id in kucukIds) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_kucuk)
-            renkle(rv, t, d, false)
-            rv.setTextViewText(R.id.w_etiket, "$etiket kalan")
-            rv.setTextViewText(R.id.w_sayac, kalan)
-            rv.setTextViewText(R.id.w_sonraki, "${VakitHesap.ADLAR[d.sonrakiIndex]} ${Alarmlar.saat(d.sonrakiZaman)} • ${p.konumAdi}")
-            rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
+            doldur(rv, false)
             m.updateAppWidget(id, rv)
         }
 

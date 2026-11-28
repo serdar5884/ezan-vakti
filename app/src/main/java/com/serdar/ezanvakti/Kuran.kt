@@ -1,0 +1,120 @@
+package com.serdar.ezanvakti
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class Sure(val no: Int, val ad: String, val ayetSayisi: Int)
+data class Ayet(val no: Int, val arapca: String, val meal: String, val ses: String)
+
+/** Kur'an-ı Kerîm: sure listesi, açık kaynaklı servisten (alquran.cloud) indirme ve önbellek. */
+object Kuran {
+    private val ADLAR = listOf(
+        "Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf", "Enfâl", "Tevbe", "Yûnus",
+        "Hûd", "Yûsuf", "Ra'd", "İbrâhîm", "Hicr", "Nahl", "İsrâ", "Kehf", "Meryem", "Tâhâ",
+        "Enbiyâ", "Hac", "Mü'minûn", "Nûr", "Furkân", "Şuarâ", "Neml", "Kasas", "Ankebût", "Rûm",
+        "Lokmân", "Secde", "Ahzâb", "Sebe'", "Fâtır", "Yâsîn", "Sâffât", "Sâd", "Zümer", "Mü'min",
+        "Fussilet", "Şûrâ", "Zuhruf", "Duhân", "Câsiye", "Ahkâf", "Muhammed", "Fetih", "Hucurât", "Kâf",
+        "Zâriyât", "Tûr", "Necm", "Kamer", "Rahmân", "Vâkıa", "Hadîd", "Mücâdele", "Haşr", "Mümtehine",
+        "Saf", "Cuma", "Münâfikûn", "Teğâbün", "Talâk", "Tahrîm", "Mülk", "Kalem", "Hâkka", "Meâric",
+        "Nûh", "Cin", "Müzzemmil", "Müddessir", "Kıyâme", "İnsân", "Mürselât", "Nebe'", "Nâziât", "Abese",
+        "Tekvîr", "İnfitâr", "Mutaffifîn", "İnşikâk", "Bürûc", "Târık", "A'lâ", "Ğâşiye", "Fecr", "Beled",
+        "Şems", "Leyl", "Duhâ", "İnşirâh", "Tîn", "Alak", "Kadr", "Beyyine", "Zilzâl", "Âdiyât",
+        "Kâria", "Tekâsür", "Asr", "Hümeze", "Fîl", "Kureyş", "Mâûn", "Kevser", "Kâfirûn", "Nasr",
+        "Tebbet", "İhlâs", "Felak", "Nâs"
+    )
+    private val SAYILAR = intArrayOf(
+        7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
+        112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88, 75, 85,
+        54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13,
+        14, 11, 11, 18, 12, 12, 30, 52, 52, 44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42,
+        29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11,
+        11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6
+    )
+    val sureler: List<Sure> = ADLAR.mapIndexed { i, ad -> Sure(i + 1, ad, SAYILAR[i]) }
+
+    private fun dosya(ctx: Context, no: Int) = File(File(ctx.filesDir, "kuran").apply { mkdirs() }, "$no.json")
+
+    fun indirildiMi(ctx: Context, no: Int) = dosya(ctx, no).exists()
+
+    private fun getir(adres: String): String {
+        val c = URL(adres).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "EzanVakti-Android")
+        try {
+            if (c.responseCode != 200) throw RuntimeException("HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    /** Sureyi yükler (önbellekte yoksa indirir). Arka plan iş parçacığında çağrılmalı. */
+    fun yukle(ctx: Context, no: Int): List<Ayet> {
+        val f = dosya(ctx, no)
+        val json = if (f.exists()) f.readText() else {
+            val metin = try {
+                getir("https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.diyanet,ar.alafasy")
+            } catch (e: Exception) {
+                getir("https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.yazir,ar.alafasy")
+            }
+            f.writeText(metin); metin
+        }
+        val veri = JSONObject(json).getJSONArray("data")
+        val ar = veri.getJSONObject(0).getJSONArray("ayahs")
+        val tr = if (veri.length() > 1) veri.getJSONObject(1).getJSONArray("ayahs") else null
+        val ses = if (veri.length() > 2) veri.getJSONObject(2).getJSONArray("ayahs") else null
+        return (0 until ar.length()).map { i ->
+            val a = ar.getJSONObject(i)
+            val metin = a.getString("text")
+            Ayet(
+                a.getInt("numberInSurah"), metin,
+                tr?.optJSONObject(i)?.optString("text") ?: "",
+                ses?.optJSONObject(i)?.optString("audio") ?: ""
+            )
+        }
+    }
+}
+
+/** Namaz takibi: her gün için 5 vakit (Sabah, Öğle, İkindi, Akşam, Yatsı). 0 boş, 1 kılındı, 2 kılınmadı (kaza). */
+object Takip {
+    val VAKITLER = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
+    /** Takipteki vakit → VakitHesap index'i */
+    val VAKIT_INDEX = intArrayOf(0, 2, 3, 4, 5)
+
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("takip", Context.MODE_PRIVATE)
+
+    fun gun(ctx: Context, t: java.time.LocalDate): IntArray {
+        val s = sp(ctx).getString("g_$t", "00000")!!
+        return IntArray(5) { s.getOrNull(it)?.digitToIntOrNull() ?: 0 }
+    }
+
+    fun ayarla(ctx: Context, t: java.time.LocalDate, i: Int, durum: Int) {
+        val g = gun(ctx, t)
+        val eski = g[i]
+        if (eski == durum) return
+        g[i] = durum
+        val e = sp(ctx).edit().putString("g_$t", g.joinToString(""))
+        // Kılınmadı olarak işaretlenince kaza borcuna ekle, geri alınınca düş
+        if (eski == 2) e.putInt("kaza_$i", (kaza(ctx, i) - 1).coerceAtLeast(0))
+        if (durum == 2) e.putInt("kaza_$i", kaza(ctx, i) + 1)
+        e.apply()
+    }
+
+    fun kaza(ctx: Context, i: Int) = sp(ctx).getInt("kaza_$i", 0)
+    fun setKaza(ctx: Context, i: Int, v: Int) = sp(ctx).edit().putInt("kaza_$i", v.coerceAtLeast(0)).apply()
+    fun kazaKilinan(ctx: Context) = sp(ctx).getInt("kazaKilinan", 0)
+    fun kazaKildim(ctx: Context, i: Int) {
+        if (kaza(ctx, i) <= 0) return
+        sp(ctx).edit().putInt("kaza_$i", kaza(ctx, i) - 1).putInt("kazaKilinan", kazaKilinan(ctx) + 1).apply()
+    }
+
+    /** Bugün dahil (bugün tamamlanmamışsa dünden geriye) art arda 5/5 kılınan gün sayısı. */
+    fun seri(ctx: Context): Int {
+        var t = java.time.LocalDate.now()
+        if (gun(ctx, t).count { it == 1 } < 5) t = t.minusDays(1)
+        var n = 0
+        while (gun(ctx, t).all { it == 1 } && n < 3650) { n++; t = t.minusDays(1) }
+        return n
+    }
+}

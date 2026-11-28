@@ -41,28 +41,45 @@ class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
     }
 }
 
-/** Zikirmatik halkası. */
+/** Zikirmatik halkası: dışta ilerlemeyi gösteren çentikler, içte tesbih taneleri. */
 class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
     var oran = 0f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     private val d = ctx.resources.displayMetrics.density
-    private val zemin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (t.koyu) Color.parseColor("#14FFFFFF") else Color.parseColor("#FFFFFF")
-    }
-    private val arka = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 10 * d
-        color = if (t.koyu) Color.parseColor("#22FFFFFF") else Color.parseColor("#14000000")
-    }
-    private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 10 * d; strokeCap = Paint.Cap.ROUND; color = t.vurgu
-    }
+    private val cizgi = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = 3.2f * d }
+    private val tane = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ic = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val halka = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * d }
+
     override fun onDraw(c: Canvas) {
         val cx = width / 2f; val cy = height / 2f
-        val r = min(cx, cy) - 10 * d
-        c.drawCircle(cx, cy, r, zemin)
-        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
-        c.drawArc(rect, 0f, 360f, false, arka)
-        c.drawArc(rect, -90f, 360f * oran, false, on)
+        val r = min(cx, cy) - 4 * d
+        val n = 72
+        val dolu = (oran * n).toInt()
+        val bos = if (t.koyu) Color.parseColor("#26FFFFFF") else Color.parseColor("#1F000000")
+        for (i in 0 until n) {
+            val a = Math.toRadians(-90.0 + i * 360.0 / n)
+            val uz = if (i % 6 == 0) 14 * d else 10 * d
+            cizgi.color = if (i < dolu) t.vurgu else bos
+            c.drawLine(cx + (r - uz) * cos(a).toFloat(), cy + (r - uz) * sin(a).toFloat(),
+                cx + r * cos(a).toFloat(), cy + r * sin(a).toFloat(), cizgi)
+        }
+        // iç daire
+        val ir = r - 26 * d
+        ic.shader = RadialGradient(cx, cy, ir, intArrayOf(
+            if (t.koyu) Color.parseColor("#26FFFFFF") else Color.WHITE,
+            if (t.koyu) Color.parseColor("#0AFFFFFF") else Color.parseColor("#F4F1E8")), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, ir, ic)
+        // tesbih taneleri
+        val tr = ir - 8 * d
+        val tn = 33
+        for (i in 0 until tn) {
+            val a = Math.toRadians(-90.0 + i * 360.0 / tn)
+            tane.color = if (i < (oran * tn).toInt()) t.vurgu else (t.vurgu and 0x00FFFFFF) or 0x55000000
+            c.drawCircle(cx + tr * cos(a).toFloat(), cy + tr * sin(a).toFloat(), 3.4f * d, tane)
+        }
+        halka.color = (t.vurgu and 0x00FFFFFF) or 0x99000000.toInt()
+        c.drawCircle(cx, cy, tr - 9 * d, halka)
     }
 }
 

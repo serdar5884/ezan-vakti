@@ -139,4 +139,18 @@ class Ayarlar(ctx: Context) {
     var seciliZikir: String
         get() = sp.getString("seciliZikir", "İhlâs")!!
         set(v) = sp.edit().putString("seciliZikir", v).apply()
+
+    // Kur'an
+    var kuranPunto: Int
+        get() = sp.getInt("kuranPunto", 24)
+        set(v) = sp.edit().putInt("kuranPunto", v).apply()
+    var mealGoster: Boolean
+        get() = sp.getBoolean("mealGoster", true)
+        set(v) = sp.edit().putBoolean("mealGoster", v).apply()
+    var kaldigiSure: Int
+        get() = sp.getInt("kaldigiSure", 0)
+        set(v) = sp.edit().putInt("kaldigiSure", v).apply()
+    var kaldigiAyet: Int
+        get() = sp.getInt("kaldigiAyet", 1)
+        set(v) = sp.edit().putInt("kaldigiAyet", v).apply()
 }
