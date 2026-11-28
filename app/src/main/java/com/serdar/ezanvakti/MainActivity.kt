@@ -2838,6 +2838,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun ezberCiz(alan: LinearLayout) {
+        // Önceki surenin metin görünümü yeni surenin kelimeleriyle boyanmasın (çökme sebebi)
+        ezberMetinTv = null
         alan.removeAllViews()
         tanimaDurdur()
         alan.addView(secimSeridi(listOf("Ezberden Oku", "Bakarak Oku", "Dinle & Tekrar"), if (ezberMod == 2) 2 else if (ezGizli) 0 else 1) {
@@ -2948,6 +2950,9 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ezBoya(gecici: Map<Int, Int>) {
         val tv = ezberMetinTv ?: return
         val sp = tv.text as? android.text.Spannable ?: return
+        val n = ezKelime.size
+        if (ezGorunen.size != n || ezBas.size != n || ezBit.size != n || ezSpan.size != n || ezDurum.size != n) return
+        if (n > 0 && ezBit[n - 1] > sp.length) return
         val sonAcik = gecici.keys.maxOrNull() ?: (ezImlec - 1)
         val kirmizi = Color.parseColor("#E5484D")
         // Uzun surelerde her seferinde binlerce kelimeyi taramamak için yalnızca değişebilecek aralık boyanır
