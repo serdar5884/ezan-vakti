@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -357,6 +357,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.TAKIP -> takipSayfasi()
             Sayfa.EZAN -> ezanSayfasi()
             Sayfa.TEBRIK -> tebrikSayfasi()
+            Sayfa.ESMA -> esmaSayfasi()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
@@ -370,7 +371,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun menuCiz() {
         altMenu.removeAllViews()
         val ogeler = listOf(
-            Triple("☪", "Vakitler", Sayfa.VAKIT),
+            Triple("⌂", "Anasayfa", Sayfa.VAKIT),
             Triple("📖\uFE0E", "Kur'an", Sayfa.KURAN),
             Triple("✓", "Takip", Sayfa.TAKIP),
             Triple("◎", "Zikir", Sayfa.ZIKIR),
@@ -615,6 +616,9 @@ class MainActivity : Activity(), SensorEventListener {
                 gaIc.addView(paylasSatiri { hikayeGoster("GÜNLÜK AYET", ay.meal, ay.arapca, null, "$ad Sûresi, ${ay.ayet}. ayet") }, lp(ust = 12))
             }
         }.start()
+
+        // Günlük esma
+        k.addView(esmaKarti(Esmalar.gunun(esmaKaydir)))
 
         // Cuma sünnetleri
         if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) k.addView(cumaKarti())
@@ -2143,6 +2147,76 @@ class MainActivity : Activity(), SensorEventListener {
             "Ezan okunurken bildirimdeki \"Durdur\" ile susturabilirsiniz.", 13f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
         k.addView(bk)
         k.addView(menuSatiri("◷", "Bildirim ve hatırlatma ayarları", "5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
+        return kaydirma(k)
+    }
+
+    // ------------------------------------------------------------------ ESMAÜ'L HÜSNA
+
+    private var esmaKaydir = 0
+
+    private fun esmaYaziPaylas(e: Esma) {
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${e.arapca}\n${e.ad} (${e.no}. Esma)\n${e.anlam}\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}")
+        }, "Paylaş"))
+    }
+
+    private fun esmaKarti(e: Esma): View {
+        val c = kart(16)
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sol.addView(yazi("Günlük esma", 19f, YAZI, true))
+        sol.addView(yazi("${e.ad} · ${e.no}. Esma", 13.5f, YAZI2), lp(ust = 3))
+        ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("Esmâü'l-Hüsnâ ›", 13f, VURGU, true).apply {
+            background = yuvarlak(Color.TRANSPARENT, dpf(16), dp(1), VURGU); setPadding(dp(12), dp(7), dp(12), dp(7))
+            setOnClickListener { goster(Sayfa.ESMA) }
+        })
+        c.addView(ust)
+        c.addView(TextView(this).apply {
+            text = e.arapca; typeface = mushafYazi; textSize = 34f; setTextColor(YAZI)
+            gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
+        }, lp(ust = 14))
+        c.addView(yazi(e.anlam, 16f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
+        val b = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        b.addView(anaButon("Resim paylaş") {
+            hikayeGoster("ESMÂÜ'L-HÜSNÂ", e.anlam, e.arapca, e.ad, "${e.no}. Esma")
+        }, LinearLayout.LayoutParams(0, -2, 1.3f).apply { marginEnd = dp(8) })
+        b.addView(ikinciButon("Yazı paylaş") { esmaYaziPaylas(e) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        b.addView(yuvarlakIkon("↻") { esmaKaydir++; goster(Sayfa.VAKIT) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        c.addView(b, lp(ust = 14))
+        return c
+    }
+
+    private fun esmaSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Esmâü'l-Hüsnâ", "Allah'ın 99 güzel ismi", geri = true))
+        val bugun = Esmalar.gunun()
+        for (e in Esmalar.liste) {
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = if (e.no == bugun.no) yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14), dp(2), VURGU)
+                else yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                setPadding(dp(12), dp(10), dp(14), dp(10))
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema())
+                        .setTitle("${e.no}. ${e.ad}")
+                        .setMessage("${e.arapca}\n\n${e.anlam}")
+                        .setPositiveButton("Resim paylaş") { _, _ -> hikayeGoster("ESMÂÜ'L-HÜSNÂ", e.anlam, e.arapca, e.ad, "${e.no}. Esma") }
+                        .setNeutralButton("Yazı paylaş") { _, _ -> esmaYaziPaylas(e) }
+                        .setNegativeButton("Kapat", null).show()
+                }
+            }
+            r.addView(yazi(e.no.toString(), 12.5f, VURGU, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), VURGU)
+            }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) })
+            val m = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            m.addView(yazi(e.ad + if (e.no == bugun.no) "  • bugün" else "", 16f, YAZI, true))
+            m.addView(yazi(e.anlam, 12.5f, YAZI2), lp(ust = 2))
+            r.addView(m, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            r.addView(TextView(this).apply { text = e.arapca; typeface = mushafYazi; textSize = 22f; setTextColor(YAZI) })
+            k.addView(r, lp(alt = 7))
+        }
         return kaydirma(k)
     }
 
