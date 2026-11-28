@@ -311,7 +311,8 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
 /** Tebrik kartı: 0 krem-çiçekli, 1 yeşil-altın, 2 gece mavisi. Yazılar ortalanır ve kaydırılır. */
 /** Tebrik kartı: 8 tasarım, özel yazı tipleri, Arapça ifade, başlık ve mesaj. */
 class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: String, private val mesaj: String,
-                  private val arapca: String = "") : View(ctx) {
+                  private val arapca: String = "", private val okunus: String = "", private val kaynak: String = "",
+                  private val arapBuyuk: Boolean = false) : View(ctx) {
     companion object {
         val STILLER = arrayOf("Bahar", "Zümrüt", "Gece", "İznik", "Mihrap", "Yıldız", "Fener", "Sade")
         private val fontlar = HashMap<Int, Typeface?>()
@@ -549,7 +550,7 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
                 p.style = Paint.Style.STROKE; p.color = Color.parseColor("#C9A44C")
                 p.strokeWidth = 1.2f * d; c.drawRect(16 * d, 16 * d, w - 16 * d, h - 16 * d, p)
                 p.strokeWidth = 0.6f * d; c.drawRect(21 * d, 21 * d, w - 21 * d, h - 21 * d, p)
-                if (arapca.isNotEmpty()) {
+                if (arapca.isNotEmpty() && arapca.length <= 40) {
                     val l = duzen(arapca, (w * 0.95f).toInt(), w * 0.2f, Color.argb(22, 31, 107, 74), arapFont)
                     c.save(); c.translate(w * 0.025f, (h - l.height) / 2); l.draw(c); c.restore()
                 }
@@ -557,18 +558,36 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
                 baslikFont = playfairDuz; baslikOlcek = 0.095f
             }
         }
-        // ---- yazılar
+        // ---- yazılar (uzun metinler sığana kadar küçültülür)
         val gen = (w * metinGen).toInt(); val x = w * metinX; val cx = x + gen / 2f
-        val ar = if (arapca.isNotEmpty() && stil != 7) duzen(arapca, gen, w * 0.058f, arapRenk, arapFont, golge) else null
-        val bl = duzen(baslik, gen, w * baslikOlcek, baslikRenk, baslikFont, golge)
-        val ml = duzen(mesaj, gen, w * 0.064f, mesajRenk, mesajFont, golge)
-        val bosluk = 14 * d
-        val toplam = (ar?.height?.plus(bosluk) ?: 0f).toFloat() + bl.height + bosluk * 2 + ml.height
-        var y = (h - toplam) / 2 + dikeyKay
-        if (ar != null) { c.save(); c.translate(x, y); ar.draw(c); c.restore(); y += ar.height + bosluk }
+        val bantH = if (stil == 3) w * 416f / 1884f + 14 * d else 0f
+        val sigma = (h - 2 * bantH) * (if (stil == 4 || stil == 6) 0.68f else 0.8f) - 40 * d
+        // Sade tasarımda Arapça filigran olarak arkada; uzun Arapça metinde (ayet, dua) yine metin olarak da yazılır
+        val arapYaz = arapca.isNotEmpty() && (stil != 7 || arapca.length > 40 || arapBuyuk)
+        var olcek = 1f
+        var ar: android.text.StaticLayout? = null; var ok: android.text.StaticLayout? = null
+        var bl: android.text.StaticLayout; var ml: android.text.StaticLayout; var kl: android.text.StaticLayout? = null
+        var bosluk: Float; var toplam: Float
+        var deneme = 0
+        while (true) {
+            bosluk = 14 * d * olcek
+            ar = if (arapYaz) duzen(arapca, gen, w * (if (arapBuyuk) 0.16f else 0.058f) * olcek, arapRenk, arapFont, golge) else null
+            ok = if (okunus.isNotEmpty()) duzen(okunus, gen, w * 0.042f * olcek, (mesajRenk and 0x00FFFFFF) or 0xBB000000.toInt(), cormorantItalik, golge) else null
+            bl = duzen(baslik, gen, w * baslikOlcek * olcek, baslikRenk, baslikFont, golge)
+            ml = duzen(mesaj, gen, w * 0.064f * olcek, mesajRenk, mesajFont, golge)
+            kl = if (kaynak.isNotEmpty()) duzen(kaynak, gen, w * 0.036f * olcek, (altRenk and 0x00FFFFFF) or 0xEE000000.toInt(), cormorantItalik, golge) else null
+            toplam = (ar?.height?.plus(bosluk) ?: 0f).toFloat() + (ok?.height?.plus(bosluk) ?: 0f).toFloat() +
+                bl.height + bosluk * 2 + ml.height + (kl?.height?.plus(bosluk) ?: 0f).toFloat()
+            if (toplam <= sigma || ++deneme > 12) break
+            olcek *= 0.9f
+        }
+        var y = (h - toplam) / 2 + dikeyKay * (if (toplam > h * 0.6f) 0.3f else 1f)
+        ar?.let { c.save(); c.translate(x, y); it.draw(c); c.restore(); y += it.height + bosluk }
+        ok?.let { c.save(); c.translate(x, y); it.draw(c); c.restore(); y += it.height + bosluk }
         c.save(); c.translate(x, y); bl.draw(c); c.restore(); y += bl.height + bosluk
         ayrac(c, cx, y, gen * 0.45f, (baslikRenk and 0x00FFFFFF) or 0xAA000000.toInt()); y += bosluk
-        c.save(); c.translate(x, y); ml.draw(c); c.restore()
+        c.save(); c.translate(x, y); ml.draw(c); c.restore(); y += ml.height + bosluk
+        kl?.let { c.save(); c.translate(x, y); it.draw(c); c.restore() }
         val alt = duzen("Kabul Kapısı · @kabulkapisi", w.toInt(), w * 0.03f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
         val altY = when (stil) { 3 -> h - w * 416f / 1884f - 8 * d - alt.height - 6 * d; 4 -> h * 0.965f - alt.height; else -> h - 34 * d }
         c.save(); c.translate(0f, altY); alt.draw(c); c.restore()

@@ -794,54 +794,54 @@ class MainActivity : Activity(), SensorEventListener {
     private var ayarKaydirma = 0
 
     /** Tam ekran paylaşım kartı (Instagram hikâyesi tarzı). */
+    private var paylasStil = 2
+
+    /** Ayet, dua, esma vb. paylaşım kartı: tebrik kartlarıyla aynı 8 tasarım ve yazı tipleri */
     private fun hikayeGoster(ust: String, ana: String, arapca: String?, okunus: String?, alt: String) {
         hikayeOrtu?.let { kok.removeView(it) }
-        val ortu = FrameLayout(this).apply { isClickable = true; setBackgroundColor(Color.BLACK) }
-        val kartAlan = FrameLayout(this)
-        val gece = if (tema.koyu) tema else Temalar.liste[1]
-        kartAlan.addView(ArkaPlanView(this, gece), FrameLayout.LayoutParams(-1, -1))
-        kartAlan.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#33000000"), Color.parseColor("#11000000"), Color.parseColor("#D9000000")))
-        }, FrameLayout.LayoutParams(-1, -1))
-        val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-        val ic = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM
-            setPadding(dp(30), dp(60), dp(30), dp(36))
-        }
-        ic.addView(yazi(ust, 13f, Color.parseColor("#E2C27A"), true).apply { letterSpacing = 0.25f })
-        ic.addView(View(this).apply { setBackgroundColor(Color.parseColor("#99E2C27A")) },
-            LinearLayout.LayoutParams(dp(36), dp(1)).apply { topMargin = dp(10); bottomMargin = dp(22) })
-        if (!arapca.isNullOrEmpty()) ic.addView(TextView(this).apply {
-            text = arapca; textSize = 24f; setTextColor(Color.parseColor("#F1E3BC"))
-            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1f)
-        }, lp(alt = 18))
-        ic.addView(TextView(this).apply {
-            text = ana; typeface = serif; setTextColor(Color.parseColor("#F7F3EA"))
-            textSize = when { ana.length > 220 -> 18f; ana.length > 120 -> 22f; else -> 28f }
-            setLineSpacing(dpf(4), 1f)
-        })
-        if (!okunus.isNullOrEmpty()) ic.addView(yazi(okunus, 13.5f, Color.parseColor("#CCF7F3EA")).apply {
-            setTypeface(serif, Typeface.ITALIC); setLineSpacing(dpf(2), 1f)
-        }, lp(ust = 14))
-        ic.addView(yazi(alt.uppercase(java.util.Locale("tr")), 11.5f, Color.parseColor("#B3FFFFFF"), true).apply {
-            letterSpacing = 0.12f
-        }, lp(ust = 18))
-        val marka = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        marka.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
-        val mk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        mk.addView(yazi("Kabul Kapısı", 15f, Color.WHITE, true))
-        mk.addView(yazi("@kabulkapisi", 12f, Color.parseColor("#B3FFFFFF")), lp(ust = 2))
-        marka.addView(mk)
-        ic.addView(marka, lp(ust = 26))
-        kartAlan.addView(ic, FrameLayout.LayoutParams(-1, -1))
-
+        val tr = java.util.Locale("tr")
+        val esma = ust.startsWith("ESMÂ")
+        // "GÜNLÜK AYET" → "Günlük Ayet"
+        val baslikMetni = if (esma && !okunus.isNullOrEmpty()) okunus
+            else ust.lowercase(tr).split(" ").joinToString(" ") { k -> k.replaceFirstChar { it.titlecase(tr) } }
+        val okunusMetni = if (esma) "" else okunus ?: ""
+        val kaynak = if (esma) "Esmâ-ül Hüsnâ · $alt" else alt
+        val ortu = FrameLayout(this).apply { isClickable = true; setBackgroundColor(Color.parseColor("#F2101010")) }
         val dikey = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val kartAlan = FrameLayout(this).apply { setPadding(dp(14), dp(60), dp(14), dp(8)) }
+        val kartKap = FrameLayout(this)
+        fun kartCiz() {
+            kartKap.removeAllViews()
+            kartKap.addView(TebrikKarti(this, paylasStil, baslikMetni, ana, arapca ?: "", okunusMetni, kaynak, esma), FrameLayout.LayoutParams(-1, -1))
+        }
+        kartCiz()
+        kartAlan.addView(kartKap, FrameLayout.LayoutParams(-1, -1))
         dikey.addView(kartAlan, LinearLayout.LayoutParams(-1, 0, 1f))
-        val butonlar = LinearLayout(this).apply { setPadding(dp(18), dp(14), dp(18), dp(22)); gravity = Gravity.CENTER_VERTICAL }
+
+        // tasarım seçici
+        val serit = LinearLayout(this).apply { setPadding(dp(14), dp(10), dp(14), 0) }
+        val kutular = ArrayList<LinearLayout>()
+        TebrikKarti.STILLER.forEachIndexed { i, ad ->
+            val kutu = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(3), dp(3), dp(3), dp(4))
+                contentDescription = "$ad tasarımı"
+            }
+            kutu.addView(TebrikKarti(this, i, baslikMetni, "", if (esma) arapca ?: "" else ""), LinearLayout.LayoutParams(dp(56), dp(72)))
+            kutu.addView(yazi(ad, 11f, Color.WHITE).apply { gravity = Gravity.CENTER }, lp(ust = 3))
+            kutular.add(kutu)
+            serit.addView(kutu, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        fun secimGoster() = kutular.forEachIndexed { i, k ->
+            k.background = if (i == paylasStil) yuvarlak(Color.TRANSPARENT, dpf(12), dp(2), Color.parseColor("#F2C94C")) else null
+        }
+        kutular.forEachIndexed { i, k -> k.setOnClickListener { paylasStil = i; secimGoster(); kartCiz() } }
+        secimGoster()
+        dikey.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(serit) })
+
+        val butonlar = LinearLayout(this).apply { setPadding(dp(18), dp(12), dp(18), dp(22)); gravity = Gravity.CENTER_VERTICAL }
         butonlar.addView(yazi("➦  Paylaş", 17f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#F26B2F"), dpf(28)); setPadding(0, dp(15), 0, dp(15))
-            setOnClickListener { hikayePaylas(kartAlan, ana) }
+            setOnClickListener { hikayePaylas(kartKap, listOfNotNull(arapca, ana, alt).joinToString("\n")) }
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         butonlar.addView(yazi("◎  Instagram'da Takip Et", 14.5f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; maxLines = 1
@@ -852,8 +852,9 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.addView(dikey, FrameLayout.LayoutParams(-1, -1))
         ortu.addView(yazi("✕", 22f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#33FFFFFF"), dpf(20))
+            contentDescription = "Kapat"
             setOnClickListener { hikayeKapat() }
-        }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(16), dp(16), 0) })
+        }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(16), 0) })
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         ortu.alpha = 0f; ortu.animate().alpha(1f).setDuration(200).start()
         hikayeOrtu = ortu
@@ -938,7 +939,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 12))
         c.addView(yazi(d.anlam, 14.5f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
         c.addView(yazi(d.kaynak, 12f, VURGU, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
-        c.addView(paylasSatiri { hikayeGoster("DUA", d.anlam, d.arapca, d.okunus, d.baslik + " • " + d.kaynak) }, lp(ust = 12))
+        c.addView(paylasSatiri { hikayeGoster(d.baslik, d.anlam, d.arapca, d.okunus, d.kaynak) }, lp(ust = 12))
         if (kisa) c.addView(yazi("Tüm dualar  ›", 13.5f, VURGU, true).apply {
             gravity = Gravity.CENTER
             background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), VURGU)
