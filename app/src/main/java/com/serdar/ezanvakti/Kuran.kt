@@ -77,7 +77,8 @@ object Kuran {
 }
 
 data class SayfaAyet(
-    val sure: Int, val sureAdAr: String, val ayet: Int, val arapca: String, val meal: String, val cuz: Int
+    val sure: Int, val sureAdAr: String, val ayet: Int, val arapca: String, val meal: String, val cuz: Int,
+    val tecvid: String = ""
 )
 
 data class YerImi(val sayfa: Int, val sure: Int, val ayet: Int, val zaman: Long)
@@ -129,18 +130,23 @@ object Mushaf {
     fun indirildiMi(ctx: Context, sayfa: Int) = File(klasor(ctx), "ar_$sayfa.json").exists()
 
     /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
-    fun yukle(ctx: Context, sayfa: Int, meal: String): List<SayfaAyet> {
+    fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false): List<SayfaAyet> {
         val ar = JSONObject(onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani"))
             .getJSONObject("data").getJSONArray("ayahs")
         val tr = runCatching {
             JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()
+        val tj = if (!tecvidli) null else runCatching {
+            JSONObject(onbellekli(ctx, "tj_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-tajweed"))
+                .getJSONObject("data").getJSONArray("ayahs")
+        }.getOrNull()
         return (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
             val su = a.getJSONObject("surah")
             SayfaAyet(su.getInt("number"), su.optString("name"), a.getInt("numberInSurah"),
-                a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)))
+                a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
+                tj?.optJSONObject(i)?.optString("text") ?: "")
         }
     }
 
@@ -148,6 +154,34 @@ object Mushaf {
         val a = JSONObject(onbellekli(ctx, "ses_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/ar.alafasy"))
             .getJSONObject("data").getJSONArray("ayahs")
         return (0 until a.length()).map { a.getJSONObject(it).optString("audio") }
+    }
+
+    /** Tecvid kuralları: kod → (ad, renk) */
+    val TECVID = linkedMapOf(
+        'h' to ("Hemze-i vasl" to "#AAAAAA"), 's' to ("Okunmayan harf" to "#AAAAAA"), 'l' to ("Lâm-ı şemsiyye" to "#AAAAAA"),
+        'n' to ("Med-i tabîî" to "#537FFF"), 'p' to ("Med-i câiz" to "#4050FF"), 'o' to ("Med-i vâcib (muttasıl)" to "#2144C1"),
+        'm' to ("Med-i lâzım" to "#000EBC"), 'q' to ("Kalkale" to "#DD0008"), 'c' to ("İhfâ-i şefevî" to "#D500B7"),
+        'f' to ("İhfâ" to "#9400A8"), 'w' to ("İdgâm-ı şefevî" to "#58B800"), 'i' to ("İklâb" to "#26BFFD"),
+        'a' to ("İdgâm-ı meal-ğunne" to "#169777"), 'u' to ("İdgâm-ı bilâ-ğunne" to "#169200"),
+        'd' to ("İdgâm-ı mütecâniseyn" to "#A1A1A1"), 'b' to ("İdgâm-ı mütekâribeyn" to "#A1A1A1"), 'g' to ("Ğunne" to "#FF7E1E")
+    )
+    private val TECVID_RE = Regex("\\[([a-z])(?::\\d+)?\\[([^\\]]*)\\]")
+
+    /** "[q[ق]" biçimli tecvid işaretlerini renkli metne çevirir; koyu temada gri tonlar açılır. */
+    fun tecvidMetni(ham: String, koyu: Boolean): CharSequence {
+        val ssb = android.text.SpannableStringBuilder()
+        var son = 0
+        for (m in TECVID_RE.findAll(ham)) {
+            ssb.append(ham.substring(son, m.range.first))
+            val bas = ssb.length
+            ssb.append(m.groupValues[2])
+            var renk = android.graphics.Color.parseColor(TECVID[m.groupValues[1][0]]?.second ?: "#000000")
+            if (koyu && (renk == android.graphics.Color.parseColor("#000EBC"))) renk = android.graphics.Color.parseColor("#6C7BFF")
+            ssb.setSpan(android.text.style.ForegroundColorSpan(renk), bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            son = m.range.last + 1
+        }
+        ssb.append(ham.substring(son))
+        return ssb
     }
 
     // Yer imleri

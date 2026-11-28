@@ -1112,9 +1112,6 @@ class MainActivity : Activity(), SensorEventListener {
         val zh = ZikirHalka(this, tema)
         kutu.addView(zh, FrameLayout.LayoutParams(dp(230), dp(230), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        ic.addView(yazi(secili.uppercase(java.util.Locale("tr")), 12f, VURGU, true).apply {
-            gravity = Gravity.CENTER; letterSpacing = 0.1f; maxLines = 2; maxWidth = dp(190)
-        })
         val sayi = yazi("", 54f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
         val hedefYazi = yazi("", 14f, YAZI2).apply { gravity = Gravity.CENTER }
         ic.addView(sayi, lp(ust = 4))
@@ -1409,6 +1406,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var kuranSekme = 0
+    private var girisYonu = 0
     private var okunanSayfa = 1
     private var hedefSure = 0
     private var hedefAyet = 0
@@ -1611,6 +1609,21 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
+        k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
+        if (ayar.tecvidRenk) {
+            val lej = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
+            Mushaf.TECVID.values.distinctBy { it.first }.chunked(2).forEach { cift ->
+                val r = LinearLayout(this)
+                for ((ad, renk) in cift) r.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(View(context).apply { background = yuvarlak(Color.parseColor(renk), dpf(5)) },
+                        LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(6) })
+                    addView(yazi(ad, 12f, YAZI2))
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { bottomMargin = dp(5) })
+                lej.addView(r)
+            }
+            k.addView(lej)
+        }
 
         k.addView(etiket("Meal ayarları"), lp(ust = 4, alt = 8))
         k.addView(secimSeridi(listOf("Sadece Arapça", "Arapça + Meal", "Sadece Meal"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
@@ -1702,12 +1715,41 @@ class MainActivity : Activity(), SensorEventListener {
         barAlt?.text = "Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa" + if (a != null) " • ${a.ayet}. ayet okunuyor" else ""
     }
 
+    /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
+    private fun arapcaMetin(a: SayfaAyet): CharSequence {
+        val renkli = ayar.tecvidRenk && a.tecvid.isNotEmpty()
+        var ham = if (renkli) a.tecvid else a.arapca
+        if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
+            val p = ham.split(" ")
+            val sade = a.arapca.split(" ")
+            if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
+        }
+        return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) else ham
+    }
+
+    private fun ayetEkle(ssb: android.text.SpannableStringBuilder, tv: TextView, j: Int, a: SayfaAyet, sus: Int) {
+        val bas = ssb.length
+        ssb.append(arapcaMetin(a)).append("\u00A0")
+        val isaretBas = ssb.length
+        ssb.append("\u25CB")
+        ssb.setSpan(AyetSpan(a.ayet, sus), isaretBas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        ssb.setSpan(object : android.text.style.ClickableSpan() {
+            override fun onClick(w: View) { ayetMenusu(j) }
+            override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = false }
+        }, bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        ayetYerleri[j] = Triple(tv, bas, ssb.length)
+        ssb.append(" ")
+    }
+
     // ---- Mushaf okuyucu
     private fun sureSayfasi(): View {
         val zemin = kt(1); val yaziR = kt(2); val yazi2R = kt(3); val sus = kt(4)
         window.decorView.keepScreenOn = ayar.ekranAcik
         ayar.kaldigiSayfa = okunanSayfa
-        val kok = FrameLayout(this).apply { setBackgroundColor(zemin) }
+        val kok = KaydirmaKap(this) { yon ->
+            if (yon > 0 && okunanSayfa < Mushaf.SAYFA_SAYISI) { girisYonu = -1; okuAc(okunanSayfa + 1) }
+            else if (yon < 0 && okunanSayfa > 1) { girisYonu = 1; okuAc(okunanSayfa - 1) }
+        }.apply { setBackgroundColor(zemin) }
         val icerik = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(96))
@@ -1719,20 +1761,6 @@ class MainActivity : Activity(), SensorEventListener {
         alan.addView(yazi("Sayfa $okunanSayfa yükleniyor…", 15f, yazi2R).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, dp(60)) })
         val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }
         kok.addView(sv, FrameLayout.LayoutParams(-1, -1))
-
-        // sayfa çevirme (kaydırma hareketi)
-        val gd = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
-                val dx = e2.x - (e1?.x ?: e2.x)
-                if (abs(vx) > abs(vy) * 1.5f && abs(dx) > dp(90)) {
-                    if (dx > 0 && okunanSayfa < Mushaf.SAYFA_SAYISI) okuAc(okunanSayfa + 1)
-                    else if (dx < 0 && okunanSayfa > 1) okuAc(okunanSayfa - 1)
-                    return true
-                }
-                return false
-            }
-        })
-        sv.setOnTouchListener { _, e -> gd.onTouchEvent(e); false }
 
         // alt çubuk
         val bar = LinearLayout(this).apply {
@@ -1779,10 +1807,17 @@ class MainActivity : Activity(), SensorEventListener {
         ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa"
         barGuncelle()
 
+        if (girisYonu != 0) {
+            val gy = girisYonu
+            sv.translationX = gy * resources.displayMetrics.widthPixels * 0.5f; sv.alpha = 0.3f
+            sv.animate().translationX(0f).alpha(1f).setDuration(260).start()
+            girisYonu = 0
+        }
         val no = okunanSayfa
         val mod = ayar.okumaModu
+        val tecvidAcik = ayar.tecvidRenk
         Thread {
-            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak) }
+            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik) }
             runOnUiThread {
                 if (sayfa != Sayfa.SURE || okunanSayfa != no) return@runOnUiThread
                 alan.removeAllViews(); ayetYerleri.clear(); vurguSpan = null; vurguMetin = null
@@ -1811,58 +1846,46 @@ class MainActivity : Activity(), SensorEventListener {
                                 setTextColor(yaziR); gravity = Gravity.CENTER
                             }, lp(alt = 6))
                         }
-                        if (mod != 2) {
-                            val ssb = android.text.SpannableStringBuilder()
-                            val tv = TextView(this).apply {
-                                typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
-                                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
-                                setLineSpacing(dpf(12), 1f)
-                                if (Build.VERSION.SDK_INT >= 26) justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
-                                movementMethod = android.text.method.LinkMovementMethod.getInstance()
-                                highlightColor = Color.TRANSPARENT
-                            }
-                            for (j in bolumBas..son) {
-                                val a = ayetler[j]
-                                var metin = a.arapca
-                                if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
-                                    val p = metin.split(" ")
-                                    if (p.size > 4 && p[0].startsWith("بِسْمِ")) metin = p.drop(4).joinToString(" ")
-                                }
-                                val bas = ssb.length
-                                ssb.append(metin).append(" ")
-                                val isaretBas = ssb.length
-                                ssb.append("○")
-                                ssb.setSpan(AyetSpan(a.ayet, sus), isaretBas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                                val idx = j
-                                ssb.setSpan(object : android.text.style.ClickableSpan() {
-                                    override fun onClick(w: View) { ayetMenusu(idx) }
-                                    override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = false }
-                                }, bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                                ayetYerleri[j] = Triple(tv, bas, ssb.length)
-                                ssb.append(" ")
-                            }
-                            tv.setText(ssb, TextView.BufferType.SPANNABLE)
-                            alan.addView(tv, lp(alt = 6))
+                        fun arapcaTv() = TextView(this).apply {
+                            typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
+                            textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
+                            setLineSpacing(dpf(12), 1f)
+                            if (Build.VERSION.SDK_INT >= 26) justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+                            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                            highlightColor = Color.TRANSPARENT
                         }
-                        if (mod != 0) {
-                            val mk = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                background = yuvarlak((yaziR and 0x00FFFFFF) or 0x0D000000, dpf(14))
-                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                        fun mealTv(a: SayfaAyet, j: Int) = TextView(this).apply {
+                            textSize = ayar.mealPunto.toFloat(); setTextColor(yaziR); setLineSpacing(dpf(3), 1f)
+                            text = android.text.SpannableStringBuilder().apply {
+                                append("${a.ayet}. ", StyleSpan(Typeface.BOLD), 0)
+                                append(a.meal.ifEmpty { "(Meal indirilemedi)" })
                             }
-                            for (j in bolumBas..son) {
+                            setOnClickListener { ayetMenusu(j) }
+                        }
+                        when (mod) {
+                            0 -> {
+                                val tv = arapcaTv(); val ssb = android.text.SpannableStringBuilder()
+                                for (j in bolumBas..son) ayetEkle(ssb, tv, j, ayetler[j], sus)
+                                tv.setText(ssb, TextView.BufferType.SPANNABLE)
+                                alan.addView(tv, lp(alt = 6))
+                            }
+                            1 -> for (j in bolumBas..son) {
                                 val a = ayetler[j]
-                                mk.addView(TextView(this).apply {
-                                    textSize = ayar.mealPunto.toFloat(); setTextColor(yaziR); setLineSpacing(dpf(3), 1f)
-                                    text = android.text.SpannableStringBuilder().apply {
-                                        append("${a.ayet}. ", StyleSpan(Typeface.BOLD), 0)
-                                        append(a.meal.ifEmpty { "(Meal indirilemedi)" })
-                                    }
-                                    val idx = j
-                                    setOnClickListener { ayetMenusu(idx) }
-                                }, lp(alt = 8))
+                                val tv = arapcaTv(); val ssb = android.text.SpannableStringBuilder()
+                                ayetEkle(ssb, tv, j, a, sus)
+                                tv.setText(ssb, TextView.BufferType.SPANNABLE)
+                                alan.addView(tv)
+                                alan.addView(mealTv(a, j).apply {
+                                    setTextColor(yazi2R)
+                                    background = yuvarlak((yaziR and 0x00FFFFFF) or 0x0A000000, dpf(12))
+                                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                                }, lp(ust = 4, alt = 14))
                             }
-                            alan.addView(mk, lp(ust = 4, alt = 10))
+                            else -> {
+                                val mk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                                for (j in bolumBas..son) mk.addView(mealTv(ayetler[j], j), lp(alt = 10))
+                                alan.addView(mk, lp(ust = 4, alt = 10))
+                            }
                         }
                         bolumBas = son + 1
                     }
@@ -1870,11 +1893,11 @@ class MainActivity : Activity(), SensorEventListener {
                     val gez = LinearLayout(this)
                     gez.addView(yazi("◀  Sonraki sayfa", 14f, yaziR, true).apply {
                         gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), (yaziR and 0x00FFFFFF) or 0x44000000)
-                        setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no < Mushaf.SAYFA_SAYISI) okuAc(no + 1) }
+                        setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no < Mushaf.SAYFA_SAYISI) { girisYonu = -1; okuAc(no + 1) } }
                     }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
                     gez.addView(yazi("Önceki sayfa  ▶", 14f, yaziR, true).apply {
                         gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), (yaziR and 0x00FFFFFF) or 0x44000000)
-                        setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no > 1) okuAc(no - 1) }
+                        setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no > 1) { girisYonu = 1; okuAc(no - 1) } }
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     alan.addView(gez, lp(ust = 14))
                     alan.addView(yazi("Ayete dokunun: dinle, yer imi, paylaş · Sayfa çevirmek için sağa/sola kaydırın", 11.5f, yazi2R).apply {

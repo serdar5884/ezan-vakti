@@ -292,3 +292,25 @@ class AyetSpan(private val no: Int, private val renk: Int) : android.text.style.
         c.drawText(rakam(no), cx, cy - (tp.descent() + tp.ascent()) / 2, tp)
     }
 }
+
+/** Dokunmaları çocuklardan önce dinleyip yatay kaydırmayı yakalayan kap (sayfa çevirme). */
+class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.widget.FrameLayout(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private var x0 = 0f; private var y0 = 0f; private var t0 = 0L
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; t0 = e.eventTime }
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = e.x - x0; val dy = e.y - y0
+                val hiz = kotlin.math.abs(dx) / ((e.eventTime - t0).coerceAtLeast(1))
+                if (kotlin.math.abs(dx) > 80 * d && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f && (kotlin.math.abs(dx) > 140 * d || hiz > 0.5f)) {
+                    kaydir(if (dx > 0) 1 else -1)
+                    val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(iptal); iptal.recycle()
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+}
