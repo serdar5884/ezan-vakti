@@ -206,6 +206,6 @@ class Ayarlar(ctx: Context) {
 
     /** 0 Medine mushafı (Amiri Quran), 1 Bilgisayar yazısı, 2 Bilgisayar yazısı (kalın) */
     var kuranYazi: Int
-        get() = sp.getInt("kuranYazi", 0)
+        get() = sp.getInt("kuranYazi", 1)
         set(v) = sp.edit().putInt("kuranYazi", v).apply()
 }

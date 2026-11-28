@@ -57,7 +57,7 @@ object WidgetGuncelle {
 
     private fun renkle(rv: RemoteViews, t: Tema, d: Durum, tablolu: Boolean) {
         // Daha açık ve renkli zemin: koyu temalarda temanın açık tonları, açık temalarda vurgu renginin beyaza karışmış hali
-        val zemin = if (t.koyu) karistir(t.orta, t.alt, 0.7f) else karistir(t.vurgu, Color.WHITE, 0.18f)
+        val zemin = if (t.koyu) karistir(t.orta, t.alt, 0.7f) else if (t.ad == "Kabul Kapısı") koyulas(t.vurgu, 0.8f) else karistir(t.vurgu, Color.WHITE, 0.18f)
         val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#FFE08A")
         rv.setInt(R.id.w_zemin, "setColorFilter", zemin)
         rv.setInt(R.id.w_zemin, "setImageAlpha", 242)
