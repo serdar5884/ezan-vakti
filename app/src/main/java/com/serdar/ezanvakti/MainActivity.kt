@@ -1454,6 +1454,7 @@ class MainActivity : Activity(), SensorEventListener {
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(secimSeridi(listOf("Sûreler", "Cüz", "Yer İmleri"), kuranSekme) { kuranSekme = it; goster(Sayfa.KURAN) },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        ust.addView(yuvarlakIkon("♪") { hafizSec { goster(Sayfa.KURAN) } }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         ust.addView(yuvarlakIkon("⌕") { sayfayaGit() }, LinearLayout.LayoutParams(dp(44), dp(44)))
         k.addView(ust, lp(alt = 12))
 
@@ -1625,6 +1626,17 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(lej)
         }
 
+        k.addView(etiket("Hafız"), lp(ust = 4, alt = 6))
+        k.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = yuvarlak(KART, dpf(14), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
+            val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            c.addView(yazi(hafizAdi(), 16f, YAZI, true))
+            c.addView(yazi(Mushaf.HAFIZLAR.firstOrNull { it.third == ayar.hafiz }?.second ?: "", 12f, YAZI2), lp(ust = 2))
+            addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("Değiştir ›", 14f, VURGU, true))
+            setOnClickListener { hafizSec { yenile() } }
+        }, lp(alt = 14))
         k.addView(etiket("Meal ayarları"), lp(ust = 4, alt = 8))
         k.addView(secimSeridi(listOf("Sadece Arapça", "Arapça + Meal", "Sadece Meal"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
         k.addView(adimlayici("Meal yazı boyutu", ayar.mealPunto, "", 12, 26) { ayar.mealPunto = it; goster(Sayfa.SURE) })
@@ -1674,15 +1686,28 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun sayfaDinle(i: Int) {
         medyaDurdur()
-        val sayfaNo = okunanSayfa
-        Thread {
-            val l = runCatching { Mushaf.sesler(applicationContext, sayfaNo) }.getOrNull()
-            runOnUiThread {
-                if (sayfa != Sayfa.SURE || okunanSayfa != sayfaNo) return@runOnUiThread
-                if (l == null) { toast("Ses için internet bağlantısı gerekli"); return@runOnUiThread }
-                sesListesi = l; ayetSesCal(i)
+        if (sayfaAyetleri.isEmpty()) return
+        sesListesi = sayfaAyetleri.map { Mushaf.sesAdresi(ayar.hafiz, it.sure, it.ayet) }
+        ayetSesCal(i)
+    }
+
+    private fun hafizAdi() = Mushaf.HAFIZLAR.firstOrNull { it.third == ayar.hafiz }?.first ?: "Saad el-Gâmidî"
+
+    /** Hafız seçimi penceresi. */
+    private fun hafizSec(sonra: () -> Unit = {}) {
+        val l = Mushaf.HAFIZLAR
+        val sec = l.indexOfFirst { it.third == ayar.hafiz }.coerceAtLeast(0)
+        AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle("Hafız seçin")
+            .setSingleChoiceItems(l.map { "${it.first}  —  ${it.second}" }.toTypedArray(), sec) { d, w ->
+                ayar.hafiz = l[w].third
+                toast("${l[w].first} seçildi")
+                d.dismiss()
+                val devam = caliyor
+                if (devam >= 0 && sayfa == Sayfa.SURE) sayfaDinle(devam)
+                sonra()
             }
-        }.start()
+            .setNegativeButton("Kapat", null).show()
     }
 
     private var sayfaSonuDevam = false
@@ -1701,7 +1726,7 @@ class MainActivity : Activity(), SensorEventListener {
             mp.setDataSource(sesListesi[i])
             mp.setOnPreparedListener { it.start() }
             mp.setOnCompletionListener { if (medya === mp) ayetSesCal(i + 1) }
-            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı"); medyaDurdur(); vurgula(-1); barGuncelle(); true }
+            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); vurgula(-1); barGuncelle(); true }
             mp.prepareAsync()
         } catch (e: Exception) { toast("Ses çalınamadı"); medyaDurdur() }
     }
@@ -1712,7 +1737,7 @@ class MainActivity : Activity(), SensorEventListener {
         dinleBar?.text = if (caliyor >= 0) "■" else "▶"
         imBar?.text = if (Mushaf.sayfaImli(this, okunanSayfa)) "🔖" else "☆"
         val a = sayfaAyetleri.getOrNull(caliyor)
-        barAlt?.text = "Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa" + if (a != null) " • ${a.ayet}. ayet okunuyor" else ""
+        barAlt?.text = "Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa" + if (a != null) " • ${a.ayet}. ayet · ${hafizAdi()}" else ""
     }
 
     /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
@@ -1782,6 +1807,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         bar.addView(bb("⌄") { sayfayaGit() }, LinearLayout.LayoutParams(dp(46), dp(46)))
         dinleBar = bb("▶") { if (caliyor >= 0) { medyaDurdur(); vurgula(-1); barGuncelle() } else sayfaDinle(0) }
+        dinleBar?.setOnLongClickListener { hafizSec { barGuncelle() }; true }
         bar.addView(dinleBar, LinearLayout.LayoutParams(dp(46), dp(46)))
         imBar = bb("☆") {
             val a = sayfaAyetleri.firstOrNull()
@@ -2394,6 +2420,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ok)
 
         // Menüler
+        k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.AYAR) } })
         k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); goster(Sayfa.IMSAKIYE) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })

@@ -156,6 +156,32 @@ object Mushaf {
         return (0 until a.length()).map { a.getJSONObject(it).optString("audio") }
     }
 
+    /** Hafızlar: (ad, ülke/üslup, everyayah klasörü). İlk sıradaki varsayılandır. */
+    val HAFIZLAR = listOf(
+        Triple("Saad el-Gâmidî", "Suudi Arabistan", "Ghamadi_40kbps"),
+        Triple("Mişârî Râşid el-Afâsî", "Kuveyt", "Alafasy_64kbps"),
+        Triple("Abdurrahman es-Südeys", "Mekke İmamı", "Abdurrahmaan_As-Sudais_64kbps"),
+        Triple("Suûd eş-Şureym", "Mekke İmamı", "Saood_ash-Shuraym_64kbps"),
+        Triple("Mâhir el-Muaykılî", "Mekke İmamı", "Maher_AlMuaiqly_64kbps"),
+        Triple("Yâsir ed-Devserî", "Suudi Arabistan", "Yasser_Ad-Dussary_128kbps"),
+        Triple("Ebû Bekir eş-Şâtırî", "Suudi Arabistan", "Abu_Bakr_Ash-Shaatree_64kbps"),
+        Triple("Ahmed el-Acemî", "Suudi Arabistan", "ahmed_ibn_ali_al_ajamy_128kbps"),
+        Triple("Nâsır el-Katâmî", "Suudi Arabistan", "Nasser_Alqatami_128kbps"),
+        Triple("Hânî er-Rifâî", "Suudi Arabistan", "Hani_Rifai_64kbps"),
+        Triple("Muhammed Eyyûb", "Medine", "Muhammad_Ayyoub_64kbps"),
+        Triple("Abdullah Basfar", "Suudi Arabistan", "Abdullah_Basfar_64kbps"),
+        Triple("Fâris Abbâd", "Suudi Arabistan", "Fares_Abbad_64kbps"),
+        Triple("Abdülbâsıt Abdüssamed", "Mısır · Murattal", "Abdul_Basit_Murattal_64kbps"),
+        Triple("Abdülbâsıt Abdüssamed", "Mısır · Mücevved", "Abdul_Basit_Mujawwad_128kbps"),
+        Triple("Mahmûd Halîl el-Husarî", "Mısır", "Husary_64kbps"),
+        Triple("Husarî (Muallim)", "Mısır · Öğretici, yavaş", "Husary_Muallim_128kbps"),
+        Triple("Muhammed Sıddîk el-Minşâvî", "Mısır", "Minshawy_Murattal_128kbps"),
+        Triple("Azîz Alili", "Kuzey Makedonya · Balkan", "aziz_alili_128kbps")
+    )
+
+    fun sesAdresi(klasor: String, sure: Int, ayet: Int) =
+        "https://everyayah.com/data/$klasor/%03d%03d.mp3".format(sure, ayet)
+
     /** Tecvid kuralları: kod → (ad, renk) */
     val TECVID = linkedMapOf(
         'h' to ("Hemze-i vasl" to "#AAAAAA"), 's' to ("Okunmayan harf" to "#AAAAAA"), 'l' to ("Lâm-ı şemsiyye" to "#AAAAAA"),

@@ -181,4 +181,8 @@ class Ayarlar(ctx: Context) {
     var tecvidRenk: Boolean
         get() = sp.getBoolean("tecvidRenk", true)
         set(v) = sp.edit().putBoolean("tecvidRenk", v).apply()
+
+    var hafiz: String
+        get() = sp.getString("hafiz", "Ghamadi_40kbps")!!
+        set(v) = sp.edit().putString("hafiz", v).apply()
 }
