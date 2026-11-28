@@ -5,3 +5,4 @@ local.properties
 .idea/
 release.jks
 app/release.jks
+*.jks

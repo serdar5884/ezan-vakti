@@ -18,7 +18,6 @@ android {
     signingConfigs {
         create("release") {
             // Yeni imza anahtarı GitHub Secrets'tan gelir (KEYSTORE_B64 → CI'da app/release.jks olarak açılır).
-            // Secrets tanımlı değilse eski anahtarla imzalanır (geçiş dönemi).
             val yeni = file("release.jks")
             val sifre = System.getenv("KEYSTORE_PASS")
             if (yeni.exists() && !sifre.isNullOrEmpty()) {
@@ -26,12 +25,8 @@ android {
                 storePassword = sifre
                 keyAlias = System.getenv("KEY_ALIAS") ?: "ezanvakti"
                 keyPassword = sifre
-            } else {
-                storeFile = file("ezan.jks")
-                storePassword = "ezanvakti123"
-                keyAlias = "ezan"
-                keyPassword = "ezanvakti123"
             }
+            // Anahtar yoksa (yerel derleme) release, debug anahtarıyla imzalanır; eski açık anahtar kaldırıldı.
         }
     }
 
@@ -40,7 +35,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (file("release.jks").exists() && !System.getenv("KEYSTORE_PASS").isNullOrEmpty())
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 
