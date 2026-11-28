@@ -176,6 +176,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                     if (p.bildirimdeDua) Dualar.gunun().let { ek.append("\n\n").append(it.anlam).append(" (").append(it.kaynak).append(")") }
                     Alarmlar.bildir(ctx, 10 + i, baslik, metin, uzun = ek.toString())
                 }
+                if (System.currentTimeMillis() - t < 10 * 60_000L) EzanServisi.vakitGirdi(ctx, i)
             }
             "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")

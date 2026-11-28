@@ -185,4 +185,22 @@ class Ayarlar(ctx: Context) {
     var hafiz: String
         get() = sp.getString("hafiz", "Ghamadi_40kbps")!!
         set(v) = sp.edit().putString("hafiz", v).apply()
+
+    // Ezan
+    var ezanAcik: Boolean
+        get() = sp.getBoolean("ezanAcik", true)
+        set(v) = sp.edit().putBoolean("ezanAcik", v).apply()
+    fun ezanVakit(i: Int) = sp.getBoolean("ezanV$i", true)
+    fun setEzanVakit(i: Int, v: Boolean) = sp.edit().putBoolean("ezanV$i", v).apply()
+    fun ezanSes(i: Int) = sp.getString("ezanS$i", "")!!
+    fun setEzanSes(i: Int, v: String) = sp.edit().putString("ezanS$i", v).apply()
+    var ezanSessizde: Boolean
+        get() = sp.getBoolean("ezanSessizde", false)
+        set(v) = sp.edit().putBoolean("ezanSessizde", v).apply()
+    var hatirlatmaKartiKapali: Boolean
+        get() = sp.getBoolean("hatKartKapali", false)
+        set(v) = sp.edit().putBoolean("hatKartKapali", v).apply()
+    var il: String
+        get() = sp.getString("il", "")!!
+        set(v) = sp.edit().putString("il", v).apply()
 }

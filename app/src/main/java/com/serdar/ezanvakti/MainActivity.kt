@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -132,7 +132,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (hikayeKapat()) return
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
-            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.KIBLE, Sayfa.IZIN -> goster(geriSayfa)
+            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
             Sayfa.SURE -> goster(Sayfa.KURAN)
             else -> goster(Sayfa.VAKIT)
         }
@@ -355,6 +355,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.KURAN -> kuranListe()
             Sayfa.SURE -> sureSayfasi()
             Sayfa.TAKIP -> takipSayfasi()
+            Sayfa.EZAN -> ezanSayfasi()
+            Sayfa.TEBRIK -> tebrikSayfasi()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
@@ -372,11 +374,11 @@ class MainActivity : Activity(), SensorEventListener {
             Triple("📖\uFE0E", "Kur'an", Sayfa.KURAN),
             Triple("✓", "Takip", Sayfa.TAKIP),
             Triple("◎", "Zikir", Sayfa.ZIKIR),
-            Triple("❁", "Dualar", Sayfa.DUALAR),
+            Triple("➤", "Kıble", Sayfa.KIBLE),
             Triple("⚙", "Ayarlar", Sayfa.AYAR)
         )
         val aktif = when (sayfa) {
-            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.KIBLE, Sayfa.IZIN -> geriSayfa
+            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
             Sayfa.SURE -> Sayfa.KURAN
             else -> sayfa
         }
@@ -429,21 +431,22 @@ class MainActivity : Activity(), SensorEventListener {
         cizilenGun = bugun
         val bugunMu = seciliGun == bugun
 
-        // Üst çubuk
-        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ust.addView(yuvarlakIkon("➤") { altSayfa(Sayfa.KIBLE) }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        val orta = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setOnClickListener { konumSec() }
-        }
-        orta.addView(yazi("⌖ " + ayar.konumAdi.uppercase(java.util.Locale("tr")) + "  ⌄", 16f, YAZI, true).apply {
-            gravity = Gravity.CENTER; letterSpacing = 0.04f; maxLines = 1
-        })
+        // Üst bölüm: selam, konum, tarih; sağda ezan alarmı ve paylaş
+        val saat = java.time.LocalTime.now().hour
+        val selam = when (saat) { in 4..10 -> "Hayırlı sabahlar"; in 11..15 -> "Hayırlı günler"; in 16..19 -> "Hayırlı akşamlar"; else -> "Hayırlı geceler" }
+        val ust = LinearLayout(this).apply { gravity = Gravity.TOP }
+        val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { konumSec() } }
+        sol.addView(yazi(selam, 15f, VURGU, true))
+        sol.addView(yazi(ayar.konumAdi.replace(" (Konumum)", "") + "  ⌄", 26f, YAZI, true).apply { maxLines = 1 }, lp(ust = 4))
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
-        orta.addView(yazi("${Takvim.GUNLER[seciliGun.dayOfWeek.value - 1]}, ${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h",
-            12f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 4))
-        ust.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        sol.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h", 13.5f, YAZI2).apply { maxLines = 2 }, lp(ust = 4))
+        ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("⏰\uFE0E", 22f, VURGU, true).apply {
+            gravity = Gravity.CENTER
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(24), dp(1), VURGU)
+            setOnClickListener { goster(Sayfa.EZAN) }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
+        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         k.addView(ust, lp(alt = 14))
 
         // 7 günlük şerit
@@ -535,8 +538,83 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(s, lp(alt = 8))
         }
 
+        // Hızlı erişim: Dualar ve Tebrik Kartları
+        val hizli = LinearLayout(this)
+        fun hizliKart(ikon: String, ad: String, alt: String, f: () -> Unit) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(12), dp(12), dp(10), dp(12))
+            if (!tema.koyu) elevation = dpf(2)
+            addView(yazi(ikon, 18f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)) },
+                LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) })
+            val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            c.addView(yazi(ad, 14.5f, YAZI, true)); c.addView(yazi(alt, 11.5f, YAZI2), lp(ust = 2))
+            addView(c)
+            setOnClickListener { f() }
+        }
+        hizli.addView(hizliKart("❁", "Dualar", "Günün ve haftanın duası") { goster(Sayfa.DUALAR) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        hizli.addView(hizliKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(hizli, lp(ust = 4, alt = 12))
+
+        // Namaz vakitlerinde hatırlatma daveti
+        val bildirimIzni = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val hepsiKapali = Takip.VAKIT_INDEX.none { ayar.bildirim(it) }
+        if (!ayar.hatirlatmaKartiKapali && (!bildirimIzni || hepsiKapali)) {
+            val hk = kart(16)
+            hk.addView(yazi("🔔", 26f, VURGU))
+            hk.addView(yazi("Namaz vakitlerinde hatırlatma", 20f, YAZI, true), lp(ust = 8))
+            hk.addView(yazi("Her vakitten 30 dakika önce ve vakit girince size hatırlatma gönderebiliriz.", 14f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6, alt = 14))
+            hk.addView(anaButon("Bildirimleri aç") {
+                for (i in Takip.VAKIT_INDEX) { ayar.setBildirim(i, true); ayar.setOnceDk(i, 30) }
+                ayar.hatirlatmaKartiKapali = true
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                degisti(); toast("Hatırlatmalar açıldı"); goster(Sayfa.VAKIT)
+            })
+            hk.addView(ikinciButon("Şimdi değil") { ayar.hatirlatmaKartiKapali = true; goster(Sayfa.VAKIT) }, lp(ust = 10))
+            k.addView(hk)
+        }
+
         // Bugünün namazları (takip)
         if (bugunMu) k.addView(bugunNamazlari(durum, vakitler), lp(ust = 4, alt = 12))
+
+        // Kur'an: kaldığınız yerden devam
+        val kd = kart(16)
+        val kdu = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        kdu.addView(yazi("📖\uFE0E", 22f, VURGU, true).apply {
+            gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor((VURGU and 0x00FFFFFF) or 0x26000000) }
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(14) })
+        val kdk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val ks = ayar.kaldigiSayfa
+        kdk.addView(yazi(if (ks > 0) "Kaldığınız yerden devam edin" else "Kur'ân okumaya başlayın", 13f, VURGU, true))
+        kdk.addView(yazi("${Kuran.sureler[Mushaf.sureOf(maxOf(ks, 1)) - 1].ad} Sûresi", 20f, YAZI, true), lp(ust = 3))
+        kdk.addView(yazi("Cüz ${Mushaf.cuzOf(maxOf(ks, 1))} · Sayfa ${maxOf(ks, 1)}", 13f, YAZI2), lp(ust = 2))
+        kdu.addView(kdk, LinearLayout.LayoutParams(0, -2, 1f))
+        kd.addView(kdu)
+        kd.addView(anaButon(if (ks > 0) "Devam et" else "Okumaya başla") { okuAc(maxOf(ks, 1)) }, lp(ust = 14))
+        k.addView(kd)
+
+        // Günlük ayet
+        val ga = kart(16)
+        ga.addView(yazi("Günlük ayet", 19f, YAZI, true))
+        val gaAlt = yazi("Yükleniyor…", 13f, YAZI2)
+        ga.addView(gaAlt, lp(ust = 3))
+        val gaIc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ga.addView(gaIc)
+        k.addView(ga)
+        Thread {
+            val ay = Mushaf.gununAyeti(applicationContext)
+            runOnUiThread {
+                if (sayfa != Sayfa.VAKIT) return@runOnUiThread
+                if (ay == null) { gaAlt.text = "Günlük ayet için internet bağlantısı gerekli"; return@runOnUiThread }
+                val ad = Kuran.sureler[ay.sure - 1].ad
+                gaAlt.text = "$ad Sûresi · ${ay.ayet}. Ayet"
+                gaIc.addView(TextView(this).apply {
+                    text = ay.arapca; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI)
+                    textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(10), 1f)
+                }, lp(ust = 12))
+                gaIc.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
+                gaIc.addView(paylasSatiri { hikayeGoster("GÜNLÜK AYET", ay.meal, ay.arapca, null, "$ad Sûresi, ${ay.ayet}. ayet") }, lp(ust = 12))
+            }
+        }.start()
 
         // Cuma sünnetleri
         if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) k.addView(cumaKarti())
@@ -778,20 +856,46 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ KONUM
 
+    private fun diyalogTema() = if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
+
     private fun konumSec(ilk: Boolean = false) {
         val adlar = mutableListOf("⌖  Konumumu bul (GPS)")
         adlar.addAll(Iller.liste.map { it.ad })
-        AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
-            .setTitle(if (ilk) "Hoş geldiniz! Şehrinizi seçin" else "Konum seçin")
+        AlertDialog.Builder(this, diyalogTema())
+            .setTitle(if (ilk) "Hoş geldiniz! İlinizi seçin" else "İl seçin")
             .setItems(adlar.toTypedArray()) { _, i ->
-                if (i == 0) gpsBul()
-                else {
-                    val il = Iller.liste[i - 1]
-                    ayar.konumAdi = il.ad; ayar.enlem = il.enlem; ayar.boylam = il.boylam
-                    degisti(); goster(sayfa)
-                }
+                if (i == 0) gpsBul() else ilceSec(Iller.liste[i - 1])
             }
             .setNegativeButton("Kapat", null)
+            .show()
+    }
+
+    private fun ilceSec(il: Il) {
+        val ilceler = Iller.ilceler(this, il.ad)
+        val secenekler = listOf("${il.ad} (il merkezi)") + ilceler
+        AlertDialog.Builder(this, diyalogTema())
+            .setTitle("${il.ad} · İlçe seçin")
+            .setItems(secenekler.toTypedArray()) { _, i ->
+                ayar.il = il.ad
+                if (i == 0) {
+                    ayar.konumAdi = il.ad; ayar.enlem = il.enlem; ayar.boylam = il.boylam
+                    degisti(); goster(sayfa); return@setItems
+                }
+                val ilce = ilceler[i - 1]
+                toast("$ilce konumu bulunuyor…")
+                Thread {
+                    val k = Iller.ilceKonum(applicationContext, il.ad, ilce)
+                    runOnUiThread {
+                        if (k != null) { ayar.enlem = k.first; ayar.boylam = k.second; ayar.konumAdi = "$ilce, ${il.ad}" }
+                        else {
+                            ayar.enlem = il.enlem; ayar.boylam = il.boylam; ayar.konumAdi = "$ilce, ${il.ad}"
+                            toast("İlçe konumu bulunamadı (internet gerekli); il merkezi kullanıldı. GPS ile de bulabilirsiniz.")
+                        }
+                        degisti(); goster(sayfa)
+                    }
+                }.start()
+            }
+            .setNegativeButton("Geri") { _, _ -> konumSec() }
             .show()
     }
 
@@ -841,6 +945,15 @@ class MainActivity : Activity(), SensorEventListener {
         val il = Iller.enYakin(l.latitude, l.longitude)
         ayar.enlem = l.latitude; ayar.boylam = l.longitude
         ayar.konumAdi = "${il.ad} (Konumum)"
+        ayar.il = il.ad
+        Thread {
+            @Suppress("DEPRECATION")
+            val ad = runCatching {
+                android.location.Geocoder(this, java.util.Locale("tr", "TR")).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull()
+            }.getOrNull()
+            val ilce = ad?.subAdminArea ?: ad?.locality
+            if (!ilce.isNullOrBlank()) runOnUiThread { ayar.konumAdi = "$ilce, ${il.ad}"; degisti(); goster(sayfa) }
+        }.start()
         toast("Konum ayarlandı: ${il.ad}")
         degisti(); goster(sayfa)
     }
@@ -1948,6 +2061,196 @@ class MainActivity : Activity(), SensorEventListener {
         return kok
     }
 
+    // ------------------------------------------------------------------ EZAN
+
+    private fun dosyaAdi(uri: String): String = runCatching {
+        contentResolver.query(Uri.parse(uri), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull() ?: "Seçili kayıt"
+
+    private fun ezanSesSec(i: Int) {
+        val mevcut = ayar.ezanSes(i)
+        val sec = mutableListOf("📁  Telefondan ezan kaydı seç")
+        if (mevcut.isNotEmpty()) { sec += "▶  Dinle (dene)"; sec += "⇉  Bu sesi tüm vakitlere uygula"; sec += "✕  Sesi kaldır" }
+        AlertDialog.Builder(this, diyalogTema())
+            .setTitle("${EzanServisi.ADLAR[i]} · ${EzanServisi.MAKAMLAR[i]} makamı")
+            .setMessage(if (mevcut.isEmpty()) "Henüz ses seçilmedi." else "Seçili: ${dosyaAdi(mevcut)}")
+            .setItems(sec.toTypedArray()) { _, w ->
+                when (sec[w].substring(0, 1)) {
+                    "📁".substring(0, 1) -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"
+                    }, 300 + i)
+                    "▶" -> startForegroundService(Intent(this, EzanServisi::class.java).putExtra("ses", mevcut).putExtra("ad", EzanServisi.ADLAR[i]))
+                    "⇉" -> { for (j in 0 until 5) ayar.setEzanSes(j, mevcut); toast("Tüm vakitlere uygulandı"); goster(Sayfa.EZAN) }
+                    "✕" -> { ayar.setEzanSes(i, ""); goster(Sayfa.EZAN) }
+                }
+            }.setNegativeButton("Kapat", null).show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
+        super.onActivityResult(kod, sonuc, veri)
+        if (kod in 300..304 && sonuc == RESULT_OK) {
+            val uri = veri?.data ?: return
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            ayar.setEzanSes(kod - 300, uri.toString())
+            toast("${EzanServisi.ADLAR[kod - 300]} için ezan sesi seçildi")
+            goster(Sayfa.EZAN)
+        }
+    }
+
+    private fun ezanSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Namaz vakitleri", "Ezan ve vakit alarmları", geri = true))
+        val c = kart(16)
+        val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bas.addView(yazi("🔊︎", 20f, VURGU).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+            LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+        bas.addView(anahtar("Ezan", "Vakit girince okunur", ayar.ezanAcik) { ayar.ezanAcik = it; goster(Sayfa.EZAN) }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(bas)
+        c.addView(yazi("Seçili vakitlerde ezan okunur ve hatırlatma gelir. Her vakit için telefonunuzdaki bir ezan kaydını seçin.", 13f, YAZI2).apply {
+            setLineSpacing(dpf(2), 1f)
+        }, lp(ust = 8, alt = 6))
+        val ikon = arrayOf("☾︎", "☀︎", "◔︎", "◓︎", "☽︎")
+        for (i in 0 until 5) {
+            c.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6); bottomMargin = dp(6) })
+            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; alpha = if (ayar.ezanAcik) 1f else 0.5f }
+            r.addView(yazi(ikon[i], 22f, VURGU), LinearLayout.LayoutParams(dp(40), -2))
+            val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { ezanSesSec(i) } }
+            ad.addView(yazi(EzanServisi.ADLAR[i], 17f, YAZI, true))
+            ad.addView(yazi("${EzanServisi.MAKAMLAR[i]} Makamı", 16f, VURGU).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL) }, lp(ust = 2))
+            val ses = ayar.ezanSes(i)
+            ad.addView(yazi(if (ses.isEmpty()) "Ses seçilmedi · dokunun" else "♪ ${dosyaAdi(ses)}", 11.5f, if (ses.isEmpty()) UYARI else YAZI2).apply { maxLines = 1 }, lp(ust = 2))
+            r.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi("›", 24f, VURGU).apply { setPadding(dp(8), 0, dp(8), 0); setOnClickListener { ezanSesSec(i) } })
+            r.addView(Switch(this).apply {
+                isChecked = ayar.ezanVakit(i)
+                thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(VURGU, Color.parseColor("#BDBDBD")))
+                setOnCheckedChangeListener { _, b -> ayar.setEzanVakit(i, b) }
+            })
+            c.addView(r)
+        }
+        k.addView(c)
+        val sk = kart(16)
+        sk.addView(anahtar("Telefon titreşim veya sessizdeyken ezan okunsun mu?",
+            "Açıksa ezan, alarm ses seviyesiyle sessiz modda da okunur.", ayar.ezanSessizde) { ayar.ezanSessizde = it })
+        k.addView(sk)
+        val bk = kart(16)
+        bk.addView(yazi("Ezan kaydı nasıl seçilir?", 15.5f, YAZI, true))
+        bk.addView(yazi("Bir vakte dokunun → \"Telefondan ezan kaydı seç\". Telefonunuzdaki mp3 ezan kayıtlarından istediğinizi seçebilirsiniz. " +
+            "Sabah için Sabâ, öğle için Râst, ikindi için Hicâz, akşam için Segâh, yatsı için Uşşâk makamı gelenekseldir. " +
+            "Ezan okunurken bildirimdeki \"Durdur\" ile susturabilirsiniz.", 13f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
+        k.addView(bk)
+        k.addView(menuSatiri("◷", "Bildirim ve hatırlatma ayarları", "5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
+        return kaydirma(k)
+    }
+
+    // ------------------------------------------------------------------ TEBRİK KARTLARI
+
+    private var tebrikSecili = "Cuma"
+    private var tebrikMesaj = 0
+    private var tebrikStil = 0
+
+    private val TEBRIK_MESAJLARI = linkedMapOf(
+        "Cuma" to listOf(
+            "Allah'ım; bu mübarek gün hürmetine kalplerimize huzur, hanelerimize bereket ver.",
+            "Cumanız mübarek olsun. Rabbim dualarımızı kabul, günahlarımızı mağfiret eylesin.",
+            "Haftanın bayramı Cuma'nız hayırlı olsun. Sevdiklerinizle birlikte huzurlu bir gün dilerim.",
+            "Bu güzel Cuma gününde gönlünüz ferah, yolunuz açık, duanız kabul olsun."
+        ),
+        "Üç Aylar" to listOf(
+            "Rahmet ve bereket mevsimi Üç Aylar'a eriştik. Rabbim bu ayları hakkıyla ihya etmeyi nasip etsin.",
+            "Recep, Şaban ve Ramazan'ın bereketi üzerinize olsun. Hayırlı Üç Aylar."
+        ),
+        "Regaib Kandili" to listOf(
+            "Regaib Kandiliniz mübarek olsun. Rabbim bu gecenin hürmetine dualarımızı kabul eylesin.",
+            "Rağbetlerin Allah'a yöneldiği bu gecede gönüllerimiz nurla dolsun. Hayırlı kandiller."
+        ),
+        "Miraç Kandili" to listOf(
+            "Miraç Kandiliniz mübarek olsun. Namazımız bizim miracımız olsun.",
+            "Yükselişin ve yakınlaşmanın gecesinde dualarınız kabul olsun. Hayırlı kandiller."
+        ),
+        "Berat Kandili" to listOf(
+            "Berat Kandiliniz mübarek olsun. Rabbim bu gece hepimizi bağışlananlardan eylesin.",
+            "Kurtuluş ve af gecesinde gönlümüz arınsın, duamız kabul olsun. Hayırlı kandiller."
+        ),
+        "Ramazan" to listOf(
+            "On bir ayın sultanı Ramazan'a hoş geldin. Oruçlarımız ve dualarımız kabul olsun.",
+            "Rahmet, mağfiret ve bereket ayı Ramazan'ınız mübarek olsun."
+        ),
+        "Kadir Gecesi" to listOf(
+            "Bin aydan hayırlı Kadir Geceniz mübarek olsun. Rabbim dualarımızı kabul eylesin.",
+            "Kur'ân'ın indiği bu mübarek gecede gönüllerimiz nurlansın. Hayırlı kandiller."
+        ),
+        "Ramazan Bayramı" to listOf(
+            "Ramazan Bayramınız mübarek olsun. Tutulan oruçlar ve edilen dualar kabul olsun.",
+            "Sevdiklerinizle birlikte huzur ve sağlık dolu bir bayram dilerim. İyi bayramlar."
+        ),
+        "Kurban Bayramı" to listOf(
+            "Kurban Bayramınız mübarek olsun. Kurbanlarınız ve dualarınız kabul olsun.",
+            "Paylaşmanın ve yakınlaşmanın bayramında gönlünüz bereketle dolsun. İyi bayramlar."
+        ),
+        "Hicri Yılbaşı" to listOf(
+            "Yeni hicri yılınız mübarek olsun. Rabbim yeni yılı hayırlara vesile kılsın."
+        ),
+        "Mevlid Kandili" to listOf(
+            "Peygamber Efendimizin dünyayı şereflendirdiği Mevlid Kandiliniz mübarek olsun.",
+            "Âlemlere rahmet olarak gönderilen Efendimizin doğum gecesi hayırlara vesile olsun."
+        )
+    )
+
+    private fun tebrikTarih(ad: String): String {
+        if (ad == "Cuma") return "Her hafta"
+        val anahtar = when (ad) { "Ramazan" -> "Ramazan Başlangıcı"; "Üç Aylar" -> "Üç Ayların"; "Ramazan Bayramı" -> "Ramazan Bayramı 1"; "Kurban Bayramı" -> "Kurban Bayramı 1"; else -> ad }
+        val dg = Takvim.diniGunler(LocalDate.now(), ayar.hicriFark).firstOrNull { it.ad.startsWith(anahtar) } ?: return ""
+        return "${dg.tarih.dayOfMonth} ${Takvim.AYLAR[dg.tarih.monthValue - 1]}"
+    }
+
+    private fun tebrikSayfasi(): View {
+        val k = kolon()
+        k.addView(yazi("Tebrik Kartları", 30f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }, lp(ust = 4))
+        k.addView(yazi("Her hafta yeni bir kart · Sevdiklerinize gönderin", 14f, YAZI2), lp(ust = 4, alt = 16))
+        // Bu haftanın Cuma mesajı değişsin
+        val hafta = LocalDate.now().get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        TEBRIK_MESAJLARI.keys.chunked(2).forEach { cift ->
+            val r = LinearLayout(this)
+            for (ad in cift) {
+                val sec = ad == tebrikSecili
+                r.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = if (sec) yuvarlak(VURGU, dpf(18)) else yuvarlak(KART, dpf(18), dp(1), CIZGI)
+                    setPadding(dp(14), dp(12), dp(10), dp(12))
+                    addView(yazi(ad, 16.5f, if (sec) VURGU_YAZI else YAZI, true))
+                    addView(yazi(tebrikTarih(ad), 13f, if (sec) VURGU_YAZI else VURGU, true), lp(ust = 3))
+                    setOnClickListener { tebrikSecili = ad; tebrikMesaj = if (ad == "Cuma") hafta else 0; goster(Sayfa.TEBRIK) }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, if (ad == cift.first()) dp(8) else 0, dp(8)) })
+            }
+            if (cift.size == 1) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            k.addView(r)
+        }
+        val mesajlar = TEBRIK_MESAJLARI[tebrikSecili] ?: listOf("")
+        val baslikMetni = when (tebrikSecili) {
+            "Cuma" -> "Hayırlı Cumalar"; "Ramazan" -> "Hayırlı Ramazanlar"; "Üç Aylar" -> "Hayırlı Üç Aylar"
+            "Ramazan Bayramı", "Kurban Bayramı" -> "İyi Bayramlar"; "Hicri Yılbaşı" -> "Hayırlı Yıllar"
+            else -> "Hayırlı Kandiller"
+        }
+        val mesaj = mesajlar[Math.floorMod(tebrikMesaj, mesajlar.size)]
+        val kartV = TebrikKarti(this, tebrikStil, baslikMetni, mesaj)
+        val kap = FrameLayout(this)
+        kap.addView(kartV, FrameLayout.LayoutParams(-1, -1))
+        k.addView(kap, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels - dp(32)) * 5 / 4).apply { topMargin = dp(10) })
+        val b = LinearLayout(this)
+        b.addView(ikinciButon("↻ Başka mesaj") { tebrikMesaj++; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        b.addView(ikinciButon("🎨 Tasarım") { tebrikStil = (tebrikStil + 1) % 3; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        b.addView(yazi("➦ Paylaş", 15f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#F26B2F"), dpf(16)); setPadding(0, dp(13), 0, dp(13))
+            setOnClickListener { hikayePaylas(kap, "$baslikMetni\n$mesaj") }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(b, lp(ust = 12))
+        return kaydirma(k)
+    }
+
     // ------------------------------------------------------------------ DUALAR
 
     private fun dualar(): View {
@@ -2420,6 +2723,9 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ok)
 
         // Menüler
+        k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { goster(Sayfa.EZAN) })
+        k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { goster(Sayfa.TEBRIK) })
+        k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { goster(Sayfa.DUALAR) })
         k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.AYAR) } })
         k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); goster(Sayfa.IMSAKIYE) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })

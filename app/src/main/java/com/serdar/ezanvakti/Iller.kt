@@ -47,6 +47,37 @@ object Iller {
         Il("Zonguldak", 41.4564, 31.7987)
     )
 
+    private var ilceVerisi: org.json.JSONObject? = null
+    fun ilceler(ctx: android.content.Context, il: String): List<String> {
+        if (ilceVerisi == null) ilceVerisi = runCatching {
+            org.json.JSONObject(ctx.assets.open("ilceler.json").bufferedReader().use { it.readText() })
+        }.getOrNull()
+        val a = ilceVerisi?.optJSONArray(il) ?: return emptyList()
+        return (0 until a.length()).map { a.getString(it) }
+    }
+
+    /** İlçe koordinatı: telefonun adres servisiyle bulunur, önbelleğe alınır; bulunamazsa null. Arka planda çağrılmalı. */
+    @Suppress("DEPRECATION")
+    fun ilceKonum(ctx: android.content.Context, il: String, ilce: String): Pair<Double, Double>? {
+        val sp = ctx.getSharedPreferences("ilce_konum", android.content.Context.MODE_PRIVATE)
+        val anahtar = "$il/$ilce"
+        sp.getString(anahtar, null)?.split(",")?.let { if (it.size == 2) return it[0].toDouble() to it[1].toDouble() }
+        if (!android.location.Geocoder.isPresent()) return null
+        val g = android.location.Geocoder(ctx, java.util.Locale("tr", "TR"))
+        val merkez = liste.firstOrNull { it.ad == il }
+        val sorgular = listOf("$ilce, $il, Türkiye", "$ilce ilçesi, $il", "$ilce $il")
+        for (q in sorgular) {
+            val sonuc = runCatching { g.getFromLocationName(q, 3) }.getOrNull() ?: continue
+            // İlin merkezine 150 km'den yakın olan ilk sonucu al
+            val uygun = sonuc.firstOrNull { a ->
+                merkez == null || Math.abs(a.latitude - merkez.enlem) + Math.abs(a.longitude - merkez.boylam) < 2.0
+            } ?: continue
+            sp.edit().putString(anahtar, "${uygun.latitude},${uygun.longitude}").apply()
+            return uygun.latitude to uygun.longitude
+        }
+        return null
+    }
+
     /** GPS konumuna en yakın il. */
     fun enYakin(enlem: Double, boylam: Double): Il = liste.minBy {
         val a = it.enlem - enlem

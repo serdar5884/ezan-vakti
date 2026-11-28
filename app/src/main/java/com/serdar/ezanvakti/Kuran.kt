@@ -210,6 +210,17 @@ object Mushaf {
         return ssb
     }
 
+    /** Günün ayeti (tarihe göre seçilir, önbelleğe alınır): (sure, ayet, arapça, meal). Arka planda çağrılmalı. */
+    fun gununAyeti(ctx: Context): SayfaAyet? = runCatching {
+        val gun = java.time.LocalDate.now().toEpochDay()
+        val n = ((gun * 7919L) % 6236L).toInt() + 1
+        val j = JSONObject(onbellekli(ctx, "gunluk_$n.json", "https://api.alquran.cloud/v1/ayah/$n/editions/quran-uthmani,tr.diyanet"))
+            .getJSONArray("data")
+        val a = j.getJSONObject(0)
+        SayfaAyet(a.getJSONObject("surah").getInt("number"), a.getJSONObject("surah").optString("name"),
+            a.getInt("numberInSurah"), a.getString("text"), j.getJSONObject(1).getString("text"), a.optInt("juz", 1))
+    }.getOrNull()
+
     // Yer imleri
     private fun sp(ctx: Context) = ctx.getSharedPreferences("kuran", Context.MODE_PRIVATE)
     fun yerImleri(ctx: Context): List<YerImi> = sp(ctx).getString("yerimleri", "")!!.split("\n").filter { it.isNotBlank() }.mapNotNull {
