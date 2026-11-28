@@ -2213,7 +2213,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
     private fun arapcaMetin(a: SayfaAyet): CharSequence {
         val renkli = ayar.tecvidRenk && ayar.kuranYazi == 0 && a.tecvid.isNotEmpty()
-        var ham = if (renkli) a.tecvid else a.arapca
+        // Hizb işareti (۞) ayet sonundaki durakla yan yana ikinci bir süs gibi görünüyordu: kaldırıldı
+        var ham = (if (renkli) a.tecvid else a.arapca).replace("\u06DE", "").replace("  ", " ").trim()
         if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
             val p = ham.split(" ")
             val sade = a.arapca.split(" ")
@@ -2252,10 +2253,11 @@ class MainActivity : Activity(), SensorEventListener {
         val icerik = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(96))
+            clipToPadding = false; clipChildren = false
         }
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
-        val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
         icerik.addView(alan)
         alan.addView(yazi("Sayfa $okunanSayfa yükleniyor…", 15f, yazi2R).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, dp(60)) })
         val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }
@@ -2342,7 +2344,9 @@ class MainActivity : Activity(), SensorEventListener {
                         var son = bolumBas
                         while (son + 1 < ayetler.size && ayetler[son + 1].sure == su) son++
                         if (ayetler[bolumBas].ayet == 1) {
-                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure), lp(-1, -2, ust = 6, alt = 10))
+                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure),
+                                // kenar boşluğunu sıfırla: başlık ekranın iki kenarına dayansın
+                                LinearLayout.LayoutParams(-1, -2).apply { setMargins(-dp(14), dp(6), -dp(14), dp(10)) })
                             if (su != 1 && su != 9) alan.addView(TextView(this).apply {
                                 text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat()
                                 setTextColor(yaziR); gravity = Gravity.CENTER

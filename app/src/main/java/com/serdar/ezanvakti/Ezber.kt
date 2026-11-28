@@ -37,7 +37,7 @@ object Ezber {
         val tr = d.optJSONObject(1)?.optJSONArray("ayahs")
         return (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
-            var t = a.getString("text")
+            var t = a.getString("text").replace("\u06DE", "").replace("\u06E9", "").replace(Regex("\\s+"), " ").trim()
             // Fâtiha ve Tevbe dışında ilk ayetin başındaki besmeleyi ayır
             if (no != 1 && no != 9 && a.getInt("numberInSurah") == 1) {
                 val k = t.split(" ")
