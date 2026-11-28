@@ -130,14 +130,17 @@ object Mushaf {
     fun indirildiMi(ctx: Context, sayfa: Int) = File(klasor(ctx), "ar_$sayfa.json").exists()
 
     /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
-    fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false): List<SayfaAyet> {
-        val ar = JSONObject(onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani"))
-            .getJSONObject("data").getJSONArray("ayahs")
+    /** sade = true: bilgisayar yazısı için sade imlalı metin (tam elifli, vasl işaretsiz) */
+    fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false, sade: Boolean = false): List<SayfaAyet> {
+        val ar = JSONObject(
+            if (sade) onbellekli(ctx, "sade_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-simple")
+            else onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani")
+        ).getJSONObject("data").getJSONArray("ayahs")
         val tr = runCatching {
             JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()
-        val tj = if (!tecvidli) null else runCatching {
+        val tj = if (!tecvidli || sade) null else runCatching {
             JSONObject(onbellekli(ctx, "tj_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-tajweed"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()

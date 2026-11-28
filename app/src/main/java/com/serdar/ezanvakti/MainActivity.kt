@@ -1762,14 +1762,17 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(secimSeridi(KURAN_TEMALAR.map { it[0] }, ayar.kuranTema) { ayar.kuranTema = it; yenile() }, lp(alt = 14))
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
         k.addView(secimSeridi(listOf("Medine Mushafı", "Bilgisayar", "Bilgisayar (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
+        k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
+            else "Sade imla (tam elifli, vasl işaretsiz), bilgisayar yazısı. Tecvid renkleri yalnızca Medine mushafında gösterilir.",
+            12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
         }, lp(alt = 12))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
-        k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
-        if (ayar.tecvidRenk) {
+        if (ayar.kuranYazi == 0) k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
+        if (ayar.tecvidRenk && ayar.kuranYazi == 0) {
             val lej = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
             Mushaf.TECVID.values.distinctBy { it.first }.chunked(2).forEach { cift ->
                 val r = LinearLayout(this)
@@ -1897,7 +1900,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
     private fun arapcaMetin(a: SayfaAyet): CharSequence {
-        val renkli = ayar.tecvidRenk && a.tecvid.isNotEmpty()
+        val renkli = ayar.tecvidRenk && ayar.kuranYazi == 0 && a.tecvid.isNotEmpty()
         var ham = if (renkli) a.tecvid else a.arapca
         if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
             val p = ham.split(" ")
@@ -1996,9 +1999,10 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val no = okunanSayfa
         val mod = ayar.okumaModu
-        val tecvidAcik = ayar.tecvidRenk
+        val sadeYazi = ayar.kuranYazi != 0
+        val tecvidAcik = ayar.tecvidRenk && !sadeYazi
         Thread {
-            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik) }
+            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi) }
             runOnUiThread {
                 if (sayfa != Sayfa.SURE || okunanSayfa != no) return@runOnUiThread
                 alan.removeAllViews(); ayetYerleri.clear(); vurguSpan = null; vurguMetin = null
