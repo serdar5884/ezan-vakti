@@ -78,9 +78,10 @@ h1 .parla{background:linear-gradient(100deg,#f7e2aa 10%,#e2be72 35%,#fff6d8 50%,
   background:linear-gradient(160deg,#2b3555,#0d1430);box-shadow:0 40px 90px -20px rgba(0,0,0,.7),inset 0 0 0 2px rgba(255,255,255,.08);
   animation:suzul 7s ease-in-out infinite;transform-style:preserve-3d}
 @keyframes suzul{0%,100%{transform:translateY(0) rotateY(-8deg) rotateX(4deg)}50%{transform:translateY(-16px) rotateY(6deg) rotateX(-2deg)}}
-.ekran{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;
-  background:linear-gradient(180deg,#0f3d2e 0%,#11553e 55%,#0d3326 100%);padding:44px 18px 18px;color:#fff}
-.ekran::before{content:"";position:absolute;top:12px;left:50%;translate:-50% 0;width:90px;height:22px;border-radius:12px;background:#000}
+.ekran{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#0d3326}
+.ekran img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.ekran::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 38%);pointer-events:none}
+
 .e-ust{text-align:center;font-size:12px;opacity:.8}
 .e-konum{font-weight:700;font-size:15px;opacity:1}
 .halka{position:relative;width:170px;height:170px;margin:16px auto 10px}
@@ -211,18 +212,8 @@ footer a{color:var(--altin)}
     <div class="hilal"></div>
     <div>
       <div class="telefon">
-        <div class="ekran">
-          <div class="e-ust"><div class="e-konum" id="eKonum">İstanbul</div><div id="eTarih"></div></div>
-          <div class="halka">
-            <svg width="170" height="170"><circle cx="85" cy="85" r="74" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/>
-              <circle id="eHalka" cx="85" cy="85" r="74" stroke="#f2d17e" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465" style="transition:stroke-dashoffset 1.2s"/></svg>
-            <div class="ic"><span id="eSiradaki">Öğleye kalan</span><b id="eSayac">--:--</b><span id="eSaat"></span></div>
-          </div>
-          <div class="izgara" id="eIzgara"></div>
-          <div class="e-alt"><span>⌂</span><span>📖</span><span>✓</span><span>◎</span><span>➤</span></div>
-        </div>
+        <div class="ekran"><img src="ekran.jpg" alt="Ezan Vakti ana sayfa: geri sayım halkası ve bugünün vakitleri"></div>
       </div>
-      <div class="konum-dugme">Canlı önizleme · <button id="konumBtn">📍 Kendi konumum</button></div>
     </div>
   </div>
   <div class="silüet"><svg viewBox="0 0 1440 150" preserveAspectRatio="none"><path d="M0 150V120h80v-30h10V70l5-15 5 15v20h10v30h60V95q30-40 60 0v25h40V60l6-20 6 20v60h30V85q55-70 110 0v35h40V50l6-22 6 22v70h50V100q20-28 40 0v20h70V90q70-90 140 0v30h40V55l6-22 6 22v65h50V95q30-40 60 0v25h60V70l5-15 5 15v20h10v30h80v30z"/></svg></div>
@@ -230,7 +221,7 @@ footer a{color:var(--altin)}
 
 <main>
 <section id="ozellikler">
-  <div class="baslik gorun"><div class="ust">Özellikler</div><h2>İhtiyacınız olan her şey</h2><p>Serhend ve en sevilen ezan uygulamalarının en kullanışlı yanları, sade ve şık bir tasarımda.</p></div>
+  <div class="baslik gorun"><div class="ust">Özellikler</div><h2>İhtiyacınız olan her şey</h2><p>Vaktinizi, ibadetinizi ve Kur'an yolculuğunuzu bir arada tutan; sade, zarif ve tamamen size ait bir uygulama.</p></div>
   <div class="ozellikler">
     <div class="kart gorun"><div class="ikon">🕌</div><h3>Diyanet hesabıyla vakitler</h3><p>81 il, 973 ilçe ve yurt dışı şehirler. İmsakiye, hicri ve rumi takvim, dini gün ve geceler.</p></div>
     <div class="kart gorun"><div class="ikon">🧩</div><h3>Şık ana ekran widget'ı</h3><p>Büyük geri sayım, 6 vakit, tema renkleri. Vakte son 15 dakika kala çerçevesi yanıp söner.</p></div>
@@ -309,9 +300,9 @@ footer a{color:var(--altin)}
 // ---------- yıldızlı gökyüzü
 (()=>{const c=document.getElementById('yildiz'),x=c.getContext('2d');let w,h,y=[];
 function boyut(){w=c.width=innerWidth*devicePixelRatio;h=c.height=innerHeight*devicePixelRatio;
-  y=Array.from({length:Math.min(220,(innerWidth*innerHeight)/6000|0)},()=>({x:Math.random()*w,y:Math.random()*h,r:(Math.random()*1.2+.3)*devicePixelRatio,f:Math.random()*6.28,s:Math.random()*.02+.005}))}
+  y=Array.from({length:Math.min(180,(innerWidth*innerHeight)/7000|0)},()=>({x:Math.random()*w,y:Math.random()*h,r:(Math.random()*.8+.25)*devicePixelRatio,f:Math.random()*6.28,s:Math.random()*.02+.005}))}
 let kayan=null;
-function ciz(){x.clearRect(0,0,w,h);for(const s of y){s.f+=s.s;x.globalAlpha=.25+Math.abs(Math.sin(s.f))*.6;x.fillStyle='#fff';x.beginPath();x.arc(s.x,s.y,s.r,0,6.28);x.fill()}
+function ciz(){x.clearRect(0,0,w,h);for(const s of y){s.f+=s.s;x.globalAlpha=.06+Math.abs(Math.sin(s.f))*.22;x.fillStyle='#fff';x.beginPath();x.arc(s.x,s.y,s.r,0,6.28);x.fill()}
   if(!kayan&&Math.random()<.004)kayan={x:Math.random()*w*.7,y:Math.random()*h*.4,v:14*devicePixelRatio,o:1};
   if(kayan){x.globalAlpha=kayan.o;const g=x.createLinearGradient(kayan.x,kayan.y,kayan.x-120*devicePixelRatio,kayan.y-50*devicePixelRatio);
     g.addColorStop(0,'#f6e3a8');g.addColorStop(1,'transparent');x.strokeStyle=g;x.lineWidth=2*devicePixelRatio;x.beginPath();x.moveTo(kayan.x,kayan.y);
@@ -330,35 +321,6 @@ fetch('https://api.github.com/repos/serdar5884/ezan-vakti/releases/latest').then
   if(!j.tag_name)return;document.getElementById('surum').textContent='Sürüm '+j.tag_name.replace(/^v/,'');
   const a=(j.assets||[]).find(a=>a.name==='EzanVakti.apk');if(a)document.getElementById('boyut').textContent='APK · '+(a.size/1048576).toFixed(1)+' MB · Android 8+';
 }).catch(()=>{});
-
-// ---------- canlı vakit önizlemesi (uygulamadaki Diyanet hesabının aynısı)
-const ADLAR=['İmsak','Güneş','Öğle','İkindi','Akşam','Yatsı'],YON=['İmsaka','Güneşe','Öğleye','İkindiye','Akşama','Yatsıya'],TEMKIN=[0,-7,5,4,7,0];
-const R=Math.PI/180,md=(a,b)=>((a%b)+b)%b;
-function julian(y,m,d){if(m<=2){y--;m+=12}const a=Math.floor(y/100),b=2-a+Math.floor(a/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+b-1524.5}
-function gunes(jd){const d=jd-2451545,g=md(357.529+.98560028*d,360)*R,q=md(280.459+.98564736*d,360),l=md(q+1.915*Math.sin(g)+.02*Math.sin(2*g),360)*R,
-  e=(23.439-3.6e-7*d)*R,ra=md(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))/R/15,24),dek=Math.asin(Math.sin(e)*Math.sin(l));let eqt=q/15-ra;eqt=md(eqt+12,24)-12;return[dek,eqt]}
-function vakitler(t,lat,lng){const y=t.getFullYear(),m=t.getMonth()+1,d=t.getDate(),ogleT=new Date(y,m-1,d,12),tz=-ogleT.getTimezoneOffset()/60;
-  const jd=julian(y,m,d)-lng/360,[dek,eqt]=gunes(jd+.5),ogle=12+tz-lng/15-eqt,la=lat*R;
-  const ham=x=>(-Math.sin(x*R)-Math.sin(la)*Math.sin(dek))/(Math.cos(la)*Math.cos(dek)),aci=x=>Math.acos(Math.max(-1,Math.min(1,ham(x))))/R/15;
-  const ik=Math.atan(1/(1+Math.tan(Math.abs(la-dek))))/R,dog=ogle-aci(.833),bat=ogle+aci(.833),gece=24-(bat-dog);
-  let ims=ogle-aci(18),yat=ogle+aci(17);if(Math.abs(ham(18))>1||ims<dog-gece*.3)ims=dog-gece*.3;if(Math.abs(ham(17))>1||yat>bat+gece*17/60)yat=bat+gece*17/60;
-  return[ims,dog,ogle,ogle+aci(-ik),bat,yat].map((h,i)=>{const dk=Math.floor((h*3600+TEMKIN[i]*60)/60);return new Date(y,m-1,d,0,dk).getTime()})}
-let konum={ad:'İstanbul',lat:41.0082,lng:28.9784};
-const ss=n=>String(n).padStart(2,'0'),saat=ms=>{const d=new Date(ms);return ss(d.getHours())+':'+ss(d.getMinutes())};
-function guncelle(){const simdi=Date.now(),bugun=new Date(),v=vakitler(bugun,konum.lat,konum.lng);let i=v.findIndex(t=>t>simdi),hedef,onceki;
-  if(i<0){const yarin=new Date(bugun);yarin.setDate(yarin.getDate()+1);hedef=vakitler(yarin,konum.lat,konum.lng)[0];onceki=v[5];i=0}else{hedef=v[i];onceki=i>0?v[i-1]:v[5]-86400000}
-  const kalan=hedef-simdi,dk=Math.floor(kalan/60000);
-  document.getElementById('eSayac').textContent=ss(Math.floor(dk/60))+':'+ss(dk%60);
-  document.getElementById('eSiradaki').textContent=YON[i]+' kalan';
-  document.getElementById('eSaat').textContent=ADLAR[i]+' '+saat(hedef);
-  const oran=Math.min(1,Math.max(0,(simdi-onceki)/(hedef-onceki)));document.getElementById('eHalka').style.strokeDashoffset=465*(1-oran);
-  document.getElementById('eKonum').textContent=konum.ad;
-  document.getElementById('eTarih').textContent=bugun.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
-  document.getElementById('eIzgara').innerHTML=v.map((t,k)=>`<div class="${k===i&&hedef===t?'siradaki':''}">${ADLAR[k]}<b>${saat(t)}</b></div>`).join('')}
-guncelle();setInterval(guncelle,15000);
-document.getElementById('konumBtn').onclick=()=>{if(!navigator.geolocation)return;
-  const b=document.getElementById('konumBtn');b.textContent='Konum alınıyor…';
-  try{navigator.geolocation.getCurrentPosition(p=>{konum={ad:'Konumunuz',lat:p.coords.latitude,lng:p.coords.longitude};b.textContent='📍 Konumunuz';guncelle()},()=>{b.textContent='Konum izni verilmedi'})}catch(e){b.textContent='Konum kullanılamıyor'}};
 
 // ---------- ezber demosu: kelimeler okudukça açılır
 (()=>{const kel='قُلْ هُوَ اللّٰهُ اَحَدٌ ۚ اَللّٰهُ الصَّمَدُ ۚ لَمْ يَلِدْ وَلَمْ يُولَدْ ۙ وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ'.split(' ').filter(k=>!/^[ۚۙ]$/.test(k));
