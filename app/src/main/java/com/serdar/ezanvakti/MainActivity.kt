@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -107,6 +107,17 @@ class MainActivity : Activity(), SensorEventListener {
             ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             handler.postDelayed({ konumSec(ilk = true) }, 1300)
         }
+    }
+
+    private var zikirKutu: View? = null
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (sayfa == Sayfa.ZIKIR && ayar.sesTusuZikir && zikirKutu != null &&
+            (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event?.repeatCount == 0) zikirKutu?.performClick()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private var ilkCizim = true
@@ -366,7 +377,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (s != Sayfa.SURE) medyaDurdur()
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
         sayfa = s
-        sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null
+        sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null; zikirKutu = null
         icerik.removeAllViews()
         val v = when (s) {
             Sayfa.VAKIT -> anaSayfa()
@@ -386,6 +397,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ESMA -> esmaSayfasi()
             Sayfa.EZBER -> ezberSayfasi()
             Sayfa.EZBER_CALIS -> ezberCalis()
+            Sayfa.ZEKAT -> zekatSayfasi()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
@@ -842,6 +854,36 @@ class MainActivity : Activity(), SensorEventListener {
         return true
     }
 
+    /** Bir görünümü başlıklı, tema zeminli resim olarak paylaşır */
+    private fun gorunumPaylas(v: View, ustBaslik: String, metin: String) {
+        if (v.width <= 0) return
+        if (Build.VERSION.SDK_INT < 29) {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, metin) }, "Paylaş")); return
+        }
+        val bas = dp(56); val alt = dp(34)
+        val bmp = android.graphics.Bitmap.createBitmap(v.width + dp(24), v.height + bas + alt, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(if (tema.koyu) tema.orta else Color.WHITE)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = YAZI; textSize = dpf(18); typeface = Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER }
+        c.drawText(ustBaslik, bmp.width / 2f, dpf(36), p)
+        c.save(); c.translate(dpf(12), bas.toFloat()); v.draw(c); c.restore()
+        p.textSize = dpf(12); p.typeface = Typeface.DEFAULT; p.color = YAZI2
+        c.drawText("Ezan Vakti · Kabul Kapısı", bmp.width / 2f, bmp.height - dpf(12), p)
+        try {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "imsakiye_${System.currentTimeMillis()}.png")
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KabulKapisi")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return toast("Resim kaydedilemedi")
+            contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); putExtra(Intent.EXTRA_TEXT, metin)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "Paylaş"))
+        } catch (e: Exception) { toast("Paylaşılamadı") }
+    }
+
     private fun hikayePaylas(kartAlan: View, metin: String) {
         val yaziMetni = "$metin\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}"
         try {
@@ -875,7 +917,7 @@ class MainActivity : Activity(), SensorEventListener {
         val c = kart()
         c.addView(etiket(ust))
         c.addView(yazi(d.baslik, 17f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
-        c.addView(TextView(this).apply {
+        if (d.arapca.isNotEmpty()) c.addView(TextView(this).apply {
             text = d.arapca; textSize = 23f; setTextColor(YAZI); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(6), 1f)
@@ -1152,6 +1194,10 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi("Vakitler Diyanet İşleri Başkanlığı hesap yöntemiyle cihazınızda hesaplanır.", 12f, YAZI2).apply {
             gravity = Gravity.CENTER
         }, lp(ust = 4))
+        k.addView(anaButon("➦  İmsakiyeyi resim olarak paylaş") {
+            gorunumPaylas(tablo, "${ayar.konumAdi} · ${Takvim.AYLAR[imsakiyeAy.monthValue - 1]} ${imsakiyeAy.year} İmsakiyesi",
+                "İmsakiye: ${ayar.konumAdi}, ${Takvim.AYLAR[imsakiyeAy.monthValue - 1]} ${imsakiyeAy.year}")
+        }, lp(ust = 10))
         val sv = kaydirma(k)
         bugunSatir?.let { bs -> sv.post { sv.smoothScrollTo(0, (tablo.top + bs.top - dp(140)).coerceAtLeast(0)) } }
         return sv
@@ -1301,6 +1347,7 @@ class MainActivity : Activity(), SensorEventListener {
         yaz()
         kutu.isClickable = true
         var kilit = false
+        zikirKutu = kutu
         kutu.setOnClickListener {
             if (kilit) return@setOnClickListener   // adım geçişi sırasında fazladan dokunuş sayılmasın
             tesbihSayi++
@@ -1396,6 +1443,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         yaz()
         kutu.isClickable = true
+        zikirKutu = kutu
         kutu.setOnClickListener {
             ayar.setZikirSayisi(secili, ayar.zikirSayisi(secili) + 1)
             ayar.zikirToplam = ayar.zikirToplam + 1
@@ -1442,6 +1490,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, LinearLayout.LayoutParams(0, -2, 0.8f))
         k.addView(alt, lp(ust = 14))
         k.addView(anahtar("Titreşim", "Her dokunuşta hafif titreşim", ayar.titresim) { ayar.titresim = it }, lp(ust = 10))
+        k.addView(anahtar("Ses tuşuyla say", "Telefonun ses açma/kısma tuşu da bir sayar", ayar.sesTusuZikir) { ayar.sesTusuZikir = it }, lp(ust = 6))
         return kaydirma(k)
     }
 
@@ -1632,22 +1681,23 @@ class MainActivity : Activity(), SensorEventListener {
         } else {
             val c = kart(12)
             var toplam = 0
-            for (i in 0 until 5) toplam += Takip.kaza(this, i)
+            for (i in 0 until 6) toplam += Takip.kaza(this, i)
             c.addView(yazi("Kaza borcu", 16f, YAZI, true))
             c.addView(yazi("Toplam $toplam vakit · Kılınan kaza: ${Takip.kazaKilinan(this)}", 13f, YAZI2), lp(ust = 3, alt = 10))
-            for (i in 0 until 5) {
+            for (i in 0 until 7) {
+                if (i == 6) c.addView(yazi("Oruç", 13f, YAZI2, true), lp(ust = 10))
                 val satir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7)) }
-                satir.addView(yazi(Takip.VAKITLER[i], 15.5f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+                satir.addView(yazi(Takip.KAZA_ADLARI[i], 15.5f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
                 fun b(m: String, f: () -> Unit) = yazi(m, 17f, YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), CIZGI); setOnClickListener { f() }
                 }
                 satir.addView(b("−") { Takip.setKaza(this, i, Takip.kaza(this, i) - 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(44), dp(44)))
                 satir.addView(yazi(Takip.kaza(this, i).toString(), 16f, YAZI, true).apply {
                     gravity = Gravity.CENTER
-                    setOnClickListener { sayiSor("${Takip.VAKITLER[i]} kaza sayısı", Takip.kaza(this@MainActivity, i)) { Takip.setKaza(this@MainActivity, i, it); goster(Sayfa.TAKIP) } }
+                    setOnClickListener { sayiSor("${Takip.KAZA_ADLARI[i]} kaza sayısı", Takip.kaza(this@MainActivity, i)) { Takip.setKaza(this@MainActivity, i, it); goster(Sayfa.TAKIP) } }
                 }, LinearLayout.LayoutParams(dp(58), -2))
                 satir.addView(b("+") { Takip.setKaza(this, i, Takip.kaza(this, i) + 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
-                satir.addView(yazi("Kıldım", 12.5f, VURGU_YAZI, true).apply {
+                satir.addView(yazi(if (i == 6) "Tuttum" else "Kıldım", 12.5f, VURGU_YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)); setPadding(dp(10), dp(8), dp(10), dp(8))
                     setOnClickListener {
                         if (Takip.kaza(this@MainActivity, i) > 0) { Takip.kazaKildim(this@MainActivity, i); toast("Allah kabul etsin"); goster(Sayfa.TAKIP) }
@@ -1658,15 +1708,15 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(c)
             val hc = kart(12)
             hc.addView(yazi("Kaza borcunu hesapla", 16f, YAZI, true))
-            hc.addView(yazi("Kılamadığınız yıl sayısını girin; her vakte yılda 365 kaza eklenir. Kılınmadı olarak işaretlediğiniz namazlar da otomatik eklenir.",
+            hc.addView(yazi("Kılamadığınız yıl sayısını girin; her vakte ve vitire yılda 365 kaza eklenir. Kılınmadı olarak işaretlediğiniz namazlar da otomatik eklenir.",
                 12.5f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 4, alt = 10))
             hc.addView(anaButon("＋ Yıl olarak ekle") {
                 sayiSor("Kaç yıllık kaza eklensin?", 0) { y ->
                     if (y <= 0) return@sayiSor
                     AlertDialog.Builder(this, diyalogTema()).setTitle("Emin misiniz?")
-                        .setMessage("Her vakte ${y * 365} kaza eklenecek (toplam ${y * 365 * 5}). Gerekirse geri alabilirsiniz.")
+                        .setMessage("Her vakte ve vitire ${y * 365} kaza eklenecek (toplam ${y * 365 * 6}). Gerekirse geri alabilirsiniz.")
                         .setPositiveButton("Ekle") { _, _ ->
-                            for (i in 0 until 5) Takip.setKaza(this, i, Takip.kaza(this, i) + y * 365)
+                            for (i in 0 until 6) Takip.setKaza(this, i, Takip.kaza(this, i) + y * 365)
                             goster(Sayfa.TAKIP)
                             android.widget.Toast.makeText(this, "$y yıllık kaza eklendi", android.widget.Toast.LENGTH_LONG).show()
                             sonKazaEkleme = y
@@ -1674,7 +1724,7 @@ class MainActivity : Activity(), SensorEventListener {
                 }
             })
             if (sonKazaEkleme > 0) hc.addView(ikinciButon("↶ Son eklemeyi geri al (${sonKazaEkleme} yıl)") {
-                for (i in 0 until 5) Takip.setKaza(this, i, Takip.kaza(this, i) - sonKazaEkleme * 365)
+                for (i in 0 until 6) Takip.setKaza(this, i, Takip.kaza(this, i) - sonKazaEkleme * 365)
                 sonKazaEkleme = 0; goster(Sayfa.TAKIP)
             }, lp(ust = 8))
             k.addView(hc)
@@ -3340,6 +3390,98 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ DUALAR
 
+    // ------------------------------------------------------------------ ZEKÂT / FİTRE
+    private fun zekatSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Zekât ve Fitre", "Hesaplayıcı", geri = true))
+        val zp = getSharedPreferences("zekat", MODE_PRIVATE)
+        fun alan(c: LinearLayout, anahtar: String, ad: String, ipucu: String): EditText {
+            c.addView(yazi(ad, 14f, YAZI, true), lp(ust = 8, alt = 4))
+            return girdiKutusu(ipucu, true).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                gravity = Gravity.START; textSize = 18f
+                setText(zp.getString(anahtar, "")); c.addView(this)
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun afterTextChanged(e: android.text.Editable?) { zp.edit().putString(anahtar, e.toString()).apply() }
+                    override fun beforeTextChanged(a: CharSequence?, b: Int, c2: Int, d: Int) {}
+                    override fun onTextChanged(a: CharSequence?, b: Int, c2: Int, d: Int) {}
+                })
+            }
+        }
+        fun sayi(e: EditText) = e.text.toString().replace(",", ".").toDoubleOrNull() ?: 0.0
+        fun tl(x: Double) = String.format(java.util.Locale("tr"), "%,.2f ₺", x)
+
+        val c = kart(14)
+        c.addView(yazi("Zekât", 17f, YAZI, true))
+        c.addView(yazi("Üzerinden bir kameri yıl geçmiş, temel ihtiyaç ve borç dışındaki mallarınızı girin. Nisap 80,18 gram altındır; zekât oranı %2,5'tir.",
+            12.5f, YAZI2), lp(ust = 4))
+        val gram = alan(c, "gram", "Gram altın fiyatı (₺)", "Güncel gram altın fiyatı")
+        val nakit = alan(c, "nakit", "Nakit ve banka (₺)", "0")
+        val altin = alan(c, "altin", "Sahip olduğunuz altın (gram)", "0")
+        val doviz = alan(c, "doviz", "Döviz, hisse vb. (₺ karşılığı)", "0")
+        val ticari = alan(c, "ticari", "Ticari mal ve alacaklar (₺)", "0")
+        val borc = alan(c, "borc", "Borçlar (₺)", "0")
+        val sonuc = yazi("", 15.5f, YAZI, true).apply { setLineSpacing(dpf(3), 1f) }
+        c.addView(sonuc, lp(ust = 12))
+        c.addView(anaButon("Hesapla") {
+            val g = sayi(gram)
+            if (g <= 0) { sonuc.text = "Önce gram altın fiyatını girin."; return@anaButon }
+            val varlik = sayi(nakit) + sayi(altin) * g + sayi(doviz) + sayi(ticari) - sayi(borc)
+            val nisap = 80.18 * g
+            sonuc.text = if (varlik >= nisap) "Net varlık: ${tl(varlik)}\nNisap: ${tl(nisap)}\nVermeniz gereken zekât: ${tl(varlik * 0.025)}"
+            else "Net varlık: ${tl(varlik)}\nNisap: ${tl(nisap)}\nNisap miktarına ulaşmadığı için zekât düşmez."
+        }, lp(ust = 10))
+        k.addView(c)
+
+        val f = kart(14)
+        f.addView(yazi("Fitre (Fıtır sadakası)", 17f, YAZI, true))
+        f.addView(yazi("Ramazan bayramından önce, bakmakla yükümlü olduğunuz her kişi için verilir. Tutarı her yıl Diyanet açıklar.", 12.5f, YAZI2), lp(ust = 4))
+        val fitre = alan(f, "fitre", "Kişi başı fitre (₺)", "Diyanet'in açıkladığı tutar")
+        val kisi = alan(f, "kisi", "Kişi sayısı", "1")
+        val fs = yazi("", 15.5f, YAZI, true)
+        f.addView(fs, lp(ust = 12))
+        f.addView(anaButon("Hesapla") {
+            val n = sayi(kisi).let { if (it <= 0) 1.0 else it }
+            fs.text = "Toplam fitre: ${tl(sayi(fitre) * n)}"
+        }, lp(ust = 10))
+        k.addView(f)
+        k.addView(yazi("Bu hesaplama bilgilendirme amaçlıdır. Özel durumlar için müftülüğe veya Diyanet'in 190 Alo Fetva hattına danışabilirsiniz.",
+            11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        return kaydirma(k)
+    }
+
+    /** Xiaomi, Huawei, Samsung vb. telefonlarda arka plan kısıtlamaları için rehber */
+    private fun ureticiRehberi(): View {
+        val m = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT)
+        val c = kart(14)
+        c.addView(yazi("📱︎  Telefonunuza özel ayar (${Build.MANUFACTURER})", 16f, YAZI, true))
+        val adimlar = when {
+            "xiaomi" in m || "redmi" in m || "poco" in m ->
+                "1) Ayarlar › Uygulamalar › Ezan Vakti › Otomatik başlatma: AÇIK\n2) Pil tasarrufu: Kısıtlama yok\n3) Son uygulamalar ekranında Ezan Vakti'yi aşağı çekip kilitleyin"
+            "huawei" in m || "honor" in m ->
+                "1) Ayarlar › Pil › Uygulama başlatma › Ezan Vakti: Elle yönet (üç seçeneği de açın)\n2) Pil optimizasyonu: İzin verme"
+            "samsung" in m ->
+                "1) Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyumayan uygulamalar'a Ezan Vakti'yi ekleyin\n2) Uygulama ayarlarında Pil: Kısıtlanmamış"
+            "oppo" in m || "realme" in m || "oneplus" in m ->
+                "1) Ayarlar › Pil › Ezan Vakti › Arka planda çalışmaya izin ver\n2) Otomatik başlatma: AÇIK"
+            "vivo" in m -> "1) i Yönetici › Uygulama yöneticisi › Otomatik başlatma: AÇIK\n2) Pil › Arka planda yüksek güç tüketimi: İzin ver"
+            else -> "Uygulama ayarlarında Pil: Kısıtlanmamış seçin. Bazı telefonlarda ayrıca \"Otomatik başlatma\" izni gerekir."
+        }
+        c.addView(yazi("Bildirim ve ezanın gecikmemesi için:\n$adimlar", 13.5f, YAZI2).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 6, alt = 10))
+        c.addView(anaButon("Ayarları aç") {
+            val denemeler = listOf(
+                Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+                Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                Intent().setClassName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+                Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+            )
+            for (i in denemeler) if (runCatching { startActivity(i) }.isSuccess) break
+        })
+        return c
+    }
+
+    private var duaSekme = 0
     private fun dualar(): View {
         val k = kolon()
         k.addView(baslik("Dualar", "Arapça, okunuş ve anlam"))
@@ -3353,6 +3495,16 @@ class MainActivity : Activity(), SensorEventListener {
         ig.addView(igu)
         ig.addView(anaButon("◎  Instagram'da Takip Et") { instagramAc() }, lp(ust = 12))
         k.addView(ig)
+        k.addView(secimSeridi(listOf("Dualar", "Sabah/Akşam", "Günlük"), duaSekme) { duaSekme = it; goster(Sayfa.DUALAR) }, lp(alt = 10))
+        if (duaSekme == 1) {
+            k.addView(yazi("Sabah namazından sonra ve akşam namazından sonra okunur. Sayılar Zikir bölümünde de çekilebilir.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 8))
+            for (d in Dualar.SABAH_AKSAM) k.addView(duaKarti(d, d.kaynak))
+            return kaydirma(k)
+        }
+        if (duaSekme == 2) {
+            for (d in Dualar.GUNLUK) k.addView(duaKarti(d, d.baslik))
+            return kaydirma(k)
+        }
         k.addView(duaKarti(Dualar.gunun(), "Günün Duası"))
         k.addView(duaKarti(Dualar.haftanin(), "Haftanın Duası"))
         if (LocalDate.now().dayOfWeek == DayOfWeek.FRIDAY) k.addView(cumaKarti())
@@ -3471,16 +3623,67 @@ class MainActivity : Activity(), SensorEventListener {
         val dk = kart()
         dk.addView(anahtar("Duyuru bildirimleri", "Kandil, bayram ve önemli günlerden haberdar olun", ayar.duyuru) { ayar.duyuru = it; degisti() })
         k.addView(dk)
+        k.addView(ureticiRehberi())
         return kaydirma(k)
     }
 
     // ------------------------------------------------------------------ DİNİ GÜNLER
 
+    private var takvimAy: YearMonth = YearMonth.now()
+
+    /** Ay görünümü: miladi gün + hicri gün, dini günler işaretli */
+    private fun hicriTakvim(dini: List<DiniGun>): View {
+        val c = kart(10)
+        val ilk = takvimAy.atDay(1)
+        val h1 = Takvim.hicri(ilk, ayar.hicriFark); val h2 = Takvim.hicri(takvimAy.atEndOfMonth(), ayar.hicriFark)
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        nav.addView(yuvarlakIkon("‹") { takvimAy = takvimAy.minusMonths(1); goster(Sayfa.DINI) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val bs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        bs.addView(yazi("${Takvim.AYLAR[takvimAy.monthValue - 1]} ${takvimAy.year}", 17f, YAZI, true))
+        bs.addView(yazi(if (h1.ayAdi == h2.ayAdi) "${h1.ayAdi} ${h1.yil}" else "${h1.ayAdi} – ${h2.ayAdi} ${h2.yil}", 12.5f, VURGU, true))
+        nav.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(yuvarlakIkon("›") { takvimAy = takvimAy.plusMonths(1); goster(Sayfa.DINI) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        c.addView(nav, lp(alt = 8))
+        val baslikSatir = LinearLayout(this)
+        for (g in Takvim.GUNLER_KISA) baslikSatir.addView(yazi(g, 11.5f, YAZI2, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(baslikSatir, lp(alt = 4))
+        val diniTarih = dini.associateBy { it.tarih }
+        val bugun = LocalDate.now()
+        var gun = ilk.minusDays((ilk.dayOfWeek.value - 1).toLong())
+        while (gun <= takvimAy.atEndOfMonth()) {
+            val satir = LinearLayout(this)
+            for (j in 0 until 7) {
+                val t = gun
+                val buAy = t.monthValue == takvimAy.monthValue
+                val dg = diniTarih[t]
+                val hucre = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4))
+                    background = when {
+                        t == bugun -> yuvarlak(VURGU, dpf(10))
+                        dg != null -> yuvarlak((VURGU and 0x00FFFFFF) or 0x33000000, dpf(10))
+                        else -> null
+                    }
+                    alpha = if (buAy) 1f else 0.35f
+                    if (dg != null) setOnClickListener { toast("${dg.ad}${if (dg.gece) " (gece)" else ""}") }
+                }
+                val renk = if (t == bugun) VURGU_YAZI else YAZI
+                hucre.addView(yazi(t.dayOfMonth.toString(), 15f, renk, true).apply { gravity = Gravity.CENTER })
+                hucre.addView(yazi(Takvim.hicri(t, ayar.hicriFark).gun.toString(), 10f, if (t == bugun) VURGU_YAZI else YAZI2).apply { gravity = Gravity.CENTER })
+                satir.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                gun = gun.plusDays(1)
+            }
+            c.addView(satir)
+        }
+        c.addView(yazi("Küçük rakamlar hicri günü gösterir. Renkli günler dini gün/gecedir, dokunun.", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        return c
+    }
+
     private fun diniGunler(): View {
         val k = kolon()
-        k.addView(baslik("Dini Gün ve Geceler", "Önümüzdeki bir yıl", geri = true))
+        k.addView(baslik("Dini Gün ve Geceler", "Hicri takvim ve önümüzdeki bir yıl", geri = true))
         val bugun = LocalDate.now()
         val liste = Takvim.diniGunler(bugun, ayar.hicriFark)
+        k.addView(hicriTakvim(liste))
         for (dg in liste) {
             val c = kart()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -3512,6 +3715,17 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(pusula, LinearLayout.LayoutParams(dp(300), dp(300)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         kibleDurum = yazi("Pusula hazırlanıyor…", 16f, YAZI, true).apply { gravity = Gravity.CENTER }
         k.addView(kibleDurum, lp(ust = 16, alt = 14))
+        // Kıble saati: pusulasız kıble bulma
+        val ks = VakitHesap.kibleSaatleri(LocalDate.now(), ayar.enlem, ayar.boylam)
+        val kc = kart(14)
+        kc.addView(yazi("☀︎  Kıble saati", 16f, YAZI, true))
+        kc.addView(yazi(if (ks.isEmpty()) "Bugün güneş, bulunduğunuz yerden tam kıble yönüne gelmiyor. Pusulayı kullanın."
+            else ks.joinToString("\n") { (t, onde) ->
+                if (onde) "${Alarmlar.saat(t)} — Güneş tam kıble yönünde: yüzünüzü güneşe dönün."
+                else "${Alarmlar.saat(t)} — Güneş tam arkanızda: güneşi arkanıza alın."
+            }, 14f, YAZI2).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 6))
+        kc.addView(yazi("Pusula yanıltabilir (metal, mıknatıs, kılıf). Bu saatte güneşe göre kıble kesin olarak bulunur.", 11.5f, YAZI2), lp(ust = 6))
+        k.addView(kc, lp(alt = 10))
         val bilgi = LinearLayout(this)
         fun bilgiKart(e: String, d: String) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -3818,6 +4032,7 @@ class MainActivity : Activity(), SensorEventListener {
         ok.addView(secimSeridi(ks.map { "$it dk" }, ks.indexOf(ayar.kerahatDk).coerceAtLeast(0)) {
             ayar.kerahatDk = ks[it]; goster(Sayfa.AYAR)
         })
+        ok.addView(anahtar("Kerahat bildirimi", "Güneş doğunca ve akşamdan önce kerahat vaktini bildir", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
         ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
         ok.addView(anahtar("Bildirimlerde dua göster", "Vakit bildirimlerine günün duasını ekle", ayar.bildirimdeDua) { ayar.bildirimdeDua = it })
         k.addView(ok)
@@ -3828,6 +4043,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) })
         k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.AYAR) } })
         k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) })
+        k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
         k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })

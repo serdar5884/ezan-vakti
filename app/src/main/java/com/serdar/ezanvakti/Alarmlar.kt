@@ -18,6 +18,7 @@ object Alarmlar {
     private const val REQ_HATIRLAT = 101
     private const val REQ_GECE = 102
     private const val REQ_DUYURU = 104
+    private const val REQ_KERAHAT = 105
 
     fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
 
@@ -100,6 +101,20 @@ object Alarmlar {
             kur(ctx, REQ_HATIRLAT, enYakin, ni)
         }
 
+        // 2b) Kerahat vakti bildirimi (güneş doğarken ve batmadan önce)
+        if (p.kerahatBildirim) {
+            var kt = Long.MAX_VALUE; var km = ""
+            for (v in vakitler) {
+                val adaylar = listOf(
+                    v[1] to "Güneş doğdu. ${p.kerahatDk} dakika kerahat vakti: bu sürede namaz kılınmaz.",
+                    (v[4] - p.kerahatDk * 60_000L) to "Akşama ${p.kerahatDk} dakika kaldı: kerahat vakti başladı. İkindi namazını kılmadıysanız geciktirmeyin.")
+                for ((t, m) in adaylar) if (t > simdi + 1000 && t < kt) { kt = t; km = m }
+            }
+            if (kt != Long.MAX_VALUE) kur(ctx, REQ_KERAHAT, kt, Intent(ctx, VakitAlarmReceiver::class.java).apply {
+                action = "KERAHAT"; putExtra("metin", km)
+            })
+        }
+
         // 3) Dini gün duyurusu (o gün saat 10:00)
         if (p.duyuru) {
             val zone = ZoneId.systemDefault()
@@ -180,6 +195,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 if (System.currentTimeMillis() - t < 10 * 60_000L) EzanServisi.vakitGirdi(ctx, i)
             }
             "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")
+            "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
         WidgetGuncelle.hepsi(ctx)

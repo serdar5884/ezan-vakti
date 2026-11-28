@@ -87,6 +87,43 @@ object VakitHesap {
         )
     }
 
+    /** Güneşin verilen andaki azimutu (kuzeyden saat yönünde) ve yüksekliği (derece). */
+    fun gunesKonumu(ms: Long, enlem: Double, boylam: Double): Pair<Double, Double> {
+        val jd = ms / 86_400_000.0 + 2440587.5
+        val (dek, eqt) = gunes(jd)
+        val utc = ((ms / 3_600_000.0) % 24.0 + 24.0) % 24.0
+        val h = Math.toRadians((utc + boylam / 15.0 + eqt - 12.0) * 15.0)
+        val la = Math.toRadians(enlem)
+        val yuk = asin(sin(la) * sin(dek) + cos(la) * cos(dek) * cos(h))
+        val az = (Math.toDegrees(atan2(sin(h), cos(h) * sin(la) - tan(dek) * cos(la))) + 180.0).mod(360.0)
+        return Pair(az, Math.toDegrees(yuk))
+    }
+
+    /**
+     * Kıble saati: güneşin tam kıble yönünde (önünüzde) ya da tam arkasında olduğu anlar.
+     * Dönüş: (zaman ms, true = güneş kıble yönünde / false = güneş arkada)
+     */
+    fun kibleSaatleri(tarih: LocalDate, enlem: Double, boylam: Double, zone: ZoneId = ZoneId.systemDefault()): List<Pair<Long, Boolean>> {
+        val kible = kibleAcisi(enlem, boylam)
+        val sonuc = mutableListOf<Pair<Long, Boolean>>()
+        var t = tarih.atStartOfDay(zone).toInstant().toEpochMilli()
+        val son = t + 86_400_000L
+        fun fark(az: Double, hedef: Double) = ((az - hedef + 540.0) % 360.0) - 180.0
+        var onceki: Pair<Double, Double>? = null
+        while (t <= son) {
+            val k = gunesKonumu(t, enlem, boylam)
+            val o = onceki
+            if (o != null && k.second > 3.0 && o.second > 3.0) {
+                for ((hedef, onde) in listOf(kible to true, (kible + 180.0) % 360.0 to false)) {
+                    val f1 = fark(o.first, hedef); val f2 = fark(k.first, hedef)
+                    if (f1 <= 0 && f2 > 0 && f2 - f1 < 30) sonuc.add(Pair(t, onde))
+                }
+            }
+            onceki = k; t += 60_000L
+        }
+        return sonuc
+    }
+
     /** Kâbe'ye kıble açısı (kuzeyden saat yönünde derece). */
     fun kibleAcisi(enlem: Double, boylam: Double): Double {
         val kLat = Math.toRadians(21.4225)

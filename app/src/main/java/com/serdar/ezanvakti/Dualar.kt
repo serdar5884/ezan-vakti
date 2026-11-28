@@ -87,6 +87,54 @@ object Dualar {
             "Mü'minûn, 97")
     )
 
+    /** Sabah ve akşam ezkârı (sahih hadis kaynaklı) */
+    val SABAH_AKSAM = listOf(
+        Dua("Âyetü'l-Kürsî", "", "Allâhu lâ ilâhe illâ hüve'l-hayyü'l-kayyûm… (Bakara sûresi 255. ayetin tamamı)",
+            "Sabah okuyan akşama, akşam okuyan sabaha kadar Allah'ın koruması altında olur.", "1 kez · Nesâî, es-Sünenü'l-kübrâ"),
+        Dua("İhlâs, Felak ve Nâs", "", "Kul hüvallâhü ehad… · Kul eûzü bi rabbi'l-felak… · Kul eûzü bi rabbi'n-nâs…",
+            "Sabah ve akşam üçer kez okuyana her şeye karşı yeter.", "3'er kez · Ebû Dâvûd, Edeb 101; Tirmizî, Daavât 117"),
+        Dua("Zarardan Korunma", "", "Bismillâhillezî lâ yedurru ma'asmihî şey'ün fi'l-ardı ve lâ fi's-semâi ve hüve's-semîu'l-alîm.",
+            "İsmiyle beraber yerde ve gökte hiçbir şeyin zarar veremeyeceği Allah'ın adıyla. O, her şeyi işiten ve bilendir.",
+            "3 kez · Ebû Dâvûd, Edeb 101; Tirmizî, Daavât 13"),
+        Dua("Rızâ Duası", "", "Radîtü billâhi rabben ve bi'l-İslâmi dînen ve bi Muhammedin nebiyyâ.",
+            "Rab olarak Allah'tan, din olarak İslâm'dan, peygamber olarak Hz. Muhammed'den razı oldum.",
+            "3 kez · Ebû Dâvûd, Edeb 101; Tirmizî, Daavât 12"),
+        Dua("Tevekkül", "", "Hasbiyallâhu lâ ilâhe illâ hû, aleyhi tevekkeltü ve hüve rabbü'l-arşi'l-azîm.",
+            "Allah bana yeter. O'ndan başka ilah yoktur. Ben yalnız O'na tevekkül ettim. O, yüce Arş'ın Rabbidir.",
+            "7 kez · Ebû Dâvûd, Edeb 101 (Tevbe, 129)"),
+        Dua("Tesbih", "", "Sübhânallâhi ve bi hamdihî.", "Allah'ı hamd ile tesbih ederim.", "100 kez · Müslim, Zikir 28"),
+        Dua("Tevhid", "", "Lâ ilâhe illallâhu vahdehû lâ şerîke leh, lehü'l-mülkü ve lehü'l-hamdü ve hüve alâ külli şey'in kadîr.",
+            "Allah'tan başka ilah yoktur; O tektir, ortağı yoktur. Mülk O'nundur, hamd O'nadır. O her şeye kadirdir.",
+            "Günde 100 kez · Buhârî, Daavât 64; Müslim, Zikir 28"),
+        Dua("Seyyidü'l-İstiğfâr", "",
+            "Allâhümme ente rabbî lâ ilâhe illâ ente, halaktenî ve ene abdük, ve ene alâ ahdike ve va'dike mesteta'tü, eûzü bike min şerri mâ sana'tü, ebûü leke bi ni'metike aleyye ve ebûü bi zenbî, fağfirlî fe innehû lâ yağfiru'z-zünûbe illâ ente.",
+            "Allah'ım! Sen benim Rabbimsin, Senden başka ilah yoktur. Beni Sen yarattın, ben Senin kulunum. Gücüm yettiğince Sana verdiğim söze ve ahdime bağlıyım. Yaptıklarımın şerrinden Sana sığınırım. Bana verdiğin nimetleri ve günahımı itiraf ederim. Beni bağışla; çünkü günahları ancak Sen bağışlarsın.",
+            "1 kez · Buhârî, Daavât 2")
+    )
+
+    /** Günlük hayat duaları */
+    val GUNLUK = listOf(
+        Dua("Evden Çıkarken", "", "Bismillâhi tevekkeltü alallâh, lâ havle ve lâ kuvvete illâ billâh.",
+            "Allah'ın adıyla çıkıyorum, Allah'a dayandım. Güç ve kuvvet ancak Allah'tandır.", "Ebû Dâvûd, Edeb 103; Tirmizî, Daavât 34"),
+        Dua("Yemeğe Başlarken", "", "Bismillâh. (Başta unutulursa:) Bismillâhi evvelehû ve âhireh.",
+            "Allah'ın adıyla. (Başında ve sonunda Allah'ın adıyla.)", "Ebû Dâvûd, Et'ime 15; Tirmizî, Et'ime 47"),
+        Dua("Yemekten Sonra", "", "Elhamdülillâhillezî et'amenî hâzâ ve rezekanîhi min ğayri havlin minnî ve lâ kuvveh.",
+            "Benim hiçbir gücüm ve kuvvetim olmadan bu yemeği bana yediren ve rızık olarak veren Allah'a hamdolsun.",
+            "Ebû Dâvûd, Libâs 1; Tirmizî, Daavât 56"),
+        Dua("Yolculuk Duası", "", "Sübhânellezî sahhara lenâ hâzâ ve mâ künnâ lehû mukrinîn. Ve innâ ilâ rabbinâ le munkalibûn.",
+            "Bunu bizim hizmetimize veren Allah'ın şanı yücedir; yoksa biz buna güç yetiremezdik. Şüphesiz biz Rabbimize döneceğiz.",
+            "Zuhruf, 13-14 · Müslim, Hac 425"),
+        Dua("Hasta Ziyaretinde", "", "Lâ be'se, tahûrun inşâallah. · Es'elullâhe'l-azîm, rabbe'l-arşi'l-azîm, en yeşfiyek (7 kez).",
+            "Geçmiş olsun, inşallah günahlarına kefaret olur. · Büyük Arş'ın Rabbi olan yüce Allah'tan sana şifa vermesini dilerim.",
+            "Buhârî, Merdâ 10 · Ebû Dâvûd, Cenâiz 7; Tirmizî, Tıb 32"),
+        Dua("Sıkıntı Anında", "", "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn.",
+            "Senden başka ilah yoktur. Seni tenzih ederim. Gerçekten ben zalimlerden oldum.", "Enbiyâ, 87 (Hz. Yûnus'un duası)"),
+        Dua("Mescide Girerken", "", "Allâhümme'ftah lî ebvâbe rahmetik.", "Allah'ım! Bana rahmet kapılarını aç.", "Müslim, Müsâfirîn 68"),
+        Dua("Uyumadan Önce", "", "Bismike Allâhümme emûtü ve ahyâ.", "Allah'ım! Senin isminle ölür (uyur) ve dirilirim (uyanırım).", "Buhârî, Daavât 7"),
+        Dua("Uyanınca", "", "Elhamdülillâhillezî ahyânâ ba'de mâ emâtenâ ve ileyhi'n-nüşûr.",
+            "Bizi öldürdükten (uyuttuktan) sonra dirilten Allah'a hamdolsun. Dönüş O'nadır.", "Buhârî, Daavât 7")
+    )
+
     fun gunun(t: LocalDate = LocalDate.now()) = liste[t.dayOfYear % liste.size]
     fun haftanin(t: LocalDate = LocalDate.now()) = liste[(t.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) * 5 + 3) % liste.size]
 

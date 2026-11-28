@@ -186,6 +186,16 @@ class Ayarlar(ctx: Context) {
         get() = sp.getString("hafiz", "Ghamadi_40kbps")!!
         set(v) = sp.edit().putString("hafiz", v).apply()
 
+    /** Zikirmatikte ses tuşlarıyla sayma */
+    var sesTusuZikir: Boolean
+        get() = sp.getBoolean("sesTusuZikir", false)
+        set(v) = sp.edit().putBoolean("sesTusuZikir", v).apply()
+
+    /** Kerahat vakti bildirimi */
+    var kerahatBildirim: Boolean
+        get() = sp.getBoolean("kerahatBildirim", false)
+        set(v) = sp.edit().putBoolean("kerahatBildirim", v).apply()
+
     /** Mushaf dinlerken her ayetin tekrar sayısı */
     var ayetTekrar: Int
         get() = sp.getInt("ayetTekrar", 1)

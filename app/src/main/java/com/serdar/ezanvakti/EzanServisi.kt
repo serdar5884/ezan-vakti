@@ -48,6 +48,26 @@ class EzanServisi : Service() {
 
     private var oynatici: MediaPlayer? = null
     private var odak: android.media.AudioFocusRequest? = null
+    private var oturum: android.media.session.MediaSession? = null
+
+    /** Ses tuşuna basınca ezan sussun (oynatma oturumu ses tuşlarını yakalar) */
+    private fun sesTusuDinle() {
+        runCatching {
+            val o = android.media.session.MediaSession(this, "EzanVakti")
+            o.setPlaybackToRemote(object : android.media.VolumeProvider(android.media.VolumeProvider.VOLUME_CONTROL_RELATIVE, 1, 1) {
+                override fun onAdjustVolume(direction: Int) { if (direction != 0) bitir() }
+            })
+            o.setPlaybackState(android.media.session.PlaybackState.Builder()
+                .setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 1f)
+                .setActions(android.media.session.PlaybackState.ACTION_STOP).build())
+            o.setCallback(object : android.media.session.MediaSession.Callback() {
+                override fun onStop() { bitir() }
+                override fun onPause() { bitir() }
+            })
+            o.isActive = true
+            oturum = o
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,7 +88,7 @@ class EzanServisi : Service() {
         val n = Notification.Builder(this, KANAL)
             .setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle("$ad vakti başladı")
-            .setContentText("Ezan okunuyor")
+            .setContentText("Ezan okunuyor · susturmak için ses tuşuna basın")
             .setContentIntent(ac)
             .setDeleteIntent(durdur)
             .addAction(Notification.Action.Builder(null, "Durdur", durdur).build())
@@ -90,7 +110,7 @@ class EzanServisi : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 setDataSource(this@EzanServisi, Uri.parse(ses))
                 setWakeMode(this@EzanServisi, android.os.PowerManager.PARTIAL_WAKE_LOCK)
-                setOnPreparedListener { it.start() }
+                setOnPreparedListener { it.start(); sesTusuDinle() }
                 setOnCompletionListener { bitir() }
                 setOnErrorListener { _, _, _ -> bitir(); true }
                 prepareAsync()
@@ -103,6 +123,7 @@ class EzanServisi : Service() {
         oynatici?.let { runCatching { it.stop() }; it.release() }
         oynatici = null
         odak?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; odak = null
+        oturum?.let { runCatching { it.isActive = false; it.release() } }; oturum = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

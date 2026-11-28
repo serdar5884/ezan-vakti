@@ -232,6 +232,8 @@ object Mushaf {
 /** Namaz takibi: her gün için 5 vakit (Sabah, Öğle, İkindi, Akşam, Yatsı). 0 boş, 1 kılındı, 2 kılınmadı (kaza). */
 object Takip {
     val VAKITLER = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
+    /** Kaza takibi: 5 vakit + vitir (vacip) + oruç */
+    val KAZA_ADLARI = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı", "Vitir", "Oruç")
     /** Takipteki vakit → VakitHesap index'i */
     val VAKIT_INDEX = intArrayOf(0, 2, 3, 4, 5)
 
