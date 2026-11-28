@@ -1534,7 +1534,12 @@ class MainActivity : Activity(), SensorEventListener {
     private var vurguMetin: TextView? = null
     private var barAlt: TextView? = null
 
-    private val mushafYazi: Typeface? by lazy { runCatching { resources.getFont(R.font.amiri_quran) }.getOrNull() }
+    private val medineYazi: Typeface? by lazy { runCatching { resources.getFont(R.font.amiri_quran) }.getOrNull() }
+    private val bilgisayarYazi: Typeface? by lazy { runCatching { resources.getFont(R.font.scheherazade) }.getOrNull() }
+    private val bilgisayarKalin: Typeface? by lazy { runCatching { resources.getFont(R.font.scheherazade_kalin) }.getOrNull() }
+    /** Seçili Kur'an yazısı: Medine mushafı ya da bilgisayar yazısı */
+    private val mushafYazi: Typeface?
+        get() = when (ayar.kuranYazi) { 1 -> bilgisayarYazi; 2 -> bilgisayarKalin; else -> medineYazi }
 
     /** Okuyucu temaları: (ad, zemin, yazı, ikincil, süs rengi) */
     private val KURAN_TEMALAR = listOf(
@@ -1724,6 +1729,11 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi("Okuma ayarları", 20f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(alt = 14))
         k.addView(etiket("Mushaf teması"), lp(alt = 8))
         k.addView(secimSeridi(KURAN_TEMALAR.map { it[0] }, ayar.kuranTema) { ayar.kuranTema = it; yenile() }, lp(alt = 14))
+        k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
+        k.addView(secimSeridi(listOf("Medine Mushafı", "Bilgisayar", "Bilgisayar (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
+        k.addView(TextView(this).apply {
+            text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
+        }, lp(alt = 12))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
