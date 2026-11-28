@@ -33,7 +33,8 @@ object VakitHesap {
         for (i in 0 until 6) {
             val saniye = saatler[i] * 3600.0 + TEMKIN[i] * 60.0
             val dakika = floor(saniye / 60.0).toLong() + duzeltme[i]
-            sonuc[i] = gece.toInstant().toEpochMilli() + dakika * 60_000L
+            // Duvar saatine göre ekle: yaz saati geçiş günlerinde kayma olmasın
+            sonuc[i] = tarih.atStartOfDay().plusMinutes(dakika).atZone(zone).toInstant().toEpochMilli()
         }
         return sonuc
     }
@@ -64,19 +65,25 @@ object VakitHesap {
         val (dek, eqt) = gunes(jd + 0.5)
         val ogle = 12.0 + tz - lng / 15.0 - eqt
         val la = Math.toRadians(lat)
-        fun aci(derece: Double): Double {
-            val c = (-sin(Math.toRadians(derece)) - sin(la) * sin(dek)) / (cos(la) * cos(dek))
-            return Math.toDegrees(acos(c.coerceIn(-1.0, 1.0))) / 15.0
-        }
+        fun ham(derece: Double) = (-sin(Math.toRadians(derece)) - sin(la) * sin(dek)) / (cos(la) * cos(dek))
+        fun aci(derece: Double) = Math.toDegrees(acos(ham(derece).coerceIn(-1.0, 1.0))) / 15.0
         val dogus = 0.833
         val ikindiYukseklik = Math.toDegrees(atan(1.0 / (1.0 + tan(abs(la - dek)))))
+        val gunDogusu = ogle - aci(dogus); val gunBatisi = ogle + aci(dogus)
+        // Yüksek enlem: güneş 18°/17° altına inmiyorsa ya da gece çok kısaysa açı oranı yöntemi
+        val gece = 24.0 - (gunBatisi - gunDogusu)
+        var imsak = ogle - aci(18.0); var yatsi = ogle + aci(17.0)
+        val enErkenImsak = gunDogusu - gece * 18.0 / 60.0
+        val enGecYatsi = gunBatisi + gece * 17.0 / 60.0
+        if (ham(18.0) !in -1.0..1.0 || imsak < enErkenImsak) imsak = enErkenImsak
+        if (ham(17.0) !in -1.0..1.0 || yatsi > enGecYatsi) yatsi = enGecYatsi
         return doubleArrayOf(
-            ogle - aci(18.0),
-            ogle - aci(dogus),
+            imsak,
+            gunDogusu,
             ogle,
             ogle + aci(-ikindiYukseklik),
-            ogle + aci(dogus),
-            ogle + aci(17.0)
+            gunBatisi,
+            yatsi
         )
     }
 
@@ -117,7 +124,7 @@ object Vakit {
     }
 
     fun durum(ctx: android.content.Context, simdi: Long = System.currentTimeMillis()): Durum {
-        val bugunTarih = ZonedDateTime.now().toLocalDate()
+        val bugunTarih = java.time.Instant.ofEpochMilli(simdi).atZone(ZoneId.systemDefault()).toLocalDate()
         val bugun = bugunIcin(ctx, bugunTarih)
         var sonraki = bugun.indexOfFirst { it > simdi }
         return if (sonraki == -1) {

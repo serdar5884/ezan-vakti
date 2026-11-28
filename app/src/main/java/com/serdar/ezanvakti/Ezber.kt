@@ -30,7 +30,8 @@ object Ezber {
 
     fun sure(ctx: Context, no: Int): List<EzberAyet> {
         val f = File(File(ctx.filesDir, "ezber").apply { mkdirs() }, "$no.json")
-        val json = if (f.exists()) f.readText() else getir("https://api.alquran.cloud/v1/surah/$no/editions/quran-simple,tr.diyanet").also { f.writeText(it) }
+        val json = try { Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-simple,tr.diyanet") }
+            catch (e: Exception) { Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-simple,tr.yazir") }
         val d = JSONObject(json).getJSONArray("data")
         val ar = d.getJSONObject(0).getJSONArray("ayahs")
         val tr = d.optJSONObject(1)?.optJSONArray("ayahs")
@@ -62,6 +63,21 @@ object Ezber {
             })
         }
         return sb.toString().trim()
+    }
+
+    private val ISTIAZE = listOf("اعوذ", "بالله", "من", "الشيطان", "الرجيم")
+    private val BESMELE = listOf("بسم", "الله", "الرحمن", "الرحيم")
+
+    /** Sure başında okunan Eûzü ve (Fâtiha dışında) besmeleyi tanınan metinden çıkarır. */
+    fun basTemizle(metin: String, sure: Int): String {
+        var k = kelimeler(metin)
+        fun bas(l: List<String>): Boolean {
+            if (k.size < l.size) return false
+            return l.indices.count { benzer(normal(k[it]), l[it]) } >= l.size - 1
+        }
+        if (bas(ISTIAZE)) k = k.drop(ISTIAZE.size)
+        if (sure != 1 && sure != 9 && bas(BESMELE)) k = k.drop(BESMELE.size)
+        return k.joinToString(" ")
     }
 
     fun kelimeler(s: String) = s.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -148,6 +164,8 @@ object Ezber {
         val set = sp(ctx).getString(k, "")!!.split(",").filter { it.isNotBlank() }.toMutableSet()
         set.add("$sure:$ayet")
         sp(ctx).edit().putString(k, set.joinToString(",")).apply()
+        // Hedef o gün tamamlandıysa kalıcı işaret (hedef sonradan değişse de seri bozulmasın)
+        if (set.size >= hedef(ctx)) sp(ctx).edit().putBoolean("t_${LocalDate.now()}", true).apply()
     }
     fun gunlukSayi(ctx: Context, t: LocalDate) = sp(ctx).getString("g_$t", "")!!.split(",").count { it.isNotBlank() }
 
@@ -155,7 +173,7 @@ object Ezber {
     fun hedef(ctx: Context) = sp(ctx).getInt("hedef", hedefVarsayilan)
     fun setHedef(ctx: Context, v: Int) = sp(ctx).edit().putInt("hedef", v).apply()
 
-    fun hedefTamam(ctx: Context, t: LocalDate) = gunlukSayi(ctx, t) >= hedef(ctx)
+    fun hedefTamam(ctx: Context, t: LocalDate) = sp(ctx).getBoolean("t_$t", false) || (t == LocalDate.now() && gunlukSayi(ctx, t) >= hedef(ctx))
 
     fun seri(ctx: Context): Int {
         var t = LocalDate.now(); if (!hedefTamam(ctx, t)) t = t.minusDays(1)

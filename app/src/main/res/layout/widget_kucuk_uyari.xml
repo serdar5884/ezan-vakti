@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="7dp">
+    <ImageView android:id="@+id/w_zemin" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil" android:scaleType="fitXY" />
+    <ImageView android:id="@+id/w_cami" android:layout_width="90dp" android:layout_height="70dp" android:layout_gravity="end|bottom" android:layout_marginEnd="18dp" android:layout_marginBottom="4dp" android:src="@drawable/cami_silueti" android:scaleType="fitEnd" />
+    <ImageView android:id="@+id/w_cerceve" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_cerceve" android:scaleType="fitXY" />
+    <ViewFlipper android:id="@+id/w_flip_cerceve" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="700">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ImageView android:id="@+id/w_uyari" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_uyari" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp">
+        <TextView android:id="@+id/w_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☾  SIRADAKİ VAKİT" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.06" android:maxLines="1" android:includeFontPadding="false" />
+        <TextView android:id="@+id/w_sonraki_ad" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="17sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+        <TextView android:id="@+id/w_sonraki_saat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="bottom">
+            <ViewFlipper android:id="@+id/w_flip_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:flipInterval="700">
+<TextView android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="28sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+<TextView android:id="@+id/w_sayac2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="28sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+</ViewFlipper>
+            <TextView android:id="@+id/w_kaldi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="kaldı" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+        <TextView android:id="@+id/w_konum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:maxLines="1" android:includeFontPadding="false" />
+    </LinearLayout>
+</FrameLayout>

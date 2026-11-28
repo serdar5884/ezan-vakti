@@ -101,7 +101,10 @@ object Sessiz {
             // Kullanıcı bu arada sesi kendisi açtıysa dokunma
             if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
                 try { am.ringerMode = onceki } catch (_: SecurityException) {
-                    try { am.ringerMode = AudioManager.RINGER_MODE_NORMAL } catch (_: SecurityException) { }
+                    try { am.ringerMode = AudioManager.RINGER_MODE_NORMAL } catch (_: SecurityException) {
+                        Alarmlar.bildir(ctx, 41, "Telefon sessizde kaldı",
+                            "Rahatsız Etmeyin izni kaldırıldığı için ses geri açılamadı. Lütfen telefonun sesini elle açın.")
+                    }
                 }
             }
         }

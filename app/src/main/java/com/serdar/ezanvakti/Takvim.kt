@@ -55,7 +55,19 @@ object Takvim {
     }
 
     /** Önümüzdeki ~13 ayın dini gün ve geceleri. */
+    private var onbellekAnahtar = ""
+    private var onbellek: List<DiniGun> = emptyList()
+
+    /** Sonuç gün ve farka göre önbelleğe alınır (alarm her kurulduğunda yeniden hesaplanmasın). */
     fun diniGunler(baslangic: LocalDate, fark: Int): List<DiniGun> {
+        val k = "$baslangic/$fark"
+        synchronized(this) { if (k == onbellekAnahtar) return onbellek }
+        val l = diniGunlerHesapla(baslangic, fark)
+        synchronized(this) { onbellekAnahtar = k; onbellek = l }
+        return l
+    }
+
+    private fun diniGunlerHesapla(baslangic: LocalDate, fark: Int): List<DiniGun> {
         val sonuc = mutableListOf<DiniGun>()
         var t = baslangic.minusDays(1)
         val bitis = baslangic.plusDays(400)

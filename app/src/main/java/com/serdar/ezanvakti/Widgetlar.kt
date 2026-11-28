@@ -95,6 +95,8 @@ object WidgetGuncelle {
         val t = Temalar.secili(ctx)
         val kalan = kalanYazi(d.sonrakiZaman - System.currentTimeMillis())
         val konum = p.konumAdi.replace(" (Konumum)", "")
+        // Son 15 dakika: yanıp sönen ayrı layout (layout değişince widget yeniden kurulur, yanıp sönme hemen başlar)
+        val uyari = (d.sonrakiZaman - System.currentTimeMillis()) in 1..15 * 60_000L
 
         fun doldur(rv: RemoteViews, tablolu: Boolean) {
             renkle(rv, t, d, tablolu)
@@ -103,11 +105,6 @@ object WidgetGuncelle {
             rv.setTextViewText(R.id.w_sayac, kalan)
             rv.setTextViewText(R.id.w_sayac2, kalan)
             // Son 15 dakika: çerçeve ve kalan süre yanıp söner
-            val kalanMs = d.sonrakiZaman - System.currentTimeMillis()
-            val uyari = kalanMs in 1..15 * 60_000L
-            val aralik = if (uyari) 700 else 3_600_000
-            rv.setInt(R.id.w_flip_cerceve, "setFlipInterval", aralik)
-            rv.setInt(R.id.w_flip_sayac, "setFlipInterval", aralik)
             rv.setViewVisibility(R.id.w_uyari, if (uyari) View.VISIBLE else View.INVISIBLE)
             rv.setInt(R.id.w_uyari, "setColorFilter", Color.parseColor("#FFC83D"))
             rv.setTextColor(R.id.w_sayac, if (uyari) Color.parseColor("#FFD866") else Color.WHITE)
@@ -118,13 +115,13 @@ object WidgetGuncelle {
 
         val buyukIds = m.getAppWidgetIds(ComponentName(ctx, WidgetBuyuk::class.java))
         for (id in buyukIds) {
-            val rv = RemoteViews(ctx.packageName, R.layout.widget_buyuk)
+            val rv = RemoteViews(ctx.packageName, if (uyari) R.layout.widget_buyuk_uyari else R.layout.widget_buyuk)
             doldur(rv, true)
             m.updateAppWidget(id, rv)
         }
         val kucukIds = m.getAppWidgetIds(ComponentName(ctx, WidgetKucuk::class.java))
         for (id in kucukIds) {
-            val rv = RemoteViews(ctx.packageName, R.layout.widget_kucuk)
+            val rv = RemoteViews(ctx.packageName, if (uyari) R.layout.widget_kucuk_uyari else R.layout.widget_kucuk)
             doldur(rv, false)
             m.updateAppWidget(id, rv)
         }

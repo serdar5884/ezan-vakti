@@ -52,13 +52,10 @@ object Kuran {
     /** Sureyi yükler (önbellekte yoksa indirir). Arka plan iş parçacığında çağrılmalı. */
     fun yukle(ctx: Context, no: Int): List<Ayet> {
         val f = dosya(ctx, no)
-        val json = if (f.exists()) f.readText() else {
-            val metin = try {
-                getir("https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.diyanet,ar.alafasy")
-            } catch (e: Exception) {
-                getir("https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.yazir,ar.alafasy")
-            }
-            f.writeText(metin); metin
+        val json = try {
+            Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.diyanet,ar.alafasy")
+        } catch (e: Exception) {
+            Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-uthmani,tr.yazir,ar.alafasy")
         }
         val veri = JSONObject(json).getJSONArray("data")
         val ar = veri.getJSONObject(0).getJSONArray("ayahs")
@@ -121,11 +118,7 @@ object Mushaf {
         } finally { c.disconnect() }
     }
 
-    private fun onbellekli(ctx: Context, ad: String, adres: String): String {
-        val f = File(klasor(ctx), ad)
-        if (f.exists()) return f.readText()
-        val m = getir(adres); f.writeText(m); return m
-    }
+    private fun onbellekli(ctx: Context, ad: String, adres: String) = Ag.onbellekli(File(klasor(ctx), ad), adres)
 
     fun indirildiMi(ctx: Context, sayfa: Int) = File(klasor(ctx), "ar_$sayfa.json").exists()
 

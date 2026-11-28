@@ -27,13 +27,27 @@ class EzanServisi : Service() {
             val ses = p.ezanSes(t)
             if (ses.isEmpty()) return
             val am = ctx.getSystemService(AudioManager::class.java)
-            if (!p.ezanSessizde && am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            // Telefonu namaz için uygulamanın kendisi sessize aldıysa ezan yine okunur
+            val bizimSessiz = p.oncekiZil != -1
+            if (!p.ezanSessizde && !bizimSessiz && am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
             val i = Intent(ctx, EzanServisi::class.java).putExtra("ses", ses).putExtra("ad", VakitHesap.ADLAR[vakitIndex])
-            try { ctx.startForegroundService(i) } catch (_: Exception) { }
+            try { ctx.startForegroundService(i) } catch (_: Exception) {
+                // Android 12+: kesin alarm izni yoksa arka plandan servis başlatılamaz → kullanıcıyı uyar
+                Alarmlar.bildir(ctx, 51, "${VakitHesap.ADLAR[vakitIndex]} vakti girdi",
+                    "Ezan okunamadı. Ezanın okunabilmesi için Ayarlar › İzinler'den \"Alarmlar ve hatırlatıcılar\" iznini verin.")
+            }
+        }
+
+        /** Bu vakit için ezan okunacak mı (bildirim sesini kısmak için) */
+        fun okunacak(ctx: Context, vakitIndex: Int): Boolean {
+            val p = Ayarlar(ctx)
+            val t = Takip.VAKIT_INDEX.indexOf(vakitIndex)
+            return t >= 0 && p.ezanAcik && p.ezanVakit(t) && p.ezanSes(t).isNotEmpty()
         }
     }
 
     private var oynatici: MediaPlayer? = null
+    private var odak: android.media.AudioFocusRequest? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -65,11 +79,17 @@ class EzanServisi : Service() {
         else startForeground(ID, n)
 
         oynatici?.release()
+        // Müzik vb. çalıyorsa ezan süresince dursun
+        val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+        odak = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(aa).build().also {
+            getSystemService(AudioManager::class.java).requestAudioFocus(it)
+        }
         oynatici = MediaPlayer().apply {
             try {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 setDataSource(this@EzanServisi, Uri.parse(ses))
+                setWakeMode(this@EzanServisi, android.os.PowerManager.PARTIAL_WAKE_LOCK)
                 setOnPreparedListener { it.start() }
                 setOnCompletionListener { bitir() }
                 setOnErrorListener { _, _, _ -> bitir(); true }
@@ -82,6 +102,7 @@ class EzanServisi : Service() {
     private fun bitir() {
         oynatici?.let { runCatching { it.stop() }; it.release() }
         oynatici = null
+        odak?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; odak = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

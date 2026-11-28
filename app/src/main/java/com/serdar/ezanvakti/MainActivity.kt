@@ -44,7 +44,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var icerik: FrameLayout
     private lateinit var altMenu: LinearLayout
     private var sayfa = Sayfa.VAKIT
-    private var geriSayfa = Sayfa.AYAR
+    private var geriSayfa = Sayfa.VAKIT
     private var seciliGun: LocalDate = LocalDate.now()
     private var imsakiyeAy: YearMonth = YearMonth.now()
 
@@ -105,19 +105,41 @@ class MainActivity : Activity(), SensorEventListener {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            handler.postDelayed({ konumSec(ilk = true) }, 1800)
+            handler.postDelayed({ konumSec(ilk = true) }, 1300)
         }
-        goster(Sayfa.VAKIT)
     }
+
+    private var ilkCizim = true
+    private var durakZaman = 0L
 
     override fun onResume() {
         super.onResume()
         if (acilisOrtu != null && SystemClock.uptimeMillis() >= acilisBitis) acilisKaldir()
         else if (acilisOrtu != null) handler.postDelayed({ acilisKaldir() }, acilisBitis - SystemClock.uptimeMillis())
-        if (cizilenGun != null && cizilenGun != LocalDate.now()) seciliGun = LocalDate.now()
-        goster(sayfa)
+        val gunDegisti = cizilenGun != null && cizilenGun != LocalDate.now()
+        if (gunDegisti) { seciliGun = LocalDate.now(); takipGun = LocalDate.now() }
+        // Sayfayı yalnızca gerektiğinde yeniden kur (ezber dinlemesi, ses, kaydırma yeri bozulmasın)
+        val uzunAra = SystemClock.uptimeMillis() - durakZaman > 5 * 60_000L
+        val yenile = ilkCizim || gunDegisti ||
+            sayfa in setOf(Sayfa.IZIN, Sayfa.KIBLE, Sayfa.AYAR, Sayfa.BILDIRIM, Sayfa.EZAN) ||
+            (uzunAra && sayfa in setOf(Sayfa.VAKIT, Sayfa.TAKIP, Sayfa.KURAN, Sayfa.EZBER))
+        ilkCizim = false
+        if (yenile) goster(sayfa)
         handler.removeCallbacks(tik); handler.post(tik)
-        degisti()
+        val uc = applicationContext
+        Thread { runCatching { WidgetGuncelle.hepsi(uc); Alarmlar.planla(uc) } }.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        medyaDurdur()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        medyaDurdur()
+        tanima?.let { runCatching { it.destroy() } }; tanima = null
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -126,6 +148,7 @@ class MainActivity : Activity(), SensorEventListener {
         acilisKaldir()
         handler.removeCallbacks(tik)
         sensorKapat()
+        durakZaman = SystemClock.uptimeMillis()
     }
 
     @Deprecated("Deprecated in Java")
@@ -136,7 +159,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
-            else -> goster(Sayfa.VAKIT)
+            else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
     }
 
@@ -297,7 +320,7 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ açılış ekranı
 
     private fun acilisGoster() {
-        val t = if (tema.koyu) tema else Temalar.liste[1]
+        val t = if (tema.koyu) tema else Temalar.liste.first { it.ad == "Zümrüt Gece" }
         val ortu = FrameLayout(this).apply { isClickable = true }
         ortu.addView(ArkaPlanView(this, t), FrameLayout.LayoutParams(-1, -1))
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
@@ -323,9 +346,9 @@ class MainActivity : Activity(), SensorEventListener {
         k.alpha = 0f; k.translationY = dpf(20)
         k.animate().alpha(1f).translationY(0f).setDuration(600).start()
         acilisOrtu = ortu
-        acilisBitis = SystemClock.uptimeMillis() + 2300
-        handler.postDelayed({ ortu.animate().alpha(0f).setDuration(450).start() }, 1700)
-        handler.postDelayed({ acilisKaldir() }, 2300)
+        acilisBitis = SystemClock.uptimeMillis() + 1300
+        handler.postDelayed({ ortu.animate().alpha(0f).setDuration(350).start() }, 950)
+        handler.postDelayed({ acilisKaldir() }, 1300)
     }
 
     private var acilisOrtu: View? = null
@@ -393,7 +416,7 @@ class MainActivity : Activity(), SensorEventListener {
             val oge = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setOnClickListener { if (hedef == Sayfa.VAKIT) seciliGun = LocalDate.now(); goster(hedef) }
+                setOnClickListener { if (hedef == Sayfa.VAKIT) seciliGun = LocalDate.now(); if (hedef == Sayfa.TAKIP) takipGun = LocalDate.now(); geriSayfa = Sayfa.VAKIT; goster(hedef) }
             }
             oge.addView(yazi(ikon, 19f, if (secili) VURGU_YAZI else YAZI2, true).apply {
                 gravity = Gravity.CENTER
@@ -450,7 +473,7 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(yazi("⏰\uFE0E", 22f, VURGU, true).apply {
             gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(24), dp(1), VURGU)
-            setOnClickListener { goster(Sayfa.EZAN) }
+            setOnClickListener { altSayfa(Sayfa.EZAN) }
         }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
         ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         k.addView(ust, lp(alt = 14))
@@ -518,7 +541,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Bugünün vakitleri (3×2 ızgara)
         val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         bas.addView(yazi(if (bugunMu) "Bugünün Vakitleri" else "Vakitler", 17f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
-        bas.addView(yazi("İmsakiye ›", 13f, VURGU, true).apply { setOnClickListener { imsakiyeAy = YearMonth.from(seciliGun); goster(Sayfa.IMSAKIYE) } })
+        bas.addView(yazi("İmsakiye ›", 13f, VURGU, true).apply { setOnClickListener { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) } })
         k.addView(bas, lp(ust = 4, alt = 10))
         for (sira in 0 until 2) {
             val s = LinearLayout(this)
@@ -557,8 +580,8 @@ class MainActivity : Activity(), SensorEventListener {
             addView(c)
             setOnClickListener { f() }
         }
-        hizli.addView(hizliKart("❁", "Dualar", "Günün ve haftanın duası") { goster(Sayfa.DUALAR) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        hizli.addView(hizliKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f))
+        hizli.addView(hizliKart("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        hizli.addView(hizliKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f))
         k.addView(hizli, lp(ust = 4, alt = 12))
 
         // Namaz vakitlerinde hatırlatma daveti
@@ -858,7 +881,7 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER
             background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), VURGU)
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            setOnClickListener { goster(Sayfa.DUALAR) }
+            setOnClickListener { altSayfa(Sayfa.DUALAR) }
         }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
         return c
     }
@@ -1189,12 +1212,14 @@ class MainActivity : Activity(), SensorEventListener {
         fun yaz() { sayi.text = tesbihSayi.toString(); zh.oran = tesbihSayi.toFloat() / adim.hedef }
         yaz()
         kutu.isClickable = true
+        var kilit = false
         kutu.setOnClickListener {
+            if (kilit) return@setOnClickListener   // adım geçişi sırasında fazladan dokunuş sayılmasın
             tesbihSayi++
             yaz()
             if (tesbihSayi >= adim.hedef) {
                 titret(400)
-                if (tesbihAdim < TESBIHAT.size - 1) { tesbihAdim++; tesbihSayi = 0; handler.postDelayed({ if (sayfa == Sayfa.ZIKIR) goster(Sayfa.ZIKIR) }, 350) }
+                if (tesbihAdim < TESBIHAT.size - 1) { kilit = true; tesbihAdim++; tesbihSayi = 0; handler.postDelayed({ if (sayfa == Sayfa.ZIKIR) goster(Sayfa.ZIKIR) }, 450) }
                 else { toast("Tesbihat tamamlandı. Allah kabul etsin"); tesbihAdim = 0; tesbihSayi = 0; tesbihatModu = false; goster(Sayfa.ZIKIR) }
             } else titret(20)
         }
@@ -1845,7 +1870,8 @@ class MainActivity : Activity(), SensorEventListener {
                 0 -> sayfaDinle(i)
                 1 -> { Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Yer imlerine eklendi"); barGuncelle() }
                 2 -> hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
-                3 -> { ayar.kaldigiSayfa = okunanSayfa; toast("Kaldığınız yer kaydedildi") }
+                3 -> { ayar.kaldigiSayfa = okunanSayfa; ayar.kaldigiSure = a.sure; ayar.kaldigiAyet = a.ayet
+                    Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)") }
             }
         }
     }
@@ -1912,7 +1938,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var imBar: TextView? = null
     private fun barGuncelle() {
         dinleBar?.text = if (caliyor >= 0) "■" else "▶"
-        imBar?.text = if (Mushaf.sayfaImli(this, okunanSayfa)) "🔖" else "☆"
+        imBar?.text = if (Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }) "🔖" else "☆"
         val a = sayfaAyetleri.getOrNull(caliyor)
         barAlt?.text = "Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa" + if (a != null) " • ${a.ayet}. ayet · ${hafizAdi()}" else ""
     }
@@ -1988,8 +2014,9 @@ class MainActivity : Activity(), SensorEventListener {
         bar.addView(dinleBar, LinearLayout.LayoutParams(dp(46), dp(46)))
         imBar = bb("☆") {
             val a = sayfaAyetleri.firstOrNull()
-            if (Mushaf.sayfaImli(this, okunanSayfa)) {
-                Mushaf.yerImleri(this).filter { it.sayfa == okunanSayfa }.forEach { Mushaf.yerImiSil(this, it) }; toast("Yer imi kaldırıldı")
+            if (Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }) {
+                // yalnızca sayfa imini kaldır; ayet yer imleri kalsın
+                Mushaf.yerImleri(this).filter { it.sayfa == okunanSayfa && it.ayet == 0 }.forEach { Mushaf.yerImiSil(this, it) }; toast("Sayfa yer imi kaldırıldı")
             } else {
                 Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a?.sure ?: Mushaf.sureOf(okunanSayfa), 0, System.currentTimeMillis())); toast("Yer imlerine eklendi")
             }
@@ -2231,7 +2258,7 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
         ust.addView(yazi("Esmâü'l-Hüsnâ ›", 13f, VURGU, true).apply {
             background = yuvarlak(Color.TRANSPARENT, dpf(16), dp(1), VURGU); setPadding(dp(12), dp(7), dp(12), dp(7))
-            setOnClickListener { goster(Sayfa.ESMA) }
+            setOnClickListener { altSayfa(Sayfa.ESMA) }
         })
         c.addView(ust)
         c.addView(TextView(this).apply {
@@ -2402,6 +2429,12 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezBit = IntArray(0)
     private var ezDurum = IntArray(0)        // 0 gizli, 1 doğru, 2 yanlış, 3 eksik, 4 atlandı (gösterilir)
     private var ezOkunan = arrayOfNulls<String>(0)
+    private var ezAyetBas = IntArray(0)
+    private var ezAyetSon = IntArray(0)
+    private var ezKirli = 0
+    private var ezBoyaUst = 0
+    private var ezSonDokunma = 0L
+    private var ezGozAtildi = BooleanArray(0)
     private var ezDegerlendi = BooleanArray(0)
     private var ezImlec = 0
     private var ezSureDurumu = -1
@@ -2455,6 +2488,9 @@ class MainActivity : Activity(), SensorEventListener {
         val k = ArrayList<String>(); val ai = ArrayList<Int>()
         ezberAyetler.forEachIndexed { i, a -> Ezber.kelimeler(a.metin).forEach { k.add(it); ai.add(i) } }
         ezKelime = k; ezAyetIdx = ai.toIntArray()
+        ezAyetBas = IntArray(ezberAyetler.size) { -1 }; ezAyetSon = IntArray(ezberAyetler.size) { -1 }
+        for (w in k.indices) { val a = ai[w]; if (ezAyetBas[a] < 0) ezAyetBas[a] = w; ezAyetSon[a] = w }
+        ezGozAtildi = BooleanArray(ezberAyetler.size); ezKirli = 0
         ezDurum = IntArray(k.size); ezOkunan = arrayOfNulls(k.size)
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure
@@ -2482,10 +2518,14 @@ class MainActivity : Activity(), SensorEventListener {
             typeface = bilgisayarYazi ?: mushafYazi; textSize = 27f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL; setLineSpacing(dpf(14), 1f)
             setText(sb, TextView.BufferType.SPANNABLE)
-            setOnClickListener { if (ezGizli) { gozAt = !gozAt; ezBoya(emptyMap()) } }
+            setOnClickListener { if (ezGizli) {
+                gozAt = !gozAt
+                if (gozAt && ezImlec < ezKelime.size) ezGozAtildi[ezAyetIdx[ezImlec]] = true
+                ezKirli = 0; ezBoya(emptyMap())
+            } }
         }
         ezberMetinTv = tv
-        ezGorunen = IntArray(ezKelime.size) { -1 }; ezSpan = arrayOfNulls(ezKelime.size)
+        ezGorunen = IntArray(ezKelime.size) { -1 }; ezSpan = arrayOfNulls(ezKelime.size); ezKirli = 0
         val c = kart(16)
         c.addView(yazi(Kuran.sureler[ezberSure - 1].ad + " Sûresi", 15f, VURGU, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), VURGU); setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -2499,7 +2539,9 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(ezberCanliTv, lp(ust = 6))
         ic.addView(yazi("Ses tanıma telefonun Google ses hizmetiyle yapılır; internet gerekir. Kelime hataları kontrol edilir, tecvid değil.",
             10.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
-        ezScroll = kaydirma(ic)
+        ezScroll = kaydirma(ic).apply {
+            setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) ezSonDokunma = SystemClock.uptimeMillis(); false }
+        }
         alan.addView(ezScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // --- Alt çubuk
@@ -2550,7 +2592,10 @@ class MainActivity : Activity(), SensorEventListener {
         val sp = tv.text as? android.text.Spannable ?: return
         val sonAcik = gecici.keys.maxOrNull() ?: (ezImlec - 1)
         val kirmizi = Color.parseColor("#E5484D")
-        for (i in ezKelime.indices) {
+        // Uzun surelerde her seferinde binlerce kelimeyi taramamak için yalnızca değişebilecek aralık boyanır
+        val bas = ezKirli.coerceIn(0, ezKelime.size)
+        val son = if (ezKirli == 0) ezKelime.size else minOf(ezKelime.size, maxOf(ezImlec, sonAcik, ezBoyaUst) + 3)
+        for (i in bas until son) {
             val d = gecici[i] ?: ezDurum[i]
             // görünüm kodu: 0 gizli, 1 normal, 2 hata, 5 son okunan, 6 açık bekleyen
             val g = when {
@@ -2581,10 +2626,12 @@ class MainActivity : Activity(), SensorEventListener {
             l.forEach { sp.setSpan(it, ezBas[i], ezBit[i], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             ezSpan[i] = l
         }
+        ezKirli = maxOf(0, ezImlec - 2); ezBoyaUst = maxOf(sonAcik, ezImlec)
     }
 
     private fun ezKaydir(kelime: Int) {
         val tv = ezberMetinTv ?: return; val sc = ezScroll ?: return
+        if (SystemClock.uptimeMillis() - ezSonDokunma < 4000) return
         val lay = tv.layout ?: return
         if (kelime !in ezBas.indices) return
         val satir = lay.getLineForOffset(ezBas[kelime])
@@ -2597,12 +2644,18 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ezAyetAtla(yon: Int) {
         if (ezKelime.isEmpty()) return
         val mevcut = if (ezImlec >= ezKelime.size) ezberAyetler.size else ezAyetIdx[ezImlec]
-        val hedefAyet = (mevcut + yon).coerceIn(0, ezberAyetler.size - 1)
-        val yeni = ezAyetIdx.indexOfFirst { it == hedefAyet }.coerceAtLeast(0)
+        // ‹ : ayetin ortasındaysak önce o ayetin başına, başındaysak önceki ayete
+        val hedefAyet = when {
+            yon < 0 && mevcut < ezberAyetler.size && ezImlec > ezAyetBas[mevcut] -> mevcut
+            yon < 0 -> (mevcut - 1).coerceAtLeast(0)
+            else -> mevcut + 1
+        }
+        if (hedefAyet >= ezberAyetler.size) { toast("Son ayettesiniz"); return }
+        val yeni = ezAyetBas[hedefAyet].coerceAtLeast(0)
         if (yeni > ezImlec) for (i in ezImlec until yeni) if (ezDurum[i] == 0) ezDurum[i] = 4
         if (yeni < ezImlec) for (i in yeni until ezKelime.size) { ezDurum[i] = 0; ezOkunan[i] = null }
         for (a in ezAyetIdx[yeni] until ezberAyetler.size) ezDegerlendi[a] = false
-        ezImlec = yeni; ezberAyet = hedefAyet
+        ezImlec = yeni; ezberAyet = hedefAyet; ezKirli = 0
         val restart = dinliyor
         if (restart) tanima?.cancel()
         ezBoya(emptyMap()); hataSayisiGuncelle(); ezKaydir(ezImlec)
@@ -2628,7 +2681,7 @@ class MainActivity : Activity(), SensorEventListener {
             val a = ezberAyetler[ezAyetIdx[it]]
             k.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
-                addView(yazi("${ezberSure}:${a.no}", 14f, Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
+                addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
                 addView(TextView(this@MainActivity).apply {
                     val ok = if (ezDurum[it] == 3) "atlandı" else ezOkunan[it] ?: "?"
                     text = SpannableStringBuilder().apply {
@@ -2636,11 +2689,11 @@ class MainActivity : Activity(), SensorEventListener {
                         val b = length; append(ok)
                         setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
                     }
-                    typeface = bilgisayarYazi; textSize = 22f; setTextColor(Color.BLACK); gravity = Gravity.END
+                    typeface = bilgisayarYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
         }
-        AlertDialog.Builder(this).setTitle("Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
             .setPositiveButton("Tamam", null).show()
     }
 
@@ -2663,7 +2716,10 @@ class MainActivity : Activity(), SensorEventListener {
         tanimaAc()
     }
 
-    private fun pencere() = ezKelime.subList(ezImlec, minOf(ezKelime.size, ezImlec + 60)).joinToString(" ")
+    private fun pencere(okunan: Int = 0) = ezKelime.subList(ezImlec, minOf(ezKelime.size, ezImlec + maxOf(60, okunan + 25))).joinToString(" ")
+
+    /** Sure başındaysa Eûzü/besmeleyi ayıkla */
+    private fun ezTemiz(m: String) = if (ezImlec == 0) Ezber.basTemizle(m, ezberSure) else m
 
     private fun kismiIsle() {
         val k = ezKismi ?: return
@@ -2688,7 +2744,8 @@ class MainActivity : Activity(), SensorEventListener {
                 if (tanima !== t || !dinliyor) return
                 val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
                 ezberCanliTv?.text = m
-                val yeni = Ezber.karsilastir(pencere(), m, false)
+                val mt = ezTemiz(m)
+                val yeni = Ezber.karsilastir(pencere(Ezber.kelimeler(mt).size), mt, false)
                 // açılan kelimeler geri kapanmasın: oturumdaki en ileri sonucu tut
                 val onceki = ezKismi
                 if (onceki == null || yeni.son >= onceki.son) ezKismi = yeni
@@ -2701,11 +2758,10 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onResults(p: Bundle?) {
                 if (tanima !== t) return
                 val adaylar = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
-                val pen = pencere()
-                // en çok doğru kelimeyi ve en az hatayı veren aday
+                // en çok doğru kelimeyi veren aday; eşitse daha ileri gideni
                 fun puan(k: Karsilastirma) = k.durumlar.take(k.son).count { it == 1 }
-                val en = adaylar.map { Ezber.karsilastir(pen, it, false) }
-                    .maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
+                val en = adaylar.map { ezTemiz(it) }.map { Ezber.karsilastir(pencere(Ezber.kelimeler(it).size), it, false) }
+                    .maxWithOrNull(compareBy<Karsilastirma>({ puan(it) }, { it.son }))
                 val kismi = ezKismi; ezKismi = null
                 // en ileri giden sonucu işle; eşitse daha çok doğru kelimesi olanı
                 val sec = listOfNotNull(en, kismi).maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
@@ -2715,6 +2771,7 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onError(e: Int) {
                 if (tanima !== t || !dinliyor) return
                 kismiIsle()
+                if (ezImlec >= ezKelime.size) { sureBitti(); return }
                 when (e) {
                     android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tanimaAc()
                     android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT ->
@@ -2753,14 +2810,19 @@ class MainActivity : Activity(), SensorEventListener {
         }
         ezImlec += k.son
         // tamamlanan ayetler
-        for (a in ezberAyetler.indices) {
-            if (ezDegerlendi[a]) continue
-            val kel = ezKelime.indices.filter { ezAyetIdx[it] == a }
-            if (kel.isEmpty() || kel.last() >= ezImlec) continue
+        val bitenSon = if (ezImlec < ezKelime.size) ezAyetIdx[ezImlec] - 1 else ezberAyetler.size - 1
+        for (a in 0..bitenSon) {
+            if (ezDegerlendi[a] || ezAyetSon[a] < 0 || ezAyetSon[a] >= ezImlec) continue
             ezDegerlendi[a] = true
+            val kel = ezAyetBas[a]..ezAyetSon[a]
             if (kel.any { ezDurum[it] == 4 }) continue
             val no = ezberAyetler[a].no
-            if (kel.any { ezDurum[it] == 2 || ezDurum[it] == 3 }) Ezber.hataliOkundu(this, ezberSure, no) else Ezber.dogruOkundu(this, ezberSure, no)
+            val hatali = kel.any { ezDurum[it] == 2 || ezDurum[it] == 3 }
+            when {
+                !ezGizli || ezGozAtildi[a] -> Ezber.calisildi(this, ezberSure, no)   // bakarak okuma ezber sayılmaz
+                hatali -> Ezber.hataliOkundu(this, ezberSure, no)
+                else -> Ezber.dogruOkundu(this, ezberSure, no)
+            }
         }
         if (ezImlec < ezKelime.size) ezberAyet = ezAyetIdx[ezImlec]
         ezBoya(emptyMap()); hataSayisiGuncelle(); ezKaydir(ezImlec - 1)
@@ -2845,7 +2907,6 @@ class MainActivity : Activity(), SensorEventListener {
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
                 tekrarKalan--
-                Ezber.calisildi(this, ezberSure, a.no)
                 if (tekrarKalan > 0) ezberSesCal(alan) else { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
             }
             mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); mikDugme?.text = "▶"; true }
@@ -3125,7 +3186,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun kible(): View {
         val k = kolon()
-        k.addView(baslik("Kıble Pusulası", ayar.konumAdi, geri = true))
+        k.addView(baslik("Kıble Pusulası", ayar.konumAdi, geri = geriSayfa != Sayfa.VAKIT && geriSayfa != Sayfa.KIBLE))
         val aci = VakitHesap.kibleAcisi(ayar.enlem, ayar.boylam)
         val uz = VakitHesap.kabeUzaklik(ayar.enlem, ayar.boylam)
         pusula = PusulaView(this).apply { kible = aci.toFloat() }
@@ -3430,11 +3491,11 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ok)
 
         // Menüler
-        k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { goster(Sayfa.EZAN) })
-        k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { goster(Sayfa.TEBRIK) })
-        k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { goster(Sayfa.DUALAR) })
+        k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
+        k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
+        k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) })
         k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.AYAR) } })
-        k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); goster(Sayfa.IMSAKIYE) })
+        k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })

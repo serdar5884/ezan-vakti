@@ -119,7 +119,7 @@ object Alarmlar {
 
         // 5) Gece yarısı widget yenilemesi
         val geceYarisi = bugun.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 30_000
-        kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" }, false)
+        kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" })
     }
 
     fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null) {
@@ -174,7 +174,8 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                     val ek = StringBuilder(metin)
                     if (p.ezanDuasi && i != 1) ek.append("\n\nEzan Duası: ").append(Dualar.EZAN_DUASI.okunus)
                     if (p.bildirimdeDua) Dualar.gunun().let { ek.append("\n\n").append(it.anlam).append(" (").append(it.kaynak).append(")") }
-                    Alarmlar.bildir(ctx, 10 + i, baslik, metin, uzun = ek.toString())
+                    // Ezan okunacaksa bildirim sessiz gelsin (iki ses üst üste binmesin)
+                    Alarmlar.bildir(ctx, 10 + i, baslik, metin, sessiz = EzanServisi.okunacak(ctx, i), uzun = ek.toString())
                 }
                 if (System.currentTimeMillis() - t < 10 * 60_000L) EzanServisi.vakitGirdi(ctx, i)
             }
@@ -187,7 +188,11 @@ class VakitAlarmReceiver : BroadcastReceiver() {
 }
 
 class SystemEventReceiver : BroadcastReceiver() {
+    private val gecerli = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+        Intent.ACTION_DATE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED, "android.intent.action.QUICKBOOT_POWERON",
+        "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED", Intent.ACTION_LOCKED_BOOT_COMPLETED)
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action !in gecerli) return
         WidgetGuncelle.hepsi(ctx)
         Alarmlar.planla(ctx)
     }
