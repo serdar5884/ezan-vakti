@@ -3314,60 +3314,165 @@ class MainActivity : Activity(), SensorEventListener {
             "Allah'ım; bu mübarek gün hürmetine kalplerimize huzur, hanelerimize bereket ver.",
             "Cumanız mübarek olsun. Rabbim dualarımızı kabul, günahlarımızı mağfiret eylesin.",
             "Haftanın bayramı Cuma'nız hayırlı olsun. Sevdiklerinizle birlikte huzurlu bir gün dilerim.",
-            "Bu güzel Cuma gününde gönlünüz ferah, yolunuz açık, duanız kabul olsun."
+            "Bu güzel Cuma gününde gönlünüz ferah, yolunuz açık, duanız kabul olsun.",
+            "Rabbim bu Cuma'yı hayatımıza nur, evlerimize huzur, sofralarımıza bereket kılsın.",
+            "Dualarınızın semaya yükseldiği, kalbinizin sükûnet bulduğu bir Cuma diliyorum.",
+            "Cuma'nın feyzi üzerinize olsun. Allah sizi ve sevdiklerinizi muhafaza eylesin.",
+            "Gönüllerin arındığı, ellerin semaya açıldığı bu günde dualarımız birleşsin. Hayırlı Cumalar.",
+            "Rabbim bizi Cuma'nın bereketinden, rahmetinden ve mağfiretinden mahrum eylemesin.",
+            "Bugün salavatı çoğaltma günü. Efendimize selam, size hayırlı Cumalar.",
+            "Allah'ım; kalplerimizi imanla, dillerimizi zikirle, günlerimizi hayırla doldur.",
+            "Bu mübarek günde şifa bekleyenlere şifa, hayır bekleyenlere hayır nasip olsun.",
+            "Cuma; secdeye varan alınların, umutla açılan ellerin günü. Duanız kabul olsun.",
+            "Rabbim sizi her Cuma biraz daha huzura, biraz daha kendisine yaklaştırsın.",
+            "Hanenize bereket, gönlünüze sürur, yolunuza aydınlık dilerim. Cumanız mübarek olsun.",
+            "Allah'ım; bizi Cuma'nın icabet saatine denk getir, dualarımızı geri çevirme.",
+            "Bu Cuma, kırgın gönüllerin onarıldığı, dargınlıkların bittiği bir gün olsun.",
+            "Kur'an'ın nuruyla, namazın huzuruyla, duanın bereketiyle hayırlı Cumalar.",
+            "Sevdiklerimizle birlikte bir ömür Cuma sabahlarına uyanmayı Rabbim nasip etsin.",
+            "Gönlünüz Kehf sûresiyle aydınlansın, haftanız huzurla dolsun. Hayırlı Cumalar."
         ),
         "Üç Aylar" to listOf(
             "Rahmet ve bereket mevsimi Üç Aylar'a eriştik. Rabbim bu ayları hakkıyla ihya etmeyi nasip etsin.",
-            "Recep, Şaban ve Ramazan'ın bereketi üzerinize olsun. Hayırlı Üç Aylar."
+            "Recep, Şaban ve Ramazan'ın bereketi üzerinize olsun. Hayırlı Üç Aylar.",
+            "Allah'ım; Recep ve Şaban'ı bize mübarek kıl, bizi Ramazan'a ulaştır.",
+            "Gönüllerin tazelendiği, tövbelerin kabul olduğu Üç Aylarınız mübarek olsun.",
+            "Bu mübarek aylar, eksiklerimizi tamamlayıp Rabbimize yaklaştığımız bir yolculuk olsun.",
+            "Üç Aylar'ın her gününde dualarınız kabul, ibadetleriniz makbul olsun.",
+            "Rahmet kapılarının açıldığı bu aylarda gönlünüz huzurla, sofranız bereketle dolsun.",
+            "Rabbim bu Üç Aylar'ı hayatımızda güzel bir dönüm noktası eylesin."
         ),
         "Regaib Kandili" to listOf(
             "Regaib Kandiliniz mübarek olsun. Rabbim bu gecenin hürmetine dualarımızı kabul eylesin.",
-            "Rağbetlerin Allah'a yöneldiği bu gecede gönüllerimiz nurla dolsun. Hayırlı kandiller."
+            "Rağbetlerin Allah'a yöneldiği bu gecede gönüllerimiz nurla dolsun. Hayırlı kandiller.",
+            "Bu mübarek gecede açılan eller boş dönmesin. Regaib Kandiliniz mübarek olsun.",
+            "Rabbim bu gecenin bereketiyle kalplerimize huzur, hanelerimize sürur versin.",
+            "Rahmetin yağmur gibi yağdığı Regaib gecesinde duanız kabul olsun.",
+            "Allah'ın lütfuna rağbet ettiğimiz bu gece, ömrümüze bereket olsun. Hayırlı kandiller.",
+            "Üç Aylar'ın ilk kandili Regaib Gecesi; gönlünüze, evinize ve sevdiklerinize hayır getirsin.",
+            "Bu gece tövbelerimiz kabul, dualarımız makbul olsun. Kandiliniz mübarek olsun."
         ),
         "Miraç Kandili" to listOf(
             "Miraç Kandiliniz mübarek olsun. Namazımız bizim miracımız olsun.",
-            "Yükselişin ve yakınlaşmanın gecesinde dualarınız kabul olsun. Hayırlı kandiller."
+            "Yükselişin ve yakınlaşmanın gecesinde dualarınız kabul olsun. Hayırlı kandiller.",
+            "Efendimizin miraca yükseldiği bu gece, bizim de gönüllerimiz Rabbimize yükselsin.",
+            "Namazın hediye edildiği Miraç gecesinde secdelerimiz bereketlensin.",
+            "Rabbim bu gecenin hürmetine bizi namazında huşu bulanlardan eylesin.",
+            "Göklerin kapılarının açıldığı Miraç gecesi hayatımıza nur olsun.",
+            "Miraç Kandilinde dualarınız semaya, gönlünüz huzura erişsin.",
+            "Bu mübarek gecede edilen her dua kabul, her niyet hayır olsun. Kandiliniz mübarek olsun."
         ),
         "Berat Kandili" to listOf(
             "Berat Kandiliniz mübarek olsun. Rabbim bu gece hepimizi bağışlananlardan eylesin.",
-            "Kurtuluş ve af gecesinde gönlümüz arınsın, duamız kabul olsun. Hayırlı kandiller."
+            "Kurtuluş ve af gecesinde gönlümüz arınsın, duamız kabul olsun. Hayırlı kandiller.",
+            "Bu gece günahlardan beraat, rahmetten nasip dileriz. Berat Kandiliniz mübarek olsun.",
+            "Allah'ım; bu gecenin hürmetine kalplerimizi temizle, kusurlarımızı affet.",
+            "Berat gecesinde yeni bir sayfa açalım. Rabbim yazgımızı hayırla yazsın.",
+            "Af ve mağfiret gecesinde sevdiklerinizle birlikte huzur bulmanızı dilerim.",
+            "Rabbim bu Berat gecesini ömrümüzün en bereketli gecelerinden eylesin.",
+            "Ellerin semaya, gönüllerin Rabbe yöneldiği bu gecede duanız kabul olsun."
         ),
         "Ramazan" to listOf(
             "On bir ayın sultanı Ramazan'a hoş geldin. Oruçlarımız ve dualarımız kabul olsun.",
-            "Rahmet, mağfiret ve bereket ayı Ramazan'ınız mübarek olsun."
+            "Rahmet, mağfiret ve bereket ayı Ramazan'ınız mübarek olsun.",
+            "Sahurların bereketi, iftarların huzuru evinizden eksik olmasın. Hayırlı Ramazanlar.",
+            "Kur'an ayında gönüllerimiz Kur'an'la şenlensin. Ramazan'ınız mübarek olsun.",
+            "Rabbim bu Ramazan'ı affına, rahmetine ve cennetine vesile kılsın.",
+            "Oruçla arınan, sabırla güzelleşen bir Ramazan diliyorum.",
+            "İftar sofralarınız bereketli, dualarınız makbul, ibadetleriniz kabul olsun.",
+            "Paylaşmanın, merhametin ve kardeşliğin ayı Ramazan hepimize hayır getirsin.",
+            "Ramazan'ın her günü bir rahmet kapısı olsun. Hayırlı Ramazanlar.",
+            "Rabbim bizi Ramazan'ı hakkıyla yaşayıp bayrama kavuşanlardan eylesin."
         ),
         "Kadir Gecesi" to listOf(
             "Bin aydan hayırlı Kadir Geceniz mübarek olsun. Rabbim dualarımızı kabul eylesin.",
-            "Kur'ân'ın indiği bu mübarek gecede gönüllerimiz nurlansın. Hayırlı kandiller."
+            "Kur'ân'ın indiği bu mübarek gecede gönüllerimiz nurlansın. Hayırlı kandiller.",
+            "Allah'ım; Sen affedicisin, affetmeyi seversin, bizi affet. Kadir Geceniz mübarek olsun.",
+            "Meleklerin yeryüzüne indiği bu gecede selam ve esenlik üzerinize olsun.",
+            "Kadir gecesinin hürmetine ömrümüz bereketlensin, kaderimiz hayırla yazılsın.",
+            "Bu gece edilen dualar kabul, dökülen gözyaşları rahmete vesile olsun.",
+            "Kur'an'ın nuruyla aydınlanan bu gecede gönlünüz huzur bulsun.",
+            "Rabbim bizi Kadir gecesini ihya edip affına erişenlerden eylesin."
         ),
         "Ramazan Bayramı" to listOf(
             "Ramazan Bayramınız mübarek olsun. Tutulan oruçlar ve edilen dualar kabul olsun.",
-            "Sevdiklerinizle birlikte huzur ve sağlık dolu bir bayram dilerim. İyi bayramlar."
+            "Sevdiklerinizle birlikte huzur ve sağlık dolu bir bayram dilerim. İyi bayramlar.",
+            "Bir ayın emeğinin sevince dönüştüğü bu bayram, gönlünüze huzur getirsin.",
+            "Kırgınlıkların bittiği, gönüllerin birleştiği nice bayramlara. Bayramınız mübarek olsun.",
+            "Büyüklerin elinden öpülen, küçüklerin sevindirildiği güzel bir bayram dilerim.",
+            "Rabbim nice bayramları sevdiklerimizle birlikte, sağlık ve huzur içinde göstersin.",
+            "Bayram sabahının bereketi evinizden, neşesi yüzünüzden eksik olmasın.",
+            "Oruçlarımızın, dualarımızın ve paylaştıklarımızın kabul olduğu bir bayram olsun.",
+            "Gönüller bir, sofralar bereketli, bayramınız mübarek olsun."
         ),
         "Kurban Bayramı" to listOf(
             "Kurban Bayramınız mübarek olsun. Kurbanlarınız ve dualarınız kabul olsun.",
-            "Paylaşmanın ve yakınlaşmanın bayramında gönlünüz bereketle dolsun. İyi bayramlar."
+            "Paylaşmanın ve yakınlaşmanın bayramında gönlünüz bereketle dolsun. İyi bayramlar.",
+            "Teslimiyetin ve sadakatin bayramı hepimize Allah'a yakınlık getirsin.",
+            "Kurbanlarınız makbul, sofralarınız bereketli, gönlünüz huzurlu olsun.",
+            "Hz. İbrahim'in teslimiyetiyle, paylaşmanın sevinciyle bayramınız mübarek olsun.",
+            "Rabbim nice bayramlara sağlık, huzur ve sevdiklerinizle birlikte ulaştırsın.",
+            "Arefe'nin duası, bayramın sevinci, kurbanın bereketi üzerinize olsun.",
+            "Kapınızı çalanın eli boş dönmediği, gönüllerin ısındığı bir bayram dilerim.",
+            "Kurbanla yakınlaşan gönüllerimiz bir olsun. İyi bayramlar."
         ),
         "Hicri Yılbaşı" to listOf(
-            "Yeni hicri yılınız mübarek olsun. Rabbim yeni yılı hayırlara vesile kılsın."
+            "Yeni hicri yılınız mübarek olsun. Rabbim yeni yılı hayırlara vesile kılsın.",
+            "Hicretin ruhuyla iyiye ve güzele yöneldiğimiz bir yıl olsun.",
+            "Yeni hicri yıl gönlünüze huzur, evinize bereket, ömrünüze hayır getirsin.",
+            "Rabbim yeni yılı ibadetlerimizin arttığı, kusurlarımızın azaldığı bir yıl eylesin.",
+            "Muharrem'in bereketiyle başlayan yeni yılınız hayırlı olsun.",
+            "Allah'ım; geçen yılın hatalarını affet, yeni yılı rızana uygun yaşamayı nasip et."
+        ),
+        "Aşure Günü" to listOf(
+            "Aşure Gününüz mübarek olsun. Paylaştıkça bereketlenen sofralar dilerim.",
+            "Kardeşliğin ve paylaşmanın sembolü aşure, gönüllerimizi birleştirsin.",
+            "Bu mübarek günde komşuluk tazelensin, dualar kabul olsun.",
+            "Rabbim bu günün hürmetine bizi sabredenlerden ve şükredenlerden eylesin.",
+            "Aşurenin tatlılığı hayatınıza, bereketi evinize yansısın."
         ),
         "Mevlid Kandili" to listOf(
             "Peygamber Efendimizin dünyayı şereflendirdiği Mevlid Kandiliniz mübarek olsun.",
-            "Âlemlere rahmet olarak gönderilen Efendimizin doğum gecesi hayırlara vesile olsun."
+            "Âlemlere rahmet olarak gönderilen Efendimizin doğum gecesi hayırlara vesile olsun.",
+            "Efendimizi anlamanın ve O'nun ahlâkıyla güzelleşmenin gecesi; kandiliniz mübarek olsun.",
+            "Bu gece salavatlarımız çoğalsın, gönüllerimiz Peygamber sevgisiyle dolsun.",
+            "Rabbim bizi Efendimizin şefaatine nail olanlardan eylesin. Hayırlı kandiller.",
+            "Mevlid gecesinde gönlünüze nur, evinize huzur, ömrünüze bereket dilerim.",
+            "Sevgili Peygamberimizin izinden yürüyenlerden olmak duasıyla, kandiliniz mübarek olsun.",
+            "Rahmet Peygamberinin dünyaya teşrif ettiği bu gece hepimize hayır getirsin."
+        ),
+        "Arefe" to listOf(
+            "Arefe Gününüz mübarek olsun. Rabbim dualarımızı kabul eylesin.",
+            "Duaların en kıymetlisinin edildiği Arefe gününde gönlünüz huzur bulsun.",
+            "Bayrama hazırlanan gönüllerimiz Arefe'nin bereketiyle arınsın.",
+            "Arefe'de açılan eller boş dönmesin; bayramınız şimdiden mübarek olsun.",
+            "Rabbim bu Arefe gününü affına ve rahmetine vesile kılsın."
         )
     )
 
+    /** Her gün için kartın başında görünen Arapça ifade */
+    private fun tebrikArapca(ad: String) = when (ad) {
+        "Cuma" -> "جُمُعَةٌ مُبَارَكَةٌ"
+        "Ramazan" -> "رَمَضَانُ كَرِيمٌ"
+        "Ramazan Bayramı", "Kurban Bayramı" -> "عِيدٌ مُبَارَكٌ"
+        "Hicri Yılbaşı" -> "كُلُّ عَامٍ وَأَنْتُمْ بِخَيْرٍ"
+        "Kadir Gecesi" -> "لَيْلَةُ الْقَدْرِ خَيْرٌ مِنْ أَلْفِ شَهْرٍ"
+        "Mevlid Kandili" -> "اَللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ"
+        "Üç Aylar" -> "اَللّٰهُمَّ بَارِكْ لَنَا فِي رَجَبَ وَشَعْبَانَ"
+        "Aşure Günü", "Arefe" -> "تَقَبَّلَ اللّٰهُ مِنَّا وَمِنْكُمْ"
+        else -> "لَيْلَةٌ مُبَارَكَةٌ"
+    }
+
     private fun tebrikTarih(ad: String): String {
         if (ad == "Cuma") return "Her hafta"
-        val anahtar = when (ad) { "Ramazan" -> "Ramazan Başlangıcı"; "Üç Aylar" -> "Üç Ayların"; "Ramazan Bayramı" -> "Ramazan Bayramı 1"; "Kurban Bayramı" -> "Kurban Bayramı 1"; else -> ad }
+        val anahtar = when (ad) { "Ramazan" -> "Ramazan Başlangıcı"; "Üç Aylar" -> "Üç Ayların"; "Ramazan Bayramı" -> "Ramazan Bayramı 1"; "Kurban Bayramı" -> "Kurban Bayramı 1"; "Arefe" -> "Kurban Bayramı Arifesi"; else -> ad }
         val dg = Takvim.diniGunler(LocalDate.now(), ayar.hicriFark).firstOrNull { it.ad.startsWith(anahtar) } ?: return ""
         return "${dg.tarih.dayOfMonth} ${Takvim.AYLAR[dg.tarih.monthValue - 1]}"
     }
 
     private fun tebrikSayfasi(): View {
         val k = kolon()
-        k.addView(yazi("Tebrik Kartları", 30f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }, lp(ust = 4))
-        k.addView(yazi("Her hafta yeni bir kart · Sevdiklerinize gönderin", 14f, YAZI2), lp(ust = 4, alt = 16))
+        k.addView(baslik("Tebrik Kartları", "${TebrikKarti.STILLER.size} tasarım · ${TEBRIK_MESAJLARI.values.sumOf { it.size }} mesaj · sevdiklerinize gönderin", geri = true))
         // Bu haftanın Cuma mesajı değişsin
         val hafta = LocalDate.now().get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
         TEBRIK_MESAJLARI.keys.chunked(2).forEach { cift ->
@@ -3389,17 +3494,35 @@ class MainActivity : Activity(), SensorEventListener {
         val mesajlar = TEBRIK_MESAJLARI[tebrikSecili] ?: listOf("")
         val baslikMetni = when (tebrikSecili) {
             "Cuma" -> "Hayırlı Cumalar"; "Ramazan" -> "Hayırlı Ramazanlar"; "Üç Aylar" -> "Hayırlı Üç Aylar"
-            "Ramazan Bayramı", "Kurban Bayramı" -> "İyi Bayramlar"; "Hicri Yılbaşı" -> "Hayırlı Yıllar"
+            "Ramazan Bayramı", "Kurban Bayramı" -> "Bayramınız Mübarek Olsun"; "Hicri Yılbaşı" -> "Hayırlı Yıllar"
+            "Aşure Günü" -> "Hayırlı Aşureler"; "Arefe" -> "Hayırlı Arefeler"; "Kadir Gecesi" -> "Kadir Geceniz Mübarek Olsun"
             else -> "Hayırlı Kandiller"
         }
         val mesaj = mesajlar[Math.floorMod(tebrikMesaj, mesajlar.size)]
-        val kartV = TebrikKarti(this, tebrikStil, baslikMetni, mesaj)
+        val kartV = TebrikKarti(this, tebrikStil, baslikMetni, mesaj, tebrikArapca(tebrikSecili))
         val kap = FrameLayout(this)
         kap.addView(kartV, FrameLayout.LayoutParams(-1, -1))
         k.addView(kap, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels - dp(32)) * 5 / 4).apply { topMargin = dp(10) })
+        // Tasarım önizlemeleri
+        k.addView(yazi("Tasarım", 15f, YAZI, true), lp(ust = 14, alt = 8))
+        val serit = LinearLayout(this)
+        TebrikKarti.STILLER.forEachIndexed { i, ad ->
+            val kutu = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(3), dp(3), dp(3), dp(6))
+                background = if (i == tebrikStil) yuvarlak(Color.TRANSPARENT, dpf(16), dp(3), VURGU) else null
+                setOnClickListener { tebrikStil = i; goster(Sayfa.TEBRIK) }
+                contentDescription = "$ad tasarımı"
+            }
+            kutu.addView(TebrikKarti(this, i, baslikMetni, "", tebrikArapca(tebrikSecili)), LinearLayout.LayoutParams(dp(84), dp(105)))
+            kutu.addView(yazi(ad, 12f, if (i == tebrikStil) VURGU else YAZI2, i == tebrikStil).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            serit.addView(kutu, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(serit) })
+        k.addView(yazi("Mesaj ${Math.floorMod(tebrikMesaj, mesajlar.size) + 1} / ${mesajlar.size}", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
         val b = LinearLayout(this)
-        b.addView(ikinciButon("↻ Başka mesaj") { tebrikMesaj++; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        b.addView(ikinciButon("🎨 Tasarım") { tebrikStil = (tebrikStil + 1) % 3; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        b.addView(ikinciButon("‹ Önceki") { tebrikMesaj--; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        b.addView(ikinciButon("Sonraki ›") { tebrikMesaj++; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         b.addView(yazi("➦ Paylaş", 15f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#F26B2F"), dpf(16)); setPadding(0, dp(13), 0, dp(13))
             setOnClickListener { hikayePaylas(kap, "$baslikMetni\n$mesaj") }

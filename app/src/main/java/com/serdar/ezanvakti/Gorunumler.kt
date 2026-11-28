@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.*
 import android.view.View
 import kotlin.math.abs
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -310,14 +309,26 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
 }
 
 /** Tebrik kartı: 0 krem-çiçekli, 1 yeşil-altın, 2 gece mavisi. Yazılar ortalanır ve kaydırılır. */
-class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: String, private val mesaj: String) : View(ctx) {
+/** Tebrik kartı: 8 tasarım, özel yazı tipleri, Arapça ifade, başlık ve mesaj. */
+class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: String, private val mesaj: String,
+                  private val arapca: String = "") : View(ctx) {
+    companion object {
+        val STILLER = arrayOf("Bahar", "Zümrüt", "Gece", "İznik", "Mihrap", "Yıldız", "Fener", "Sade")
+        private val fontlar = HashMap<Int, Typeface?>()
+        private var desen: Bitmap? = null
+    }
     private val d = ctx.resources.displayMetrics.density
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-    private val serifKalin = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private fun font(id: Int): Typeface = fontlar.getOrPut(id) { runCatching { context.resources.getFont(id) }.getOrNull() } ?: Typeface.SERIF
+    private val elYazisi get() = font(R.font.great_vibes)
+    private val playfair get() = font(R.font.playfair_kalin_italik)
+    private val playfairDuz get() = font(R.font.playfair_kalin)
+    private val cormorant get() = font(R.font.cormorant_kalin)
+    private val cormorantItalik get() = font(R.font.cormorant_italik)
+    private val arapFont get() = font(R.font.amiri_quran)
 
     private fun cicek(c: Canvas, x: Float, y: Float, r: Float, renk: Int) {
-        p.style = Paint.Style.FILL
+        p.style = Paint.Style.FILL; p.shader = null
         for (k in 0 until 5) {
             val a = Math.toRadians(k * 72.0 - 90)
             p.color = renk
@@ -336,30 +347,89 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         c.restore()
     }
 
-    private fun metin(c: Canvas, s: String, x: Float, y: Float, w: Int, boyut: Float, renk: Int, tf: Typeface): Float {
-        val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = boyut; color = renk; typeface = tf }
-        val l = android.text.StaticLayout.Builder.obtain(s, 0, s.length, tp, w)
-            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.15f).build()
-        c.save(); c.translate(x, y); l.draw(c); c.restore()
-        return l.height.toFloat()
+    private fun hilal(c: Canvas, x: Float, y: Float, r: Float, renk: Int) {
+        p.style = Paint.Style.FILL; p.shader = null; p.color = renk
+        c.drawPath(Path().apply {
+            addCircle(x, y, r, Path.Direction.CW)
+            op(Path().apply { addCircle(x + r * 0.4f, y - r * 0.2f, r * 0.85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+        }, p)
+        yildiz(c, x + r * 0.95f, y - r * 0.45f, r * 0.22f, renk)
+    }
+
+    private fun yildiz(c: Canvas, x: Float, y: Float, r: Float, renk: Int, kose: Int = 5) {
+        p.style = Paint.Style.FILL; p.color = renk
+        c.drawPath(Path().apply {
+            for (i in 0 until kose * 2) {
+                val a = Math.PI * i / kose - Math.PI / 2
+                val rr = if (i % 2 == 0) r else r * 0.45f
+                val px = x + (rr * cos(a)).toFloat(); val py = y + (rr * sin(a)).toFloat()
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
+            }
+            close()
+        }, p)
+    }
+
+    /** Sekiz köşeli yıldız (geometrik desen için) */
+    private fun sekizKose(c: Canvas, x: Float, y: Float, r: Float) {
+        c.drawRect(x - r, y - r, x + r, y + r, p)
+        c.save(); c.rotate(45f, x, y); c.drawRect(x - r, y - r, x + r, y + r, p); c.restore()
+    }
+
+    private fun fener(c: Canvas, x: Float, ip: Float, boy: Float) {
+        p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * d; p.color = Color.parseColor("#C9A44C")
+        c.drawLine(x, 0f, x, ip, p)
+        // ışık
+        p.style = Paint.Style.FILL
+        p.shader = RadialGradient(x, ip + boy * 0.55f, boy * 1.6f, Color.parseColor("#66FFD27A"), 0, Shader.TileMode.CLAMP)
+        c.drawCircle(x, ip + boy * 0.55f, boy * 1.6f, p); p.shader = null
+        val g = boy * 0.32f
+        val govde = Path().apply {
+            moveTo(x - g * 0.45f, ip + boy * 0.12f); lineTo(x + g * 0.45f, ip + boy * 0.12f)
+            lineTo(x + g, ip + boy * 0.45f); lineTo(x + g * 0.75f, ip + boy * 0.85f)
+            lineTo(x - g * 0.75f, ip + boy * 0.85f); lineTo(x - g, ip + boy * 0.45f); close()
+        }
+        p.shader = LinearGradient(x, ip, x, ip + boy, Color.parseColor("#FFE7A3"), Color.parseColor("#F29E38"), Shader.TileMode.CLAMP)
+        c.drawPath(govde, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * d; p.color = Color.parseColor("#8A5A14"); c.drawPath(govde, p)
+        c.drawLine(x, ip + boy * 0.12f, x, ip + boy * 0.85f, p)
+        p.style = Paint.Style.FILL; p.color = Color.parseColor("#8A5A14")
+        c.drawPath(Path().apply { moveTo(x - g * 0.5f, ip + boy * 0.12f); lineTo(x, ip); lineTo(x + g * 0.5f, ip + boy * 0.12f); close() }, p)
+        c.drawRect(x - g * 0.6f, ip + boy * 0.85f, x + g * 0.6f, ip + boy * 0.92f, p)
+    }
+
+    private fun duzen(s: String, w: Int, boyut: Float, renk: Int, tf: Typeface, golge: Boolean = false): android.text.StaticLayout {
+        val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = boyut; color = renk; typeface = tf
+            if (golge) setShadowLayer(4 * d, 0f, 2 * d, 0x55000000)
+        }
+        return android.text.StaticLayout.Builder.obtain(s, 0, s.length, tp, w)
+            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.12f).setIncludePad(false).build()
+    }
+
+    private fun ayrac(c: Canvas, cx: Float, y: Float, gen: Float, renk: Int) {
+        p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * d; p.color = renk
+        c.drawLine(cx - gen / 2, y, cx - 10 * d, y, p); c.drawLine(cx + 10 * d, y, cx + gen / 2, y, p)
+        p.style = Paint.Style.FILL
+        c.drawPath(Path().apply { moveTo(cx, y - 5 * d); lineTo(cx + 5 * d, y); lineTo(cx, y + 5 * d); lineTo(cx - 5 * d, y); close() }, p)
     }
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         val yol = Path().apply { addRoundRect(RectF(0f, 0f, w, h), 22 * d, 22 * d, Path.Direction.CW) }
         c.save(); c.clipPath(yol)
-        val baslikRenk: Int; val mesajRenk: Int; val altRenk: Int
+        p.style = Paint.Style.FILL; p.shader = null; p.alpha = 255
+        var baslikRenk: Int; var mesajRenk: Int; var altRenk: Int; var arapRenk: Int
+        var baslikFont = elYazisi; var mesajFont = cormorant; var baslikOlcek = 0.13f
+        var metinX = 0.11f; var metinGen = 0.78f; var dikeyKay = 0f; var golge = false
         when (stil) {
-            0 -> {
+            0 -> { // Bahar: suluboya ve çiçek dalı
                 p.shader = LinearGradient(0f, 0f, w, h, Color.parseColor("#FBF6EA"), Color.parseColor("#EFE6D0"), Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w, h, p); p.shader = null
-                // suluboya lekeleri
                 for ((x, y, r) in listOf(Triple(0.8f, 0.15f, 0.35f), Triple(0.9f, 0.85f, 0.3f), Triple(0.2f, 0.9f, 0.25f))) {
                     p.shader = RadialGradient(w * x, h * y, w * r, Color.parseColor("#33C9B98E"), 0, Shader.TileMode.CLAMP)
                     c.drawCircle(w * x, h * y, w * r, p)
                 }
                 p.shader = null
-                // köşe çiçek dalı
                 p.style = Paint.Style.STROKE; p.strokeWidth = 3 * d; p.color = Color.parseColor("#7A5A3A")
                 c.drawPath(Path().apply { moveTo(0f, h * 0.05f); quadTo(w * 0.25f, h * 0.12f, w * 0.42f, h * 0.02f) }, p)
                 c.drawPath(Path().apply { moveTo(0f, h * 0.05f); quadTo(w * 0.12f, h * 0.25f, w * 0.06f, h * 0.45f) }, p)
@@ -368,51 +438,140 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
                     yaprak(c, w * x, h * y, w * 0.11f, a, yesil)
                 for ((x, y, r) in listOf(Triple(0.12f, 0.12f, 0.07f), Triple(0.26f, 0.1f, 0.055f), Triple(0.07f, 0.29f, 0.06f), Triple(0.36f, 0.08f, 0.04f), Triple(0.04f, 0.42f, 0.04f)))
                     cicek(c, w * x, h * y, w * r, Color.parseColor("#FFFDF7"))
-                baslikRenk = Color.parseColor("#2E5B45"); mesajRenk = Color.parseColor("#2A2620"); altRenk = Color.parseColor("#A08A5C")
+                // sağ alt köşeye küçük dal
+                for ((x, y, a) in listOf(Triple(0.9f, 0.92f, 200f), Triple(0.82f, 0.96f, 170f), Triple(0.95f, 0.82f, 250f)))
+                    yaprak(c, w * x, h * y, w * 0.09f, a, yesil)
+                cicek(c, w * 0.9f, h * 0.9f, w * 0.05f, Color.parseColor("#FFFDF7"))
+                baslikRenk = Color.parseColor("#2E5B45"); mesajRenk = Color.parseColor("#2A2620"); altRenk = Color.parseColor("#A08A5C"); arapRenk = Color.parseColor("#A0783C")
+                metinX = 0.2f; metinGen = 0.72f; dikeyKay = h * 0.05f
             }
-            1 -> {
-                p.shader = LinearGradient(0f, 0f, 0f, h, Color.parseColor("#0E4A3B"), Color.parseColor("#062019"), Shader.TileMode.CLAMP)
+            1 -> { // Zümrüt: yeşil zemin, çift altın çerçeve, hilal
+                p.shader = RadialGradient(w / 2, h * 0.35f, h * 0.8f, Color.parseColor("#13644F"), Color.parseColor("#04201A"), Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w, h, p); p.shader = null
                 p.style = Paint.Style.STROKE; p.color = Color.parseColor("#C9A44C")
                 p.strokeWidth = 2 * d; c.drawRoundRect(RectF(14 * d, 14 * d, w - 14 * d, h - 14 * d), 14 * d, 14 * d, p)
                 p.strokeWidth = 1 * d; c.drawRoundRect(RectF(20 * d, 20 * d, w - 20 * d, h - 20 * d), 10 * d, 10 * d, p)
-                // hilal ve yıldız
-                p.style = Paint.Style.FILL
-                val hx = w / 2; val hy = h * 0.16f; val hr = w * 0.07f
-                c.drawPath(Path().apply {
-                    addCircle(hx, hy, hr, Path.Direction.CW)
-                    op(Path().apply { addCircle(hx + hr * 0.4f, hy - hr * 0.2f, hr * 0.85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
-                }, p)
-                c.drawCircle(hx + hr * 0.9f, hy - hr * 0.5f, hr * 0.15f, p)
-                baslikRenk = Color.parseColor("#E9C46A"); mesajRenk = Color.parseColor("#F3EEDF"); altRenk = Color.parseColor("#C9A44C")
+                for ((x, y) in listOf(14f to 14f, w / d - 14f to 14f, 14f to h / d - 14f, w / d - 14f to h / d - 14f)) yildiz(c, x * d, y * d, 7 * d, Color.parseColor("#E9C46A"), 8)
+                hilal(c, w / 2, h * 0.14f, w * 0.06f, Color.parseColor("#E9C46A"))
+                baslikRenk = Color.parseColor("#F2D16B"); mesajRenk = Color.parseColor("#F3EEDF"); altRenk = Color.parseColor("#C9A44C"); arapRenk = Color.parseColor("#E9C46A")
+                baslikFont = playfair; baslikOlcek = 0.1f; mesajFont = cormorantItalik; dikeyKay = h * 0.03f
             }
-            else -> {
+            2 -> { // Gece: yıldızlı gök ve cami silueti
                 p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(Color.parseColor("#0A1230"), Color.parseColor("#1B2A5A"), Color.parseColor("#3B3566")), null, Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w, h, p); p.shader = null
                 val rnd = java.util.Random(11)
-                for (i in 0 until 60) { p.color = Color.argb(60 + rnd.nextInt(140), 255, 255, 255); c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.6f, (0.6f + rnd.nextFloat() * 1.4f) * d, p) }
-                p.color = Color.argb(70, 0, 0, 0)
-                val kx = w / 2; val kr = w * 0.18f; val t = h
+                for (i in 0 until 70) { p.color = Color.argb(50 + rnd.nextInt(140), 255, 255, 255); c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.6f, (0.5f + rnd.nextFloat() * 1.3f) * d, p) }
+                p.shader = RadialGradient(w * 0.78f, h * 0.13f, w * 0.25f, Color.parseColor("#44F2D16B"), 0, Shader.TileMode.CLAMP)
+                c.drawCircle(w * 0.78f, h * 0.13f, w * 0.25f, p); p.shader = null
+                hilal(c, w * 0.78f, h * 0.13f, w * 0.075f, Color.parseColor("#F6DD8A"))
+                p.color = Color.parseColor("#0B1024")
+                val kx = w / 2; val kr = w * 0.17f; val t = h; val taban = t - h * 0.07f
                 c.drawPath(Path().apply {
-                    moveTo(0f, t); lineTo(0f, t - h * 0.08f); lineTo(kx - kr, t - h * 0.08f)
-                    cubicTo(kx - kr, t - h * 0.08f - kr * 1.2f, kx + kr, t - h * 0.08f - kr * 1.2f, kx + kr, t - h * 0.08f)
-                    lineTo(w, t - h * 0.08f); lineTo(w, t); close()
+                    moveTo(0f, t); lineTo(0f, taban); lineTo(kx - kr, taban)
+                    cubicTo(kx - kr, taban - kr * 1.25f, kx + kr, taban - kr * 1.25f, kx + kr, taban)
+                    lineTo(w, taban); lineTo(w, t); close()
                 }, p)
-                c.drawRect(kx - kr * 1.6f, t - h * 0.3f, kx - kr * 1.5f, t, p)
-                c.drawRect(kx + kr * 1.5f, t - h * 0.3f, kx + kr * 1.6f, t, p)
-                baslikRenk = Color.parseColor("#F2C94C"); mesajRenk = Color.parseColor("#F4F1E6"); altRenk = Color.parseColor("#AFC0E8")
+                for (mx in floatArrayOf(kx - kr * 1.6f, kx + kr * 1.5f)) {
+                    c.drawRect(mx, t - h * 0.3f, mx + kr * 0.1f, t, p)
+                    c.drawPath(Path().apply { moveTo(mx - kr * 0.02f, t - h * 0.3f); lineTo(mx + kr * 0.05f, t - h * 0.36f); lineTo(mx + kr * 0.12f, t - h * 0.3f); close() }, p)
+                }
+                baslikRenk = Color.parseColor("#F2C94C"); mesajRenk = Color.parseColor("#F4F1E6"); altRenk = Color.parseColor("#AFC0E8"); arapRenk = Color.parseColor("#F2C94C")
+                mesajFont = cormorantItalik; dikeyKay = -h * 0.04f; golge = true
+            }
+            3 -> { // İznik: çini bantlar
+                c.drawColor(Color.parseColor("#FBF6E8"))
+                val bmp = desen ?: runCatching { BitmapFactory.decodeResource(resources, R.drawable.sure_baslik_zemin) }.getOrNull().also { desen = it }
+                val bh = w * 416f / 1884f
+                if (bmp != null) {
+                    // yalnız kenar desenleri: ortadaki kartuş yerine yan bölümleri kullan
+                    val sol = Rect(0, 0, (bmp.width * 0.32f).toInt(), bmp.height)
+                    val sag = Rect((bmp.width * 0.68f).toInt(), 0, bmp.width, bmp.height)
+                    val yarim = w / 2
+                    c.drawBitmap(bmp, sol, RectF(0f, 0f, yarim, bh), p); c.drawBitmap(bmp, sag, RectF(yarim, 0f, w, bh), p)
+                    c.save(); c.rotate(180f, w / 2, h - bh / 2)
+                    c.drawBitmap(bmp, sol, RectF(0f, h - bh, yarim, h), p); c.drawBitmap(bmp, sag, RectF(yarim, h - bh, w, h), p)
+                    c.restore()
+                }
+                p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = Color.parseColor("#2C5AA0")
+                c.drawRoundRect(RectF(w * 0.07f, bh + 8 * d, w * 0.93f, h - bh - 8 * d), 16 * d, 16 * d, p)
+                baslikRenk = Color.parseColor("#1D3E7A"); mesajRenk = Color.parseColor("#2A2A35"); altRenk = Color.parseColor("#2C5AA0"); arapRenk = Color.parseColor("#2A8FA0")
+                baslikFont = playfairDuz; baslikOlcek = 0.095f
+            }
+            4 -> { // Mihrap: gül kurusu, altın kemer
+                p.shader = LinearGradient(0f, 0f, 0f, h, Color.parseColor("#FBE9E7"), Color.parseColor("#F1C9C8"), Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, p); p.shader = null
+                val l = w * 0.1f; val r = w * 0.9f; val alt = h * 0.92f; val omuz = h * 0.36f
+                val kemer = Path().apply {
+                    moveTo(l, alt); lineTo(l, omuz)
+                    cubicTo(l, h * 0.16f, w / 2 - w * 0.1f, h * 0.12f, w / 2, h * 0.05f)
+                    cubicTo(w / 2 + w * 0.1f, h * 0.12f, r, h * 0.16f, r, omuz)
+                    lineTo(r, alt); close()
+                }
+                p.color = Color.parseColor("#FFF8F4"); c.drawPath(kemer, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * d; p.color = Color.parseColor("#C9A44C"); c.drawPath(kemer, p)
+                c.save(); c.scale(0.93f, 0.95f, w / 2, alt); p.strokeWidth = 1 * d; c.drawPath(kemer, p); c.restore()
+                fener(c, w / 2, h * 0.11f, w * 0.13f)
+                for ((x, y, a) in listOf(Triple(0.05f, 0.95f, -60f), Triple(0.12f, 0.98f, -20f), Triple(0.95f, 0.95f, 240f), Triple(0.88f, 0.98f, 200f)))
+                    yaprak(c, w * x, h * y, w * 0.1f, a, Color.parseColor("#9DB39A"))
+                cicek(c, w * 0.08f, h * 0.93f, w * 0.045f, Color.parseColor("#E8A3A8")); cicek(c, w * 0.92f, h * 0.93f, w * 0.045f, Color.parseColor("#E8A3A8"))
+                baslikRenk = Color.parseColor("#8C3B4A"); mesajRenk = Color.parseColor("#3A2A2D"); altRenk = Color.parseColor("#A0707A"); arapRenk = Color.parseColor("#B08A3C")
+                metinX = 0.15f; metinGen = 0.7f; dikeyKay = h * 0.08f
+            }
+            5 -> { // Yıldız: lacivert geometrik desen
+                c.drawColor(Color.parseColor("#0E1A3D"))
+                p.style = Paint.Style.STROKE; p.strokeWidth = 1 * d; p.color = Color.argb(45, 226, 190, 114)
+                val adim = w / 5
+                var yy = 0f
+                while (yy < h + adim) { var xx = 0f; while (xx < w + adim) { sekizKose(c, xx, yy, adim * 0.32f); xx += adim }; yy += adim }
+                p.style = Paint.Style.FILL
+                p.shader = RadialGradient(w / 2, h / 2, w * 0.55f, Color.parseColor("#F21A2B5E"), Color.parseColor("#001A2B5E"), Shader.TileMode.CLAMP)
+                c.drawCircle(w / 2, h / 2, w * 0.55f, p); p.shader = null
+                p.style = Paint.Style.STROKE; p.color = Color.parseColor("#E2BE72"); p.strokeWidth = 1.6f * d
+                c.drawCircle(w / 2, h / 2, w * 0.44f, p); p.strokeWidth = 0.8f * d; c.drawCircle(w / 2, h / 2, w * 0.42f, p)
+                p.style = Paint.Style.FILL
+                for (i in 0 until 16) { val a = i * Math.PI / 8; yildiz(c, w / 2 + (w * 0.44f * cos(a)).toFloat(), h / 2 + (w * 0.44f * sin(a)).toFloat(), 4 * d, Color.parseColor("#E2BE72"), 4) }
+                baslikRenk = Color.parseColor("#F2D58A"); mesajRenk = Color.parseColor("#EEF0FA"); altRenk = Color.parseColor("#C9A44C"); arapRenk = Color.parseColor("#E2BE72")
+                baslikFont = playfair; baslikOlcek = 0.09f; mesajFont = cormorantItalik; metinX = 0.17f; metinGen = 0.66f
+            }
+            6 -> { // Fener: gün batımı ve asılı fenerler
+                p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(Color.parseColor("#2B1B4A"), Color.parseColor("#7A2E5A"), Color.parseColor("#D9603B"), Color.parseColor("#F4A259")), null, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, p); p.shader = null
+                fener(c, w * 0.18f, h * 0.06f, w * 0.15f); fener(c, w * 0.5f, h * 0.12f, w * 0.12f); fener(c, w * 0.82f, h * 0.04f, w * 0.16f)
+                p.color = Color.parseColor("#3A1830"); p.alpha = 200
+                c.drawPath(Path().apply {
+                    moveTo(0f, h); lineTo(0f, h * 0.9f); quadTo(w * 0.25f, h * 0.86f, w * 0.5f, h * 0.9f); quadTo(w * 0.75f, h * 0.94f, w, h * 0.88f); lineTo(w, h); close()
+                }, p); p.alpha = 255
+                baslikRenk = Color.parseColor("#FFF1D6"); mesajRenk = Color.parseColor("#FFF7EA"); altRenk = Color.parseColor("#FFE2B8"); arapRenk = Color.parseColor("#FFD27A")
+                mesajFont = cormorantItalik; dikeyKay = h * 0.08f; golge = true
+            }
+            else -> { // Sade: büyük Arapça filigran
+                c.drawColor(Color.parseColor("#FFFDF8"))
+                p.style = Paint.Style.STROKE; p.color = Color.parseColor("#C9A44C")
+                p.strokeWidth = 1.2f * d; c.drawRect(16 * d, 16 * d, w - 16 * d, h - 16 * d, p)
+                p.strokeWidth = 0.6f * d; c.drawRect(21 * d, 21 * d, w - 21 * d, h - 21 * d, p)
+                if (arapca.isNotEmpty()) {
+                    val l = duzen(arapca, (w * 0.95f).toInt(), w * 0.2f, Color.argb(22, 31, 107, 74), arapFont)
+                    c.save(); c.translate(w * 0.025f, (h - l.height) / 2); l.draw(c); c.restore()
+                }
+                baslikRenk = Color.parseColor("#1F6B4A"); mesajRenk = Color.parseColor("#2B2B2B"); altRenk = Color.parseColor("#B08A3C"); arapRenk = Color.parseColor("#B08A3C")
+                baslikFont = playfairDuz; baslikOlcek = 0.095f
             }
         }
-        // yazılar
-        val genislik = (w * if (stil == 0) 0.62f else 0.78f).toInt()
-        val x = if (stil == 0) w * 0.33f else (w - genislik) / 2
-        val bh = metin(c, baslik, x, 0f, genislik, w * 0.085f, Color.TRANSPARENT, serifKalin)
-        val mh = metin(c, mesaj, x, 0f, genislik, w * 0.058f, Color.TRANSPARENT, serif)
-        var y = (h - bh - mh - 16 * d) / 2 + if (stil == 0) h * 0.06f else 0f
-        y += metin(c, baslik, x, y, genislik, w * 0.085f, baslikRenk, serifKalin) + 16 * d
-        metin(c, mesaj, x, y, genislik, w * 0.058f, mesajRenk, serif)
-        metin(c, "Kabul Kapısı · @kabulkapisi", 0f, h - (if (stil == 2) h * 0.05f else 40 * d), w.toInt(), w * 0.032f,
-            if (stil == 2) Color.WHITE else altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        // ---- yazılar
+        val gen = (w * metinGen).toInt(); val x = w * metinX; val cx = x + gen / 2f
+        val ar = if (arapca.isNotEmpty() && stil != 7) duzen(arapca, gen, w * 0.058f, arapRenk, arapFont, golge) else null
+        val bl = duzen(baslik, gen, w * baslikOlcek, baslikRenk, baslikFont, golge)
+        val ml = duzen(mesaj, gen, w * 0.064f, mesajRenk, mesajFont, golge)
+        val bosluk = 14 * d
+        val toplam = (ar?.height?.plus(bosluk) ?: 0f).toFloat() + bl.height + bosluk * 2 + ml.height
+        var y = (h - toplam) / 2 + dikeyKay
+        if (ar != null) { c.save(); c.translate(x, y); ar.draw(c); c.restore(); y += ar.height + bosluk }
+        c.save(); c.translate(x, y); bl.draw(c); c.restore(); y += bl.height + bosluk
+        ayrac(c, cx, y, gen * 0.45f, (baslikRenk and 0x00FFFFFF) or 0xAA000000.toInt()); y += bosluk
+        c.save(); c.translate(x, y); ml.draw(c); c.restore()
+        val alt = duzen("Kabul Kapısı · @kabulkapisi", w.toInt(), w * 0.03f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        val altY = when (stil) { 3 -> h - w * 416f / 1884f - 8 * d - alt.height - 6 * d; 4 -> h * 0.965f - alt.height; else -> h - 34 * d }
+        c.save(); c.translate(0f, altY); alt.draw(c); c.restore()
         c.restore()
     }
 }
