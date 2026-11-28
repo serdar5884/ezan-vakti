@@ -929,13 +929,24 @@ class MainActivity : Activity(), SensorEventListener {
     )
     private val HEDEFLER = listOf(11, 33, 99, 100, 0)
 
+    /** Diyaloglarda her temada okunur giriş kutusu: beyaz kutu, koyu yazı, renkli çerçeve. */
+    private fun girdiKutusu(ipucu: String, sayi: Boolean) = EditText(this).apply {
+        hint = ipucu
+        setTextColor(Color.parseColor("#1E2622"))
+        setHintTextColor(Color.parseColor("#8A8F8C"))
+        textSize = if (sayi) 22f else 17f
+        if (sayi) { inputType = android.text.InputType.TYPE_CLASS_NUMBER; gravity = Gravity.CENTER }
+        else setSingleLine()
+        background = yuvarlak(Color.WHITE, dpf(12), dp(2), if (tema.koyu) tema.vurgu else VURGU)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        highlightColor = (VURGU and 0x00FFFFFF) or 0x55000000
+    }
+
     private fun sayiSor(baslik: String, mevcut: Int, kaydet: (Int) -> Unit) {
-        val e = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        val e = girdiKutusu("Sayı yazın", true).apply {
             setText(if (mevcut > 0) mevcut.toString() else ""); setSelection(text.length)
-            hint = "Sayı yazın"
         }
-        val kap = FrameLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(e) }
+        val kap = FrameLayout(this).apply { setPadding(dp(22), dp(12), dp(22), dp(4)); addView(e) }
         AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle(baslik).setView(kap)
             .setPositiveButton("Kaydet") { _, _ -> e.text.toString().trim().toIntOrNull()?.let { if (it >= 0) kaydet(it) } }
@@ -943,9 +954,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun zikirEkle() {
-        val ad = EditText(this).apply { hint = "Zikrin adı (ör. Hasbünallah)"; setSingleLine() }
-        val hedef = EditText(this).apply { hint = "Hedef sayı (ör. 100) — boş bırakılabilir"; inputType = android.text.InputType.TYPE_CLASS_NUMBER }
-        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0); addView(ad); addView(hedef) }
+        val ad = girdiKutusu("Zikrin adı (ör. Hasbünallah)", false)
+        val hedef = girdiKutusu("Hedef sayı (boş bırakılabilir)", true)
+        val kap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(10), dp(22), 0)
+            addView(ad); addView(hedef, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
         AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle("Yeni zikir").setView(kap)
             .setPositiveButton("Ekle") { _, _ ->
