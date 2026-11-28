@@ -2493,7 +2493,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(tv)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(16)) }
         ic.addView(c)
-        ic.addView(yazi(if (ezGizli) "Kelimeler okudukça açılır · takılırsanız metne dokunup göz atın" else "Okudukça kelimeler takip edilir: okunanlar renkli zeminle, sıradaki kelime altı çizili gösterilir",
+        ic.addView(yazi(if (ezGizli) "Kelimeler okudukça açılır · takılırsanız metne dokunup göz atın" else "Okuyacağınız kelime renkli zeminle gösterilir, okudukça ilerler",
             11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         ezberCanliTv = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
         ic.addView(ezberCanliTv, lp(ust = 6))
@@ -2509,12 +2509,13 @@ class MainActivity : Activity(), SensorEventListener {
             elevation = dpf(6)
         }
         val solK = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ezSayacTv = yazi("●  00:00", 12.5f, Color.parseColor("#E5484D"), true).apply { visibility = View.INVISIBLE }
+        ezSayacTv = yazi("●  00:00", 14f, Color.parseColor("#E5484D"), true).apply { visibility = View.INVISIBLE }
         solK.addView(ezSayacTv, lp(alt = 6))
         val dugmeler = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun kucuk(m: String, tikla: () -> Unit) = yazi(m, 14f, YAZI, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(18), dp(1), CIZGI)
-            setPadding(dp(11), dp(7), dp(11), dp(7)); setOnClickListener { tikla() }
+        fun kucuk(m: String, tikla: () -> Unit) = yazi(m, 18f, YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(24), dp(2), CIZGI)
+            minWidth = dp(50); minHeight = dp(48)
+            setPadding(dp(14), dp(9), dp(14), dp(9)); setOnClickListener { tikla() }
         }
         ezHataTv = kucuk("Hatalar") { hatalarGoster() }
         dugmeler.addView(ezHataTv, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
@@ -2528,7 +2529,7 @@ class MainActivity : Activity(), SensorEventListener {
         val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(dugmeler) }
         solK.addView(hs)
         bar.addView(solK, LinearLayout.LayoutParams(0, -2, 1f))
-        mikDugme = yazi("🎙︎", 30f, Color.WHITE, true).apply {
+        mikDugme = yazi("🎙︎", 34f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#C6F432"), Color.parseColor("#3DD68C"))).apply {
                 shape = GradientDrawable.OVAL; setStroke(dp(5), Color.parseColor("#553DD68C"))
@@ -2536,7 +2537,7 @@ class MainActivity : Activity(), SensorEventListener {
             elevation = dpf(6)
             setOnClickListener { if (dinliyor) tanimaDurdur() else dinlemeBaslat() }
         }
-        bar.addView(mikDugme, LinearLayout.LayoutParams(dp(74), dp(74)).apply { marginStart = dp(8) })
+        bar.addView(mikDugme, LinearLayout.LayoutParams(dp(84), dp(84)).apply { marginStart = dp(8) })
         alan.addView(bar)
         ezBoya(emptyMap())
         hataSayisiGuncelle()
@@ -2570,10 +2571,10 @@ class MainActivity : Activity(), SensorEventListener {
                 0 -> arrayOf(android.text.style.ForegroundColorSpan(Color.TRANSPARENT))
                 2 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan())
                 5 -> arrayOf(android.text.style.ForegroundColorSpan(VURGU))
-                11 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI), android.text.style.BackgroundColorSpan((VURGU and 0x00FFFFFF) or 0x2E000000))
-                15 -> arrayOf(android.text.style.ForegroundColorSpan(Color.WHITE), android.text.style.BackgroundColorSpan(VURGU))
-                12 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan(), android.text.style.BackgroundColorSpan(0x33E5484D))
-                17 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI), android.text.style.BackgroundColorSpan((YAZI and 0x00FFFFFF) or 0x14000000), android.text.style.UnderlineSpan())
+                11 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
+                15 -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
+                12 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan())
+                17 -> arrayOf(android.text.style.ForegroundColorSpan(Color.WHITE), android.text.style.BackgroundColorSpan(VURGU))
                 6 -> arrayOf(android.text.style.ForegroundColorSpan(if (ezGizli) YAZI2 else YAZI))
                 else -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
             }
@@ -2770,11 +2771,20 @@ class MainActivity : Activity(), SensorEventListener {
         tanimaDurdur()
         val n = ezHatalar().size
         titret(80)
+        if (n == 0) kutla()
         AlertDialog.Builder(this, diyalogTema()).setTitle("Sure tamamlandı")
-            .setMessage(if (n == 0) "Maşallah, hiç hata yapmadan okudunuz." else "$n kelimede hata var. Hatalar listesinden bakabilirsiniz.")
+            .setMessage(if (n == 0) "🎉 Tebrikler! Maşallah, sureyi hiç hata yapmadan okudunuz." else "$n kelimede hata var. Hatalar listesinden bakabilirsiniz.")
             .setPositiveButton(if (n > 0) "Hataları gör" else "Tamam") { _, _ -> if (n > 0) hatalarGoster() }
             .setNegativeButton("Baştan oku") { _, _ -> ezSifirla(); (ezScroll?.parent as? LinearLayout)?.let { ezberCiz(it) } }
             .show()
+    }
+
+    private fun kutla() {
+        val kok = window.decorView as? FrameLayout ?: return
+        var kv: KonfetiView? = null
+        kv = KonfetiView(this) { kv?.let { kok.removeView(it) } }.apply { isClickable = false; isFocusable = false }
+        kok.addView(kv, FrameLayout.LayoutParams(-1, -1))
+        handler.postDelayed({ titret(40) }, 250); handler.postDelayed({ titret(40) }, 550)
     }
 
     private fun tanimaDurdur() {

@@ -3,6 +3,8 @@ package com.serdar.ezanvakti
 import android.content.Context
 import android.graphics.*
 import android.view.View
+import kotlin.math.abs
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -517,5 +519,48 @@ class IlerlemeGrafik(ctx: Context, private val oranlar: List<Float>, private val
             if (bh > 0) c.drawLine(x, ust + h - bh, x + bw * 0.7f, ust + h - bh, p)
             p.color = yaziRenk; c.drawText(etiketler[i], x + bw * 0.35f, height - 6 * d, p)
         }
+    }
+}
+
+/** Kutlama konfetisi: yukarıdan patlayıp süzülen renkli kağıtlar. */
+class KonfetiView(ctx: Context, private val bitince: () -> Unit) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val renkler = intArrayOf(0xFFE5484D.toInt(), 0xFFF5B400.toInt(), 0xFF3DD68C.toInt(), 0xFF2F80ED.toInt(),
+        0xFFB45CE6.toInt(), 0xFFFF8A3D.toInt(), 0xFF22C3E6.toInt(), 0xFFFF5FA2.toInt())
+    private class Parca(var x: Float, var y: Float, var vx: Float, var vy: Float, var aci: Float, val donus: Float,
+                        val w: Float, val h: Float, val renk: Int, val yuvarlak: Boolean, val faz: Float)
+    private val parcalar = ArrayList<Parca>()
+    private var bas = 0L
+    private val sure = 4200L
+    private val r = java.util.Random()
+
+    private fun patlat(cx: Float, cy: Float, n: Int) {
+        repeat(n) {
+            val a = Math.toRadians(-90.0 + (r.nextFloat() - 0.5) * 140).toFloat()
+            val hiz = (9 + r.nextFloat() * 14) * d
+            parcalar.add(Parca(cx, cy, cos(a) * hiz, sin(a) * hiz, r.nextFloat() * 360, (r.nextFloat() - 0.5f) * 24,
+                (5 + r.nextFloat() * 6) * d, (9 + r.nextFloat() * 8) * d, renkler[r.nextInt(renkler.size)], r.nextInt(5) == 0, r.nextFloat() * 6))
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (bas == 0L) {
+            bas = System.currentTimeMillis()
+            patlat(width * 0.2f, height * 0.75f, 90); patlat(width * 0.8f, height * 0.75f, 90); patlat(width * 0.5f, height * 0.55f, 70)
+        }
+        val t = System.currentTimeMillis() - bas
+        val solma = if (t > sure - 900) ((sure - t) / 900f).coerceIn(0f, 1f) else 1f
+        for (q in parcalar) {
+            q.vy += 0.42f * d; q.vx *= 0.985f; q.vy = min(q.vy, 5.5f * d)
+            q.x += q.vx + sin((t / 260f) + q.faz) * 0.8f * d; q.y += q.vy; q.aci += q.donus
+            p.color = q.renk; p.alpha = (255 * solma).toInt()
+            c.save(); c.translate(q.x, q.y); c.rotate(q.aci)
+            val olcek = abs(cos(Math.toRadians((q.aci * 2).toDouble()))).toFloat().coerceAtLeast(0.2f)
+            if (q.yuvarlak) c.drawCircle(0f, 0f, q.w * 0.6f, p)
+            else c.drawRect(-q.w / 2, -q.h / 2 * olcek, q.w / 2, q.h / 2 * olcek, p)
+            c.restore()
+        }
+        if (t < sure) postInvalidateOnAnimation() else post { bitince() }
     }
 }
