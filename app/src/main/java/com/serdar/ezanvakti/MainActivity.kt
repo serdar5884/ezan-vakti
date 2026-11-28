@@ -445,9 +445,18 @@ class MainActivity : Activity(), SensorEventListener {
         }, "Vakitleri paylaş"))
     }
 
+    /** Simge düğmelerin ekran okuyucu (TalkBack) açıklamaları */
+    private fun simgeAciklama(m: String): String? = when (m.trim().take(2).trim()) {
+        "‹" -> "Geri / önceki"; "›" -> "Sonraki"; "⟲" -> "Baştan başla"; "✗" -> "Hatalar"
+        "⏰" -> "Ezan ve alarmlar"; "⚙" -> "Ayarlar"; "▶" -> "Oynat"; "■" -> "Durdur"; "＋", "+" -> "Artır"; "−" -> "Azalt"
+        "↻" -> "Yenile"; "⇪" -> "Paylaş"; "☆", "🔖" -> "Yer imi"; "◌" -> "Metni gizle"
+        else -> if (m.startsWith("👁")) "Metni göster veya gizle" else if (m.startsWith("🎙")) "Mikrofon" else null
+    }
+
     private fun yuvarlakIkon(m: String, tikla: () -> Unit) = yazi(m, 18f, YAZI, true).apply {
         gravity = Gravity.CENTER
         background = yuvarlak(KART, dpf(22), dp(1), CIZGI)
+        contentDescription = simgeAciklama(m)
         setOnClickListener { tikla() }
     }
 
@@ -922,15 +931,61 @@ class MainActivity : Activity(), SensorEventListener {
     private fun diyalogTema() = if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
 
     private fun konumSec(ilk: Boolean = false) {
-        val adlar = mutableListOf("⌖  Konumumu bul (GPS)")
+        val adlar = mutableListOf("⌖  Konumumu bul (GPS)", "🌍︎  Yurt dışı şehir ara")
         adlar.addAll(Iller.liste.map { it.ad })
-        AlertDialog.Builder(this, diyalogTema())
-            .setTitle(if (ilk) "Hoş geldiniz! İlinizi seçin" else "İl seçin")
-            .setItems(adlar.toTypedArray()) { _, i ->
-                if (i == 0) gpsBul() else ilceSec(Iller.liste[i - 1])
+        aramaliListe(if (ilk) "Hoş geldiniz! İlinizi seçin" else "İl seçin", adlar) { i ->
+            when (i) { 0 -> gpsBul(); 1 -> sehirAra(); else -> ilceSec(Iller.liste[i - 2]) }
+        }
+    }
+
+    /** Arama kutulu liste penceresi; sec(asıl listedeki index) */
+    private fun aramaliListe(baslik: String, ogeler: List<String>, sec: (Int) -> Unit) {
+        val ctw = android.view.ContextThemeWrapper(this, diyalogTema())
+        val kap = LinearLayout(ctw).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), 0) }
+        val ara = EditText(ctw).apply { hint = "Ara…"; setSingleLine(); textSize = 16f }
+        kap.addView(ara)
+        var gorunen = ogeler.indices.toList()
+        val ad = ArrayAdapter(ctw, android.R.layout.simple_list_item_1, ArrayList(ogeler))
+        val lv = ListView(ctw).apply { adapter = ad }
+        kap.addView(lv, LinearLayout.LayoutParams(-1, dp(380)))
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle(baslik).setView(kap).setNegativeButton("Kapat", null).create()
+        fun tr(x: String) = x.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ö', 'o').replace('ü', 'u').replace('ş', 's').replace('ç', 'c').replace('ğ', 'g').replace('â', 'a').replace('î', 'i').replace('û', 'u')
+        ara.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) {
+                val q = tr(e?.toString()?.trim() ?: "")
+                gorunen = ogeler.indices.filter { q.isEmpty() || tr(ogeler[it]).contains(q) }
+                ad.clear(); ad.addAll(gorunen.map { ogeler[it] }); ad.notifyDataSetChanged()
             }
-            .setNegativeButton("Kapat", null)
-            .show()
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
+        })
+        lv.setOnItemClickListener { _, _, pos, _ -> d.dismiss(); sec(gorunen[pos]) }
+        d.show()
+    }
+
+    /** Dünyadan şehir arama (Geocoder) */
+    private fun sehirAra() {
+        sayiSorMetin("Şehir ara", "Örn: Berlin, Amsterdam, Londra") { q ->
+            if (q.isBlank()) return@sayiSorMetin
+            toast("Aranıyor…")
+            val uc = applicationContext
+            Thread {
+                @Suppress("DEPRECATION")
+                val l = runCatching { android.location.Geocoder(uc, java.util.Locale("tr", "TR")).getFromLocationName(q, 5) }.getOrNull().orEmpty()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (l.isEmpty()) { toast("Bulunamadı (internet gerekli)"); return@runOnUiThread }
+                    val adlar = l.map { listOfNotNull(it.locality ?: it.featureName, it.adminArea, it.countryName).distinct().joinToString(", ") }
+                    aramaliListe("Sonuçlar", adlar) { i ->
+                        val a = l[i]
+                        ayar.enlem = a.latitude; ayar.boylam = a.longitude
+                        ayar.konumAdi = listOfNotNull(a.locality ?: a.featureName, a.countryName).distinct().joinToString(", ")
+                        toast("Konum ayarlandı: ${ayar.konumAdi}")
+                        degisti(); goster(sayfa)
+                    }
+                }
+            }.start()
+        }
     }
 
     private fun ilceSec(il: Il) {
@@ -1009,13 +1064,25 @@ class MainActivity : Activity(), SensorEventListener {
         ayar.enlem = l.latitude; ayar.boylam = l.longitude
         ayar.konumAdi = "${il.ad} (Konumum)"
         ayar.il = il.ad
+        val uc = applicationContext
         Thread {
             @Suppress("DEPRECATION")
             val ad = runCatching {
-                android.location.Geocoder(this, java.util.Locale("tr", "TR")).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull()
-            }.getOrNull()
-            val ilce = ad?.subAdminArea ?: ad?.locality
-            if (!ilce.isNullOrBlank()) runOnUiThread { ayar.konumAdi = "$ilce, ${il.ad}"; degisti(); goster(sayfa) }
+                android.location.Geocoder(uc, java.util.Locale("tr", "TR")).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull()
+            }.getOrNull() ?: return@Thread
+            val ilce = ad.subAdminArea ?: ad.locality
+            val yeniAd = if (ad.countryCode != null && ad.countryCode != "TR") {
+                // Yurt dışı: şehir, ülke
+                listOfNotNull(ad.locality ?: ad.subAdminArea ?: ad.adminArea, ad.countryName).joinToString(", ")
+            } else {
+                val ilAd = ad.adminArea?.removeSuffix(" İli")?.removeSuffix(" Province") ?: il.ad
+                if (!ilce.isNullOrBlank() && ilce != ilAd) "$ilce, $ilAd" else ilAd
+            }
+            if (yeniAd.isNotBlank()) runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ayar.konumAdi = yeniAd; if (ad.countryCode == "TR") ad.adminArea?.let { ayar.il = it.removeSuffix(" İli") }
+                degisti(); goster(sayfa)
+            }
         }.start()
         toast("Konum ayarlandı: ${il.ad}")
         degisti(); goster(sayfa)
@@ -1129,6 +1196,27 @@ class MainActivity : Activity(), SensorEventListener {
         AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle(baslik).setView(kap)
             .setPositiveButton("Kaydet") { _, _ -> e.text.toString().trim().toIntOrNull()?.let { if (it >= 0) kaydet(it) } }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun gizlilikGoster() {
+        val m = """Ezan Vakti hesap açtırmaz, reklam ve takip aracı içermez; kişisel verileriniz hiçbir sunucuya gönderilmez.
+
+• Konum: Namaz vakitlerini ve kıble yönünü hesaplamak için yalnızca telefonda kullanılır. İlçe/şehir adı için telefonun konum hizmeti (Geocoder) kullanılabilir.
+• Mikrofon: Yalnızca Kur'an Ezber bölümünde mikrofona dokunduğunuzda, okuduğunuzu kontrol etmek için açılır. Ses, telefonunuzun ses tanıma hizmetine (Google) iletilir; uygulama ses kaydı saklamaz.
+• İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan indirilir ve telefonda saklanır.
+• Bildirim, alarm ve Rahatsız Etmeyin izinleri: Vakit bildirimi, ezan ve namazda sessize alma için.
+• Zikir, namaz takibi, ezber ilerlemesi ve ayarlar yalnızca telefonunuzda tutulur.
+
+İletişim: instagram.com/kabulkapisi"""
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Gizlilik").setMessage(m).setPositiveButton("Tamam", null).show()
+    }
+
+    private fun sayiSorMetin(baslik: String, ipucu: String, kaydet: (String) -> Unit) {
+        val e = girdiKutusu(ipucu, false)
+        val kap = FrameLayout(this).apply { setPadding(dp(22), dp(12), dp(22), dp(4)); addView(e) }
+        AlertDialog.Builder(this, diyalogTema()).setTitle(baslik).setView(kap)
+            .setPositiveButton("Tamam") { _, _ -> kaydet(e.text.toString().trim()) }
             .setNegativeButton("Vazgeç", null).show()
     }
 
@@ -1342,7 +1430,7 @@ class MainActivity : Activity(), SensorEventListener {
             sayiSor("Çektiğiniz sayıyı yazın", ayar.zikirSayisi(secili)) { yeni ->
                 val fark = yeni - ayar.zikirSayisi(secili)
                 ayar.setZikirSayisi(secili, yeni)
-                ayar.zikirToplam = (ayar.zikirToplam + fark).coerceAtLeast(0)
+                if (fark > 0) ayar.zikirToplam = ayar.zikirToplam + fark   // toplam yalnız artar (sıfırlamayla tutarlı)
                 goster(Sayfa.ZIKIR)
             }
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
@@ -1361,6 +1449,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var takipSekme = 0
     private var takipGun: LocalDate = LocalDate.now()
+    private var sonKazaEkleme = 0
 
     private fun takipDurumAdi(d: Int) = when (d) { 1 -> "Kılındı"; 2 -> "Kılınmadı (kaza)"; else -> "İşaretlenmedi" }
 
@@ -1509,7 +1598,7 @@ class MainActivity : Activity(), SensorEventListener {
                         }
                         if (gun == takipGun) setStroke(dp(2), YAZI)
                     }
-                }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { topMargin = dp(6) })
+                }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { topMargin = dp(6) })
                 col.addView(yazi(if (gun.isAfter(bugun)) "" else "$n/5", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
                 sira.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
             }
@@ -1517,8 +1606,20 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(hk)
 
             // Son 30 gün
+            // Payda: yalnızca vakti girmiş ve işaretlenmiş (kılındı/kılınmadı) vakitler
             var kil = 0; var top = 0
-            for (d in 0 until 30) { val gg = Takip.gun(this, bugun.minusDays(d.toLong())); kil += gg.count { it == 1 }; top += 5 }
+            val simdiMs = System.currentTimeMillis()
+            for (d in 0 until 30) {
+                val t = bugun.minusDays(d.toLong()); val gg = Takip.gun(this, t)
+                val vk = if (d == 0) Vakit.bugunIcin(this, t) else null
+                for (i in 0 until 5) {
+                    if (gg[i] == 1) { kil++; top++ }
+                    else if (gg[i] == 2) top++
+                    else if (d > 0 && gg.any { it != 0 }) top++               // o gün takip edilmiş ama bu vakit boş
+                    else if (d == 0 && vk != null && vk[Takip.VAKIT_INDEX[i]] < simdiMs - 3 * 3600_000L && gg.any { it != 0 }) top++
+                }
+            }
+            if (top == 0) top = 1
             val sk = kart(12)
             sk.addView(yazi("Son 30 gün", 16f, YAZI, true))
             sk.addView(yazi("$kil / $top vakit kılındı  (%${kil * 100 / top})", 14f, YAZI2), lp(ust = 4))
@@ -1540,12 +1641,12 @@ class MainActivity : Activity(), SensorEventListener {
                 fun b(m: String, f: () -> Unit) = yazi(m, 17f, YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), CIZGI); setOnClickListener { f() }
                 }
-                satir.addView(b("−") { Takip.setKaza(this, i, Takip.kaza(this, i) - 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(36), dp(36)))
+                satir.addView(b("−") { Takip.setKaza(this, i, Takip.kaza(this, i) - 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(44), dp(44)))
                 satir.addView(yazi(Takip.kaza(this, i).toString(), 16f, YAZI, true).apply {
                     gravity = Gravity.CENTER
                     setOnClickListener { sayiSor("${Takip.VAKITLER[i]} kaza sayısı", Takip.kaza(this@MainActivity, i)) { Takip.setKaza(this@MainActivity, i, it); goster(Sayfa.TAKIP) } }
                 }, LinearLayout.LayoutParams(dp(58), -2))
-                satir.addView(b("+") { Takip.setKaza(this, i, Takip.kaza(this, i) + 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(8) })
+                satir.addView(b("+") { Takip.setKaza(this, i, Takip.kaza(this, i) + 1); goster(Sayfa.TAKIP) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
                 satir.addView(yazi("Kıldım", 12.5f, VURGU_YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)); setPadding(dp(10), dp(8), dp(10), dp(8))
                     setOnClickListener {
@@ -1561,10 +1662,21 @@ class MainActivity : Activity(), SensorEventListener {
                 12.5f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 4, alt = 10))
             hc.addView(anaButon("＋ Yıl olarak ekle") {
                 sayiSor("Kaç yıllık kaza eklensin?", 0) { y ->
-                    for (i in 0 until 5) Takip.setKaza(this, i, Takip.kaza(this, i) + y * 365)
-                    goster(Sayfa.TAKIP)
+                    if (y <= 0) return@sayiSor
+                    AlertDialog.Builder(this, diyalogTema()).setTitle("Emin misiniz?")
+                        .setMessage("Her vakte ${y * 365} kaza eklenecek (toplam ${y * 365 * 5}). Gerekirse geri alabilirsiniz.")
+                        .setPositiveButton("Ekle") { _, _ ->
+                            for (i in 0 until 5) Takip.setKaza(this, i, Takip.kaza(this, i) + y * 365)
+                            goster(Sayfa.TAKIP)
+                            android.widget.Toast.makeText(this, "$y yıllık kaza eklendi", android.widget.Toast.LENGTH_LONG).show()
+                            sonKazaEkleme = y
+                        }.setNegativeButton("Vazgeç", null).show()
                 }
             })
+            if (sonKazaEkleme > 0) hc.addView(ikinciButon("↶ Son eklemeyi geri al (${sonKazaEkleme} yıl)") {
+                for (i in 0 until 5) Takip.setKaza(this, i, Takip.kaza(this, i) - sonKazaEkleme * 365)
+                sonKazaEkleme = 0; goster(Sayfa.TAKIP)
+            }, lp(ust = 8))
             k.addView(hc)
         }
         return kaydirma(k)
@@ -2555,7 +2667,7 @@ class MainActivity : Activity(), SensorEventListener {
         solK.addView(ezSayacTv, lp(alt = 6))
         val dugmeler = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         fun kucuk(m: String, tikla: () -> Unit) = yazi(m, 19f, YAZI, true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false
+            gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false; contentDescription = simgeAciklama(m)
             background = yuvarlak(Color.TRANSPARENT, dpf(24), dp(2), CIZGI)
             setPadding(0, 0, 0, 0); setOnClickListener { tikla() }
         }
@@ -2572,6 +2684,7 @@ class MainActivity : Activity(), SensorEventListener {
         solK.addView(dugmeler, LinearLayout.LayoutParams(-1, -2))
         bar.addView(solK, LinearLayout.LayoutParams(0, -2, 1f))
         mikDugme = yazi("🎙︎", 34f, Color.WHITE, true).apply {
+            contentDescription = "Mikrofon: okumaya başla veya durdur"
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#C6F432"), Color.parseColor("#3DD68C"))).apply {
                 shape = GradientDrawable.OVAL; setStroke(dp(5), Color.parseColor("#553DD68C"))
@@ -3245,8 +3358,19 @@ class MainActivity : Activity(), SensorEventListener {
     private val kalMin = FloatArray(3)
     private val kalMax = FloatArray(3)
 
-    private fun beklenenAlan(): Float =
-        GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()).fieldStrength / 1000f
+    // Manyetik alan modeli konum başına bir kez hesaplanır (her sensör olayında değil)
+    private var alanAnahtar = ""
+    private var alanModeli: GeomagneticField? = null
+    private fun alan(): GeomagneticField {
+        val k = "${ayar.enlem},${ayar.boylam}"
+        if (k != alanAnahtar || alanModeli == null) {
+            alanModeli = GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()); alanAnahtar = k
+        }
+        return alanModeli!!
+    }
+    private var dikMod = false
+
+    private fun beklenenAlan(): Float = alan().fieldStrength / 1000f
 
     private fun kalibrasyonBaslat() {
         val sm = sensorYoneticisi ?: return toast("Pusula sensörü yok")
@@ -3318,9 +3442,11 @@ class MainActivity : Activity(), SensorEventListener {
         // R: cihaz ekseni -> dünya (Doğu, Kuzey, Yukarı).
         // Telefon yatıksa üst kenarın (Y ekseni), dikse arka kameranın (-Z) baktığı yönü kullan.
         val yYatay = Math.hypot(r[1].toDouble(), r[4].toDouble())
-        val manyetikYon = if (yYatay > 0.5) Math.toDegrees(Math.atan2(r[1].toDouble(), r[4].toDouble()))
+        // Histerezis: yatay/dik geçişinde yön sıçramasın
+        if (dikMod && yYatay > 0.6) dikMod = false else if (!dikMod && yYatay < 0.4) dikMod = true
+        val manyetikYon = if (!dikMod) Math.toDegrees(Math.atan2(r[1].toDouble(), r[4].toDouble()))
         else Math.toDegrees(Math.atan2(-r[2].toDouble(), -r[5].toDouble()))
-        val sapma = GeomagneticField(ayar.enlem.toFloat(), ayar.boylam.toFloat(), 0f, System.currentTimeMillis()).declination
+        val sapma = alan().declination
         val az = ((manyetikYon.toFloat() + sapma + ayar.pusulaDuzeltme) % 360f + 360f) % 360f
 
         var fark = az - yumusakAci
@@ -3366,9 +3492,9 @@ class MainActivity : Activity(), SensorEventListener {
         fun b(m: String, f: () -> Unit) = yazi(m, 20f, VURGU_YAZI, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)); setOnClickListener { f() }
         }
-        s.addView(b("−") { if (v > min) { v--; yaz(); kaydet(v) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        s.addView(b("−") { if (v > min) { v--; yaz(); kaydet(v) } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         s.addView(dt, LinearLayout.LayoutParams(dp(66), -2))
-        s.addView(b("+") { if (v < max) { v++; yaz(); kaydet(v) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        s.addView(b("+") { if (v < max) { v++; yaz(); kaydet(v) } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         return s
     }
 
@@ -3498,6 +3624,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+        k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })
         k.addView(menuSatiri("➤", "Kıble pusulası", "Kalibrasyon ve ince ayar") { altSayfa(Sayfa.KIBLE) })
         k.addView(menuSatiri("▣", "Widget nasıl eklenir?", "Geniş, ince ve küçük widget") {

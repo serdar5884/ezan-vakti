@@ -31,9 +31,9 @@ object Temalar {
         koyuTema("Altın Hilal", "#140E05", "#33240E", "#5E421A", "#F5B942", "#E3CFA4", "#120C04"),
         koyuTema("Zümrüt Gece", "#04201A", "#0B3D31", "#13644F", "#E9C46A", "#A9D6C6", "#031A15"),
         koyuTema("Mor Şafak", "#170D2E", "#35205E", "#74407F", "#F4C27A", "#CDB8EA", "#130A26"),
-        koyuTema("Çöl Günbatımı", "#24110A", "#5E2A13", "#B35E28", "#FFD27A", "#F1C8A8", "#1E0E08"),
+        koyuTema("Çöl Günbatımı", "#24110A", "#5E2A13", "#B35E28", "#FFD27A", "#FBE3D0", "#1E0E08"),
         koyuTema("Gece Siyahı", "#050505", "#101010", "#1D1D1D", "#E6C25C", "#B5B5B5", "#000000"),
-        koyuTema("Okyanus", "#021C29", "#064663", "#0E7C99", "#7FE0E8", "#A7D3E0", "#01161F"),
+        koyuTema("Okyanus", "#021C29", "#064663", "#0E7C99", "#7FE0E8", "#D2ECF3", "#01161F"),
         koyuTema("Gül Kurusu", "#2A0F17", "#572331", "#94495D", "#F6C1CC", "#E7B9C3", "#220B12"),
         koyuTema("Ramazan Feneri", "#1C0606", "#4A1010", "#8A281C", "#FFC145", "#F1C2A8", "#160404"),
         koyuTema("Medine Yeşili", "#05190F", "#0D4429", "#1B7345", "#F2D16B", "#B4DCC3", "#04140C"),
@@ -41,7 +41,7 @@ object Temalar {
             c("#1E6FD9"), Color.WHITE, c("#0E2238"), c("#4A6382"),
             c("#E6FFFFFF"), c("#C9DDF0"), c("#FFFFFF")),
         Tema("Sabah Aydınlık", c("#F7D1A9"), c("#FCE5C9"), c("#FFF6E8"), false,
-            c("#C9701F"), Color.WHITE, c("#3A2414"), c("#8A6A50"),
+            c("#A2560F"), Color.WHITE, c("#3A2414"), c("#7A5A40"),
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 

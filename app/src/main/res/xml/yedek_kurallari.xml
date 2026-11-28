@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="mushaf/" />
+    <exclude domain="file" path="kuran/" />
+    <exclude domain="file" path="ezber/" />
+</full-backup-content>

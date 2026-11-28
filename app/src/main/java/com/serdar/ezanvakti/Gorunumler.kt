@@ -200,7 +200,16 @@ class PusulaView(ctx: Context) : View(ctx) {
         c.drawRect(cx - 14 * d, ky - 7 * d, cx + 14 * d, ky - 3 * d, kabeSerit)
         c.restore()
         c.drawCircle(cx, cy, 7 * d, cizgi)
+        // Sabit üst işaret: telefonun baktığı yön; kıbleye dönünce yeşil olur
+        var fark = ((kible - kuzey) % 360f + 360f) % 360f
+        if (fark > 180f) fark -= 360f
+        isaret.color = if (kotlin.math.abs(fark) < 5f) Color.parseColor("#1FA65A") else Color.parseColor("#C0392B")
+        val ust = cy - r - 4 * d
+        c.drawPath(Path().apply {
+            moveTo(cx, ust + 20 * d); lineTo(cx - 11 * d, ust - 2 * d); lineTo(cx + 11 * d, ust - 2 * d); close()
+        }, isaret)
     }
+    private val isaret = Paint(Paint.ANTI_ALIAS_FLAG)
 }
 
 /** Mushaf tarzı süslü sure başlığı: lacivert çini zemin, altın çerçeve, ortada krem kartuş. */

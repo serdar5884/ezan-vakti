@@ -27,6 +27,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/yedek_kurallari"
+        android:dataExtractionRules="@xml/veri_aktarim_kurallari"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
