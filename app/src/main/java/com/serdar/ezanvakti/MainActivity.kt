@@ -2413,6 +2413,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezHataTv: TextView? = null
     private var ezBaslangic = 0L
     private var ezSonGosterilen = -1
+    private var ezKismi: Karsilastirma? = null
     private val ezSayac = object : Runnable {
         override fun run() {
             if (!dinliyor) return
@@ -2548,7 +2549,6 @@ class MainActivity : Activity(), SensorEventListener {
         val sp = tv.text as? android.text.Spannable ?: return
         val sonAcik = gecici.keys.maxOrNull() ?: (ezImlec - 1)
         val kirmizi = Color.parseColor("#E5484D")
-        val bosZemin = (YAZI and 0x00FFFFFF) or 0x16000000
         for (i in ezKelime.indices) {
             val d = gecici[i] ?: ezDurum[i]
             // görünüm kodu: 0 gizli, 1 normal, 2 hata, 5 son okunan, 6 açık bekleyen
@@ -2563,7 +2563,7 @@ class MainActivity : Activity(), SensorEventListener {
             ezGorunen[i] = g
             ezSpan[i]?.forEach { sp.removeSpan(it) }
             val l: Array<Any> = when (g) {
-                0 -> arrayOf(android.text.style.ForegroundColorSpan(Color.TRANSPARENT), android.text.style.BackgroundColorSpan(bosZemin))
+                0 -> arrayOf(android.text.style.ForegroundColorSpan(Color.TRANSPARENT))
                 2 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan())
                 5 -> arrayOf(android.text.style.ForegroundColorSpan(VURGU))
                 6 -> arrayOf(android.text.style.ForegroundColorSpan(if (ezGizli) YAZI2 else YAZI))
@@ -2656,8 +2656,15 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun pencere() = ezKelime.subList(ezImlec, minOf(ezKelime.size, ezImlec + 60)).joinToString(" ")
 
+    private fun kismiIsle() {
+        val k = ezKismi ?: return
+        ezKismi = null
+        if (ezDurum.size == ezKelime.size && ezImlec + k.son <= ezKelime.size && k.son > 0) ezIslendi(k)
+    }
+
     private fun tanimaAc() {
         if (!dinliyor) return
+        ezKismi = null
         tanima?.destroy()
         val t = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
         tanima = t
@@ -2673,6 +2680,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
                 ezberCanliTv?.text = m
                 val kars = Ezber.karsilastir(pencere(), m, false)
+                ezKismi = kars
                 val g = HashMap<Int, Int>()
                 for (k in 0 until kars.son) g[ezImlec + k] = kars.durumlar[k]
                 ezBoya(g)
@@ -2685,11 +2693,15 @@ class MainActivity : Activity(), SensorEventListener {
                 // en çok doğru kelimeyi ve en az hatayı veren aday
                 val en = adaylar.map { it to Ezber.karsilastir(pen, it, false) }
                     .maxByOrNull { (_, k) -> k.durumlar.take(k.son).count { it == 1 } * 2 - k.durumlar.take(k.son).count { it != 1 } }
-                if (en != null) ezIslendi(en.second)
+                val kismi = ezKismi; ezKismi = null
+                fun puan(k: Karsilastirma) = k.durumlar.take(k.son).count { it == 1 }
+                val sec = when { en == null -> kismi; kismi != null && puan(kismi) > puan(en.second) -> kismi; else -> en.second }
+                if (sec != null) ezIslendi(sec)
                 if (dinliyor && ezImlec < ezKelime.size) tanimaAc() else if (ezImlec >= ezKelime.size) sureBitti()
             }
             override fun onError(e: Int) {
                 if (tanima !== t || !dinliyor) return
+                kismiIsle()
                 when (e) {
                     android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tanimaAc()
                     android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT ->
@@ -2754,6 +2766,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun tanimaDurdur() {
+        if (dinliyor) kismiIsle()
+        ezKismi = null
         dinliyor = false
         handler.removeCallbacks(ezSayac)
         tanima?.let { runCatching { it.cancel(); it.destroy() } }
