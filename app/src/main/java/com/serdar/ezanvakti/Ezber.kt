@@ -10,7 +10,8 @@ import java.time.LocalDate
 data class EzberAyet(val no: Int, val metin: String, val meal: String)
 
 /** Kelime karşılaştırma sonucu: 0 bekliyor, 1 doğru, 2 yanlış, 3 atlandı */
-data class Karsilastirma(val durumlar: IntArray, val okunanKelimeler: List<String>, val ilkHata: Int, val beklenenParca: String, val okunanParca: String)
+data class Karsilastirma(val durumlar: IntArray, val okunanKelimeler: List<String>, val ilkHata: Int, val beklenenParca: String, val okunanParca: String,
+                         val son: Int = 0, val eslesen: Array<String?> = emptyArray())
 
 /** Kur'an ezber: metin, ses tanıma karşılaştırması, ilerleme ve seri. */
 object Ezber {
@@ -118,7 +119,7 @@ object Ezber {
         val ilk = durum.indexOfFirst { it == 2 || it == 3 }
         val beklenenParca = if (ilk >= 0) b.subList(maxOf(0, ilk - 2), minOf(n, ilk + 1)).joinToString(" ") else ""
         val okunanParca = if (ilk >= 0) (maxOf(0, ilk - 2)..ilk).mapNotNull { k -> eslesen[k] ?: if (k == ilk) "—" else null }.joinToString(" ") else ""
-        return Karsilastirma(durum, o, ilk, beklenenParca, okunanParca)
+        return Karsilastirma(durum, o, ilk, beklenenParca, okunanParca, son, eslesen)
     }
 
     // ---- Program ve ilerleme
