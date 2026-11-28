@@ -205,60 +205,112 @@ class PusulaView(ctx: Context) : View(ctx) {
 class SureBasligi(ctx: Context, private val ad: String, private val yaziTipi: Typeface?) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val altin = Color.parseColor("#C9A44C")
+    private val altin = Color.parseColor("#C9A14A")
+    private val koyuAltin = Color.parseColor("#8A6A22")
+    private val mavi = Color.parseColor("#1E3F94")
+    private val krem = Color.parseColor("#FFF7C2")
+    private val mor = Color.parseColor("#5A3567")
 
-    private fun cicek(c: Canvas, x: Float, y: Float, r: Float) {
-        val renkler = intArrayOf(Color.parseColor("#E07A8A"), Color.parseColor("#7FC6E8"), Color.parseColor("#F4D27A"))
+    override fun onMeasure(w: Int, h: Int) {
+        val gen = MeasureSpec.getSize(w)
+        setMeasuredDimension(gen, (gen / 5.2f).toInt())
+    }
+
+    private fun cicek(c: Canvas, x: Float, y: Float, r: Float, renk: Int) {
+        p.style = Paint.Style.FILL
         for (k in 0 until 5) {
-            val a = Math.toRadians(k * 72.0)
-            p.color = renkler[k % 3]
-            c.drawCircle(x + r * cos(a).toFloat(), y + r * sin(a).toFloat(), r * 0.55f, p)
+            val a = Math.toRadians(k * 72.0 - 90)
+            p.color = renk
+            c.drawCircle(x + r * 0.62f * cos(a).toFloat(), y + r * 0.62f * sin(a).toFloat(), r * 0.48f, p)
         }
-        p.color = Color.parseColor("#FFFFFF"); c.drawCircle(x, y, r * 0.45f, p)
+        p.color = Color.parseColor("#C0283C"); c.drawCircle(x, y, r * 0.36f, p)
+        p.color = Color.parseColor("#FFE9A8"); c.drawCircle(x, y, r * 0.15f, p)
+    }
+
+    /** Yanlardaki altın damla madalyon (yon: +1 sağa, -1 sola bakar) */
+    private fun madalyon(c: Canvas, cx: Float, cy: Float, s: Float, yon: Float) {
+        val yol = Path().apply {
+            moveTo(cx - yon * s * 1.15f, cy)
+            cubicTo(cx - yon * s * 0.7f, cy - s * 0.95f, cx + yon * s * 0.55f, cy - s * 0.9f, cx + yon * s * 0.8f, cy - s * 0.25f)
+            quadTo(cx + yon * s * 1.25f, cy, cx + yon * s * 0.8f, cy + s * 0.25f)
+            cubicTo(cx + yon * s * 0.55f, cy + s * 0.9f, cx - yon * s * 0.7f, cy + s * 0.95f, cx - yon * s * 1.15f, cy)
+            close()
+        }
+        p.style = Paint.Style.FILL; p.color = altin; c.drawPath(yol, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * d; p.color = Color.WHITE; c.drawPath(yol, p)
+        // ortada mor yonca
+        p.style = Paint.Style.FILL; p.color = mor
+        val r = s * 0.24f
+        c.drawCircle(cx, cy - r * 0.9f, r, p); c.drawCircle(cx - r * 0.85f, cy + r * 0.5f, r, p); c.drawCircle(cx + r * 0.85f, cy + r * 0.5f, r, p)
+        p.color = altin; c.drawCircle(cx, cy, r * 0.45f, p)
+        p.color = mor; c.drawCircle(cx, cy, r * 0.22f, p)
     }
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
+        // dış altın çerçeve + mavi zemin
         p.style = Paint.Style.FILL
-        p.color = Color.parseColor("#22408A"); c.drawRect(0f, 0f, w, h, p)
-        // desen: kıvrık dallar ve çiçekler
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.color = Color.parseColor("#E6D9A8")
-        val adim = h * 0.9f
-        var x = adim / 2
-        while (x < w) {
-            val yol = Path().apply {
-                moveTo(x - adim / 2, h * 0.5f)
-                cubicTo(x - adim / 4, h * 0.1f, x + adim / 4, h * 0.9f, x + adim / 2, h * 0.5f)
+        p.color = altin; c.drawRect(0f, 0f, w, h, p)
+        val f = 3.2f * d
+        p.color = koyuAltin; c.drawRect(f - 1 * d, f - 1 * d, w - f + 1 * d, h - f + 1 * d, p)
+        p.color = mavi; c.drawRect(f, f, w - f, h - f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1 * d; p.color = Color.parseColor("#E8D28A")
+        c.drawRect(f + 2.5f * d, f + 2.5f * d, w - f - 2.5f * d, h - f - 2.5f * d, p)
+
+        val cy = h / 2
+        val s = h * 0.36f
+        // beyaz kıvrık dallar
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = Color.WHITE; p.strokeCap = Paint.Cap.ROUND
+        for (yon in floatArrayOf(-1f, 1f)) {
+            val mx = if (yon < 0) w * 0.115f else w * 0.885f
+            for (dik in floatArrayOf(-1f, 1f)) {
+                c.drawPath(Path().apply {
+                    moveTo(mx, cy + dik * s * 0.8f)
+                    cubicTo(mx - yon * s * 0.6f, cy + dik * h * 0.42f, mx - yon * s * 1.6f, cy + dik * h * 0.05f, mx - yon * s * 1.9f, cy + dik * h * 0.3f)
+                }, p)
+                c.drawPath(Path().apply {
+                    moveTo(mx, cy + dik * s * 0.8f)
+                    cubicTo(mx + yon * s * 0.6f, cy + dik * h * 0.42f, mx + yon * s * 1.5f, cy + dik * h * 0.1f, mx + yon * s * 1.8f, cy + dik * h * 0.33f)
+                }, p)
             }
-            c.drawPath(yol, p)
-            x += adim
+            madalyon(c, mx, cy, s, -yon)
+            // çiçekler
+            cicek(c, mx - yon * s * 1.9f, cy - h * 0.3f, h * 0.075f, Color.parseColor("#F08C9C"))
+            cicek(c, mx - yon * s * 1.9f, cy + h * 0.3f, h * 0.075f, Color.parseColor("#F08C9C"))
+            cicek(c, mx + yon * s * 1.8f, cy - h * 0.33f, h * 0.065f, Color.parseColor("#8FD6F2"))
+            cicek(c, mx + yon * s * 1.8f, cy + h * 0.33f, h * 0.065f, Color.parseColor("#8FD6F2"))
+            cicek(c, mx - yon * s * 2.6f, cy, h * 0.06f, Color.parseColor("#8FD6F2"))
         }
-        p.style = Paint.Style.FILL
-        x = adim / 2
-        var i = 0
-        while (x < w) { cicek(c, x, if (i % 2 == 0) h * 0.28f else h * 0.72f, h * 0.09f); x += adim / 2; i++ }
-        // altın çerçeve
-        p.style = Paint.Style.STROKE; p.strokeWidth = 3 * d; p.color = altin
-        c.drawRect(1.5f * d, 1.5f * d, w - 1.5f * d, h - 1.5f * d, p)
-        // kartuş
-        val kw = w * 0.56f; val kh = h * 0.74f
+
+        // orta krem kartuş (kademeli uçlu)
+        val kw = w * 0.54f; val kh = h * 0.8f
         val l = (w - kw) / 2; val t = (h - kh) / 2; val r = l + kw; val b = t + kh
+        val u = kh * 0.5f
         val kart = Path().apply {
-            moveTo(l, h / 2)
-            cubicTo(l + kh * 0.25f, t, l + kh * 0.4f, t, l + kh * 0.75f, t)
-            lineTo(r - kh * 0.75f, t)
-            cubicTo(r - kh * 0.4f, t, r - kh * 0.25f, t, r, h / 2)
-            cubicTo(r - kh * 0.25f, b, r - kh * 0.4f, b, r - kh * 0.75f, b)
-            lineTo(l + kh * 0.75f, b)
-            cubicTo(l + kh * 0.4f, b, l + kh * 0.25f, b, l, h / 2)
+            moveTo(l, cy)
+            cubicTo(l + u * 0.15f, cy - kh * 0.32f, l + u * 0.55f, t + kh * 0.12f, l + u * 0.75f, t + kh * 0.06f)
+            quadTo(l + u * 0.95f, t, l + u * 1.3f, t)
+            lineTo(r - u * 1.3f, t)
+            quadTo(r - u * 0.95f, t, r - u * 0.75f, t + kh * 0.06f)
+            cubicTo(r - u * 0.55f, t + kh * 0.12f, r - u * 0.15f, cy - kh * 0.32f, r, cy)
+            cubicTo(r - u * 0.15f, cy + kh * 0.32f, r - u * 0.55f, b - kh * 0.12f, r - u * 0.75f, b - kh * 0.06f)
+            quadTo(r - u * 0.95f, b, r - u * 1.3f, b)
+            lineTo(l + u * 1.3f, b)
+            quadTo(l + u * 0.95f, b, l + u * 0.75f, b - kh * 0.06f)
+            cubicTo(l + u * 0.55f, b - kh * 0.12f, l + u * 0.15f, cy + kh * 0.32f, l, cy)
             close()
         }
-        p.style = Paint.Style.FILL; p.color = Color.parseColor("#FFF6CC"); c.drawPath(kart, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = altin; c.drawPath(kart, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4.5f * d; p.color = Color.WHITE; c.drawPath(kart, p)
+        p.style = Paint.Style.FILL; p.color = krem; c.drawPath(kart, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.color = koyuAltin; c.drawPath(kart, p)
+
         // sure adı
         p.style = Paint.Style.FILL; p.color = Color.parseColor("#1A1A1A")
         p.textAlign = Paint.Align.CENTER; p.typeface = yaziTipi; p.textSize = kh * 0.5f
-        val y = h / 2 - (p.descent() + p.ascent()) / 2
+        val maks = kw - u * 1.6f
+        val gen = p.measureText(ad)
+        if (gen > maks) p.textSize *= maks / gen
+        val y = cy - (p.descent() + p.ascent()) / 2
         c.drawText(ad, w / 2, y, p)
     }
 }

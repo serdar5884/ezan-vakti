@@ -2044,7 +2044,7 @@ class MainActivity : Activity(), SensorEventListener {
                         var son = bolumBas
                         while (son + 1 < ayetler.size && ayetler[son + 1].sure == su) son++
                         if (ayetler[bolumBas].ayet == 1) {
-                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi), lp(-1, dp(64), ust = 6, alt = 10))
+                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi), lp(-1, -2, ust = 6, alt = 10))
                             if (su != 1 && su != 9) alan.addView(TextView(this).apply {
                                 text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat()
                                 setTextColor(yaziR); gravity = Gravity.CENTER
