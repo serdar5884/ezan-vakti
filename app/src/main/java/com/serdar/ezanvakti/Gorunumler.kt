@@ -200,3 +200,95 @@ class PusulaView(ctx: Context) : View(ctx) {
         c.drawCircle(cx, cy, 7 * d, cizgi)
     }
 }
+
+/** Mushaf tarzı süslü sure başlığı: lacivert çini zemin, altın çerçeve, ortada krem kartuş. */
+class SureBasligi(ctx: Context, private val ad: String, private val yaziTipi: Typeface?) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val altin = Color.parseColor("#C9A44C")
+
+    private fun cicek(c: Canvas, x: Float, y: Float, r: Float) {
+        val renkler = intArrayOf(Color.parseColor("#E07A8A"), Color.parseColor("#7FC6E8"), Color.parseColor("#F4D27A"))
+        for (k in 0 until 5) {
+            val a = Math.toRadians(k * 72.0)
+            p.color = renkler[k % 3]
+            c.drawCircle(x + r * cos(a).toFloat(), y + r * sin(a).toFloat(), r * 0.55f, p)
+        }
+        p.color = Color.parseColor("#FFFFFF"); c.drawCircle(x, y, r * 0.45f, p)
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        p.style = Paint.Style.FILL
+        p.color = Color.parseColor("#22408A"); c.drawRect(0f, 0f, w, h, p)
+        // desen: kıvrık dallar ve çiçekler
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.color = Color.parseColor("#E6D9A8")
+        val adim = h * 0.9f
+        var x = adim / 2
+        while (x < w) {
+            val yol = Path().apply {
+                moveTo(x - adim / 2, h * 0.5f)
+                cubicTo(x - adim / 4, h * 0.1f, x + adim / 4, h * 0.9f, x + adim / 2, h * 0.5f)
+            }
+            c.drawPath(yol, p)
+            x += adim
+        }
+        p.style = Paint.Style.FILL
+        x = adim / 2
+        var i = 0
+        while (x < w) { cicek(c, x, if (i % 2 == 0) h * 0.28f else h * 0.72f, h * 0.09f); x += adim / 2; i++ }
+        // altın çerçeve
+        p.style = Paint.Style.STROKE; p.strokeWidth = 3 * d; p.color = altin
+        c.drawRect(1.5f * d, 1.5f * d, w - 1.5f * d, h - 1.5f * d, p)
+        // kartuş
+        val kw = w * 0.56f; val kh = h * 0.74f
+        val l = (w - kw) / 2; val t = (h - kh) / 2; val r = l + kw; val b = t + kh
+        val kart = Path().apply {
+            moveTo(l, h / 2)
+            cubicTo(l + kh * 0.25f, t, l + kh * 0.4f, t, l + kh * 0.75f, t)
+            lineTo(r - kh * 0.75f, t)
+            cubicTo(r - kh * 0.4f, t, r - kh * 0.25f, t, r, h / 2)
+            cubicTo(r - kh * 0.25f, b, r - kh * 0.4f, b, r - kh * 0.75f, b)
+            lineTo(l + kh * 0.75f, b)
+            cubicTo(l + kh * 0.4f, b, l + kh * 0.25f, b, l, h / 2)
+            close()
+        }
+        p.style = Paint.Style.FILL; p.color = Color.parseColor("#FFF6CC"); c.drawPath(kart, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = altin; c.drawPath(kart, p)
+        // sure adı
+        p.style = Paint.Style.FILL; p.color = Color.parseColor("#1A1A1A")
+        p.textAlign = Paint.Align.CENTER; p.typeface = yaziTipi; p.textSize = kh * 0.5f
+        val y = h / 2 - (p.descent() + p.ascent()) / 2
+        c.drawText(ad, w / 2, y, p)
+    }
+}
+
+/** Ayet sonu süsü: çift halka içinde Arapça-Hint rakamıyla ayet numarası. */
+class AyetSpan(private val no: Int, private val renk: Int) : android.text.style.ReplacementSpan() {
+    private fun rakam(n: Int) = n.toString().map { ('٠' + (it - '0')) }.joinToString("")
+
+    override fun getSize(p: Paint, t: CharSequence?, s: Int, e: Int, fm: Paint.FontMetricsInt?): Int =
+        (p.textSize * 1.05f).toInt()
+
+    override fun draw(c: Canvas, t: CharSequence?, s: Int, e: Int, x: Float, top: Int, y: Int, bottom: Int, p: Paint) {
+        val r = p.textSize * 0.44f
+        val cx = x + p.textSize * 0.525f
+        val cy = y - p.textSize * 0.30f
+        val eski = Paint(p)
+        val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = renk; strokeWidth = p.textSize * 0.045f }
+        c.drawCircle(cx, cy, r, q)
+        q.strokeWidth = p.textSize * 0.025f
+        c.drawCircle(cx, cy, r * 0.8f, q)
+        // küçük süs noktaları
+        q.style = Paint.Style.FILL
+        for (k in 0 until 8) {
+            val a = Math.toRadians(k * 45.0)
+            c.drawCircle(cx + r * 1.08f * cos(a).toFloat(), cy + r * 1.08f * sin(a).toFloat(), p.textSize * 0.03f, q)
+        }
+        val tp = Paint(eski).apply {
+            color = renk; textAlign = Paint.Align.CENTER
+            textSize = p.textSize * (if (no >= 100) 0.34f else 0.42f)
+        }
+        c.drawText(rakam(no), cx, cy - (tp.descent() + tp.ascent()) / 2, tp)
+    }
+}

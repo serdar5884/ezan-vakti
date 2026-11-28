@@ -153,4 +153,28 @@ class Ayarlar(ctx: Context) {
     var kaldigiAyet: Int
         get() = sp.getInt("kaldigiAyet", 1)
         set(v) = sp.edit().putInt("kaldigiAyet", v).apply()
+
+    var kaldigiSayfa: Int
+        get() = sp.getInt("kaldigiSayfa", 0)
+        set(v) = sp.edit().putInt("kaldigiSayfa", v).apply()
+    /** 0 Beyaz, 1 Krem, 2 Gece, 3 Yeşil */
+    var kuranTema: Int
+        get() = sp.getInt("kuranTema", 0)
+        set(v) = sp.edit().putInt("kuranTema", v).apply()
+    var arapcaPunto: Int
+        get() = sp.getInt("arapcaPunto", 27)
+        set(v) = sp.edit().putInt("arapcaPunto", v).apply()
+    /** 0 Sadece Arapça, 1 Arapça + Meal, 2 Sadece Meal */
+    var okumaModu: Int
+        get() = sp.getInt("okumaModu", 0)
+        set(v) = sp.edit().putInt("okumaModu", v).apply()
+    var mealPunto: Int
+        get() = sp.getInt("mealPunto", 16)
+        set(v) = sp.edit().putInt("mealPunto", v).apply()
+    var mealKaynak: String
+        get() = sp.getString("mealKaynak", "tr.diyanet")!!
+        set(v) = sp.edit().putString("mealKaynak", v).apply()
+    var ekranAcik: Boolean
+        get() = sp.getBoolean("ekranAcik", true)
+        set(v) = sp.edit().putBoolean("ekranAcik", v).apply()
 }

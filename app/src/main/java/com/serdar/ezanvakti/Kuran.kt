@@ -76,6 +76,92 @@ object Kuran {
     }
 }
 
+data class SayfaAyet(
+    val sure: Int, val sureAdAr: String, val ayet: Int, val arapca: String, val meal: String, val cuz: Int
+)
+
+data class YerImi(val sayfa: Int, val sure: Int, val ayet: Int, val zaman: Long)
+
+/** Mushaf (604 sayfa, Medine tertibi) sayfa sayfa okuma, meal kaynakları ve yer imleri. */
+object Mushaf {
+    const val SAYFA_SAYISI = 604
+    val SURE_SAYFA = intArrayOf(
+        1, 2, 50, 77, 106, 128, 151, 177, 187, 208, 221, 235, 249, 255, 262, 267, 282, 293, 305, 312,
+        322, 332, 342, 350, 359, 367, 377, 385, 396, 404, 411, 415, 418, 428, 434, 440, 446, 453, 458, 467,
+        477, 483, 489, 496, 499, 502, 507, 511, 515, 518, 520, 523, 526, 528, 531, 534, 537, 542, 545, 549,
+        551, 553, 554, 556, 558, 560, 562, 564, 566, 568, 570, 572, 574, 575, 577, 578, 580, 582, 583, 585,
+        586, 587, 587, 589, 590, 591, 591, 592, 593, 594, 595, 595, 596, 596, 597, 597, 598, 598, 599, 599,
+        600, 600, 601, 601, 601, 602, 602, 602, 603, 603, 603, 604, 604, 604
+    )
+    val CUZ_SAYFA = intArrayOf(
+        1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+        402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+    )
+    /** Meal kaynakları: (görünen ad, servis kimliği) */
+    val MEALLER = listOf(
+        "Diyanet İşleri" to "tr.diyanet",
+        "Elmalılı Hamdi Yazır" to "tr.yazir",
+        "Ali Bulaç" to "tr.bulac",
+        "Okunuş (Latin harfleriyle)" to "tr.transliteration"
+    )
+
+    fun cuzOf(sayfa: Int): Int { var c = 1; for (i in CUZ_SAYFA.indices) if (CUZ_SAYFA[i] <= sayfa) c = i + 1; return c }
+    fun sureOf(sayfa: Int): Int { var s = 1; for (i in SURE_SAYFA.indices) if (SURE_SAYFA[i] <= sayfa) s = i + 1; return s }
+
+    private fun klasor(ctx: Context) = File(ctx.filesDir, "mushaf").apply { mkdirs() }
+
+    private fun getir(adres: String): String {
+        val c = URL(adres).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "EzanVakti-Android")
+        try {
+            if (c.responseCode != 200) throw RuntimeException("HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    private fun onbellekli(ctx: Context, ad: String, adres: String): String {
+        val f = File(klasor(ctx), ad)
+        if (f.exists()) return f.readText()
+        val m = getir(adres); f.writeText(m); return m
+    }
+
+    fun indirildiMi(ctx: Context, sayfa: Int) = File(klasor(ctx), "ar_$sayfa.json").exists()
+
+    /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
+    fun yukle(ctx: Context, sayfa: Int, meal: String): List<SayfaAyet> {
+        val ar = JSONObject(onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani"))
+            .getJSONObject("data").getJSONArray("ayahs")
+        val tr = runCatching {
+            JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
+                .getJSONObject("data").getJSONArray("ayahs")
+        }.getOrNull()
+        return (0 until ar.length()).map { i ->
+            val a = ar.getJSONObject(i)
+            val su = a.getJSONObject("surah")
+            SayfaAyet(su.getInt("number"), su.optString("name"), a.getInt("numberInSurah"),
+                a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)))
+        }
+    }
+
+    fun sesler(ctx: Context, sayfa: Int): List<String> {
+        val a = JSONObject(onbellekli(ctx, "ses_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/ar.alafasy"))
+            .getJSONObject("data").getJSONArray("ayahs")
+        return (0 until a.length()).map { a.getJSONObject(it).optString("audio") }
+    }
+
+    // Yer imleri
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("kuran", Context.MODE_PRIVATE)
+    fun yerImleri(ctx: Context): List<YerImi> = sp(ctx).getString("yerimleri", "")!!.split("\n").filter { it.isNotBlank() }.mapNotNull {
+        val p = it.split("|"); runCatching { YerImi(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toLong()) }.getOrNull()
+    }
+    private fun kaydet(ctx: Context, l: List<YerImi>) =
+        sp(ctx).edit().putString("yerimleri", l.joinToString("\n") { "${it.sayfa}|${it.sure}|${it.ayet}|${it.zaman}" }).apply()
+    fun yerImiEkle(ctx: Context, y: YerImi) = kaydet(ctx, listOf(y) + yerImleri(ctx).filterNot { it.sayfa == y.sayfa && it.ayet == y.ayet && it.sure == y.sure })
+    fun yerImiSil(ctx: Context, y: YerImi) = kaydet(ctx, yerImleri(ctx).filterNot { it == y })
+    fun sayfaImli(ctx: Context, sayfa: Int) = yerImleri(ctx).any { it.sayfa == sayfa }
+}
+
 /** Namaz takibi: her gün için 5 vakit (Sabah, Öğle, İkindi, Akşam, Yatsı). 0 boş, 1 kılındı, 2 kılınmadı (kaza). */
 object Takip {
     val VAKITLER = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
