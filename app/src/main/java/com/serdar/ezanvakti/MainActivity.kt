@@ -372,10 +372,18 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ gezinme
 
+    private fun ilkKaydirma(v: View): ScrollView? {
+        if (v is ScrollView) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) ilkKaydirma(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
     private fun goster(s: Sayfa) {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) medyaDurdur()
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
+        // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
+        val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
         sayfa = s
         sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null; zikirKutu = null
         icerik.removeAllViews()
@@ -402,7 +410,10 @@ class MainActivity : Activity(), SensorEventListener {
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
         if (s != Sayfa.SURE) window.decorView.keepScreenOn = false
-        v.alpha = 0f; v.animate().alpha(1f).setDuration(180).start()
+        if (eskiKaydirma > 0) {
+            // Yenilemede sayfa titremeden aynı yerde kalsın
+            ilkKaydirma(v)?.let { sv -> sv.post { sv.scrollTo(0, eskiKaydirma) } }
+        } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(180).start() }
         menuCiz()
     }
 
@@ -2331,7 +2342,7 @@ class MainActivity : Activity(), SensorEventListener {
                         var son = bolumBas
                         while (son + 1 < ayetler.size && ayetler[son + 1].sure == su) son++
                         if (ayetler[bolumBas].ayet == 1) {
-                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi), lp(-1, -2, ust = 6, alt = 10))
+                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure), lp(-1, -2, ust = 6, alt = 10))
                             if (su != 1 && su != 9) alan.addView(TextView(this).apply {
                                 text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat()
                                 setTextColor(yaziR); gravity = Gravity.CENTER
