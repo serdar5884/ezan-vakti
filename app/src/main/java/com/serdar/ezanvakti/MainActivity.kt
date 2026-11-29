@@ -143,7 +143,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onStop() {
         super.onStop()
-        medyaDurdur()
+        // Kur'an dinlerken ekran kapanınca okuma sürsün (uyku zamanlayıcısı için)
+        if (sayfa != Sayfa.SURE) medyaDurdur()
     }
 
     override fun onDestroy() {
@@ -165,6 +166,7 @@ class MainActivity : Activity(), SensorEventListener {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (hikayeKapat()) return
+        if (oynaticiKapat()) return
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
@@ -380,7 +382,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun goster(s: Sayfa) {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
-        if (s != Sayfa.SURE) medyaDurdur()
+        if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat() }
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
@@ -2222,6 +2224,170 @@ class MainActivity : Activity(), SensorEventListener {
             .setNegativeButton("Kapat", null).show()
     }
 
+    // ------------------------------------------------------------------ OYNATICI
+    private var oynaticiOrtu: View? = null
+    private var oDisk: DiskView? = null
+    private var oArap: TextView? = null
+    private var oMeal: TextView? = null
+    private var oBilgi: TextView? = null
+    private var oDalga: DalgaView? = null
+    private var oSure: TextView? = null
+    private var oCal: TextView? = null
+    private var oHafiz: TextView? = null
+    private var oUyku: TextView? = null
+    private var oHiz: TextView? = null
+    private var oTekrar: TextView? = null
+    private var uykuBitis = 0L
+    private val oynaticiTik = object : Runnable {
+        override fun run() {
+            val mp = medya
+            if (mp != null) runCatching {
+                if (mp.duration > 0) {
+                    oDalga?.oran = mp.currentPosition.toFloat() / mp.duration
+                    oSure?.text = "${sure(mp.currentPosition)} / ${sure(mp.duration)}"
+                }
+            }
+            if (uykuBitis > 0) {
+                val kalan = uykuBitis - System.currentTimeMillis()
+                if (kalan <= 0) {
+                    uykuBitis = 0; medyaDurdur(); vurgula(-1); barGuncelle(); toast("Uyku zamanlayıcısı: okuma durduruldu")
+                }
+                oUyku?.text = if (uykuBitis > 0) "☾ ${sure(kalan.toInt())}" else "☾ Uyku"
+            }
+            if (oynaticiOrtu != null || uykuBitis > 0) handler.postDelayed(this, 300)
+        }
+    }
+
+    private fun sure(ms: Int): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
+
+    private fun oynaticiAc() {
+        oynaticiKapat()
+        val yesil = Color.parseColor("#0F3D2B")
+        val altin = Color.parseColor("#F2C94C")
+        val ortu = FrameLayout(this).apply {
+            isClickable = true
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#14563C"), yesil, Color.parseColor("#082319")))
+        }
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(22), dp(18), dp(22), dp(26)) }
+        // üst satır
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun ikon(m: String, ac: String, f: () -> Unit) = yazi(m, 20f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; contentDescription = ac; background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(22)); setOnClickListener { f() }
+        }
+        ust.addView(ikon("‹", "Kapat") { oynaticiKapat() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        oHafiz = yazi("", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(9), dp(14), dp(9)); maxLines = 1
+            background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(20)); setOnClickListener { hafizSec { oynaticiGuncelle() } }
+        }
+        ust.addView(FrameLayout(this).apply { addView(oHafiz, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }, LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(ikon("♡", "İşaret koy") {
+            val a = sayfaAyetleri.getOrNull(maxOf(caliyor, 0)) ?: return@ikon
+            Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis()))
+            toast("${Kuran.sureler[a.sure - 1].ad} ${a.ayet}. ayet işaretlendi")
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        k.addView(ust, LinearLayout.LayoutParams(-1, -2))
+        oDisk = DiskView(this, altin).apply { yaziTipi = mushafYazi }
+        k.addView(oDisk, LinearLayout.LayoutParams(dp(220), dp(220)).apply { topMargin = dp(18) })
+        oBilgi = yazi("", 13f, Color.parseColor("#C8E6D5"), true).apply { gravity = Gravity.CENTER }
+        k.addView(oBilgi, lp(ust = 10))
+        val metinKutu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        oArap = TextView(this).apply {
+            typeface = mushafYazi; textSize = 24f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f)
+        }
+        oMeal = yazi("", 14f, Color.parseColor("#D9EFE4")).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(2), 1f) }
+        metinKutu.addView(oArap); metinKutu.addView(oMeal, lp(ust = 8))
+        k.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(metinKutu) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
+        oDalga = DalgaView(this, altin, Color.parseColor("#33FFFFFF")) { o ->
+            medya?.let { mp -> runCatching { mp.seekTo((mp.duration * o).toInt()) } }
+        }
+        k.addView(oDalga, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
+        oSure = yazi("0:00 / 0:00", 12f, Color.parseColor("#B3FFFFFF")).apply { gravity = Gravity.CENTER }
+        k.addView(oSure, lp(ust = 4))
+        // kontroller
+        val kont = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun kd(m: String, ac: String, f: () -> Unit) = yazi(m, 22f, Color.WHITE, true).apply { gravity = Gravity.CENTER; contentDescription = ac; setOnClickListener { f() } }
+        kont.addView(kd("⏮\uFE0E", "Önceki ayet") { if (caliyor > 0) { tekrarSayac = 0; ayetSesCal(caliyor - 1) } else sayfaDinle(0) }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        kont.addView(kd("↺", "10 saniye geri") { medya?.let { runCatching { it.seekTo((it.currentPosition - 10_000).coerceAtLeast(0)) } } }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        oCal = yazi("▶", 30f, Color.parseColor("#1F2A12"), true).apply {
+            gravity = Gravity.CENTER; contentDescription = "Oynat / duraklat"
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(altin) }
+            setOnClickListener {
+                val mp = medya
+                when {
+                    mp != null && mp.isPlaying -> { mp.pause(); oynaticiGuncelle() }
+                    mp != null -> { mp.start(); oynaticiGuncelle() }
+                    else -> sayfaDinle(0)
+                }
+            }
+        }
+        kont.addView(oCal, LinearLayout.LayoutParams(dp(78), dp(78)).apply { setMargins(dp(14), 0, dp(14), 0) })
+        kont.addView(kd("↻", "10 saniye ileri") { medya?.let { runCatching { it.seekTo(minOf(it.duration, it.currentPosition + 10_000)) } } }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        kont.addView(kd("⏭\uFE0E", "Sonraki ayet") { if (caliyor >= 0) { tekrarSayac = 0; ayetSesCal(caliyor + 1) } else sayfaDinle(0) }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        k.addView(kont, lp(ust = 10))
+        // hız, tekrar, uyku
+        val cipler = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun cip(f: () -> Unit) = yazi("", 13f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(18)); setOnClickListener { f() }
+        }
+        val hizlar = listOf(75, 100, 125, 150)
+        oHiz = cip {
+            ayar.okumaHizi = hizlar[(hizlar.indexOf(ayar.okumaHizi).coerceAtLeast(1) + 1) % hizlar.size]
+            medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(ayar.okumaHizi / 100f) } }
+            oynaticiGuncelle()
+        }
+        val tekrarlar = listOf(1, 2, 3, 5, 10)
+        oTekrar = cip { ayar.ayetTekrar = tekrarlar[(tekrarlar.indexOf(ayar.ayetTekrar).coerceAtLeast(0) + 1) % tekrarlar.size]; oynaticiGuncelle() }
+        oUyku = cip {
+            val secenekler = listOf("Kapalı", "5 dakika", "10 dakika", "15 dakika", "30 dakika", "45 dakika", "60 dakika")
+            val dk = listOf(0, 5, 10, 15, 30, 45, 60)
+            AlertDialog.Builder(this, diyalogTema()).setTitle("Uyku zamanlayıcısı")
+                .setItems(secenekler.toTypedArray()) { _, w ->
+                    uykuBitis = if (dk[w] == 0) 0 else System.currentTimeMillis() + dk[w] * 60_000L
+                    toast(if (dk[w] == 0) "Uyku zamanlayıcısı kapatıldı" else "${dk[w]} dakika sonra okuma duracak")
+                    handler.removeCallbacks(oynaticiTik); handler.post(oynaticiTik); oynaticiGuncelle()
+                }.setNegativeButton("Vazgeç", null).show()
+        }
+        cipler.addView(oHiz, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        cipler.addView(oTekrar, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        cipler.addView(oUyku)
+        k.addView(cipler, lp(ust = 14))
+        ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        ortu.translationY = resources.displayMetrics.heightPixels * 0.3f; ortu.alpha = 0f
+        ortu.animate().translationY(0f).alpha(1f).setDuration(250).start()
+        oynaticiOrtu = ortu
+        oynaticiGuncelle()
+        handler.removeCallbacks(oynaticiTik); handler.post(oynaticiTik)
+    }
+
+    private fun oynaticiGuncelle() {
+        if (oynaticiOrtu == null) return
+        val i = maxOf(caliyor, 0)
+        val a = sayfaAyetleri.getOrNull(i)
+        val calisiyor = medya?.let { runCatching { it.isPlaying }.getOrDefault(false) } ?: false
+        oHafiz?.text = "${hafizAdi()}  ▾"
+        oDisk?.yazi = a?.sureAdAr ?: ""
+        oDisk?.caliyor = calisiyor
+        oCal?.text = if (calisiyor) "❚❚" else "▶"
+        if (a != null) {
+            oArap?.text = a.arapca.replace("\u06DE", "")
+            oMeal?.text = a.meal
+            oBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · Sayfa $okunanSayfa"
+        }
+        oHiz?.text = if (ayar.okumaHizi == 100) "⚡ 1×" else "⚡ ${ayar.okumaHizi / 100.0}×".replace(".0×", "×")
+        oTekrar?.text = "🔁\uFE0E ${ayar.ayetTekrar}×"
+        if (uykuBitis == 0L) oUyku?.text = "☾ Uyku"
+    }
+
+    private fun oynaticiKapat(): Boolean {
+        val o = oynaticiOrtu ?: return false
+        kok.removeView(o); oynaticiOrtu = null
+        oDisk = null; oArap = null; oMeal = null; oBilgi = null; oDalga = null; oSure = null; oCal = null; oHafiz = null; oUyku = null; oHiz = null; oTekrar = null
+        return true
+    }
+
     private var sayfaSonuDevam = false
     private fun ayetSesCal(i: Int) {
         medya?.let { runCatching { it.stop() }; it.release() }; medya = null
@@ -2256,6 +2422,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var dinleBar: TextView? = null
     private var imBar: TextView? = null
     private fun barGuncelle() {
+        oynaticiGuncelle()
         dinleBar?.text = if (caliyor >= 0) "■" else "▶"
         imBar?.text = if (Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }) "🔖" else "☆"
         val a = sayfaAyetleri.getOrNull(caliyor)
@@ -2348,7 +2515,7 @@ class MainActivity : Activity(), SensorEventListener {
         fun bb(m: String, f: () -> Unit) = yazi(m, 22f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; setOnClickListener { f() }
         }
-        bar.addView(bb("⌄") { sayfayaGit() }, LinearLayout.LayoutParams(dp(46), dp(46)))
+        bar.addView(bb("🎧\uFE0E") { oynaticiAc() }.apply { contentDescription = "Oynatıcı" }, LinearLayout.LayoutParams(dp(46), dp(46)))
         dinleBar = bb("▶") { if (caliyor >= 0) { medyaDurdur(); vurgula(-1); barGuncelle() } else sayfaDinle(0) }
         dinleBar?.setOnLongClickListener { hafizSec { barGuncelle() }; true }
         bar.addView(dinleBar, LinearLayout.LayoutParams(dp(46), dp(46)))

@@ -787,3 +787,55 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
     override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(adim); postDelayed(adim, aralikMs) }
     override fun onDetachedFromWindow() { removeCallbacks(adim); super.onDetachedFromWindow() }
 }
+
+/** Oynatıcı diski: iç içe halkalar, çalarken dönen ince çizgiler. */
+class DiskView(ctx: Context, private val renk: Int) : View(ctx) {
+    var caliyor = false
+        set(v) { field = v; invalidate() }
+    var yazi = ""
+    var yaziTipi: Typeface? = null
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var aci = 0f
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val r = min(cx, cy) - 4 * d
+        p.style = Paint.Style.FILL
+        p.shader = RadialGradient(cx, cy, r, intArrayOf((renk and 0x00FFFFFF) or 0x55000000, (renk and 0x00FFFFFF) or 0x10000000, 0), floatArrayOf(0f, 0.75f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, p); p.shader = null
+        p.style = Paint.Style.STROKE
+        for (k in 0 until 4) { p.color = (renk and 0x00FFFFFF) or ((0x60 - k * 0x12) shl 24); p.strokeWidth = 1.2f * d; c.drawCircle(cx, cy, r * (0.55f + k * 0.12f), p) }
+        // dönen kesik halka
+        c.save(); c.rotate(aci, cx, cy)
+        p.color = renk; p.strokeWidth = 2.5f * d; p.strokeCap = Paint.Cap.ROUND
+        val rr = r * 0.93f
+        for (k in 0 until 36) { val a = k * 10f; if (k % 3 != 0) c.drawArc(RectF(cx - rr, cy - rr, cx + rr, cy + rr), a, 4f, false, p) }
+        c.restore()
+        p.style = Paint.Style.FILL; p.color = (renk and 0x00FFFFFF) or 0x33000000
+        c.drawCircle(cx, cy, r * 0.48f, p)
+        p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = yaziTipi; p.textSize = r * 0.2f
+        val g = p.measureText(yazi); if (g > r * 0.85f) p.textSize *= r * 0.85f / g
+        c.drawText(yazi, cx, cy - (p.descent() + p.ascent()) / 2, p)
+        if (caliyor) { aci = (aci + 0.6f) % 360f; postInvalidateOnAnimation() }
+    }
+}
+
+/** Ses dalgası görünümlü ilerleme çubuğu; dokununca o noktaya sarar. */
+class DalgaView(ctx: Context, private val renk: Int, private val bos: Int, private val sar: (Float) -> Unit) : View(ctx) {
+    var oran = 0f
+        set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val yukseklik = FloatArray(64) { i -> (0.3f + 0.7f * Math.abs(sin(i * 0.7) * cos(i * 0.23 + 1))).toFloat() }
+    override fun onDraw(c: Canvas) {
+        val n = yukseklik.size; val bw = width.toFloat() / n
+        for (i in 0 until n) {
+            val h = height * yukseklik[i]
+            p.color = if ((i + 0.5f) / n <= oran) renk else bos
+            c.drawRoundRect(RectF(i * bw + bw * 0.2f, (height - h) / 2, i * bw + bw * 0.8f, (height + h) / 2), bw * 0.3f, bw * 0.3f, p)
+        }
+    }
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) sar((e.x / width).coerceIn(0f, 1f))
+        return true
+    }
+}
