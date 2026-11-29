@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -499,6 +499,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
+            Sayfa.HADISLER -> hadislerSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
             Sayfa.HUTBE -> hutbeSayfasi()
             Sayfa.HUTBE_OKU -> hutbeOku()
@@ -877,6 +878,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
         kesfetKart("📅\uFE0E", "Takvim", "Miladi, hicri ve dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
         kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
+        kesfetKart("☙", "Hadisler", "${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
         kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
         kesfetKart("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) }
         kesfetKart("✓", "Namaz Takibi", "Kılınanlar ve kaza") { goster(Sayfa.TAKIP) }
@@ -915,6 +917,7 @@ class MainActivity : Activity(), SensorEventListener {
         // En altta: sık kullanılan ayar ve bölümler
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
+        k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den konu konu kısa hadisler") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
         k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
         k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
@@ -959,9 +962,12 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun hadisKarti(h: Hadis): View {
         val c = kart(16)
-        c.addView(yazi("Günün hadisi · ${h.konu}", 13f, VURGU, true))
+        val ur = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ur.addView(yazi("Günün hadisi · ${h.konu}", 13f, VURGU, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        ur.addView(yazi("Tüm hadisler ›", 13f, VURGU, true).apply { setPadding(dp(8), dp(4), 0, dp(4)); setOnClickListener { hadisKonu = h.konu; altSayfa(Sayfa.HADISLER) } })
+        c.addView(ur)
         c.addView(TextView(this).apply {
-            text = "“${h.metin}”"; textSize = 19f; setTextColor(YAZI); gravity = Gravity.CENTER
+            text = "“${h.metin}”"; textSize = if (h.metin.length > 150) 16f else if (h.metin.length > 90) 17.5f else 19f; setTextColor(YAZI); gravity = Gravity.CENTER
             setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f)
         }, lp(ust = 12))
         c.addView(yazi("— ${h.kaynak}", 12.5f, VURGU).apply { gravity = Gravity.CENTER }, lp(ust = 10))
@@ -4306,6 +4312,50 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ DUALAR
 
     // ------------------------------------------------------------------ ZEKÂT / FİTRE
+    // ---------- Hadisler ----------
+    private var hadisKonu: String? = null
+
+    private fun hadislerSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Hadisler", "${Hadisler.LISTE.size} hadis · ${Hadisler.KONULAR.size} konu", geri = true))
+        // konu çipleri (yatay kaydırılır)
+        val cipler = LinearLayout(this)
+        fun cip(ad: String, konu: String?) {
+            val sec = hadisKonu == konu
+            cipler.addView(yazi(ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener { hadisKonu = konu; goster(Sayfa.HADISLER) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        cip("Tümü", null)
+        Hadisler.KONULAR.forEach { cip(it, it) }
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }
+        k.addView(hs, lp(alt = 12))
+        hadisKonu?.let { secili -> hs.post { (0 until cipler.childCount).map { cipler.getChildAt(it) }.firstOrNull { (it as? TextView)?.text == secili }?.let { hs.scrollTo(maxOf(0, it.left - dp(16)), 0) } } }
+        val konular = if (hadisKonu == null) Hadisler.KONULAR else listOf(hadisKonu!!)
+        for (konu in konular) {
+            if (hadisKonu == null) k.addView(etiket(konu), lp(ust = 8, alt = 8))
+            for (h in Hadisler.konuda(konu)) {
+                val c = kart(16)
+                c.addView(TextView(this).apply {
+                    text = "“${h.metin}”"; textSize = 17f; setTextColor(YAZI)
+                    setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f); setTextIsSelectable(true)
+                })
+                val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                alt.addView(yazi("— ${h.kaynak}", 12f, VURGU), LinearLayout.LayoutParams(0, -2, 1f))
+                alt.addView(yazi("➦ Paylaş", 13f, VURGU, true).apply {
+                    setPadding(dp(10), dp(6), dp(4), dp(6))
+                    setOnClickListener { hikayeGoster("HADİS-İ ŞERİF", h.metin, null, null, h.kaynak) }
+                })
+                c.addView(alt, lp(ust = 10))
+                k.addView(c)
+            }
+        }
+        k.addView(yazi("Kaynak: ${Hadisler.KITAP}. Hadis numaraları ve kaynakları kitaptaki gibidir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        return kaydirma(k)
+    }
+
     // ---------- Takvim ----------
     private var takvimHicri = false
     private var takvimSecili: LocalDate = LocalDate.now()
