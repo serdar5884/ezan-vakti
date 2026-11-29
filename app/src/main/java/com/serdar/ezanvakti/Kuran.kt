@@ -75,7 +75,7 @@ object Kuran {
 
 data class SayfaAyet(
     val sure: Int, val sureAdAr: String, val ayet: Int, val arapca: String, val meal: String, val cuz: Int,
-    val tecvid: String = ""
+    val tecvid: String = "", val okunus: String = ""
 )
 
 data class YerImi(val sayfa: Int, val sure: Int, val ayet: Int, val zaman: Long)
@@ -124,7 +124,7 @@ object Mushaf {
 
     /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
     /** sade = true: bilgisayar yazısı için sade imlalı metin (tam elifli, vasl işaretsiz) */
-    fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false, sade: Boolean = false): List<SayfaAyet> {
+    fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false, sade: Boolean = false, okunuslu: Boolean = false): List<SayfaAyet> {
         val ar = JSONObject(
             if (sade) onbellekli(ctx, "sade_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-simple")
             else onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani")
@@ -137,12 +137,16 @@ object Mushaf {
             JSONObject(onbellekli(ctx, "tj_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-tajweed"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()
+        val ok = if (!okunuslu) null else runCatching {
+            JSONObject(onbellekli(ctx, "okunus_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/tr.transliteration"))
+                .getJSONObject("data").getJSONArray("ayahs")
+        }.getOrNull()
         return (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
             val su = a.getJSONObject("surah")
             SayfaAyet(su.getInt("number"), su.optString("name"), a.getInt("numberInSurah"),
                 a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
-                tj?.optJSONObject(i)?.optString("text") ?: "")
+                tj?.optJSONObject(i)?.optString("text") ?: "", ok?.optJSONObject(i)?.optString("text") ?: "")
         }
     }
 

@@ -696,6 +696,8 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }.start()
 
+        // Günün hadisi
+        sayfaEkle(hadisKarti(Hadisler.gunun(seciliGun)))
         // Günün duası
         sayfaEkle(duaKarti(Dualar.gunun(seciliGun), "Günün Duası", kisa = true))
         // Günlük esma
@@ -767,6 +769,18 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ------------------------------------------------------------------ Kartlar
+
+    private fun hadisKarti(h: Hadis): View {
+        val c = kart(16)
+        c.addView(yazi("Günün hadisi · ${h.konu}", 13f, VURGU, true))
+        c.addView(TextView(this).apply {
+            text = "“${h.metin}”"; textSize = 19f; setTextColor(YAZI); gravity = Gravity.CENTER
+            setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f)
+        }, lp(ust = 12))
+        c.addView(yazi("— ${h.kaynak}", 12.5f, VURGU).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        c.addView(paylasSatiri { hikayeGoster("GÜNÜN HADİSİ", h.metin, null, null, h.kaynak) }, lp(ust = 12))
+        return c
+    }
 
     private fun cumaKarti(): View {
         val c = kart(14)
@@ -2087,6 +2101,9 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
         }, lp(alt = 12))
+        k.addView(etiket("Okunuş (Latin harfleriyle)"), lp(alt = 4))
+        k.addView(anahtar("Okunuşu göster", "Çeviri ve Karışık görünümde ayetlerin okunuşu da yazılır (Öğren sekmesinde hep açık)", ayar.okunusGoster) { ayar.okunusGoster = it; yenile() })
+        k.addView(adimlayici("Okunuş yazı boyutu", ayar.okunusPunto, "", 11, 26) { ayar.okunusPunto = it; goster(Sayfa.SURE) }, lp(alt = 10))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
@@ -2131,7 +2148,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(ikinciButon("🗑 Sesleri sil") { SesOnbellek.temizle(this@MainActivity); toast("Kayıtlı sesler silindi"); yenile() }, LinearLayout.LayoutParams(0, -2, 1f))
         }, lp(alt = 14))
         k.addView(etiket("Meal ayarları"), lp(ust = 4, alt = 8))
-        k.addView(secimSeridi(listOf("Sadece Arapça", "Arapça + Meal", "Sadece Meal"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
+        k.addView(secimSeridi(listOf("Arapça", "Karışık", "Çeviri", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
         k.addView(adimlayici("Meal yazı boyutu", ayar.mealPunto, "", 12, 26) { ayar.mealPunto = it; goster(Sayfa.SURE) })
         k.addView(yazi("Meal kaynağı", 15.5f, YAZI, true), lp(ust = 6, alt = 6))
         for ((ad, kimlik) in Mushaf.MEALLER) {
@@ -2290,6 +2307,21 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(dp(14), dp(14), dp(14), dp(96))
             clipToPadding = false; clipChildren = false
         }
+        // Okuma sekmeleri: Çeviri · Arapça · Karışık · Öğren
+        val sekmeler = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(20))
+        }
+        val sekmeModlari = intArrayOf(2, 0, 1, 3)
+        listOf("Çeviri", "Arapça", "Karışık", "Öğren").forEachIndexed { i, ad ->
+            val sec = ayar.okumaModu == sekmeModlari[i]
+            sekmeler.addView(yazi(ad, 13.5f, if (sec) Color.WHITE else yaziR, sec).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
+                background = if (sec) yuvarlak(sus, dpf(16)) else null
+                setOnClickListener { if (!sec) { ayar.okumaModu = sekmeModlari[i]; okuAc(okunanSayfa) } }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        icerik.addView(sekmeler, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(40), 0, dp(4), dp(10)) })
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
@@ -2356,7 +2388,8 @@ class MainActivity : Activity(), SensorEventListener {
         val sadeYazi = ayar.kuranYazi != 0
         val tecvidAcik = ayar.tecvidRenk && !sadeYazi
         Thread {
-            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi) }
+            val okunuslu = mod == 3 || ayar.okunusGoster
+            val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi, okunuslu) }
             runOnUiThread {
                 if (sayfa != Sayfa.SURE || okunanSayfa != no) return@runOnUiThread
                 alan.removeAllViews(); ayetYerleri.clear(); vurguSpan = null; vurguMetin = null
@@ -2395,6 +2428,11 @@ class MainActivity : Activity(), SensorEventListener {
                             movementMethod = android.text.method.LinkMovementMethod.getInstance()
                             highlightColor = Color.TRANSPARENT
                         }
+                        fun okunusTv(a: SayfaAyet) = TextView(this).apply {
+                            textSize = ayar.okunusPunto.toFloat(); setTextColor(sus); setLineSpacing(dpf(2), 1f)
+                            setTypeface(Typeface.SERIF, Typeface.ITALIC)
+                            text = android.text.Html.fromHtml(a.okunus, android.text.Html.FROM_HTML_MODE_LEGACY)
+                        }
                         fun mealTv(a: SayfaAyet, j: Int) = TextView(this).apply {
                             textSize = ayar.mealPunto.toFloat(); setTextColor(yaziR); setLineSpacing(dpf(3), 1f)
                             text = android.text.SpannableStringBuilder().apply {
@@ -2416,15 +2454,38 @@ class MainActivity : Activity(), SensorEventListener {
                                 ayetEkle(ssb, tv, j, a, sus)
                                 tv.setText(ssb, TextView.BufferType.SPANNABLE)
                                 alan.addView(tv)
+                                if (ayar.okunusGoster && a.okunus.isNotEmpty()) alan.addView(okunusTv(a), lp(ust = 4))
                                 alan.addView(mealTv(a, j).apply {
                                     setTextColor(yazi2R)
                                     background = yuvarlak((yaziR and 0x00FFFFFF) or 0x0A000000, dpf(12))
                                     setPadding(dp(12), dp(10), dp(12), dp(10))
                                 }, lp(ust = 4, alt = 14))
                             }
+                            3 -> for (j in bolumBas..son) {
+                                // Öğren: ayet ayet Arapça, okunuş ve anlam kartı
+                                val a = ayetler[j]
+                                val kartO = LinearLayout(this).apply {
+                                    orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+                                    background = yuvarlak((yaziR and 0x00FFFFFF) or 0x0A000000, dpf(16))
+                                }
+                                val tv = arapcaTv(); val ssb = android.text.SpannableStringBuilder()
+                                ayetEkle(ssb, tv, j, a, sus)
+                                tv.setText(ssb, TextView.BufferType.SPANNABLE)
+                                kartO.addView(tv)
+                                if (a.okunus.isNotEmpty()) {
+                                    kartO.addView(yazi("OKUNUŞU", 10.5f, sus, true).apply { letterSpacing = 0.1f }, lp(ust = 8))
+                                    kartO.addView(okunusTv(a), lp(ust = 2))
+                                }
+                                kartO.addView(yazi("ANLAMI", 10.5f, sus, true).apply { letterSpacing = 0.1f }, lp(ust = 10))
+                                kartO.addView(mealTv(a, j).apply { setTextColor(yazi2R) }, lp(ust = 2))
+                                alan.addView(kartO, lp(alt = 12))
+                            }
                             else -> {
                                 val mk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                                for (j in bolumBas..son) mk.addView(mealTv(ayetler[j], j), lp(alt = 10))
+                                for (j in bolumBas..son) {
+                                    if (ayar.okunusGoster && ayetler[j].okunus.isNotEmpty()) mk.addView(okunusTv(ayetler[j]), lp(alt = 3))
+                                    mk.addView(mealTv(ayetler[j], j), lp(alt = 10))
+                                }
                                 alan.addView(mk, lp(ust = 4, alt = 10))
                             }
                         }

@@ -168,6 +168,15 @@ class Ayarlar(ctx: Context) {
     var okumaModu: Int
         get() = sp.getInt("okumaModu", 0)
         set(v) = sp.edit().putInt("okumaModu", v).apply()
+    /** Ayetlerin Latin harfli okunuşu (transkripsiyon) gösterilsin mi */
+    var okunusGoster: Boolean
+        get() = sp.getBoolean("okunusGoster", false)
+        set(v) = sp.edit().putBoolean("okunusGoster", v).apply()
+
+    var okunusPunto: Int
+        get() = sp.getInt("okunusPunto", 15)
+        set(v) = sp.edit().putInt("okunusPunto", v).apply()
+
     var mealPunto: Int
         get() = sp.getInt("mealPunto", 16)
         set(v) = sp.edit().putInt("mealPunto", v).apply()
