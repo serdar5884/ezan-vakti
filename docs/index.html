@@ -124,6 +124,11 @@ section{padding:90px clamp(18px,6vw,90px);max-width:1250px;margin:0 auto}
   background:linear-gradient(135deg,#fbefd2,#e2f3ee);border:1px solid rgba(184,134,47,.22)}
 .kart h3{font-size:18.5px;margin-bottom:6px}
 .kart p{color:var(--yazi2);font-size:14.5px}
+.kart .ikon.resim{background:none;padding:0;box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}.kart .ikon.resim img{width:100%;height:100%;border-radius:15px;display:block}
+.izgara{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:20px;border-radius:24px;background:linear-gradient(160deg,#16533b,#0d3324);box-shadow:0 30px 60px -25px rgba(15,60,40,.6)}
+.izgara div{aspect-ratio:1/1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:15px}
+.izgara div small{font-size:9.5px;font-weight:500;opacity:.8}
+.izgara .ok{background:rgba(46,158,91,.45)}.izgara .ben{background:rgba(242,201,76,.35);border-color:#f2c94c}.izgara .bek{background:transparent;border-style:dashed}
 .kart .yeni{position:absolute;top:16px;right:16px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--yesil);color:#fff}
 
 /* kur'an bandı */
@@ -188,7 +193,7 @@ footer a{color:var(--altin)}
 
 <nav id="nav">
   <a class="marka" href="#"><img src="logo.png" alt="">Ezan Vakti</a>
-  <div class="linkler"><a href="#ozellikler">Özellikler</a><a href="#ezber">Kur'an Ezber</a><a href="#kurulum">Kurulum</a><a href="#sss">SSS</a></div>
+  <div class="linkler"><a href="#ozellikler">Özellikler</a><a href="#ezber">Kur'an Ezber</a><a href="#hatim">Ortak Hatim</a><a href="#kurulum">Kurulum</a><a href="#sss">SSS</a></div>
   <a class="mini" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">İndir</a>
 </nav>
 
@@ -197,7 +202,7 @@ footer a{color:var(--altin)}
     <span class="rozet"><i></i><span id="surum">Son sürüm</span> · Ücretsiz · Reklamsız</span>
     <div class="besmele">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖيمِ</div>
     <h1>Vakit, Kur'an ve zikir<br><span class="parla">tek bir kapıda.</span></h1>
-    <p class="alt">Diyanet hesabıyla dakikası dakikasına namaz vakitleri, şık ana ekran widget'ı, ezan, kıble pusulası, Kur'an-ı Kerîm ve sesinizi dinleyerek ezberinizi kontrol eden Kur'an Ezber bölümü.</p>
+    <p class="alt">Diyanet hesabıyla dakikası dakikasına namaz vakitleri, şık widget'lar, ezan ve kıble; kelime kelime meal ve sesli mealiyle Kur'an-ı Kerîm, sesinizi dinleyen Kur'an Ezber, arkadaşlarınızla ortak hatim, haftanın cuma hutbesi ve hicri takvim.</p>
     <div class="dugmeler">
       <a class="indir" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
@@ -205,14 +210,14 @@ footer a{color:var(--altin)}
       </a>
       <a class="ikinci" href="#ozellikler">Özellikleri gör ↓</a>
     </div>
-    <div class="kucuk-bilgi">Hesap yok, takip yok. Verileriniz yalnızca telefonunuzda.</div>
+    <div class="kucuk-bilgi">Hesap yok, reklam yok, takip yok.</div>
   </div>
 
   <div class="telefon-kap">
     <div class="hilal"></div>
     <div>
       <div class="telefon">
-        <div class="ekran"><img src="ekran.jpg" alt="Ezan Vakti ana sayfa: geri sayım halkası ve bugünün vakitleri"></div>
+        <div class="ekran"><img src="ekran.jpg" alt="Ezan Vakti ana sayfa: günlük ayet, kaldığınız yerden devam ve Hatme Katıl"></div>
       </div>
     </div>
   </div>
@@ -223,18 +228,23 @@ footer a{color:var(--altin)}
 <section id="ozellikler">
   <div class="baslik gorun"><div class="ust">Özellikler</div><h2>İhtiyacınız olan her şey</h2><p>Vaktinizi, ibadetinizi ve Kur'an yolculuğunuzu bir arada tutan; sade, zarif ve tamamen size ait bir uygulama.</p></div>
   <div class="ozellikler">
-    <div class="kart gorun"><div class="ikon">🕌</div><h3>Diyanet hesabıyla vakitler</h3><p>81 il, 973 ilçe ve yurt dışı şehirler. İmsakiye, hicri ve rumi takvim, dini gün ve geceler.</p></div>
-    <div class="kart gorun"><div class="ikon">🧩</div><h3>Şık ana ekran widget'ı</h3><p>Büyük geri sayım, 6 vakit, tema renkleri. Vakte son 15 dakika kala çerçevesi yanıp söner.</p></div>
-    <div class="kart gorun"><div class="ikon">🔔</div><h3>Ezan ve hatırlatmalar</h3><p>Vakit bildirimi, vakitten önce hatırlatma, ezan sesi; ses tuşuyla tek dokunuşta susturma.</p></div>
-    <div class="kart gorun"><div class="ikon">🔕</div><h3>Cuma'da otomatik sessiz</h3><p>Cuma namazında ve isterseniz her vakitte telefon kendiliğinden sessize alınır, sonra geri açılır.</p></div>
-    <div class="kart gorun"><div class="ikon">🧭</div><h3>Kıble pusulası ve kıble saati</h3><p>Kalibrasyonlu pusula ve güneşin tam kıble yönüne geldiği saat — pusulasız kesin kıble.</p></div>
-    <div class="kart gorun"><div class="ikon">📖</div><h3>Kur'an-ı Kerîm</h3><p>604 sayfa mushaf, Diyanet meali, tecvid renkleri, 19 hafız, ayet tekrarı, hız ayarı, internetsiz okuma.</p></div>
-    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon">🎙️</div><h3>Kur'an Ezber</h3><p>Siz okudukça ayetler açılır, yanlış kelimeler kırmızıyla işaretlenir. Aralıklı tekrar ve seri takibi.</p></div>
-    <div class="kart gorun"><div class="ikon">📈</div><h3>Hatim ve namaz takibi</h3><p>Hatim ilerlemesi ve günlük hedef; kılınan namazlar, kaza borcu, vitir ve oruç kazası.</p></div>
-    <div class="kart gorun"><div class="ikon">📿</div><h3>Zikirmatik ve tesbihat</h3><p>İhlâs, salavat ve kendi zikirleriniz; halka göstergesi, titreşim, ses tuşuyla sayma.</p></div>
-    <div class="kart gorun"><div class="ikon">🤲</div><h3>Dualar ve ezkâr</h3><p>Kur'anî dualar, sabah-akşam ezkârı, günlük dualar, Esmâ-ül Hüsnâ; paylaşılabilir kartlar.</p></div>
-    <div class="kart gorun"><div class="ikon">💌</div><h3>Tebrik kartları</h3><p>Kandil, bayram ve cuma için hazır, şık kartlar — tek dokunuşla paylaşın.</p></div>
-    <div class="kart gorun"><div class="ikon">🎨</div><h3>13 tema, reklamsız</h3><p>Kabul Kapısı başta olmak üzere 13 tema. Zekât ve fitre hesaplayıcı da içinde.</p></div>
+    <div class="kart gorun"><div class="ikon">🕌</div><h3>Diyanet hesabıyla vakitler</h3><p>81 il, 973 ilçe ve yurt dışı şehirler. Dakikası dakikasına vakitler, sıradaki vakit yanıp sönen kutuda.</p></div>
+    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon resim"><img src="bolum_hatim.webp" alt="" loading="lazy"></div><h3>Ortak hatim · Hatme Katıl & Başlat</h3><p>Açık hatimlerden boş cüz seçin ya da kendi halkanızı kurun: herkese açık, davetli veya yöneticinin cüz dağıttığı. Tek bağlantıyla "Cüzümü Kabul Et".</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_kuran.webp" alt="" loading="lazy"></div><h3>Kur'an-ı Kerîm</h3><p>604 sayfa mushaf; Meali, Arapça, Karışık ve Öğren sekmeleri; okunuş, tecvid renkleri, 19 hafız, tam ekran yatay okuma ve internetsiz kullanım.</p></div>
+    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon">🔤</div><h3>Kelime kelime meal ve sesli meal</h3><p>Öğren sekmesinde her kelimenin okunuşu ve Türkçe anlamı; surelerin Türkçe sesli meali.</p></div>
+    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon">🎧</div><h3>Dinleme ekranı ve uyku zamanlayıcısı</h3><p>Dalga çubuğuyla sarma, hız ve tekrar, 5–60 dakika uyku zamanlayıcısı; okunan ayet ekranda vurgulanır.</p></div>
+    <div class="kart gorun"><div class="ikon">🎙️</div><h3>Kur'an Ezber</h3><p>Siz okudukça ayetler açılır, yanlış kelimeler işaretlenir. Aralıklı tekrar, seri ve takıldığınız yerler.</p></div>
+    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon">🕌</div><h3>Cuma hutbesi</h3><p>Diyanet'in bu haftaki ve önceki hutbeleri; okuyun, dinleyin, internetsiz okumak için indirin.</p></div>
+    <div class="kart gorun"><span class="yeni">YENİ</span><div class="ikon">📅</div><h3>Miladi ve hicri takvim</h3><p>İki takvim arasında geçiş, kandil ve bayramlar işaretli; her günün hicri ve rumi tarihi.</p></div>
+    <div class="kart gorun"><div class="ikon">🧩</div><h3>Ana ekran widget'ları</h3><p>Büyük, küçük ve vakit şeridi widget'ları uygulamanın temasıyla; son 15 dakikada yanıp söner, kalan süre halkası kırmızıya döner.</p></div>
+    <div class="kart gorun"><div class="ikon">🔔</div><h3>Ezan ve hatırlatmalar</h3><p>Vakit bildirimi, vakitten önce hatırlatma, ezan sesi; ses tuşuyla tek dokunuşta susturma, Cuma'da otomatik sessiz.</p></div>
+    <div class="kart gorun"><div class="ikon">🧭</div><h3>Kıble pusulası ve kıble saati</h3><p>Ana ekrandan tek dokunuş. Kalibrasyonlu pusula ve güneşin tam kıble yönüne geldiği saat.</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_takip.webp" alt="" loading="lazy"></div><h3>Namaz ve kaza takibi</h3><p>Kılınan namazlar, kaza borcu, vitir ve oruç kazası; hatim ilerlemesi ve günlük hedef.</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_zikir.webp" alt="" loading="lazy"></div><h3>Zikirmatik ve tesbihat</h3><p>İhlâs, salavat ve kendi zikirleriniz; halka göstergesi, titreşim, ses tuşuyla sayma.</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_dua.webp" alt="" loading="lazy"></div><h3>Dualar, günün hadisi</h3><p>Kur'anî dualar, sabah-akşam ezkârı, Esmâ-ül Hüsnâ; ana sayfada kendiliğinden kayan günün ayeti, hadisi ve duası.</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_tebrik.webp" alt="" loading="lazy"></div><h3>Tebrik kartları</h3><p>Kandil, bayram ve cuma için 100'ü aşkın mesaj, 8 şık tasarım; karartma ve bulanıklık ayarıyla paylaşın.</p></div>
+    <div class="kart gorun"><div class="ikon resim"><img src="bolum_imsakiye.webp" alt="" loading="lazy"></div><h3>İmsakiye</h3><p>Aylık vakit tablosu; görsel olarak paylaşılabilir.</p></div>
+    <div class="kart gorun"><div class="ikon">🎨</div><h3>Temalar, zekât, reklamsız</h3><p>Medine Yeşili başta olmak üzere temalar, zekât ve fitre hesaplayıcı. Tamamen ücretsiz.</p></div>
   </div>
 </section>
 
@@ -262,6 +272,23 @@ footer a{color:var(--altin)}
   </div>
 </section>
 
+<section id="hatim">
+  <div class="vitrin">
+    <div class="gorun">
+      <div class="izgara"><div class="ok">1<small>✓ okundu</small></div><div class="ok">2<small>✓ okundu</small></div><div class="ok">3<small>✓ okundu</small></div><div class="ok">4<small>✓ okundu</small></div><div class="ok">5<small>✓ okundu</small></div><div class="ok">6<small>✓ okundu</small></div><div class="ok">7<small>✓ okundu</small></div><div class="ok">8<small>✓ okundu</small></div><div class="ok">9<small>✓ okundu</small></div><div class="ben">10<small>sizin</small></div><div class="ben">11<small>sizin</small></div><div class="ben">12<small>sizin</small></div><div class="bek">13<small>Ayşe ⏳</small></div><div class="bek">14<small>Ayşe ⏳</small></div><div class="bek">15<small>Ayşe ⏳</small></div><div>16<small>Ahmet</small></div><div>17<small>Ahmet</small></div><div>18<small>Ahmet</small></div><div>19<small>boş</small></div><div>20<small>boş</small></div><div>21<small>boş</small></div><div>22<small>boş</small></div><div>23<small>boş</small></div><div>24<small>boş</small></div><div>25<small>boş</small></div><div>26<small>boş</small></div><div>27<small>boş</small></div><div>28<small>boş</small></div><div>29<small>boş</small></div><div>30<small>boş</small></div></div>
+    </div>
+    <div class="gorun">
+      <div class="baslik" style="text-align:left;margin-bottom:24px"><div class="ust">Ortak Hatim</div><h2>Hatmi birlikte<br>bitirin.</h2></div>
+      <ul class="liste">
+        <li><b>1</b><div><strong>Hatme Katıl & Başlat:</strong> ana sayfadan açık hatimleri görün, boş bir cüz seçip okuyun.</div></li>
+        <li><b>2</b><div><strong>Üç tür halka:</strong> herkese açık, bağlantıyla katılım ya da cüzleri yöneticinin dağıttığı.</div></li>
+        <li><b>3</b><div><strong>Tek bağlantı:</strong> WhatsApp grubuna atın; herkes adını seçip "Cüzlerimi Kabul Et" desin.</div></li>
+        <li><b>4</b><div><strong>Yeni hatimde kendiliğinden:</strong> herkes sıradaki cüz grubunu alır; başka yerden okuduklarınızı da işaretleyin.</div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <section id="kurulum">
   <div class="baslik gorun"><div class="ust">Kurulum</div><h2>3 adımda telefonunuzda</h2></div>
   <div class="adimlar">
@@ -274,8 +301,10 @@ footer a{color:var(--altin)}
 <section id="sss" style="max-width:860px">
   <div class="baslik gorun"><div class="ust">Sık sorulanlar</div><h2>Merak edilenler</h2></div>
   <details class="gorun"><summary>Vakitler Diyanet ile aynı mı?</summary><p>Evet. Diyanet'in yöntemiyle (İmsak 18°, Yatsı 17°, temkinlerle) cihazda hesaplanır ve dakikası dakikasına eşleşir. İsterseniz her vakti dakika dakika düzeltebilirsiniz.</p></details>
-  <details class="gorun"><summary>İnternet gerekiyor mu?</summary><p>Vakitler, widget, kıble ve zikir internetsiz çalışır. Kur'an metni ve hafız sesleri ilk açılışta indirilir; "Kur'an'ı indir" ile tamamını telefona alabilirsiniz. Ezber bölümünde ses tanıma için internet gerekir.</p></details>
+  <details class="gorun"><summary>İnternet gerekiyor mu?</summary><p>Vakitler, widget, kıble, takvim ve zikir internetsiz çalışır. Kur'an metni, hafız sesleri, sesli meal ve hutbeler ilk açılışta indirilip telefonda saklanır; "Kur'an'ı indir" ile tamamını önceden alabilirsiniz. Ezber ve ortak hatim için internet gerekir.</p></details>
   <details class="gorun"><summary>Ücretli mi, reklam var mı?</summary><p>Tamamen ücretsiz ve reklamsızdır. Hesap açtırmaz; zikir, takip ve ezber verileriniz yalnızca telefonunuzda saklanır.</p></details>
+  <details class="gorun"><summary>Ortak hatim nasıl çalışır?</summary><p>Ana sayfadaki "Hatme Katıl & Başlat" ile açık bir hatimden cüz alın ya da kendi halkanızı kurun. Halka adı, görünen adınız ve cüzleriniz Google Firebase'de saklanır; hesap ya da e-posta istenmez, telefonunuza anonim bir kimlik verilir. Uygunsuz açık hatimleri ⚐ ile bildirebilirsiniz.</p></details>
+  <details class="gorun"><summary>Hutbeler ve sesli meal nereden geliyor?</summary><p>Cuma hutbeleri Diyanet İşleri Başkanlığı'nın yayımladığı metin ve seslerdir. Kelime kelime meal ve Türkçe sesli meal Açık Kuran'dan (acikkuran.com, CC BY-NC-SA 4.0) alınır.</p></details>
   <details class="gorun"><summary>iPhone'da çalışır mı?</summary><p>Şimdilik yalnızca Android (8.0 ve üzeri) için hazır.</p></details>
   <details class="gorun"><summary>Bildirimler gecikiyor, ne yapmalıyım?</summary><p>Uygulamadaki Ayarlar › İzinler sayfasında alarm ve pil izinlerini verin. Xiaomi, Huawei, Samsung gibi telefonlar için oradaki "Telefonunuza özel ayar" adımlarını uygulayın.</p></details>
 </section>
