@@ -167,6 +167,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onBackPressed() {
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
+        if (yatayKapat()) return
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
@@ -382,7 +383,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun goster(s: Sayfa) {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
-        if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat() }
+        if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
@@ -2362,7 +2363,135 @@ class MainActivity : Activity(), SensorEventListener {
         handler.removeCallbacks(oynaticiTik); handler.post(oynaticiTik)
     }
 
+    // ------------------------------------------------------------------ YATAY TAM EKRAN
+    private var yatayOrtu: View? = null
+    private var yatayI = 0
+    private var yatayGoster = 7 // 1 Arapça, 2 okunuş, 4 meal
+    private var yArap: TextView? = null
+    private var yOkunus: TextView? = null
+    private var yMeal: TextView? = null
+    private var yBilgi: TextView? = null
+    private var yCal: TextView? = null
+
+    private fun yatayAc() {
+        if (sayfaAyetleri.isEmpty()) { toast("Sayfa yükleniyor…"); return }
+        yatayKapat()
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        window.decorView.keepScreenOn = true
+        yatayI = maxOf(caliyor, 0)
+        val ortu = FrameLayout(this).apply {
+            isClickable = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#0E3A28"), Color.parseColor("#06170F")))
+        }
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(48), dp(18), dp(48), dp(18)) }
+        // üst: kapat, gösterim seçenekleri, oynat
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun cip(m: String, f: () -> Unit) = yazi(m, 13f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7)); setOnClickListener { f() }
+        }
+        ust.addView(cip("‹  Kapat") { yatayKapat() }.apply { background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16)) })
+        val secim = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val adlar = listOf("Arapça" to 1, "Okunuş" to 2, "Meal" to 4)
+        fun secimBoya() {
+            for (i in 0 until secim.childCount) {
+                val acik = yatayGoster and adlar[i].second != 0
+                (secim.getChildAt(i) as TextView).apply {
+                    background = if (acik) yuvarlak(Color.parseColor("#F2C94C"), dpf(16)) else yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16))
+                    setTextColor(if (acik) Color.parseColor("#1F2A12") else Color.WHITE)
+                }
+            }
+        }
+        for ((ad, bit) in adlar) secim.addView(cip(ad) {
+            val yeni = yatayGoster xor bit
+            if (yeni != 0) { yatayGoster = yeni; secimBoya(); yatayGuncelle() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(4), 0, dp(4), 0) })
+        secimBoya()
+        ust.addView(secim, LinearLayout.LayoutParams(0, -2, 1f))
+        yCal = cip("▶  Dinle") {
+            if (caliyor >= 0) { medyaDurdur(); vurgula(-1); barGuncelle() } else sayfaDinle(yatayI)
+        }.apply { background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16)) }
+        ust.addView(yCal)
+        k.addView(ust, LinearLayout.LayoutParams(-1, -2))
+        // ayet
+        val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        yArap = TextView(this).apply {
+            typeface = mushafYazi; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
+            setLineSpacing(dpf(10), 1f); setAutoSizeTextTypeUniformWithConfiguration(16, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        yOkunus = TextView(this).apply {
+            setTextColor(Color.parseColor("#F2E2B4")); gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC)
+            setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(3), 1f)
+        }
+        yMeal = TextView(this).apply {
+            setTextColor(Color.parseColor("#CFE6DA")); gravity = Gravity.CENTER
+            setAutoSizeTextTypeUniformWithConfiguration(11, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(2), 1f)
+        }
+        orta.addView(yArap, LinearLayout.LayoutParams(-1, 0, 1.3f))
+        orta.addView(yOkunus, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
+        orta.addView(yMeal, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
+        k.addView(orta, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        yBilgi = yazi("", 12f, Color.parseColor("#99FFFFFF")).apply { gravity = Gravity.CENTER }
+        k.addView(yBilgi, lp(ust = 6))
+        ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
+        // sağ/sol dokunuşla ayet değiştir
+        fun kenar(sol: Boolean) = View(this).apply {
+            setOnClickListener {
+                val yon = if (sol) 1 else -1   // Arapça sağdan sola: soldaki sonraki
+                yatayGit(yatayI + yon)
+            }
+        }
+        ortu.addView(kenar(true), FrameLayout.LayoutParams(dp(44), -1, Gravity.START))
+        ortu.addView(kenar(false), FrameLayout.LayoutParams(dp(44), -1, Gravity.END))
+        ortu.addView(yazi("‹", 30f, Color.parseColor("#66FFFFFF")).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
+        ortu.addView(yazi("›", 30f, Color.parseColor("#66FFFFFF")).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.hide(android.view.WindowInsets.Type.systemBars())
+        yatayOrtu = ortu
+        yatayGuncelle()
+        // okunuş yoksa arka planda yükle
+        if (sayfaAyetleri.all { it.okunus.isEmpty() }) {
+            val no = okunanSayfa; val uc = applicationContext
+            val sade = ayar.kuranYazi != 0; val tj = ayar.tecvidRenk && !sade; val meal = ayar.mealKaynak
+            Thread {
+                val l = runCatching { Mushaf.yukle(uc, no, meal, tj, sade, true) }.getOrNull()
+                runOnUiThread { if (l != null && okunanSayfa == no && l.size == sayfaAyetleri.size) { sayfaAyetleri = l; yatayGuncelle() } }
+            }.start()
+        }
+    }
+
+    private fun yatayGit(i: Int) {
+        if (i < 0) { if (okunanSayfa > 1) toast("Sayfanın başı"); return }
+        if (i >= sayfaAyetleri.size) { toast("Sayfanın sonu"); return }
+        yatayI = i
+        if (caliyor >= 0) { tekrarSayac = 0; ayetSesCal(i) } else yatayGuncelle()
+    }
+
+    private fun yatayGuncelle() {
+        if (yatayOrtu == null) return
+        if (caliyor >= 0) yatayI = caliyor
+        val a = sayfaAyetleri.getOrNull(yatayI) ?: return
+        yArap?.apply { text = a.arapca.replace("\u06DE", ""); visibility = if (yatayGoster and 1 != 0) View.VISIBLE else View.GONE }
+        yOkunus?.apply {
+            text = android.text.Html.fromHtml(a.okunus.ifEmpty { "…" }, android.text.Html.FROM_HTML_MODE_LEGACY)
+            visibility = if (yatayGoster and 2 != 0) View.VISIBLE else View.GONE
+        }
+        yMeal?.apply { text = a.meal; visibility = if (yatayGoster and 4 != 0) View.VISIBLE else View.GONE }
+        yBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · Sayfa $okunanSayfa · ${yatayI + 1}/${sayfaAyetleri.size}"
+        yCal?.text = if (caliyor >= 0) "■  Durdur" else "▶  Dinle"
+    }
+
+    private fun yatayKapat(): Boolean {
+        val o = yatayOrtu ?: return false
+        kok.removeView(o); yatayOrtu = null
+        yArap = null; yOkunus = null; yMeal = null; yBilgi = null; yCal = null
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.show(android.view.WindowInsets.Type.systemBars())
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        window.decorView.keepScreenOn = ayar.ekranAcik && sayfa == Sayfa.SURE
+        return true
+    }
+
     private fun oynaticiGuncelle() {
+        yatayGuncelle()
         if (oynaticiOrtu == null) return
         val i = maxOf(caliyor, 0)
         val a = sayfaAyetleri.getOrNull(i)
@@ -2539,6 +2668,11 @@ class MainActivity : Activity(), SensorEventListener {
             setOnClickListener { goster(Sayfa.KURAN) }
         }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(8), 0, 0) })
 
+        kok.addView(yazi("⛶", 20f, yaziR).apply {
+            gravity = Gravity.CENTER; contentDescription = "Yatay tam ekran"
+            background = yuvarlak((yaziR and 0x00FFFFFF) or 0x14000000, dpf(18))
+            setOnClickListener { yatayAc() }
+        }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(10), 0) })
         val sureAdi = Kuran.sureler[Mushaf.sureOf(okunanSayfa) - 1].ad
         barUst.text = "$sureAdi Sûresi"
         ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa"
@@ -2555,7 +2689,7 @@ class MainActivity : Activity(), SensorEventListener {
         val sadeYazi = ayar.kuranYazi != 0
         val tecvidAcik = ayar.tecvidRenk && !sadeYazi
         Thread {
-            val okunuslu = mod == 3 || ayar.okunusGoster
+            val okunuslu = mod == 3 || ayar.okunusGoster || yatayOrtu != null
             val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi, okunuslu) }
             runOnUiThread {
                 if (sayfa != Sayfa.SURE || okunanSayfa != no) return@runOnUiThread
