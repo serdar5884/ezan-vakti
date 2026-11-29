@@ -2233,7 +2233,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(ikinciButon("🗑 Sesleri sil") { SesOnbellek.temizle(this@MainActivity); toast("Kayıtlı sesler silindi"); yenile() }, LinearLayout.LayoutParams(0, -2, 1f))
         }, lp(alt = 14))
         k.addView(etiket("Meal ayarları"), lp(ust = 4, alt = 8))
-        k.addView(secimSeridi(listOf("Arapça", "Karışık", "Çeviri", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
+        k.addView(secimSeridi(listOf("Arapça", "Karışık", "Meali", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
         k.addView(adimlayici("Meal yazı boyutu", ayar.mealPunto, "", 12, 26) { ayar.mealPunto = it; goster(Sayfa.SURE) })
         k.addView(yazi("Meal kaynağı", 15.5f, YAZI, true), lp(ust = 6, alt = 6))
         for ((ad, kimlik) in Mushaf.MEALLER) {
@@ -2670,23 +2670,49 @@ class MainActivity : Activity(), SensorEventListener {
         }
         caliyor = i; vurgula(i); barGuncelle()
         val mp = android.media.MediaPlayer(); medya = mp
+        // Kaynağı çalma anında seç: arka planda inmiş olabilir
+        val ay = sayfaAyetleri.getOrNull(i)
+        val kaynak = ay?.let { SesOnbellek.kaynak(this, ayar.hafiz, it.sure, it.ayet) } ?: sesListesi[i]
         try {
             mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            mp.setDataSource(sesListesi[i])
+            mp.setDataSource(kaynak)
             mp.setOnPreparedListener {
+                sesDeneme = 0
                 if (ayar.okumaHizi != 100) runCatching { it.playbackParams = it.playbackParams.setSpeed(ayar.okumaHizi / 100f) }
                 it.start()
             }
-            sayfaAyetleri.getOrNull(i)?.let { a -> if (sesListesi[i].startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, a.sure, a.ayet) }
+            if (ay != null && kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ay.sure, ay.ayet)
+            // sonraki iki ayeti önceden indir: geçişte kesinti olmasın
+            for (j in i + 1..i + 2) sayfaAyetleri.getOrNull(j)?.let { SesOnbellek.arkaplandaIndir(this, ayar.hafiz, it.sure, it.ayet) }
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
                 tekrarSayac++
                 if (tekrarSayac < ayar.ayetTekrar) ayetSesCal(i) else { tekrarSayac = 0; ayetSesCal(i + 1) }
             }
-            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); vurgula(-1); barGuncelle(); true }
+            mp.setOnErrorListener { _, _, _ -> if (medya === mp) sesHatasi(i, kaynak); true }
             mp.prepareAsync()
-        } catch (e: Exception) { toast("Ses çalınamadı"); medyaDurdur() }
+        } catch (e: Exception) { sesHatasi(i, kaynak) }
+    }
+
+    private var sesDeneme = 0
+
+    /** Ayet sesi açılamazsa: bozuk yerel dosyayı sil, dosyayı indirip tekrar dene; iki denemeden sonra vazgeç */
+    private fun sesHatasi(i: Int, kaynak: String) {
+        medya?.let { runCatching { it.release() } }; medya = null
+        val ay = sayfaAyetleri.getOrNull(i)
+        if (!kaynak.startsWith("http")) runCatching { java.io.File(kaynak).delete() }
+        if (ay == null || sesDeneme >= 2) {
+            sesDeneme = 0
+            toast("Ses çalınamadı (internet bağlantısını kontrol edin)"); medyaDurdur(); vurgula(-1); barGuncelle(); return
+        }
+        sesDeneme++
+        val uc = applicationContext; val hafiz = ayar.hafiz; val no = okunanSayfa
+        Thread {
+            SesOnbellek.indir(uc, hafiz, ay.sure, ay.ayet)
+            Thread.sleep(800)
+            runOnUiThread { if (caliyor == i && medya == null && okunanSayfa == no) ayetSesCal(i) }
+        }.start()
     }
 
     private var dinleBar: TextView? = null
@@ -2750,7 +2776,7 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(20))
         }
         val sekmeModlari = intArrayOf(2, 0, 1, 3)
-        listOf("Çeviri", "Arapça", "Karışık", "Öğren").forEachIndexed { i, ad ->
+        listOf("Meali", "Arapça", "Karışık", "Öğren").forEachIndexed { i, ad ->
             val sec = ayar.okumaModu == sekmeModlari[i]
             sekmeler.addView(yazi(ad, 13.5f, if (sec) Color.WHITE else yaziR, sec).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
