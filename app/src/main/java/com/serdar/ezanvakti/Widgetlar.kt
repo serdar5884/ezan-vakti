@@ -163,7 +163,7 @@ object WidgetGuncelle {
             rv.setInt(R.id.s_zemin, "setColorFilter", Color.parseColor("#2E3520"))
             rv.setInt(R.id.s_zemin, "setImageAlpha", 215)
             rv.setInt(R.id.s_cami, "setColorFilter", Color.parseColor("#E9C977"))
-            rv.setInt(R.id.s_cami, "setImageAlpha", 38)
+            rv.setInt(R.id.s_cami, "setImageAlpha", 16)
             rv.setInt(R.id.s_konum_ik, "setColorFilter", Color.parseColor("#E5484D"))
             val il = konum.substringAfterLast(", ").ifBlank { konum }
             rv.setTextViewText(R.id.s_konum, il.uppercase(tr))

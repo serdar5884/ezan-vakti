@@ -696,18 +696,18 @@ class MainActivity : Activity(), SensorEventListener {
         // Hızlı erişim: Dualar ve Tebrik Kartları
         val hizli = LinearLayout(this)
         fun hizliKart(ikon: String, ad: String, alt: String, f: () -> Unit) = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(12), dp(12), dp(10), dp(12))
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(6), dp(12), dp(6), dp(12))
             if (!tema.koyu) elevation = dpf(2)
             addView(yazi(ikon, 18f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)) },
-                LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) })
-            val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            c.addView(yazi(ad, 14.5f, YAZI, true)); c.addView(yazi(alt, 11.5f, YAZI2), lp(ust = 2))
-            addView(c)
+                LinearLayout.LayoutParams(dp(38), dp(38)))
+            addView(yazi(ad, 13.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 8))
+            addView(yazi(alt, 10.5f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 2))
             setOnClickListener { f() }
         }
-        hizli.addView(hizliKart("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        hizli.addView(hizliKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f))
+        hizli.addView(hizliKart("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) }, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(8) })
+        hizli.addView(hizliKart("🕋", "Hatme Katıl & Başlat", "Açık hatimler, halka kur") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(8) })
+        hizli.addView(hizliKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -1, 1f))
         k.addView(hizli, lp(ust = 4, alt = 12))
 
         // Namaz vakitlerinde hatırlatma daveti
@@ -773,10 +773,10 @@ class MainActivity : Activity(), SensorEventListener {
                 gaIc.addView(TextView(this).apply {
                     text = ay.arapca; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI)
                     textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(10), 1f)
-                    maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 }, lp(ust = 12))
-                gaIc.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f); maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 10))
-                if (ay.arapca.length > 160 || ay.meal.length > 220) gaIc.addView(yazi("Tamamını oku ›", 13.5f, VURGU, true).apply {
+                gaIc.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 10))
+                if (ay.arapca.length > 90 || ay.meal.length > 140) gaIc.addView(yazi("… Devamını oku ›", 13.5f, VURGU, true).apply {
                     setPadding(0, dp(6), 0, 0)
                     setOnClickListener {
                         val ic = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(10), dp(20), dp(10)) }
@@ -816,7 +816,7 @@ class MainActivity : Activity(), SensorEventListener {
         val hkr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         hkr.addView(yazi("🕋", 24f, VURGU).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16)) }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
         val hki = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        hki.addView(yazi("Hatme Katıl", 18f, YAZI, true))
+        hki.addView(yazi("Hatme Katıl & Başlat", 18f, YAZI, true))
         hki.addView(yazi(acikListe?.let { if (it.isEmpty()) "Açık hatim yok, ilk hatmi siz başlatın" else "${it.size} açık hatim · boş bir cüz seçip okuyun" } ?: "Herkese açık hatimlerden boş bir cüz seçin", 13f, YAZI2), lp(ust = 2))
         hkr.addView(hki, LinearLayout.LayoutParams(0, -2, 1f))
         hkr.addView(yazi("›", 22f, YAZI2))
@@ -844,7 +844,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, LinearLayout.LayoutParams(dp(136), -1).apply { marginEnd = dp(10) })
         }
         kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
-        kesfetKart("🕋", "Hatme Katıl", "Açık hatimden cüz seç") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
+        kesfetKart("🕋", "Hatme Katıl & Başlat", "Açık hatimden cüz seç") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
         kesfetKart("👥", "Ortak Hatim", "Halka kur, cüzleri paylaş") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
@@ -4732,7 +4732,7 @@ class MainActivity : Activity(), SensorEventListener {
             aciklama.text = when (tur) {
                 OrtakHatim.DAVET -> "Sadece bağlantıyı alıp kabul edenler katılır. Kabul edene sıradaki boş cüz(ler) verilir. Yeni hatimde herkes sonraki cüz grubunu alır."
                 OrtakHatim.ATAMA -> "İsimleri ve cüzleri siz belirlersiniz. Bağlantıyı açan kişi adını seçip kabul eder. Yeni hatimde herkesin cüzü grup kadar kayar."
-                else -> "Ana sayfadaki \"Hatme Katıl\" listesinde görünür; herkes boş cüzlerden seçip okuyabilir."
+                else -> "Ana sayfadaki \"Hatme Katıl & Başlat\" listesinde görünür; herkes boş cüzlerden seçip okuyabilir."
             }
             serbestK.visibility = if (tur == OrtakHatim.ATAMA) View.VISIBLE else View.GONE
         }
@@ -4850,7 +4850,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun hatimListesi(): View {
         val k = kolon()
-        k.addView(baslik("Hatme Katıl", "Herkese açık hatimlerden boş bir cüz seçin", geri = true))
+        k.addView(baslik("Hatme Katıl & Başlat", "Açık hatimden cüz seçin ya da kendi hatminizi başlatın", geri = true))
         k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
         k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
         val l = acikListe
@@ -4897,7 +4897,7 @@ class MainActivity : Activity(), SensorEventListener {
             bilgi.addView(yazi("1. Bir halka kurun ya da açık hatimlere katılın.\n2. Cüzünüzü alın ya da size ayrılanı kabul edin.\n3. Okuyunca \"Okudum\" deyin. 30 cüz bitince hatim tamamlanır.", 13.5f, YAZI2), lp(ust = 6))
             k.addView(bilgi)
             k.addView(menuSatiri("＋", "Yeni halka oluştur", "Açık, davetli ya da yöneticinin belirlediği") { isimSor { halkaAyarPenceresi(null) } })
-            k.addView(menuSatiri("🕋", "Hatme Katıl", "Açık hatimler ya da size gönderilen kod") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) })
+            k.addView(menuSatiri("🕋", "Hatme Katıl & Başlat", "Açık hatimler ya da size gönderilen kod") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) })
             val liste = OrtakHatim.halkalar(this)
             if (liste.isNotEmpty()) {
                 k.addView(etiket("Halkalarım"), lp(ust = 10, alt = 8))
