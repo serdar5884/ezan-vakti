@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class HalkaCuz(val isim: String, val durum: Int, val cihaz: String)
+data class HalkaCuz(val isim: String, val durum: Int, val cihaz: String, val sayfa: Int = 0)
 data class Halka(val kod: String, val ad: String, val hatim: Int, val cuzler: Map<Int, HalkaCuz>)
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST). */
@@ -56,11 +56,11 @@ object OrtakHatim {
         val o = JSONObject(m)
         val cz = HashMap<Int, HalkaCuz>()
         o.optJSONObject("cuzler")?.let { j ->
-            for (k in j.keys()) { val c = j.optJSONObject(k) ?: continue; k.toIntOrNull()?.let { cz[it] = HalkaCuz(c.optString("isim"), c.optInt("durum"), c.optString("cihaz")) } }
+            for (k in j.keys()) { val c = j.optJSONObject(k) ?: continue; k.toIntOrNull()?.let { cz[it] = HalkaCuz(c.optString("isim"), c.optInt("durum"), c.optString("cihaz"), c.optInt("s")) } }
         }
         // Firebase 1..30 anahtarlarını dizi olarak da döndürebilir
         o.optJSONArray("cuzler")?.let { a ->
-            for (i in 0 until a.length()) { val c = a.optJSONObject(i) ?: continue; cz[i] = HalkaCuz(c.optString("isim"), c.optInt("durum"), c.optString("cihaz")) }
+            for (i in 0 until a.length()) { val c = a.optJSONObject(i) ?: continue; cz[i] = HalkaCuz(c.optString("isim"), c.optInt("durum"), c.optString("cihaz"), c.optInt("s")) }
         }
         return Halka(kod, o.optString("ad", "Hatim halkası"), o.optInt("hatim"), cz)
     }
@@ -84,10 +84,31 @@ object OrtakHatim {
         if (m != "null" && JSONObject(m).optString("cihaz") != cihaz(ctx)) return false
         yaz(ctx, kod, no, 0); return true
     }
-    fun yaz(ctx: Context, kod: String, no: Int, durum: Int) {
+    /** Cüzün sayfa sayısı (son cüz 23 sayfa) */
+    fun cuzSayfa(no: Int) = (if (no < 30) Mushaf.CUZ_SAYFA[no] else Mushaf.SAYFA_SAYISI + 1) - Mushaf.CUZ_SAYFA[no - 1]
+
+    fun yaz(ctx: Context, kod: String, no: Int, durum: Int, sayfa: Int = 0) {
         val o = JSONObject().put("isim", isim(ctx).ifBlank { "İsimsiz" }).put("durum", durum).put("cihaz", cihaz(ctx)).put("t", System.currentTimeMillis())
+        if (durum == 0 && sayfa > 0) o.put("s", sayfa)
         istek("PUT", "halkalar/$kod/cuzler/$no", o.toString())
     }
+    /** Başka yerden okunan sayfa aralığı: tamamen kapsanan cüzler okundu, kısmiler sayfa sayısıyla işaretlenir.
+     *  Başkasının cüzüne dokunulmaz; o cüzlerin numaralarını döndürür. */
+    fun aralikOkudum(ctx: Context, kod: String, bas: Int, son: Int, mevcut: Halka): List<Int> {
+        val atlanan = ArrayList<Int>(); val ben = cihaz(ctx)
+        for (n in 1..30) {
+            val cb = Mushaf.CUZ_SAYFA[n - 1]; val cs = cb + cuzSayfa(n) - 1
+            val ortak = minOf(son, cs) - maxOf(bas, cb) + 1
+            if (ortak <= 0) continue
+            val cz = mevcut.cuzler[n]
+            if (cz != null && cz.cihaz != ben) { if (cz.durum == 0) atlanan.add(n); continue }
+            if (cz?.durum == 1) continue
+            val top = minOf(cuzSayfa(n), (cz?.sayfa ?: 0) + ortak)
+            if (top >= cuzSayfa(n)) yaz(ctx, kod, n, 1) else yaz(ctx, kod, n, 0, top)
+        }
+        return atlanan
+    }
+
     fun birak(kod: String, no: Int) { istek("DELETE", "halkalar/$kod/cuzler/$no") }
 
     /** 30 cüz bitince: hatim sayısını artır, cüzleri boşalt */
