@@ -74,6 +74,18 @@
         </receiver>
 
         <receiver
+            android:name=".WidgetSerit"
+            android:label="Ezan Vakti (Vakit şeridi)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_serit_info" />
+        </receiver>
+
+        <receiver
             android:name=".WidgetKucuk"
             android:label="Ezan Vakti (Küçük)"
             android:exported="true">

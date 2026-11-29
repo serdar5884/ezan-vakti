@@ -33,6 +33,16 @@ class WidgetKucuk : AppWidgetProvider() {
     override fun onEnabled(ctx: Context) { Alarmlar.planla(ctx) }
 }
 
+/** Yatay vakit şeridi: konum, kalan süre ve 6 vakit (simgeli). */
+class WidgetSerit : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, m: AppWidgetManager, ids: IntArray) {
+        WidgetGuncelle.hepsi(ctx); Alarmlar.planla(ctx)
+    }
+    override fun onAppWidgetOptionsChanged(ctx: Context, m: AppWidgetManager, id: Int, o: Bundle) {
+        WidgetGuncelle.hepsi(ctx)
+    }
+}
+
 object WidgetGuncelle {
     val HL = intArrayOf(R.id.w_hl0, R.id.w_hl1, R.id.w_hl2, R.id.w_hl3, R.id.w_hl4, R.id.w_hl5)
     val AD = intArrayOf(R.id.w_ad0, R.id.w_ad1, R.id.w_ad2, R.id.w_ad3, R.id.w_ad4, R.id.w_ad5)
@@ -145,8 +155,36 @@ object WidgetGuncelle {
             m.updateAppWidget(id, rv)
         }
 
+        // Vakit şeridi
+        val seritIds = m.getAppWidgetIds(ComponentName(ctx, WidgetSerit::class.java))
+        val tr = java.util.Locale("tr")
+        for (id in seritIds) {
+            val rv = RemoteViews(ctx.packageName, R.layout.widget_serit)
+            rv.setInt(R.id.s_zemin, "setColorFilter", Color.parseColor("#2E3520"))
+            rv.setInt(R.id.s_zemin, "setImageAlpha", 215)
+            rv.setInt(R.id.s_cami, "setColorFilter", Color.parseColor("#E9C977"))
+            rv.setInt(R.id.s_cami, "setImageAlpha", 38)
+            rv.setInt(R.id.s_konum_ik, "setColorFilter", Color.parseColor("#E5484D"))
+            val il = konum.substringAfterLast(", ").ifBlank { konum }
+            rv.setTextViewText(R.id.s_konum, il.uppercase(tr))
+            rv.setTextViewText(R.id.s_sayac, kalan)
+            rv.setTextViewText(R.id.s_hedef, VakitHesap.YONELME[d.sonrakiIndex].uppercase(tr) + " KALAN SÜRE")
+            val sSaat = intArrayOf(R.id.s_saat0, R.id.s_saat1, R.id.s_saat2, R.id.s_saat3, R.id.s_saat4, R.id.s_saat5)
+            val sHl = intArrayOf(R.id.s_hl0, R.id.s_hl1, R.id.s_hl2, R.id.s_hl3, R.id.s_hl4, R.id.s_hl5)
+            val sIk = intArrayOf(R.id.s_ik0, R.id.s_ik1, R.id.s_ik2, R.id.s_ik3, R.id.s_ik4, R.id.s_ik5)
+            for (j in 0 until 6) {
+                val aktif = j == d.sonrakiIndex
+                rv.setTextViewText(sSaat[j], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[j]))
+                rv.setInt(sHl[j], "setColorFilter", if (aktif) Color.parseColor("#C9503E") else Color.WHITE)
+                rv.setInt(sHl[j], "setImageAlpha", if (aktif) 245 else 34)
+                rv.setInt(sIk[j], "setColorFilter", if (aktif) Color.WHITE else Color.parseColor("#E9C977"))
+            }
+            rv.setOnClickPendingIntent(R.id.s_kok, acPi(ctx))
+            m.updateAppWidget(id, rv)
+        }
+
         DurumBildirimi.guncelle(ctx, d)
-        dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || p.durumModu != 3)
+        dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || seritIds.isNotEmpty() || p.durumModu != 3)
     }
 
     /** Ekran açıkken her dakika başında yenile (uyandırmayan alarm, pil harcamaz). */
