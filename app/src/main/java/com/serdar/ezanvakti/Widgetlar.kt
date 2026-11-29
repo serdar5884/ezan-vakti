@@ -72,7 +72,7 @@ object WidgetGuncelle {
         rv.setInt(R.id.w_zemin, "setColorFilter", zemin)
         rv.setInt(R.id.w_zemin, "setImageAlpha", 242)
         rv.setInt(R.id.w_cami, "setColorFilter", Color.WHITE)
-        rv.setInt(R.id.w_cami, "setImageAlpha", 45)
+        rv.setInt(R.id.w_cami, "setImageAlpha", 18)
         rv.setInt(R.id.w_cerceve, "setColorFilter", vurgu)
         rv.setInt(R.id.w_cerceve, "setImageAlpha", 120)
         rv.setTextColor(R.id.w_etiket, vurgu)
