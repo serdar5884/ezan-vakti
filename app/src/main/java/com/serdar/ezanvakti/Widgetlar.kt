@@ -160,11 +160,18 @@ object WidgetGuncelle {
         val tr = java.util.Locale("tr")
         for (id in seritIds) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_serit)
-            rv.setInt(R.id.s_zemin, "setColorFilter", Color.parseColor("#2E3520"))
-            rv.setInt(R.id.s_zemin, "setImageAlpha", 215)
-            rv.setInt(R.id.s_cami, "setColorFilter", Color.parseColor("#E9C977"))
+            // uygulamanın seçili temasının renkleri (diğer widget'larla aynı)
+            val st = Temalar.secili(ctx)
+            val sZemin = if (st.koyu) karistir(st.orta, st.alt, 0.7f) else if (st.ad == "Kabul Kapısı") koyulas(st.vurgu, 0.8f) else karistir(st.vurgu, Color.WHITE, 0.18f)
+            val sVurgu = if (st.koyu) st.vurgu else Color.parseColor("#FFE08A")
+            rv.setInt(R.id.s_zemin, "setColorFilter", sZemin)
+            rv.setInt(R.id.s_zemin, "setImageAlpha", 242)
+            rv.setInt(R.id.s_cami, "setColorFilter", Color.WHITE)
             rv.setInt(R.id.s_cami, "setImageAlpha", 16)
-            rv.setInt(R.id.s_konum_ik, "setColorFilter", Color.parseColor("#E5484D"))
+            rv.setInt(R.id.s_konum_ik, "setColorFilter", sVurgu)
+            rv.setTextColor(R.id.s_konum, sVurgu)
+            rv.setTextColor(R.id.s_sayac, Color.WHITE)
+            rv.setTextColor(R.id.s_hedef, Color.parseColor("#E6FFFFFF"))
             val il = konum.substringAfterLast(", ").ifBlank { konum }
             rv.setTextViewText(R.id.s_konum, il.uppercase(tr))
             rv.setTextViewText(R.id.s_sayac, kalan)
@@ -175,9 +182,11 @@ object WidgetGuncelle {
             for (j in 0 until 6) {
                 val aktif = j == d.sonrakiIndex
                 rv.setTextViewText(sSaat[j], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[j]))
-                rv.setInt(sHl[j], "setColorFilter", if (aktif) Color.parseColor("#C9503E") else Color.WHITE)
-                rv.setInt(sHl[j], "setImageAlpha", if (aktif) 245 else 34)
-                rv.setInt(sIk[j], "setColorFilter", if (aktif) Color.WHITE else Color.parseColor("#E9C977"))
+                rv.setInt(sHl[j], "setColorFilter", if (aktif) sVurgu else Color.WHITE)
+                rv.setInt(sHl[j], "setImageAlpha", if (aktif) 240 else 34)
+                val koyuYazi = koyulas(sZemin, 0.45f)
+                rv.setInt(sIk[j], "setColorFilter", if (aktif) koyuYazi else sVurgu)
+                rv.setTextColor(sSaat[j], if (aktif) koyuYazi else Color.WHITE)
             }
             rv.setOnClickPendingIntent(R.id.s_kok, acPi(ctx))
             m.updateAppWidget(id, rv)
