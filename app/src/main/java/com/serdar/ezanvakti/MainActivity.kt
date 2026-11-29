@@ -689,7 +689,7 @@ class MainActivity : Activity(), SensorEventListener {
         val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
         fun sayfaEkle(v: View) {
             (v.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
-            kaydirici.ekle(FrameLayout(this).apply { setPadding(dp(3), 0, dp(3), dp(4)); addView(v, FrameLayout.LayoutParams(-1, -1)) })
+            kaydirici.ekle(FrameLayout(this).apply { setPadding(dp(3), 0, dp(3), dp(4)); addView(v, FrameLayout.LayoutParams(-1, -2)) })
         }
         // Günlük ayet
         val ga = kart(16)

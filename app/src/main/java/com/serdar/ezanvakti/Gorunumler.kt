@@ -749,12 +749,20 @@ class KonfetiView(ctx: Context, private val bitince: () -> Unit) : View(ctx) {
     }
 }
 
-/** Sayfa sayfa kayan, kendiliğinden ilerleyen kart şeridi (elle de kaydırılabilir). */
+/** Sayfa sayfa kayan, kendiliğinden ilerleyen kart şeridi (elle de kaydırılabilir).
+ *  Yüksekliği o an görünen kartın boyuna göre yumuşakça değişir. */
 class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : android.widget.HorizontalScrollView(ctx) {
-    val ic = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+    val ic = android.widget.LinearLayout(ctx).apply {
+        orientation = android.widget.LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = android.view.Gravity.TOP
+    }
     var sayfaDegisti: ((Int) -> Unit)? = null
     var sayfa = 0; private set
     private var sonDokunma = 0L
+    private var basX = 0f; private var basY = 0f; private var basScroll = 0
+    private var yatayKaydirma = false
+    private val esik = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+    private var gorunenH = 0
+    private var animator: android.animation.ValueAnimator? = null
     private val adim = object : Runnable {
         override fun run() {
             val n = ic.childCount
@@ -771,11 +779,30 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
 
     fun ekle(v: View) { ic.addView(v, android.widget.LinearLayout.LayoutParams(if (width > 0) width else 1, -2)) }
 
+    private fun hedefYukseklik(): Int = ic.getChildAt(sayfa)?.measuredHeight ?: 0
+
     fun git(i: Int) {
         val n = ic.childCount; if (n == 0) return
         sayfa = ((i % n) + n) % n
         smoothScrollTo(sayfa * width, 0)
         sayfaDegisti?.invoke(sayfa)
+        // yüksekliği yeni karta göre yumuşakça ayarla
+        val hedef = hedefYukseklik()
+        if (hedef > 0 && gorunenH > 0 && hedef != gorunenH) {
+            animator?.cancel()
+            animator = android.animation.ValueAnimator.ofInt(gorunenH, hedef).apply {
+                duration = 280
+                addUpdateListener { gorunenH = it.animatedValue as Int; requestLayout() }
+                start()
+            }
+        }
+    }
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val hedef = hedefYukseklik()
+        if (animator?.isRunning != true) gorunenH = hedef
+        setMeasuredDimension(measuredWidth, if (gorunenH > 0) gorunenH else measuredHeight)
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -786,50 +813,49 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
         }
     }
 
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        super.onLayout(changed, l, t, r, b)
-        // tüm kartlar en uzun kart kadar yüksek olsun
-        var enUzun = 0
-        for (i in 0 until ic.childCount) enUzun = maxOf(enUzun, ic.getChildAt(i).measuredHeight)
-        enUzun = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.6f).toInt())
-        for (i in 0 until ic.childCount) {
-            val c = ic.getChildAt(i)
-            if (c.minimumHeight < enUzun && c.measuredHeight < enUzun) {
-                c.minimumHeight = enUzun
-                // içteki kart da uzasın (yoksa kartın altında boşluk kalır), içerik ortalansın
-                if (c is android.view.ViewGroup && c.childCount == 1) {
-                    val ic2 = c.getChildAt(0)
-                    ic2.minimumHeight = enUzun - c.paddingTop - c.paddingBottom
-                    if (ic2 is android.widget.LinearLayout) ic2.gravity = ic2.gravity or android.view.Gravity.CENTER_VERTICAL
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
+        sonDokunma = android.os.SystemClock.uptimeMillis()
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { basX = e.x; basY = e.y; basScroll = scrollX; yatayKaydirma = false; animator?.cancel() }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dx = Math.abs(e.x - basX); val dy = Math.abs(e.y - basY)
+                if (!yatayKaydirma && dx > esik && dx > dy) {
+                    yatayKaydirma = true
+                    parent?.requestDisallowInterceptTouchEvent(true)   // dikey kaydırma kartı kapmasın
                 }
-                post { c.requestLayout() }
             }
         }
+        return super.onInterceptTouchEvent(e)
     }
 
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         sonDokunma = android.os.SystemClock.uptimeMillis()
+        if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+            val dx = Math.abs(e.x - basX); val dy = Math.abs(e.y - basY)
+            if (!yatayKaydirma && dx > esik && dx > dy) { yatayKaydirma = true; parent?.requestDisallowInterceptTouchEvent(true) }
+        }
         val r = super.onTouchEvent(e)
         if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
-            if (width > 0) post { git(Math.round(scrollX.toFloat() / width)) }
+            parent?.requestDisallowInterceptTouchEvent(false)
+            if (width > 0) {
+                // kısa bir sürükleme bile yeterli: genişliğin %12'si
+                val fark = scrollX - basScroll
+                val hedef = when {
+                    fark > width * 0.12f -> basScroll / width + 1
+                    fark < -width * 0.12f -> basScroll / width - 1
+                    else -> Math.round(basScroll.toFloat() / width)
+                }.coerceIn(0, ic.childCount - 1)
+                post { git(hedef) }
+            }
         }
         return r
     }
 
-    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
-        sonDokunma = android.os.SystemClock.uptimeMillis()
-        return super.onInterceptTouchEvent(e)
-    }
-
-    /** Fırlatınca tek sayfa ilerle/geri git */
-    override fun fling(velocityX: Int) {
-        if (width <= 0) return
-        val simdiki = Math.round(scrollX.toFloat() / width)
-        git(when { velocityX > 800 -> maxOf(simdiki, sayfa + 1); velocityX < -800 -> minOf(simdiki, sayfa - 1); else -> simdiki }.coerceIn(0, ic.childCount - 1))
-    }
+    /** Fırlatma kendi başına kaydırmasın; sayfa ACTION_UP'ta seçilir */
+    override fun fling(velocityX: Int) {}
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(adim); postDelayed(adim, aralikMs) }
-    override fun onDetachedFromWindow() { removeCallbacks(adim); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { removeCallbacks(adim); animator?.cancel(); super.onDetachedFromWindow() }
 }
 
 /** Oynatıcı diski: iç içe halkalar, çalarken dönen ince çizgiler. */
