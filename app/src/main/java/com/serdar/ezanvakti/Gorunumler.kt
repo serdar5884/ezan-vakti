@@ -13,7 +13,30 @@ class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
     var oran = 0f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     var gece = false
+    /** Sıradaki vakte kalan dakika: halkanın rengi buna göre değişir (az kalınca kırmızı) */
+    var kalanDk = 999f
+        set(v) { field = v; invalidate() }
     private val d = ctx.resources.displayMetrics.density
+
+    private fun karis(a: Int, b: Int, o: Float): Int {
+        val k = o.coerceIn(0f, 1f)
+        return Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+            (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt())
+    }
+
+    /** 60 dk üstü tema rengi → 30 dk sarı → 15 dk turuncu → 0 kırmızı (yumuşak geçiş) */
+    fun halkaRengi(): Int {
+        val sari = Color.parseColor("#FFC233"); val turuncu = Color.parseColor("#FF8A3D"); val kirmizi = Color.parseColor("#F0453A")
+        val dk = kalanDk
+        return when {
+            dk >= 60f -> t.vurgu
+            dk >= 30f -> karis(sari, t.vurgu, (dk - 30f) / 30f)
+            dk >= 15f -> karis(turuncu, sari, (dk - 15f) / 15f)
+            else -> karis(kirmizi, turuncu, dk / 15f)
+        }
+    }
+    private val nabiz = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val arka = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 7 * d
         color = if (t.koyu) Color.parseColor("#26FFFFFF") else Color.parseColor("#1F000000")
@@ -29,7 +52,16 @@ class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
         val r = min(cx, cy) - 16 * d
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         c.drawArc(rect, 0f, 360f, false, arka)
-        on.shader = SweepGradient(cx, cy, intArrayOf(t.vurgu and 0x55FFFFFF, t.vurgu, t.vurgu), floatArrayOf(0f, 0.6f, 1f))
+        val hr = halkaRengi()
+        // Son 15 dakikada halkanın çevresinde nabız gibi atan kırmızı ışık
+        if (kalanDk < 15f) {
+            val faz = (System.currentTimeMillis() % 1400L) / 1400f
+            val a = (1f - faz)
+            nabiz.color = hr; nabiz.alpha = (a * 150).toInt(); nabiz.strokeWidth = (7 + 14 * faz) * d
+            c.drawArc(rect, 0f, 360f, false, nabiz)
+            postInvalidateDelayed(40)
+        }
+        on.shader = SweepGradient(cx, cy, intArrayOf(hr and 0x55FFFFFF, hr, hr), floatArrayOf(0f, 0.6f, 1f))
             .also { val m = Matrix(); m.setRotate(-90f, cx, cy); it.setLocalMatrix(m) }
         c.drawArc(rect, -90f, 360f * oran, false, on)
         val aci = Math.toRadians((-90.0 + 360.0 * oran))

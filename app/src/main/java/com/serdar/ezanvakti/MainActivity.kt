@@ -730,6 +730,11 @@ class MainActivity : Activity(), SensorEventListener {
         sayacAlt?.text = "◷ ${VakitHesap.ADLAR[d.sonrakiIndex]} • ${Alarmlar.saat(d.sonrakiZaman)}"
         halka?.gece = d.sonrakiIndex == 0 || d.sonrakiIndex == 1 || d.simdikiIndex >= 4
         halka?.oran = (simdi - d.oncekiZaman).toFloat() / (d.sonrakiZaman - d.oncekiZaman).toFloat()
+        halka?.let { h ->
+            h.kalanDk = (d.sonrakiZaman - simdi) / 60_000f
+            // son 15 dakikada sayaç yazısı da halkanın rengini alır
+            sayacYazi?.setTextColor(if (h.kalanDk < 15f) h.halkaRengi() else YAZI)
+        }
     }
 
     // ------------------------------------------------------------------ Kartlar
