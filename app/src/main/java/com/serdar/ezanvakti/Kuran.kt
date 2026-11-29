@@ -361,4 +361,45 @@ object AcikKuran {
 
     /** Surenin Türkçe sesli meali (tüm sure tek dosya) */
     fun sesliMeal(sure: Int) = "https://audio.acikkuran.com/tr/$sure.mp3"
+
+    /** Sure bilgisinden gerçek ses adresini al (yoksa varsayılan adres) */
+    private fun sesAdresi(ctx: Context, sure: Int): String = runCatching {
+        val m = Ag.onbellekli(File(klasor(ctx), "sure_$sure.json"), "https://api.acikkuran.com/surah/$sure")
+        org.json.JSONObject(m).getJSONObject("data").optJSONObject("audio")?.optString("mp3")?.takeIf { it.startsWith("http") }
+    }.getOrNull() ?: sesliMeal(sure)
+
+    /** Sesli meali telefona indirir (bir kez); dosyayı döndürür */
+    fun sesliMealDosya(ctx: Context, sure: Int, ilerleme: (Int) -> Unit): File {
+        val d = File(File(ctx.filesDir, "meal_ses").apply { mkdirs() }, "$sure.mp3")
+        if (d.exists() && d.length() > 10_000) return d
+        var adres = sesAdresi(ctx, sure)
+        var c: java.net.HttpURLConnection
+        var yonlendirme = 0
+        while (true) {
+            c = java.net.URL(adres).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", "EzanVakti-Android")
+            val k = c.responseCode
+            if (k in 300..399 && yonlendirme++ < 5) {
+                val yeni = c.getHeaderField("Location") ?: break
+                c.disconnect(); adres = java.net.URL(java.net.URL(adres), yeni).toString(); continue
+            }
+            if (k != 200) { c.disconnect(); throw RuntimeException("sunucu yanıtı $k") }
+            break
+        }
+        try {
+            val top = c.contentLengthLong
+            val tmp = File(d.parentFile, "$sure.tmp")
+            c.inputStream.use { i -> tmp.outputStream().use { o ->
+                val buf = ByteArray(32 * 1024); var n: Int; var say = 0L; var son = -1
+                while (i.read(buf).also { n = it } > 0) {
+                    o.write(buf, 0, n); say += n
+                    if (top > 0) { val y = (say * 100 / top).toInt(); if (y != son) { son = y; ilerleme(y) } }
+                }
+            } }
+            if (tmp.length() < 10_000) { tmp.delete(); throw RuntimeException("dosya bulunamadı") }
+            tmp.renameTo(d)
+        } finally { c.disconnect() }
+        return d
+    }
 }

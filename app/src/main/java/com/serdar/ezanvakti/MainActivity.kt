@@ -789,6 +789,17 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(kk)
         }
 
+        // En altta: sık kullanılan ayar ve bölümler
+        k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
+        k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
+        k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
+        k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) })
+        k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.VAKIT) } })
+        k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) })
+        k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
+        k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
+        k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+
         sayacGuncelle()
         return kaydirma(k)
     }
@@ -2467,25 +2478,27 @@ class MainActivity : Activity(), SensorEventListener {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.decorView.keepScreenOn = true
         yatayI = maxOf(caliyor, 0)
+        val yZemin = kt(1); val yYazi = kt(2); val yYazi2 = kt(3); val ySus = kt(4)
+        val cipZemin = (yYazi and 0x00FFFFFF) or 0x16000000
         val ortu = FrameLayout(this).apply {
             isClickable = true
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#0E3A28"), Color.parseColor("#06170F")))
+            setBackgroundColor(yZemin)
         }
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(48), dp(18), dp(48), dp(18)) }
         // üst: kapat, gösterim seçenekleri, oynat
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun cip(m: String, f: () -> Unit) = yazi(m, 13f, Color.WHITE, true).apply {
+        fun cip(m: String, f: () -> Unit) = yazi(m, 13f, yYazi, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7)); setOnClickListener { f() }
         }
-        ust.addView(cip("‹  Kapat") { yatayKapat() }.apply { background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16)) })
+        ust.addView(cip("‹  Kapat") { yatayKapat() }.apply { background = yuvarlak(cipZemin, dpf(16)) })
         val secim = LinearLayout(this).apply { gravity = Gravity.CENTER }
         val adlar = listOf("Arapça" to 1, "Okunuş" to 2, "Meal" to 4)
         fun secimBoya() {
             for (i in 0 until secim.childCount) {
                 val acik = yatayGoster and adlar[i].second != 0
                 (secim.getChildAt(i) as TextView).apply {
-                    background = if (acik) yuvarlak(Color.parseColor("#F2C94C"), dpf(16)) else yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16))
-                    setTextColor(if (acik) Color.parseColor("#1F2A12") else Color.WHITE)
+                    background = if (acik) yuvarlak(ySus, dpf(16)) else yuvarlak(cipZemin, dpf(16))
+                    setTextColor(if (acik) yZemin else yYazi)
                 }
             }
         }
@@ -2497,28 +2510,28 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(secim, LinearLayout.LayoutParams(0, -2, 1f))
         yCal = cip("▶  Dinle") {
             if (caliyor >= 0) { medyaDurdur(); vurgula(-1); barGuncelle() } else sayfaDinle(yatayI)
-        }.apply { background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(16)) }
+        }.apply { background = yuvarlak(cipZemin, dpf(16)) }
         ust.addView(yCal)
         k.addView(ust, LinearLayout.LayoutParams(-1, -2))
         // ayet
         val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         yArap = TextView(this).apply {
-            typeface = mushafYazi; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
+            typeface = mushafYazi; setTextColor(yYazi); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(10), 1f); setAutoSizeTextTypeUniformWithConfiguration(16, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         yOkunus = TextView(this).apply {
-            setTextColor(Color.parseColor("#F2E2B4")); gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC)
+            setTextColor(ySus); gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC)
             setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(3), 1f)
         }
         yMeal = TextView(this).apply {
-            setTextColor(Color.parseColor("#CFE6DA")); gravity = Gravity.CENTER
+            setTextColor(yYazi2); gravity = Gravity.CENTER
             setAutoSizeTextTypeUniformWithConfiguration(11, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(2), 1f)
         }
         orta.addView(yArap, LinearLayout.LayoutParams(-1, 0, 1.3f))
         orta.addView(yOkunus, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
         orta.addView(yMeal, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
         k.addView(orta, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        yBilgi = yazi("", 12f, Color.parseColor("#99FFFFFF")).apply { gravity = Gravity.CENTER }
+        yBilgi = yazi("", 12f, yYazi2).apply { gravity = Gravity.CENTER }
         k.addView(yBilgi, lp(ust = 6))
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
         // sağ/sol dokunuşla ayet değiştir
@@ -2530,8 +2543,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
         ortu.addView(kenar(true), FrameLayout.LayoutParams(dp(44), -1, Gravity.START))
         ortu.addView(kenar(false), FrameLayout.LayoutParams(dp(44), -1, Gravity.END))
-        ortu.addView(yazi("‹", 30f, Color.parseColor("#66FFFFFF")).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
-        ortu.addView(yazi("›", 30f, Color.parseColor("#66FFFFFF")).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
+        ortu.addView(yazi("‹", 30f, (yYazi2 and 0x00FFFFFF) or 0x88000000).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
+        ortu.addView(yazi("›", 30f, (yYazi2 and 0x00FFFFFF) or 0x88000000).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.hide(android.view.WindowInsets.Type.systemBars())
         yatayOrtu = ortu
@@ -2584,21 +2597,40 @@ class MainActivity : Activity(), SensorEventListener {
     private fun sesliMealCal() {
         val su = sayfaAyetleri.getOrNull(maxOf(caliyor, 0))?.sure ?: Mushaf.sureOf(okunanSayfa)
         medyaDurdur(); vurgula(-1)
+        sesliMealSure = su
+        val uc = applicationContext
+        oMeal?.text = "Sesli meal hazırlanıyor…"
+        Thread {
+            val r = runCatching { AcikKuran.sesliMealDosya(uc, su) { yuzde -> runOnUiThread { if (sesliMealSure == su && medya == null) oMeal?.text = "Sesli meal indiriliyor… %$yuzde" } } }
+            runOnUiThread {
+                if (sesliMealSure != su) return@runOnUiThread
+                r.onSuccess { f -> sesliMealOynat(su, f.absolutePath) }
+                    .onFailure { e ->
+                        sesliMealSure = 0; oynaticiGuncelle()
+                        toast(if (e is java.io.IOException && e !is java.io.FileNotFoundException) "Sesli meal indirilemedi: internet bağlantısını kontrol edin" else "Sesli meal indirilemedi (${e.message})")
+                    }
+            }
+        }.start()
+    }
+
+    private fun sesliMealOynat(su: Int, yol: String) {
         val mp = android.media.MediaPlayer(); medya = mp
         sesliMealSure = su
         try {
             mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            mp.setDataSource(AcikKuran.sesliMeal(su))
+            mp.setDataSource(yol)
             mp.setOnPreparedListener {
                 if (ayar.okumaHizi != 100) runCatching { it.playbackParams = it.playbackParams.setSpeed(ayar.okumaHizi / 100f) }
                 it.start(); oynaticiGuncelle()
             }
-            mp.setOnCompletionListener { if (medya === mp) { medyaDurdur(); sesliMealSure = 0; oynaticiGuncelle() } }
-            mp.setOnErrorListener { _, _, _ -> toast("Sesli meal çalınamadı (internet gerekli)"); medyaDurdur(); sesliMealSure = 0; oynaticiGuncelle(); true }
+            mp.setOnCompletionListener { if (medya === mp) { medyaDurdur(); oynaticiGuncelle() } }
+            mp.setOnErrorListener { _, _, _ ->
+                runCatching { java.io.File(yol).delete() }
+                toast("Sesli meal dosyası açılamadı, tekrar deneyin"); medyaDurdur(); oynaticiGuncelle(); true
+            }
             mp.prepareAsync()
-            toast("${Kuran.sureler[su - 1].ad} Sûresi sesli meali yükleniyor…")
-        } catch (e: Exception) { medyaDurdur(); sesliMealSure = 0 }
+        } catch (e: Exception) { runCatching { java.io.File(yol).delete() }; medyaDurdur(); toast("Sesli meal açılamadı") }
         oynaticiGuncelle()
     }
 
