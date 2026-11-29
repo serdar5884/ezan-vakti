@@ -917,7 +917,7 @@ class MainActivity : Activity(), SensorEventListener {
         // En altta: sık kullanılan ayar ve bölümler
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
-        k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den konu konu kısa hadisler") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
+        k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
         k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
         k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
