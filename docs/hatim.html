@@ -46,7 +46,15 @@ h1{font-family:Georgia,serif;font-size:28px;margin:8px 0 4px}
   <h1 id="ad">Hatim halkası</h1>
   <div class="ar">خَتْمُ الْقُرْآن</div>
   <div class="alt" id="durum">Halka bilgileri yükleniyor…</div>
-  <div class="cuz" id="cuzKutu"><b id="cuzNo">?</b><s<script>
+  <div class="cuz" id="cuzKutu"><b id="cuzNo">?</b><span>cüz</span></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="alt" id="ilerleme"></div>
+  <div class="adlar" id="adlar"></div>
+  <a class="btn" id="kabul" href="#">Cüzü Kabul Et</a>
+  <a class="ikinci" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">Uygulama yüklü değil mi? Ücretsiz indir</a>
+  <p class="not">Düğmeye basınca Ezan Vakti uygulaması açılır, halkaya katılırsınız ve cüz size ayrılır. Okuyunca uygulamada "Okudum" demeniz yeterli.</p>
+</div>
+<script>
 const q = new URLSearchParams(location.search);
 const kod = (q.get('kod') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let cuz = parseInt(q.get('cuz') || '0', 10) || 0;
@@ -105,13 +113,6 @@ else {
     $('cuzNo').textContent = cuz;
     $('durum').textContent = 'Size ' + cuz + '. cüz ayrılacak.';
     $('kabul').href = baglanti('&cuz=' + cuz);
-  }).catch(() => { $('durum').textContent = 'Halka kodu: ' + kod; $('cuzKutu').style.display = 'none'; });
-}
-</script>n++) if (!al(n)) { cuz = n; break; }
-    if (!cuz) { $('durum').textContent = 'Bu hatimde boş cüz kalmadı. Yine de halkaya katılabilirsiniz.'; $('cuzNo').textContent = '✓'; $('kabul').textContent = 'Halkaya Katıl'; $('kabul').href = baglanti(0); return; }
-    $('cuzNo').textContent = cuz;
-    $('durum').textContent = 'Size ' + cuz + '. cüz ayrılacak.';
-    $('kabul').href = baglanti(cuz);
   }).catch(() => { $('durum').textContent = 'Halka kodu: ' + kod; $('cuzKutu').style.display = 'none'; });
 }
 </script>
