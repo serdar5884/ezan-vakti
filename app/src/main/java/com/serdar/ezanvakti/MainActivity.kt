@@ -539,8 +539,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS -> Sayfa.KURAN
             else -> sayfa
         }
-        val navResim = mapOf(Sayfa.KURAN to R.drawable.bolum_kuran, Sayfa.TAKIP to R.drawable.bolum_takip,
-            Sayfa.ZIKIR to R.drawable.bolum_zikir, Sayfa.KIBLE to R.drawable.bolum_kible)
+        val navResim = mapOf(Sayfa.VAKIT to R.drawable.nav_ana, Sayfa.KURAN to R.drawable.nav_kuran, Sayfa.TAKIP to R.drawable.nav_takip,
+            Sayfa.ZIKIR to R.drawable.nav_zikir, Sayfa.KIBLE to R.drawable.nav_kible, Sayfa.AYAR to R.drawable.nav_ayar)
         for ((ikon, ad, hedef) in ogeler) {
             val secili = hedef == aktif
             val oge = LinearLayout(this).apply {
@@ -548,21 +548,14 @@ class MainActivity : Activity(), SensorEventListener {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setOnClickListener { if (hedef == Sayfa.VAKIT) seciliGun = LocalDate.now(); if (hedef == Sayfa.TAKIP) takipGun = LocalDate.now(); geriSayfa = Sayfa.VAKIT; goster(hedef) }
             }
-            val res = navResim[hedef]
-            if (res != null) oge.addView(FrameLayout(this).apply {
+            oge.addView(FrameLayout(this).apply {
                 background = if (secili) yuvarlak(VURGU, dpf(16)) else null
-                setPadding(dp(3), dp(3), dp(3), dp(3))
                 addView(ImageView(this@MainActivity).apply {
-                    setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER
-                    alpha = if (secili) 1f else 0.8f
+                    setImageResource(navResim[hedef] ?: R.drawable.nav_ana)
+                    setColorFilter(if (secili) VURGU_YAZI else YAZI2)
                     contentDescription = ad
-                }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-            }, LinearLayout.LayoutParams(dp(50), dp(42)))
-            else oge.addView(yazi(ikon, 19f, if (secili) VURGU_YAZI else YAZI2, true).apply {
-                gravity = Gravity.CENTER
-                background = if (secili) yuvarlak(VURGU, dpf(16)) else null
-                setPadding(0, dp(6), 0, dp(6))
-            }, LinearLayout.LayoutParams(dp(50), dp(42)))
+                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(dp(54), dp(36)))
             oge.addView(yazi(ad, 10.5f, if (secili) YAZI else YAZI2, secili).apply { gravity = Gravity.CENTER }, lp(ust = 4))
             altMenu.addView(oge, LinearLayout.LayoutParams(0, -2, 1f))
         }
