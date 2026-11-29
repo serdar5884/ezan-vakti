@@ -2543,8 +2543,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
         ortu.addView(kenar(true), FrameLayout.LayoutParams(dp(44), -1, Gravity.START))
         ortu.addView(kenar(false), FrameLayout.LayoutParams(dp(44), -1, Gravity.END))
-        ortu.addView(yazi("‹", 30f, (yYazi2 and 0x00FFFFFF) or 0x88000000).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
-        ortu.addView(yazi("›", 30f, (yYazi2 and 0x00FFFFFF) or 0x88000000).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
+        ortu.addView(yazi("‹", 30f, (yYazi2 and 0x00FFFFFF) or (0x88 shl 24)).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
+        ortu.addView(yazi("›", 30f, (yYazi2 and 0x00FFFFFF) or (0x88 shl 24)).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.hide(android.view.WindowInsets.Type.systemBars())
         yatayOrtu = ortu
