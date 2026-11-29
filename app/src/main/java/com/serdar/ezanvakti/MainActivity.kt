@@ -171,41 +171,6 @@ class MainActivity : Activity(), SensorEventListener {
         }.start()
     }
 
-    private fun davetIsle(i: Intent?) {
-        val u = i?.data ?: return
-        if (u.scheme != "ezanvakti" || u.host != "hatim") return
-        i.data = null
-        val kod = OrtakHatim.normalKod(u.getQueryParameter("kod") ?: "")
-        if (kod.length != 6) { toast("Davet bağlantısı geçersiz"); return }
-        val istenen = u.getQueryParameter("cuz")?.toIntOrNull() ?: 0
-        ortakKod = kod; ortakVeri = null
-        altSayfa(Sayfa.ORTAK)
-        isimSor {
-            val uc = applicationContext
-            toast("Halkaya katılıyorsunuz…")
-            Thread {
-                val r = runCatching {
-                    val h = OrtakHatim.getir(kod) ?: return@runCatching "Halka bulunamadı"
-                    OrtakHatim.ekle(uc, kod, h.ad)
-                    val ben = OrtakHatim.cihaz(uc)
-                    val benim = (1..30).filter { h.cuzler[it]?.cihaz == ben }
-                    if (istenen in benim) return@runCatching "$istenen. cüz zaten sizde"
-                    if (benim.size >= OrtakHatim.EN_FAZLA) return@runCatching "Halkaya katıldınız. Zaten ${benim.size} cüzünüz var (en fazla ${OrtakHatim.EN_FAZLA})"
-                    val adaylar = (if (istenen in 1..30) listOf(istenen) else emptyList()) + (1..30).filter { h.cuzler[it] == null && it != istenen }
-                    for (n in adaylar) {
-                        if (h.cuzler[n] != null) continue
-                        if (OrtakHatim.cuzAl(uc, kod, n) == 1) return@runCatching "$n. cüz sizin. Allah kabul etsin"
-                    }
-                    "Halkaya katıldınız. Boş cüz kalmadı"
-                }
-                runOnUiThread {
-                    toast(r.getOrElse { if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Hata") })
-                    if (sayfa == Sayfa.ORTAK && ortakKod == kod) ortakYukle()
-                }
-            }.start()
-        }
-    }
-
     private var zikirKutu: View? = null
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
