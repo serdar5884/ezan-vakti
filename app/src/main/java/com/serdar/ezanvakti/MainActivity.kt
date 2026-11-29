@@ -1345,7 +1345,7 @@ class MainActivity : Activity(), SensorEventListener {
 
 • Konum: Namaz vakitlerini ve kıble yönünü hesaplamak için yalnızca telefonda kullanılır. İlçe/şehir adı için telefonun konum hizmeti (Geocoder) kullanılabilir.
 • Mikrofon: Yalnızca Kur'an Ezber bölümünde mikrofona dokunduğunuzda, okuduğunuzu kontrol etmek için açılır. Ses, telefonunuzun ses tanıma hizmetine (Google) iletilir; uygulama ses kaydı saklamaz.
-• İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan indirilir ve telefonda saklanır.
+• İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan; kelime kelime meal ve Türkçe sesli meal Açık Kuran'dan (acikkuran.com, CC BY-NC-SA 4.0) indirilir ve telefonda saklanır.
 • Bildirim, alarm ve Rahatsız Etmeyin izinleri: Vakit bildirimi, ezan ve namazda sessize alma için.
 • Zikir, namaz takibi, ezber ilerlemesi ve ayarlar yalnızca telefonunuzda tutulur.
 
@@ -1852,7 +1852,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun medyaDurdur() {
         medya?.let { runCatching { it.stop() }; it.release() }
-        medya = null; caliyor = -1
+        medya = null; caliyor = -1; sesliMealSure = 0
     }
 
     private var kuranSekme = 0
@@ -2386,6 +2386,12 @@ class MainActivity : Activity(), SensorEventListener {
         cipler.addView(oTekrar, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         cipler.addView(oUyku)
         k.addView(cipler, lp(ust = 14))
+        k.addView(yazi("🗣\uFE0E  Bu surenin Türkçe sesli mealini dinle", 13.5f, Color.parseColor("#F2C94C"), true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = yuvarlak(Color.TRANSPARENT, dpf(20), dp(1), Color.parseColor("#66F2C94C"))
+            setOnClickListener { sesliMealCal() }
+        }, lp(ust = 12))
+        k.addView(yazi("Sesli meal: Açık Kuran (acikkuran.com)", 10.5f, Color.parseColor("#80FFFFFF")).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         ortu.translationY = resources.displayMetrics.heightPixels * 0.3f; ortu.alpha = 0f
@@ -2522,6 +2528,30 @@ class MainActivity : Activity(), SensorEventListener {
         return true
     }
 
+    private var sesliMealSure = 0
+
+    /** Surenin Türkçe sesli mealini baştan sona çalar (ayet eşlemesi yok, dalga çubuğuyla sarılabilir) */
+    private fun sesliMealCal() {
+        val su = sayfaAyetleri.getOrNull(maxOf(caliyor, 0))?.sure ?: Mushaf.sureOf(okunanSayfa)
+        medyaDurdur(); vurgula(-1)
+        val mp = android.media.MediaPlayer(); medya = mp
+        sesliMealSure = su
+        try {
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(AcikKuran.sesliMeal(su))
+            mp.setOnPreparedListener {
+                if (ayar.okumaHizi != 100) runCatching { it.playbackParams = it.playbackParams.setSpeed(ayar.okumaHizi / 100f) }
+                it.start(); oynaticiGuncelle()
+            }
+            mp.setOnCompletionListener { if (medya === mp) { medyaDurdur(); sesliMealSure = 0; oynaticiGuncelle() } }
+            mp.setOnErrorListener { _, _, _ -> toast("Sesli meal çalınamadı (internet gerekli)"); medyaDurdur(); sesliMealSure = 0; oynaticiGuncelle(); true }
+            mp.prepareAsync()
+            toast("${Kuran.sureler[su - 1].ad} Sûresi sesli meali yükleniyor…")
+        } catch (e: Exception) { medyaDurdur(); sesliMealSure = 0 }
+        oynaticiGuncelle()
+    }
+
     private fun oynaticiGuncelle() {
         yatayGuncelle()
         if (oynaticiOrtu == null) return
@@ -2532,7 +2562,11 @@ class MainActivity : Activity(), SensorEventListener {
         oDisk?.yazi = a?.sureAdAr ?: ""
         oDisk?.caliyor = calisiyor
         oCal?.text = if (calisiyor) "❚❚" else "▶"
-        if (a != null) {
+        if (sesliMealSure > 0 && medya != null) {
+            oArap?.text = ""
+            oMeal?.text = "Türkçe sesli meal çalıyor. Dalga çubuğuna dokunarak ileri-geri sarabilirsiniz."
+            oBilgi?.text = "${Kuran.sureler[sesliMealSure - 1].ad} Sûresi · Sesli meal"
+        } else if (a != null) {
             oArap?.text = a.arapca.replace("\u06DE", "")
             oMeal?.text = a.meal
             oBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · Sayfa $okunanSayfa"
@@ -2547,6 +2581,31 @@ class MainActivity : Activity(), SensorEventListener {
         kok.removeView(o); oynaticiOrtu = null
         oDisk = null; oArap = null; oMeal = null; oBilgi = null; oDalga = null; oSure = null; oCal = null; oHafiz = null; oUyku = null; oHiz = null; oTekrar = null
         return true
+    }
+
+    private val kelimeIstekleri = ArrayList<Triple<Int, Int, KelimeAkis>>()
+
+    /** Öğren sekmesi: her ayetin kelimelerini sırayla indirip kelime kutucuklarını doldurur */
+    private fun kelimeleriYukle(no: Int, yaziR: Int, yazi2R: Int, sus: Int) {
+        val liste = ArrayList(kelimeIstekleri)
+        val uc = applicationContext
+        Thread {
+            for ((su, ay, akis) in liste) {
+                val k = runCatching { AcikKuran.kelimeler(uc, su, ay) }.getOrNull()
+                runOnUiThread {
+                    if (sayfa != Sayfa.SURE || okunanSayfa != no || !akis.isAttachedToWindow) return@runOnUiThread
+                    if (k == null) { akis.addView(yazi("Kelime meali için internet gerekli", 12f, yazi2R)); return@runOnUiThread }
+                    for (w in k) akis.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(dp(8), dp(6), dp(8), dp(6))
+                        background = yuvarlak((yaziR and 0x00FFFFFF) or 0x0D000000, dpf(10), dp(1), (sus and 0x00FFFFFF) or 0x33000000)
+                        addView(TextView(this@MainActivity).apply { text = w.arapca; typeface = mushafYazi; textSize = 21f; setTextColor(yaziR); gravity = Gravity.CENTER })
+                        addView(yazi(w.okunus, 11f, sus).apply { gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC) })
+                        addView(yazi(w.anlam, 11.5f, yazi2R).apply { gravity = Gravity.CENTER; maxWidth = dp(140) })
+                    })
+                }
+            }
+        }.start()
     }
 
     private var sayfaSonuDevam = false
@@ -2725,7 +2784,7 @@ class MainActivity : Activity(), SensorEventListener {
             val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi, okunuslu) }
             runOnUiThread {
                 if (sayfa != Sayfa.SURE || okunanSayfa != no) return@runOnUiThread
-                alan.removeAllViews(); ayetYerleri.clear(); vurguSpan = null; vurguMetin = null
+                alan.removeAllViews(); ayetYerleri.clear(); vurguSpan = null; vurguMetin = null; kelimeIstekleri.clear()
                 sonuc.onFailure {
                     alan.addView(yazi("Sayfa indirilemedi. İnternet bağlantınızı kontrol edin.", 15f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 40, alt = 12))
                     alan.addView(anaButon("Tekrar dene") { okuAc(no) })
@@ -2809,6 +2868,11 @@ class MainActivity : Activity(), SensorEventListener {
                                     kartO.addView(yazi("OKUNUŞU", 10.5f, sus, true).apply { letterSpacing = 0.1f }, lp(ust = 8))
                                     kartO.addView(okunusTv(a), lp(ust = 2))
                                 }
+                                // kelime kelime meal (arka planda yüklenir)
+                                val akis = KelimeAkis(this, dp(6))
+                                kartO.addView(yazi("KELİME KELİME", 10.5f, sus, true).apply { letterSpacing = 0.1f }, lp(ust = 10))
+                                kartO.addView(akis, lp(ust = 4))
+                                kelimeIstekleri.add(Triple(a.sure, a.ayet, akis))
                                 kartO.addView(yazi("ANLAMI", 10.5f, sus, true).apply { letterSpacing = 0.1f }, lp(ust = 10))
                                 kartO.addView(mealTv(a, j).apply { setTextColor(yazi2R) }, lp(ust = 2))
                                 alan.addView(kartO, lp(alt = 12))
@@ -2823,6 +2887,10 @@ class MainActivity : Activity(), SensorEventListener {
                             }
                         }
                         bolumBas = son + 1
+                    }
+                    if (kelimeIstekleri.isNotEmpty()) {
+                        alan.addView(yazi(AcikKuran.KAYNAK, 10.5f, yazi2R).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+                        kelimeleriYukle(no, yaziR, yazi2R, sus)
                     }
                     // sayfa gezinme
                     val gez = LinearLayout(this)

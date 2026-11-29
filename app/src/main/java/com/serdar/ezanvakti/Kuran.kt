@@ -343,3 +343,22 @@ object Hatim {
         e.apply()
     }
 }
+
+data class Kelime(val arapca: String, val okunus: String, val anlam: String)
+
+/** Kelime kelime meal ve Türkçe sesli meal: Açık Kuran (acikkuran.com, CC BY-NC-SA 4.0). */
+object AcikKuran {
+    const val KAYNAK = "Kelime meali ve sesli meal: Açık Kuran (acikkuran.com) · CC BY-NC-SA 4.0"
+    private fun klasor(ctx: Context) = File(ctx.filesDir, "kelime").apply { mkdirs() }
+
+    fun kelimeler(ctx: Context, sure: Int, ayet: Int): List<Kelime> {
+        val m = Ag.onbellekli(File(klasor(ctx), "${sure}_$ayet.json"), "https://api.acikkuran.com/surah/$sure/verse/$ayet/verseparts")
+        val d = org.json.JSONObject(m).getJSONArray("data")
+        return (0 until d.length()).map { d.getJSONObject(it) }.sortedBy { it.optInt("sort_number") }.map {
+            Kelime(it.optString("arabic"), it.optString("transcription_tr"), it.optString("translation_tr"))
+        }
+    }
+
+    /** Surenin Türkçe sesli meali (tüm sure tek dosya) */
+    fun sesliMeal(sure: Int) = "https://audio.acikkuran.com/tr/$sure.mp3"
+}
