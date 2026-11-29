@@ -38,13 +38,18 @@ object Alarmlar {
         return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
     }
 
-    private fun kur(ctx: Context, req: Int, zaman: Long, intent: Intent, kesin: Boolean = true) {
+    private fun kur(ctx: Context, req: Int, zaman: Long, intent: Intent, kesin: Boolean = true, alarmSaati: Boolean = false) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(ctx, req, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         am.cancel(pi)
         try {
-            if (kesin && tamZamanliIzinVar(ctx)) {
+            if (alarmSaati && tamZamanliIzinVar(ctx)) {
+                // Alarm saati türü: pil tasarrufu ve üretici kısıtlamalarından en az etkilenen alarm
+                val ac = PendingIntent.getActivity(ctx, 900, Intent(ctx, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(zaman, ac), pi)
+            } else if (kesin && tamZamanliIzinVar(ctx)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi)
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi)
@@ -54,8 +59,19 @@ object Alarmlar {
         }
     }
 
+    /** 15 dakikada bir widget'ı yenileyen ve alarmları tazeleyen yedek iş (alarm kaçarsa bile widget güncel kalsın). */
+    fun yedekIsPlanla(ctx: Context) {
+        runCatching {
+            val js = ctx.getSystemService(android.app.job.JobScheduler::class.java)
+            if (js.getPendingJob(WidgetIsi.ID) != null) return
+            js.schedule(android.app.job.JobInfo.Builder(WidgetIsi.ID, android.content.ComponentName(ctx, WidgetIsi::class.java))
+                .setPeriodic(15 * 60_000L).setPersisted(true).build())
+        }
+    }
+
     /** Bir sonraki vakit, hatırlatma ve gece yarısı yenilemesi için alarm kurar. */
     fun planla(ctx: Context) {
+        yedekIsPlanla(ctx)
         val p = Ayarlar(ctx)
         val simdi = System.currentTimeMillis()
         val bugun = LocalDate.now()
@@ -69,7 +85,7 @@ object Alarmlar {
                     action = "VAKIT"; putExtra("i", i); putExtra("t", v[i])
                     putExtra("cuma", gunler[gi].dayOfWeek == DayOfWeek.FRIDAY)
                 }
-                kur(ctx, REQ_VAKIT, v[i], ni)
+                kur(ctx, REQ_VAKIT, v[i], ni, alarmSaati = true)
                 break@loop
             }
         }
@@ -169,6 +185,12 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             "SESSIZ_BITIR" -> { Sessiz.geriAl(ctx); Sessiz.planla(ctx); return }
         }
         val p = Ayarlar(ctx)
+        runCatching { Alarmlar.planla(ctx) }
+        runCatching { WidgetGuncelle.hepsi(ctx) }
+        runCatching { islem(ctx, intent, p) }
+    }
+
+    private fun islem(ctx: Context, intent: Intent, p: Ayarlar) {
         when (intent.action) {
             "VAKIT" -> {
                 val i = intent.getIntExtra("i", 0)
@@ -198,9 +220,18 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
-        WidgetGuncelle.hepsi(ctx)
-        Alarmlar.planla(ctx)
     }
+}
+
+/** Yedek periyodik iş: widget ve alarmlar (JobScheduler). */
+class WidgetIsi : android.app.job.JobService() {
+    companion object { const val ID = 4711 }
+    override fun onStartJob(params: android.app.job.JobParameters?): Boolean {
+        runCatching { WidgetGuncelle.hepsi(this) }
+        runCatching { Alarmlar.planla(this) }
+        return false
+    }
+    override fun onStopJob(params: android.app.job.JobParameters?) = false
 }
 
 class SystemEventReceiver : BroadcastReceiver() {
@@ -209,7 +240,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED", Intent.ACTION_LOCKED_BOOT_COMPLETED)
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action !in gecerli) return
-        WidgetGuncelle.hepsi(ctx)
-        Alarmlar.planla(ctx)
+        runCatching { Alarmlar.planla(ctx) }
+        runCatching { WidgetGuncelle.hepsi(ctx) }
     }
 }
