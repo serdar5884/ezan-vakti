@@ -429,7 +429,7 @@ class MainActivity : Activity(), SensorEventListener {
             setImageResource(R.drawable.logo)
             elevation = dpf(12)
         }, LinearLayout.LayoutParams(dp(124), dp(124)))
-        k.addView(yazi("Ezan Vakti", 32f, Color.WHITE, true).apply {
+        k.addView(yazi("Ezan Vaktim", 32f, Color.WHITE, true).apply {
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); gravity = Gravity.CENTER
         }, lp(ust = 20))
         k.addView(yazi("Namaz vakitleri, imsakiye ve dualar", 14f, t.yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 22))
@@ -557,7 +557,7 @@ class MainActivity : Activity(), SensorEventListener {
             append("📍 ${ayar.konumAdi} • ${Takvim.uzunTarih(seciliGun)}\n")
             append("${Takvim.hicri(seciliGun, ayar.hicriFark)}\n\n")
             for (i in 0 until 6) append("${VakitHesap.ADLAR[i]}: ${Alarmlar.saat(v[i])}\n")
-            append("\nEzan Vakti uygulaması ile paylaşıldı")
+            append("\nEzan Vaktim uygulaması ile paylaşıldı")
         }
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m)
@@ -1147,7 +1147,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.drawText(ustBaslik, bmp.width / 2f, dpf(36), p)
         c.save(); c.translate(dpf(12), bas.toFloat()); v.draw(c); c.restore()
         p.textSize = dpf(12); p.typeface = Typeface.DEFAULT; p.color = YAZI2
-        c.drawText("Ezan Vakti · Kabul Kapısı", bmp.width / 2f, bmp.height - dpf(12), p)
+        c.drawText("Ezan Vaktim · Kabul Kapısı", bmp.width / 2f, bmp.height - dpf(12), p)
         try {
             val cv = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "imsakiye_${System.currentTimeMillis()}.png")
@@ -1525,7 +1525,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun gizlilikGoster() {
-        val m = """Ezan Vakti hesap açtırmaz, reklam ve takip aracı içermez. Ortak hatim dışında kişisel verileriniz hiçbir sunucuya gönderilmez.
+        val m = """Ezan Vaktim hesap açtırmaz, reklam ve takip aracı içermez. Ortak hatim dışında kişisel verileriniz hiçbir sunucuya gönderilmez.
 
 • Konum: Namaz vakitlerini ve kıble yönünü hesaplamak için yalnızca telefonda kullanılır. İlçe/şehir adı için telefonun konum hizmeti (Geocoder) kullanılabilir.
 • Mikrofon: Yalnızca Kur'an Ezber bölümünde mikrofona dokunduğunuzda, okuduğunuzu kontrol etmek için açılır. Ses, telefonunuzun ses tanıma hizmetine (Google) iletilir; uygulama ses kaydı saklamaz.
@@ -5265,13 +5265,13 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi("📱︎  Telefonunuza özel ayar (${Build.MANUFACTURER})", 16f, YAZI, true))
         val adimlar = when {
             "xiaomi" in m || "redmi" in m || "poco" in m ->
-                "1) Ayarlar › Uygulamalar › Ezan Vakti › Otomatik başlatma: AÇIK\n2) Pil tasarrufu: Kısıtlama yok\n3) Son uygulamalar ekranında Ezan Vakti'yi aşağı çekip kilitleyin"
+                "1) Ayarlar › Uygulamalar › Ezan Vaktim › Otomatik başlatma: AÇIK\n2) Pil tasarrufu: Kısıtlama yok\n3) Son uygulamalar ekranında Ezan Vaktim'i aşağı çekip kilitleyin"
             "huawei" in m || "honor" in m ->
-                "1) Ayarlar › Pil › Uygulama başlatma › Ezan Vakti: Elle yönet (üç seçeneği de açın)\n2) Pil optimizasyonu: İzin verme"
+                "1) Ayarlar › Pil › Uygulama başlatma › Ezan Vaktim: Elle yönet (üç seçeneği de açın)\n2) Pil optimizasyonu: İzin verme"
             "samsung" in m ->
-                "1) Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyumayan uygulamalar'a Ezan Vakti'yi ekleyin\n2) Uygulama ayarlarında Pil: Kısıtlanmamış"
+                "1) Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyumayan uygulamalar'a Ezan Vaktim'i ekleyin\n2) Uygulama ayarlarında Pil: Kısıtlanmamış"
             "oppo" in m || "realme" in m || "oneplus" in m ->
-                "1) Ayarlar › Pil › Ezan Vakti › Arka planda çalışmaya izin ver\n2) Otomatik başlatma: AÇIK"
+                "1) Ayarlar › Pil › Ezan Vaktim › Arka planda çalışmaya izin ver\n2) Otomatik başlatma: AÇIK"
             "vivo" in m -> "1) i Yönetici › Uygulama yöneticisi › Otomatik başlatma: AÇIK\n2) Pil › Arka planda yüksek güç tüketimi: İzin ver"
             else -> "Uygulama ayarlarında Pil: Kısıtlanmamış seçin. Bazı telefonlarda ayrıca \"Otomatik başlatma\" izni gerekir."
         }
@@ -5822,7 +5822,7 @@ class MainActivity : Activity(), SensorEventListener {
         sk.addView(secimSeridi(listOf("Titreşim", "Tam sessiz"), ayar.sessizTur) {
             ayar.sessizTur = it
             if (it == 1 && !Sessiz.dndIzniVar(this)) {
-                toast("Tam sessiz için \"Rahatsız Etmeyin\" erişimini Ezan Vakti'ye verin")
+                toast("Tam sessiz için \"Rahatsız Etmeyin\" erişimini Ezan Vaktim'e verin")
                 runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
             }
             degisti(); goster(Sayfa.AYAR)
@@ -5862,7 +5862,7 @@ class MainActivity : Activity(), SensorEventListener {
                 .setTitle("Ana ekrana widget ekleme")
                 .setMessage("1. Ana ekranda boş bir yere parmağınızı basılı tutun.\n" +
                         "2. \"Widget\" / \"Araçlar\" seçeneğine dokunun.\n" +
-                        "3. \"Ezan Vakti\"yi bulun ve Geniş ya da Küçük widget'ı sürükleyin.\n\n" +
+                        "3. \"Ezan Vaktim\"i bulun ve Geniş ya da Küçük widget'ı sürükleyin.\n\n" +
                         "Boyut: Widget'ı basılı tutup kenarlarındaki tutamaçları çekin. Geniş widget'ı tek satır yüksekliğe " +
                         "kadar küçültebilirsiniz; küçülünce otomatik olarak ince (yatay tablo) görünüme geçer.\n\n" +
                         "Renkler seçtiğiniz temaya uyar.")

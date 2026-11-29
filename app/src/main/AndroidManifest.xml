@@ -71,7 +71,7 @@
 
         <receiver
             android:name=".WidgetBuyuk"
-            android:label="Ezan Vakti (Geniş)"
+            android:label="Ezan Vaktim (Geniş)"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -83,7 +83,7 @@
 
         <receiver
             android:name=".WidgetSerit"
-            android:label="Ezan Vakti (Vakit şeridi)"
+            android:label="Ezan Vaktim (Vakit şeridi)"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -95,7 +95,7 @@
 
         <receiver
             android:name=".WidgetKucuk"
-            android:label="Ezan Vakti (Küçük)"
+            android:label="Ezan Vaktim (Küçük)"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
