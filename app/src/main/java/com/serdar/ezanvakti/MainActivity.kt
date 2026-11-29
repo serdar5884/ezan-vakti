@@ -846,6 +846,33 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Tam ekran paylaşım kartı (Instagram hikâyesi tarzı). */
     private var paylasStil = 2
+    private var paylasKarartma = 0f
+    private var paylasBulanik = 0f
+
+    /** "Karart" ve "Bulanık" kaydırıcıları (0–100) */
+    private fun kartAyarlari(yaziRenk: Int, uygula: () -> Unit): View {
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(6), dp(16), 0) }
+        fun kaydirici(ad: String, baslangic: Float, maks: Float, ata: (Float) -> Unit) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val etk = yazi("$ad %${(baslangic / maks * 100).toInt()}", 12f, yaziRenk, true)
+            addView(etk, LinearLayout.LayoutParams(dp(78), -2))
+            addView(android.widget.SeekBar(this@MainActivity).apply {
+                max = 100; progress = (baslangic / maks * 100).toInt()
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F2C94C"))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F2C94C"))
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, kullanici: Boolean) {
+                        etk.text = "$ad %$v"; ata(v / 100f * maks); uygula()
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        r.addView(kaydirici("Karart", paylasKarartma, 0.8f) { paylasKarartma = it }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        r.addView(kaydirici("Bulanık", paylasBulanik, 1f) { paylasBulanik = it }, LinearLayout.LayoutParams(0, -2, 1f))
+        return r
+    }
 
     /** Ayet, dua, esma vb. paylaşım kartı: tebrik kartlarıyla aynı 8 tasarım ve yazı tipleri */
     private fun hikayeGoster(ust: String, ana: String, arapca: String?, okunus: String?, alt: String) {
@@ -863,7 +890,9 @@ class MainActivity : Activity(), SensorEventListener {
         val kartKap = FrameLayout(this)
         fun kartCiz() {
             kartKap.removeAllViews()
-            kartKap.addView(TebrikKarti(this, paylasStil, baslikMetni, ana, arapca ?: "", okunusMetni, kaynak, esma), FrameLayout.LayoutParams(-1, -1))
+            kartKap.addView(TebrikKarti(this, paylasStil, baslikMetni, ana, arapca ?: "", okunusMetni, kaynak, esma).apply {
+                karartma = paylasKarartma; bulaniklik = paylasBulanik
+            }, FrameLayout.LayoutParams(-1, -1))
         }
         kartCiz()
         kartAlan.addView(kartKap, FrameLayout.LayoutParams(-1, -1))
@@ -888,6 +917,9 @@ class MainActivity : Activity(), SensorEventListener {
         kutular.forEachIndexed { i, k -> k.setOnClickListener { paylasStil = i; secimGoster(); kartCiz() } }
         secimGoster()
         dikey.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(serit) })
+        dikey.addView(kartAyarlari(Color.WHITE) {
+            (kartKap.getChildAt(0) as? TebrikKarti)?.apply { karartma = paylasKarartma; bulaniklik = paylasBulanik }
+        })
 
         val butonlar = LinearLayout(this).apply { setPadding(dp(18), dp(12), dp(18), dp(22)); gravity = Gravity.CENTER_VERTICAL }
         butonlar.addView(yazi("➦  Paylaş", 17f, Color.WHITE, true).apply {
@@ -3896,7 +3928,9 @@ class MainActivity : Activity(), SensorEventListener {
             else -> "Hayırlı Kandiller"
         }
         val mesaj = mesajlar[Math.floorMod(tebrikMesaj, mesajlar.size)]
-        val kartV = TebrikKarti(this, tebrikStil, baslikMetni, mesaj, tebrikArapca(tebrikSecili))
+        val kartV = TebrikKarti(this, tebrikStil, baslikMetni, mesaj, tebrikArapca(tebrikSecili)).apply {
+            karartma = paylasKarartma; bulaniklik = paylasBulanik
+        }
         val kap = FrameLayout(this)
         kap.addView(kartV, FrameLayout.LayoutParams(-1, -1))
         k.addView(kap, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels - dp(32)) * 5 / 4).apply { topMargin = dp(10) })
@@ -3916,6 +3950,7 @@ class MainActivity : Activity(), SensorEventListener {
             serit.addView(kutu, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
         k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(serit) })
+        k.addView(kartAyarlari(YAZI) { kartV.karartma = paylasKarartma; kartV.bulaniklik = paylasBulanik }, lp(ust = 6))
         k.addView(yazi("Mesaj ${Math.floorMod(tebrikMesaj, mesajlar.size) + 1} / ${mesajlar.size}", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
         val b = LinearLayout(this)
         b.addView(ikinciButon("‹ Önceki") { tebrikMesaj--; goster(Sayfa.TEBRIK) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })

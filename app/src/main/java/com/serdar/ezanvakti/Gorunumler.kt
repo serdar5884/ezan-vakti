@@ -446,14 +446,46 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         c.drawPath(Path().apply { moveTo(cx, y - 5 * d); lineTo(cx + 5 * d, y); lineTo(cx, y + 5 * d); lineTo(cx - 5 * d, y); close() }, p)
     }
 
+    /** Paylaşım ayarları: zemini karartma (0–0.8) ve bulanıklaştırma (0–1) */
+    var karartma = 0f
+        set(v) { field = v; invalidate() }
+    var bulaniklik = 0f
+        set(v) { field = v; invalidate() }
+
+    private var baslikRenk = 0; private var mesajRenk = 0; private var altRenk = 0; private var arapRenk = 0
+    private var baslikFont: Typeface = Typeface.SERIF; private var mesajFont: Typeface = Typeface.SERIF; private var baslikOlcek = 0.13f
+    private var metinX = 0.11f; private var metinGen = 0.78f; private var dikeyKay = 0f; private var golge = false
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
         val yol = Path().apply { addRoundRect(RectF(0f, 0f, w, h), 22 * d, 22 * d, Path.Direction.CW) }
         c.save(); c.clipPath(yol)
+        if (bulaniklik > 0.01f) {
+            // küçük çizip büyütmek: zemin bulanıklaşır, yazılar keskin kalır
+            val o = 1f / (1f + bulaniklik * 14f)
+            val bmp = Bitmap.createBitmap(maxOf(1, (w * o).toInt()), maxOf(1, (h * o).toInt()), Bitmap.Config.ARGB_8888)
+            val bc = Canvas(bmp); bc.scale(o, o)
+            zemin(bc, w, h)
+            c.drawBitmap(bmp, null, RectF(0f, 0f, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            bmp.recycle()
+        } else zemin(c, w, h)
+        if (karartma > 0.01f) {
+            c.drawColor(Color.argb((karartma * 255).toInt(), 0, 0, 0))
+            if (karartma > 0.3f && stil in setOf(0, 3, 4, 7)) {
+                // açık tasarım karartılınca yazılar açık renge döner
+                baslikRenk = Color.WHITE; mesajRenk = Color.parseColor("#F4F4F4"); arapRenk = Color.parseColor("#F2D58A")
+                altRenk = Color.parseColor("#E6E6E6"); golge = true
+            }
+        }
+        yazilar(c, w, h)
+        c.restore()
+    }
+
+    private fun zemin(c: Canvas, w: Float, h: Float) {
         p.style = Paint.Style.FILL; p.shader = null; p.alpha = 255
-        var baslikRenk: Int; var mesajRenk: Int; var altRenk: Int; var arapRenk: Int
-        var baslikFont = elYazisi; var mesajFont = cormorant; var baslikOlcek = 0.13f
-        var metinX = 0.11f; var metinGen = 0.78f; var dikeyKay = 0f; var golge = false
+        baslikFont = elYazisi; mesajFont = cormorant; baslikOlcek = 0.13f
+        metinX = 0.11f; metinGen = 0.78f; dikeyKay = 0f; golge = false
         when (stil) {
             0 -> { // Bahar: suluboya ve çiçek dalı
                 p.shader = LinearGradient(0f, 0f, w, h, Color.parseColor("#FBF6EA"), Color.parseColor("#EFE6D0"), Shader.TileMode.CLAMP)
@@ -590,6 +622,9 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
                 baslikFont = playfairDuz; baslikOlcek = 0.095f
             }
         }
+    }
+
+    private fun yazilar(c: Canvas, w: Float, h: Float) {
         // ---- yazılar (uzun metinler sığana kadar küçültülür)
         val gen = (w * metinGen).toInt(); val x = w * metinX; val cx = x + gen / 2f
         val bantH = if (stil == 3) w * 416f / 1884f + 14 * d else 0f
@@ -623,7 +658,6 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         val alt = duzen("Kabul Kapısı · @kabulkapisi", w.toInt(), w * 0.03f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
         val altY = when (stil) { 3 -> h - w * 416f / 1884f - 8 * d - alt.height - 6 * d; 4 -> h * 0.965f - alt.height; else -> h - 34 * d }
         c.save(); c.translate(0f, altY); alt.draw(c); c.restore()
-        c.restore()
     }
 }
 
