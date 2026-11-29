@@ -32,6 +32,11 @@ h1{font-family:Georgia,serif;font-size:28px;margin:8px 0 4px}
 .btn:active{transform:scale(.98)}
 .ikinci{display:block;margin-top:14px;color:var(--yesil);font-weight:600;font-size:14px;text-decoration:none}
 .not{color:var(--yazi2);font-size:12.5px;margin-top:16px;line-height:1.5}
+.adlar{margin-top:18px;text-align:left;display:none}
+.ad{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1.5px solid #e6dcc3;border-radius:16px;margin-bottom:8px;cursor:pointer;background:#fff}
+.ad.sec{border-color:var(--yesil);background:#eef7f1}
+.ad b{font-size:16px}.ad small{display:block;color:var(--yazi2);font-size:12.5px}
+.ad i{width:20px;height:20px;border-radius:50%;border:2px solid #cbbd98;flex:none}.ad.sec i{border:6px solid var(--yesil)}
 </style>
 </head>
 <body>
@@ -41,38 +46,68 @@ h1{font-family:Georgia,serif;font-size:28px;margin:8px 0 4px}
   <h1 id="ad">Hatim halkası</h1>
   <div class="ar">خَتْمُ الْقُرْآن</div>
   <div class="alt" id="durum">Halka bilgileri yükleniyor…</div>
-  <div class="cuz" id="cuzKutu"><b id="cuzNo">?</b><span>cüz</span></div>
-  <div class="bar"><i id="bar"></i></div>
-  <div class="alt" id="ilerleme"></div>
-  <a class="btn" id="kabul" href="#">Cüzü Kabul Et</a>
-  <a class="ikinci" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">Uygulama yüklü değil mi? Ücretsiz indir</a>
-  <p class="not">Düğmeye basınca Ezan Vakti uygulaması açılır, halkaya katılırsınız ve cüz size ayrılır. Okuyunca uygulamada "Okudum" demeniz yeterli.</p>
-</div>
-<script>
+  <div class="cuz" id="cuzKutu"><b id="cuzNo">?</b><s<script>
 const q = new URLSearchParams(location.search);
 const kod = (q.get('kod') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let cuz = parseInt(q.get('cuz') || '0', 10) || 0;
 const DB = 'https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app';
 const apk = 'https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk';
 const $ = id => document.getElementById(id);
-function baglanti(n) {
-  const yol = 'hatim?kod=' + kod + (n ? '&cuz=' + n : '');
+function baglanti(p) {
+  const yol = 'hatim?kod=' + kod + (p || '');
   return 'intent://' + yol + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(apk) + ';end';
 }
-if (kod.length !== 6) {
-  $('durum').textContent = 'Davet bağlantısı geçersiz.'; $('kabul').style.display = 'none';
-} else {
-  $('kabul').href = baglanti(cuz);
+function gizle() { $('kabul').style.display = 'none'; $('cuzKutu').style.display = 'none'; }
+if (kod.length !== 6) { $('durum').textContent = 'Davet bağlantısı geçersiz.'; gizle(); }
+else {
+  $('kabul').href = baglanti(cuz ? '&cuz=' + cuz : '');
   fetch(DB + '/halkalar/' + kod + '.json').then(r => r.json()).then(h => {
-    if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; $('kabul').style.display = 'none'; return; }
+    if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; gizle(); return; }
     $('ad').textContent = h.ad || 'Hatim halkası';
     const c = h.cuzler || {};
     const al = n => c[n] != null;
     const biten = Object.values(c).filter(x => x && x.durum === 1).length;
     $('bar').style.width = (biten / 30 * 100) + '%';
     $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
-    if (cuz && al(cuz)) cuz = 0;   // davet edilen cüz alınmışsa ilk boş cüz
+    const tur = h.tur || 'acik';
+    if (tur === 'atama') {
+      const uy = Object.entries(h.uyeler || {}).filter(([id, u]) => u && !u.uid).map(([id, u]) => ({id, isim: u.isim, cuzler: (u.cuzler || '')}));
+      $('cuzKutu').style.display = 'none';
+      const kutu = $('adlar'); kutu.style.display = 'block';
+      if (!uy.length) $('durum').textContent = 'Bütün cüzler sahiplerine ulaştı.';
+      else $('durum').textContent = 'Adınızı seçin, size ayrılan cüzleri kabul edin.';
+      let secili = null;
+      const ekle = (id, ust, alt) => {
+        const d = document.createElement('div'); d.className = 'ad';
+        d.innerHTML = '<i></i><div><b></b><small></small></div>';
+        d.querySelector('b').textContent = ust; d.querySelector('small').textContent = alt;
+        d.onclick = () => { document.querySelectorAll('.ad').forEach(x => x.classList.remove('sec')); d.classList.add('sec'); secili = id;
+          $('kabul').href = baglanti(id === '*' ? '' : '&uye=' + encodeURIComponent(id)); $('kabul').style.opacity = 1; };
+        kutu.appendChild(d);
+      };
+      uy.forEach(u => ekle(u.id, u.isim, u.cuzler.split(',').join(', ') + '. cüz'));
+      if (h.serbest !== false) ekle('*', 'Listede adım yok', 'Boş bir cüz alacağım');
+      $('kabul').textContent = 'Cüzlerimi Kabul Et'; $('kabul').style.opacity = .5;
+      $('kabul').onclick = e => { if (!secili) { e.preventDefault(); alert('Önce adınızı seçin'); } };
+      return;
+    }
+    if (tur === 'davet') {
+      const n = Math.max(1, Math.min(3, h.kisiBasi || 1));
+      const bos = []; for (let i = 1; i <= 30 && bos.length < n; i++) if (!al(i)) bos.push(i);
+      $('cuzNo').textContent = bos.length ? bos.join(', ') : '✓';
+      $('durum').textContent = bos.length ? 'Kabul edince size ' + bos.join(', ') + '. cüz ayrılacak.' : 'Boş cüz kalmadı; yine de halkaya katılabilirsiniz.';
+      $('kabul').textContent = bos.length ? 'Cüzümü Kabul Et' : 'Halkaya Katıl'; $('kabul').href = baglanti('');
+      return;
+    }
+    if (cuz && al(cuz)) cuz = 0;
     if (!cuz) for (let n = 1; n <= 30; n++) if (!al(n)) { cuz = n; break; }
+    if (!cuz) { $('durum').textContent = 'Bu hatimde boş cüz kalmadı. Yine de halkaya katılabilirsiniz.'; $('cuzNo').textContent = '✓'; $('kabul').textContent = 'Halkaya Katıl'; $('kabul').href = baglanti(''); return; }
+    $('cuzNo').textContent = cuz;
+    $('durum').textContent = 'Size ' + cuz + '. cüz ayrılacak.';
+    $('kabul').href = baglanti('&cuz=' + cuz);
+  }).catch(() => { $('durum').textContent = 'Halka kodu: ' + kod; $('cuzKutu').style.display = 'none'; });
+}
+</script>n++) if (!al(n)) { cuz = n; break; }
     if (!cuz) { $('durum').textContent = 'Bu hatimde boş cüz kalmadı. Yine de halkaya katılabilirsiniz.'; $('cuzNo').textContent = '✓'; $('kabul').textContent = 'Halkaya Katıl'; $('kabul').href = baglanti(0); return; }
     $('cuzNo').textContent = cuz;
     $('durum').textContent = 'Size ' + cuz + '. cüz ayrılacak.';
