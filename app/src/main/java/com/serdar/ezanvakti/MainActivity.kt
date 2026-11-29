@@ -752,7 +752,7 @@ class MainActivity : Activity(), SensorEventListener {
         val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
         fun sayfaEkle(v: View) {
             (v.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
-            kaydirici.ekle(FrameLayout(this).apply { setPadding(dp(3), 0, dp(3), dp(4)); addView(v, FrameLayout.LayoutParams(-1, -2)) })
+            kaydirici.ekle(FrameLayout(this).apply { setPadding(dp(3), 0, dp(3), dp(4)); addView(v, FrameLayout.LayoutParams(-1, -1)) })
         }
         // Günlük ayet
         val ga = kart(16)
@@ -1167,10 +1167,16 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun duaKarti(d: Dua, ust: String, kisa: Boolean = false): View {
         val c = kart()
-        c.addView(etiket(ust))
+        if (kisa) {
+            // ana sayfa: "Tüm dualar" başlık satırında, kart kısa kalsın
+            val ur = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ur.addView(etiket(ust), LinearLayout.LayoutParams(0, -2, 1f))
+            ur.addView(yazi("Tüm dualar ›", 13f, VURGU, true).apply { setPadding(dp(8), dp(4), 0, dp(4)); setOnClickListener { altSayfa(Sayfa.DUALAR) } })
+            c.addView(ur)
+        } else c.addView(etiket(ust))
         c.addView(yazi(d.baslik, 17f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         if (d.arapca.isNotEmpty()) c.addView(TextView(this).apply {
-            text = d.arapca; textSize = 23f; setTextColor(YAZI); gravity = Gravity.CENTER
+            text = d.arapca; textSize = if (kisa) 21f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(6), 1f)
         }, lp(ust = 12))
@@ -1180,12 +1186,6 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi(d.anlam, 14.5f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
         c.addView(yazi(d.kaynak, 12f, VURGU, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         c.addView(paylasSatiri { hikayeGoster(d.baslik, d.anlam, d.arapca, d.okunus, d.kaynak) }, lp(ust = 12))
-        if (kisa) c.addView(yazi("Tüm dualar  ›", 13.5f, VURGU, true).apply {
-            gravity = Gravity.CENTER
-            background = yuvarlak(Color.TRANSPARENT, dpf(12), dp(1), VURGU)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            setOnClickListener { altSayfa(Sayfa.DUALAR) }
-        }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
         return c
     }
 

@@ -779,30 +779,30 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
 
     fun ekle(v: View) { ic.addView(v, android.widget.LinearLayout.LayoutParams(if (width > 0) width else 1, -2)) }
 
-    private fun hedefYukseklik(): Int = ic.getChildAt(sayfa)?.measuredHeight ?: 0
+    /** Tüm kartlar aynı boyda: en uzun kart kadar, ama ekranın en fazla %46'sı */
+    private var sabitH = 0
 
     fun git(i: Int) {
         val n = ic.childCount; if (n == 0) return
         sayfa = ((i % n) + n) % n
         smoothScrollTo(sayfa * width, 0)
         sayfaDegisti?.invoke(sayfa)
-        // yüksekliği yeni karta göre yumuşakça ayarla
-        val hedef = hedefYukseklik()
-        if (hedef > 0 && gorunenH > 0 && hedef != gorunenH) {
-            animator?.cancel()
-            animator = android.animation.ValueAnimator.ofInt(gorunenH, hedef).apply {
-                duration = 280
-                addUpdateListener { gorunenH = it.animatedValue as Int; requestLayout() }
-                start()
-            }
-        }
     }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
-        super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-        val hedef = hedefYukseklik()
-        if (animator?.isRunning != true) gorunenH = hedef
-        setMeasuredDimension(measuredWidth, if (gorunenH > 0) gorunenH else measuredHeight)
+        val gen = MeasureSpec.getSize(wSpec)
+        var enUzun = 0
+        for (k in 0 until ic.childCount) {
+            val c = ic.getChildAt(k)
+            val g = if (gen > 0) gen else maxOf(1, c.layoutParams.width)
+            c.measure(MeasureSpec.makeMeasureSpec(g, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            enUzun = maxOf(enUzun, c.measuredHeight)
+        }
+        sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.46f).toInt())
+        // her kart aynı boya uzar (içindeki kart match_parent)
+        for (k in 0 until ic.childCount) ic.getChildAt(k).layoutParams.height = sabitH
+        super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(sabitH, MeasureSpec.EXACTLY))
+        setMeasuredDimension(measuredWidth, sabitH)
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
