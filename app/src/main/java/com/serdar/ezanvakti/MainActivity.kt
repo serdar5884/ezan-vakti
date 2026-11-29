@@ -815,7 +815,7 @@ class MainActivity : Activity(), SensorEventListener {
                 gaAlt.text = "$ad Sûresi · ${ay.ayet}. Ayet"
                 // uzun ayetler kartı (ve kayan şeridi) uzatmasın: kısaltılır, tamamı ayrı pencerede
                 gaIc.addView(TextView(this).apply {
-                    text = ay.arapca; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI)
+                    text = ay.arapca; typeface = mushafYazi; textSize = 20f; setTextColor(YAZI)
                     textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(10), 1f)
                     maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 }, lp(ust = 12))
@@ -1230,7 +1230,7 @@ class MainActivity : Activity(), SensorEventListener {
         } else c.addView(etiket(ust))
         c.addView(yazi(d.baslik, 17f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         if (d.arapca.isNotEmpty()) c.addView(TextView(this).apply {
-            text = d.arapca; textSize = if (kisa) 21f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
+            text = d.arapca; textSize = if (kisa) 18f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
             if (kisa) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(6), 1f)
@@ -3339,7 +3339,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         c.addView(ust)
         c.addView(TextView(this).apply {
-            text = e.arapca; typeface = mushafYazi; textSize = 34f; setTextColor(YAZI)
+            text = e.arapca; typeface = mushafYazi; textSize = 28f; setTextColor(YAZI)
             gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
         }, lp(ust = 14))
         c.addView(yazi(e.anlam, 16f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
