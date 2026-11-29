@@ -333,6 +333,9 @@ class MainActivity : Activity(), SensorEventListener {
             "zikir" in b -> R.drawable.bolum_zikir
             "imsakiye" in b -> R.drawable.bolum_imsakiye
             "takip" in b -> R.drawable.bolum_takip
+            "hadis" in b -> R.drawable.bolum_hadis
+            "hutbe" in b -> R.drawable.bolum_hutbe
+            "ezber" in b -> R.drawable.bolum_ezber
             else -> null
         }
     }
@@ -760,9 +763,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Kur'an: kaldığınız yerden devam
         val kd = kart(16)
         val kdu = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        kdu.addView(yazi("📖\uFE0E", 22f, VURGU, true).apply {
-            gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor((VURGU and 0x00FFFFFF) or 0x26000000) }
-        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(14) })
+        kdu.addView(bolumGorsel(R.drawable.bolum_kuran), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
         val kdk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val ks = ayar.kaldigiSayfa
         kdk.addView(yazi(if (ks > 0) "Kaldığınız yerden devam edin" else "Kur'ân okumaya başlayın", 13f, VURGU, true))
@@ -836,19 +837,6 @@ class MainActivity : Activity(), SensorEventListener {
         noktaBoya(0)
         kaydirici.sayfaDegisti = { noktaBoya(it) }
         k.addView(noktalar, lp(ust = 8, alt = 18))
-
-        // Hatme Katıl: herkese açık hatimler
-        val hk = kart(14).apply { setOnClickListener { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) } }
-        val hkr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        hkr.addView(bolumGorsel(R.drawable.bolum_hatim), LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(14) })
-        val hki = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        hki.addView(yazi("Hatme Katıl & Başlat", 18f, YAZI, true))
-        hki.addView(yazi(acikListe?.let { if (it.isEmpty()) "Açık hatim yok, ilk hatmi siz başlatın" else "${it.size} açık hatim · boş bir cüz seçip okuyun" } ?: "Herkese açık hatimlerden boş bir cüz seçin", 13f, YAZI2), lp(ust = 2))
-        hkr.addView(hki, LinearLayout.LayoutParams(0, -2, 1f))
-        hkr.addView(yazi("›", 22f, YAZI2))
-        hk.addView(hkr)
-        k.addView(hk)
-        if (acikListe == null) k.post { acikYukle(sessiz = true) }
 
         // Keşfet: diğer bölümlere kısayol kartları (yatay kaydırılır)
         val kb = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
