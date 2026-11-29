@@ -706,11 +706,23 @@ class MainActivity : Activity(), SensorEventListener {
                 if (ay == null) { gaAlt.text = "Günlük ayet için internet bağlantısı gerekli"; return@runOnUiThread }
                 val ad = Kuran.sureler[ay.sure - 1].ad
                 gaAlt.text = "$ad Sûresi · ${ay.ayet}. Ayet"
+                // uzun ayetler kartı (ve kayan şeridi) uzatmasın: kısaltılır, tamamı ayrı pencerede
                 gaIc.addView(TextView(this).apply {
                     text = ay.arapca; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI)
                     textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(10), 1f)
+                    maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
                 }, lp(ust = 12))
-                gaIc.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
+                gaIc.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f); maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 10))
+                if (ay.arapca.length > 160 || ay.meal.length > 220) gaIc.addView(yazi("Tamamını oku ›", 13.5f, VURGU, true).apply {
+                    setPadding(0, dp(6), 0, 0)
+                    setOnClickListener {
+                        val ic = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(10), dp(20), dp(10)) }
+                        ic.addView(TextView(this@MainActivity).apply { text = ay.arapca; typeface = mushafYazi; textSize = 22f; setTextColor(YAZI); textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
+                        ic.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 12))
+                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$ad Sûresi, ${ay.ayet}. ayet")
+                            .setView(ScrollView(this@MainActivity).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
+                    }
+                }, lp(ust = 4))
                 gaIc.addView(paylasSatiri { hikayeGoster("GÜNLÜK AYET", ay.meal, ay.arapca, null, "$ad Sûresi, ${ay.ayet}. ayet") }, lp(ust = 12))
             }
         }.start()

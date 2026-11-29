@@ -791,6 +791,7 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
         // tüm kartlar en uzun kart kadar yüksek olsun
         var enUzun = 0
         for (i in 0 until ic.childCount) enUzun = maxOf(enUzun, ic.getChildAt(i).measuredHeight)
+        enUzun = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.6f).toInt())
         for (i in 0 until ic.childCount) {
             val c = ic.getChildAt(i)
             if (c.minimumHeight < enUzun && c.measuredHeight < enUzun) {
