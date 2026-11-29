@@ -588,6 +588,18 @@ class MainActivity : Activity(), SensorEventListener {
                     setPadding(dp(10), dp(12), dp(8), dp(12))
                     if (!tema.koyu && !aktif) elevation = dpf(2)
                 }
+                if (aktif) {
+                    // içinde bulunulan vakit yavaşça yanıp söner
+                    val bg = hucre.background
+                    val anim = android.animation.ValueAnimator.ofInt(255, 70).apply {
+                        duration = 1300; repeatCount = android.animation.ValueAnimator.INFINITE; repeatMode = android.animation.ValueAnimator.REVERSE
+                        addUpdateListener { bg.alpha = it.animatedValue as Int }
+                    }
+                    hucre.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) { anim.start() }
+                        override fun onViewDetachedFromWindow(v: View) { anim.cancel() }
+                    })
+                }
                 hucre.addView(yazi(IKONLAR[i], 18f, VURGU), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
                 val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 c.addView(yazi(VakitHesap.ADLAR[i] + when { aktif -> " • şimdi"; siradaki -> " • sıradaki"; else -> "" },
@@ -653,6 +665,13 @@ class MainActivity : Activity(), SensorEventListener {
         kd.addView(anaButon(if (ks > 0) "Devam et" else "Okumaya başla") { okuAc(maxOf(ks, 1)) }, lp(ust = 14))
         k.addView(kd)
 
+        // Günün ayeti, duası, esması: kendiliğinden kayan kartlar
+        val kaydirici = SayfaliKaydirici(this)
+        val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun sayfaEkle(v: View) {
+            (v.layoutParams as? LinearLayout.LayoutParams)?.setMargins(0, 0, 0, 0)
+            kaydirici.ekle(FrameLayout(this).apply { setPadding(dp(3), 0, dp(3), dp(4)); addView(v, FrameLayout.LayoutParams(-1, -1)) })
+        }
         // Günlük ayet
         val ga = kart(16)
         ga.addView(yazi("Günlük ayet", 19f, YAZI, true))
@@ -660,7 +679,7 @@ class MainActivity : Activity(), SensorEventListener {
         ga.addView(gaAlt, lp(ust = 3))
         val gaIc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ga.addView(gaIc)
-        k.addView(ga)
+        sayfaEkle(ga)
         Thread {
             val ay = Mushaf.gununAyeti(applicationContext)
             runOnUiThread {
@@ -677,14 +696,24 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }.start()
 
-        // Günlük esma
-        k.addView(esmaKarti(Esmalar.gunun(esmaKaydir)))
-
-        // Cuma sünnetleri
-        if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) k.addView(cumaKarti())
-
         // Günün duası
-        k.addView(duaKarti(Dualar.gunun(seciliGun), "Günün Duası", kisa = true))
+        sayfaEkle(duaKarti(Dualar.gunun(seciliGun), "Günün Duası", kisa = true))
+        // Günlük esma
+        sayfaEkle(esmaKarti(Esmalar.gunun(esmaKaydir)))
+        // Cuma sünnetleri
+        if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) sayfaEkle(cumaKarti())
+        k.addView(kaydirici, lp(-1, -2))
+        for (i in 0 until kaydirici.ic.childCount) noktalar.addView(View(this), LinearLayout.LayoutParams(dp(7), dp(7)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        fun noktaBoya(sec: Int) {
+            for (i in 0 until noktalar.childCount) {
+                val n = noktalar.getChildAt(i)
+                n.background = yuvarlak(if (i == sec) VURGU else CIZGI, dpf(4))
+                n.layoutParams.width = if (i == sec) dp(20) else dp(7); n.requestLayout()
+            }
+        }
+        noktaBoya(0)
+        kaydirici.sayfaDegisti = { noktaBoya(it) }
+        k.addView(noktalar, lp(ust = 6, alt = 14))
 
         // Hicri / Rumi
         val tk = kart()

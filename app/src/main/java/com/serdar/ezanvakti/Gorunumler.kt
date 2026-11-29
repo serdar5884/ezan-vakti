@@ -714,3 +714,76 @@ class KonfetiView(ctx: Context, private val bitince: () -> Unit) : View(ctx) {
         if (t < sure) postInvalidateOnAnimation() else post { bitince() }
     }
 }
+
+/** Sayfa sayfa kayan, kendiliğinden ilerleyen kart şeridi (elle de kaydırılabilir). */
+class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : android.widget.HorizontalScrollView(ctx) {
+    val ic = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+    var sayfaDegisti: ((Int) -> Unit)? = null
+    var sayfa = 0; private set
+    private var sonDokunma = 0L
+    private val adim = object : Runnable {
+        override fun run() {
+            val n = ic.childCount
+            if (n > 1 && android.os.SystemClock.uptimeMillis() - sonDokunma > aralikMs) git((sayfa + 1) % n)
+            postDelayed(this, aralikMs)
+        }
+    }
+
+    init {
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        addView(ic, LayoutParams(-2, -2))
+    }
+
+    fun ekle(v: View) { ic.addView(v, android.widget.LinearLayout.LayoutParams(if (width > 0) width else 1, -2)) }
+
+    fun git(i: Int) {
+        val n = ic.childCount; if (n == 0) return
+        sayfa = ((i % n) + n) % n
+        smoothScrollTo(sayfa * width, 0)
+        sayfaDegisti?.invoke(sayfa)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (w > 0 && w != ow) post {
+            for (i in 0 until ic.childCount) ic.getChildAt(i).layoutParams.width = w
+            ic.requestLayout(); scrollTo(sayfa * w, 0)
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // tüm kartlar en uzun kart kadar yüksek olsun
+        var enUzun = 0
+        for (i in 0 until ic.childCount) enUzun = maxOf(enUzun, ic.getChildAt(i).measuredHeight)
+        for (i in 0 until ic.childCount) {
+            val c = ic.getChildAt(i)
+            if (c.minimumHeight < enUzun && c.measuredHeight < enUzun) { c.minimumHeight = enUzun; post { c.requestLayout() } }
+        }
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        sonDokunma = android.os.SystemClock.uptimeMillis()
+        val r = super.onTouchEvent(e)
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+            if (width > 0) post { git(Math.round(scrollX.toFloat() / width)) }
+        }
+        return r
+    }
+
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
+        sonDokunma = android.os.SystemClock.uptimeMillis()
+        return super.onInterceptTouchEvent(e)
+    }
+
+    /** Fırlatınca tek sayfa ilerle/geri git */
+    override fun fling(velocityX: Int) {
+        if (width <= 0) return
+        val simdiki = Math.round(scrollX.toFloat() / width)
+        git(when { velocityX > 800 -> maxOf(simdiki, sayfa + 1); velocityX < -800 -> minOf(simdiki, sayfa - 1); else -> simdiki }.coerceIn(0, ic.childCount - 1))
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(adim); postDelayed(adim, aralikMs) }
+    override fun onDetachedFromWindow() { removeCallbacks(adim); super.onDetachedFromWindow() }
+}
