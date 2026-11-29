@@ -841,7 +841,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Günlük esma
         sayfaEkle(esmaKarti(Esmalar.gunun(esmaKaydir)))
         // Cuma sünnetleri
-        if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) sayfaEkle(cumaKarti())
+        if (seciliGun.dayOfWeek == DayOfWeek.FRIDAY) sayfaEkle(cumaKarti(kisa = true))
         k.addView(kaydirici, lp(-1, -2))
         for (i in 0 until kaydirici.ic.childCount) noktalar.addView(View(this), LinearLayout.LayoutParams(dp(7), dp(7)).apply { setMargins(dp(3), 0, dp(3), 0) })
         fun noktaBoya(sec: Int) {
@@ -980,7 +980,23 @@ class MainActivity : Activity(), SensorEventListener {
         return c
     }
 
-    private fun cumaKarti(): View {
+    private fun cumaKarti(kisa: Boolean = false): View {
+        if (kisa) {
+            // ana sayfa şeridi için kısa hâli
+            val c = kart(14)
+            c.addView(yazi("Cuma Gününün 6 Sünneti", 17f, YAZI, true).apply { gravity = Gravity.CENTER })
+            Dualar.CUMA_SUNNETLERI.forEachIndexed { i, (metin, _) ->
+                c.addView(yazi("${i + 1}.  $metin", 13.5f, YAZI).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 6))
+            }
+            c.addView(yazi("Tamamı ve kaynakları ›", 13f, VURGU, true).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setView(ScrollView(this@MainActivity).apply { addView(cumaKarti(false)) })
+                        .setPositiveButton("Kapat", null).show()
+                }
+            })
+            return c
+        }
         val c = kart(14)
         c.addView(yazi("CUMA GÜNÜNÜN\n6 SÜNNETİ", 22f, YAZI, true).apply {
             gravity = Gravity.CENTER; letterSpacing = 0.02f
@@ -1215,13 +1231,18 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi(d.baslik, 17f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         if (d.arapca.isNotEmpty()) c.addView(TextView(this).apply {
             text = d.arapca; textSize = if (kisa) 21f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
+            if (kisa) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(6), 1f)
         }, lp(ust = 12))
         c.addView(yazi(d.okunus, 13.5f, YAZI2).apply {
             gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC); setLineSpacing(dpf(2), 1f)
-        }, lp(ust = 12))
-        c.addView(yazi(d.anlam, 14.5f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f) }, lp(ust = 10))
+            if (kisa) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+        }, lp(ust = if (kisa) 8 else 12))
+        c.addView(yazi(d.anlam, 14.5f, YAZI).apply {
+            gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f)
+            if (kisa) { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
+        }, lp(ust = if (kisa) 8 else 10))
         c.addView(yazi(d.kaynak, 12f, VURGU, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         c.addView(paylasSatiri { hikayeGoster(d.baslik, d.anlam, d.arapca, d.okunus, d.kaynak) }, lp(ust = 12))
         return c

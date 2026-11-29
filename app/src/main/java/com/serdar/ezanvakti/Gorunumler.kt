@@ -798,7 +798,7 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
             c.measure(MeasureSpec.makeMeasureSpec(g, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             enUzun = maxOf(enUzun, c.measuredHeight)
         }
-        sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.46f).toInt())
+        sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.38f).toInt())
         // her kart aynı boya uzar (içindeki kart match_parent)
         for (k in 0 until ic.childCount) {
             val c = ic.getChildAt(k)
