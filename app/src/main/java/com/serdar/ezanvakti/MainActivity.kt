@@ -2492,6 +2492,13 @@ class MainActivity : Activity(), SensorEventListener {
     private var yMeal: TextView? = null
     private var yBilgi: TextView? = null
     private var yCal: TextView? = null
+    private var yListe: LinearLayout? = null
+    private var yKaydir: ScrollView? = null
+    private var yRenk = IntArray(4)
+    private var yKaynak: List<SayfaAyet>? = null
+    private var yGosterCizilen = -1
+    private val yBloklar = ArrayList<View>()
+    private var yVurgu = -1
 
     private fun yatayAc() {
         if (sayfaAyetleri.isEmpty()) { toast("Sayfa yükleniyor…"); return }
@@ -2534,38 +2541,21 @@ class MainActivity : Activity(), SensorEventListener {
         }.apply { background = yuvarlak(cipZemin, dpf(16)) }
         ust.addView(yCal)
         k.addView(ust, LinearLayout.LayoutParams(-1, -2))
-        // ayet
-        val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        yArap = TextView(this).apply {
-            typeface = mushafYazi; setTextColor(yYazi); gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL
-            setLineSpacing(dpf(10), 1f); setAutoSizeTextTypeUniformWithConfiguration(16, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        // sayfanın tüm ayetleri: aşağı kaydırılır, sağa-sola kaydırınca sayfa değişir
+        yRenk = intArrayOf(yZemin, yYazi, yYazi2, ySus)
+        yListe = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(24)) }
+        val kaydir = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(yListe) }
+        yKaydir = kaydir
+        val kap = KaydirmaKap(this) { yon ->
+            if (yon > 0 && okunanSayfa < Mushaf.SAYFA_SAYISI) { medyaDurdur(); okuAc(okunanSayfa + 1) }
+            else if (yon < 0 && okunanSayfa > 1) { medyaDurdur(); okuAc(okunanSayfa - 1) }
         }
-        yOkunus = TextView(this).apply {
-            setTextColor(ySus); gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC)
-            setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(3), 1f)
-        }
-        yMeal = TextView(this).apply {
-            setTextColor(yYazi2); gravity = Gravity.CENTER
-            setAutoSizeTextTypeUniformWithConfiguration(11, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP); setLineSpacing(dpf(2), 1f)
-        }
-        orta.addView(yArap, LinearLayout.LayoutParams(-1, 0, 1.3f))
-        orta.addView(yOkunus, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
-        orta.addView(yMeal, LinearLayout.LayoutParams(-1, 0, 0.8f).apply { topMargin = dp(6) })
-        k.addView(orta, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        kap.addView(kaydir, FrameLayout.LayoutParams(-1, -1))
+        k.gravity = Gravity.TOP
+        k.addView(kap, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
         yBilgi = yazi("", 12f, yYazi2).apply { gravity = Gravity.CENTER }
-        k.addView(yBilgi, lp(ust = 6))
+        k.addView(yBilgi, lp(ust = 4))
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
-        // sağ/sol dokunuşla ayet değiştir
-        fun kenar(sol: Boolean) = View(this).apply {
-            setOnClickListener {
-                val yon = if (sol) 1 else -1   // Arapça sağdan sola: soldaki sonraki
-                yatayGit(yatayI + yon)
-            }
-        }
-        ortu.addView(kenar(true), FrameLayout.LayoutParams(dp(44), -1, Gravity.START))
-        ortu.addView(kenar(false), FrameLayout.LayoutParams(dp(44), -1, Gravity.END))
-        ortu.addView(yazi("‹", 30f, (yYazi2 and 0x00FFFFFF) or (0x88 shl 24)).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.START or Gravity.CENTER_VERTICAL))
-        ortu.addView(yazi("›", 30f, (yYazi2 and 0x00FFFFFF) or (0x88 shl 24)).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(dp(44), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.hide(android.view.WindowInsets.Type.systemBars())
         yatayOrtu = ortu
@@ -2582,30 +2572,78 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun yatayGit(i: Int) {
-        if (i < 0) { if (okunanSayfa > 1) toast("Sayfanın başı"); return }
-        if (i >= sayfaAyetleri.size) { toast("Sayfanın sonu"); return }
+        if (i < 0 || i >= sayfaAyetleri.size) return
         yatayI = i
-        if (caliyor >= 0) { tekrarSayac = 0; ayetSesCal(i) } else yatayGuncelle()
+        tekrarSayac = 0
+        if (caliyor >= 0) ayetSesCal(i) else sayfaDinle(i)
     }
 
     private fun yatayGuncelle() {
         if (yatayOrtu == null) return
-        if (caliyor >= 0) yatayI = caliyor
-        val a = sayfaAyetleri.getOrNull(yatayI) ?: return
-        yArap?.apply { text = a.arapca.replace("\u06DE", ""); visibility = if (yatayGoster and 1 != 0) View.VISIBLE else View.GONE }
-        yOkunus?.apply {
-            text = android.text.Html.fromHtml(a.okunus.ifEmpty { "…" }, android.text.Html.FROM_HTML_MODE_LEGACY)
-            visibility = if (yatayGoster and 2 != 0) View.VISIBLE else View.GONE
+        val liste = yListe ?: return
+        val (zemin, yaziR, yazi2R, sus) = yRenk.toList()
+        if (yKaynak !== sayfaAyetleri || yGosterCizilen != yatayGoster) {
+            yKaynak = sayfaAyetleri; yGosterCizilen = yatayGoster; yVurgu = -1
+            liste.removeAllViews(); yBloklar.clear()
+            sayfaAyetleri.forEachIndexed { i, a ->
+                if (a.ayet == 1) liste.addView(yazi("${Kuran.sureler[a.sure - 1].ad} Sûresi", 18f, sus, true).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+                    background = yuvarlak((sus and 0x00FFFFFF) or 0x1A000000, dpf(14))
+                }, lp(ust = 6, alt = 8))
+                val b = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12))
+                    setOnClickListener { yatayGit(i) }
+                }
+                if (yatayGoster and 1 != 0) b.addView(TextView(this).apply {
+                    text = android.text.SpannableStringBuilder(a.arapca.replace("\u06DE", "")).append("  \uFD3F${arapRakam(a.ayet)}\uFD3E")
+                    typeface = mushafYazi; textSize = 27f; setTextColor(yaziR); gravity = Gravity.CENTER
+                    textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
+                })
+                if (yatayGoster and 2 != 0 && a.okunus.isNotEmpty()) b.addView(TextView(this).apply {
+                    text = android.text.Html.fromHtml(a.okunus, android.text.Html.FROM_HTML_MODE_LEGACY)
+                    textSize = 16f; setTextColor(sus); gravity = Gravity.CENTER; setTypeface(Typeface.SERIF, Typeface.ITALIC); setLineSpacing(dpf(3), 1f)
+                }, lp(ust = 6))
+                if (yatayGoster and 4 != 0) b.addView(yazi("${a.ayet}. ${a.meal}", 15.5f, yazi2R).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1f) }, lp(ust = 6))
+                liste.addView(b, lp(alt = 6))
+                yBloklar.add(b)
+            }
+            // en altta sayfa geçişi
+            val gez = LinearLayout(this)
+            val no = okunanSayfa
+            gez.addView(yazi("◀  Sonraki sayfa", 14f, yaziR, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), (yaziR and 0x00FFFFFF) or 0x44000000)
+                setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no < Mushaf.SAYFA_SAYISI) { medyaDurdur(); okuAc(no + 1) } }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            gez.addView(yazi("Önceki sayfa  ▶", 14f, yaziR, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), (yaziR and 0x00FFFFFF) or 0x44000000)
+                setPadding(0, dp(12), 0, dp(12)); setOnClickListener { if (no > 1) { medyaDurdur(); okuAc(no - 1) } }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            liste.addView(gez, lp(ust = 14))
+            liste.addView(yazi("Ayete dokunun: oradan dinle · Sayfa çevirmek için sağa/sola kaydırın", 11.5f, yazi2R).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+            yKaydir?.post { if (caliyor < 0) yKaydir?.scrollTo(0, 0) }
         }
-        yMeal?.apply { text = a.meal; visibility = if (yatayGoster and 4 != 0) View.VISIBLE else View.GONE }
-        yBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · Sayfa $okunanSayfa · ${yatayI + 1}/${sayfaAyetleri.size}"
+        // okunan ayeti vurgula ve görünür tut
+        val v = if (caliyor >= 0) caliyor else -1
+        if (v != yVurgu) {
+            yBloklar.getOrNull(yVurgu)?.background = null
+            yVurgu = v
+            yBloklar.getOrNull(v)?.let { b ->
+                b.background = yuvarlak((sus and 0x00FFFFFF) or 0x26000000, dpf(14))
+                yKaydir?.post { yKaydir?.smoothScrollTo(0, maxOf(0, b.top - dp(40))) }
+            }
+        }
+        val a = sayfaAyetleri.firstOrNull()
+        if (a != null) yBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · Cüz ${a.cuz} · Sayfa $okunanSayfa"
         yCal?.text = if (caliyor >= 0) "■  Durdur" else "▶  Dinle"
     }
+
+    private fun arapRakam(n: Int) = n.toString().map { (it - '0' + 0x0660).toChar() }.joinToString("")
 
     private fun yatayKapat(): Boolean {
         val o = yatayOrtu ?: return false
         kok.removeView(o); yatayOrtu = null
         yArap = null; yOkunus = null; yMeal = null; yBilgi = null; yCal = null
+        yListe = null; yKaydir = null; yKaynak = null; yBloklar.clear(); yVurgu = -1
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.show(android.view.WindowInsets.Type.systemBars())
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         window.decorView.keepScreenOn = ayar.ekranAcik && sayfa == Sayfa.SURE
@@ -2920,6 +2958,7 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 sonuc.onSuccess { ayetler ->
                     sayfaAyetleri = ayetler
+                    yatayGuncelle()
                     val ilk = ayetler.firstOrNull()
                     if (ilk != null) {
                         val ad = Kuran.sureler[ilk.sure - 1].ad
