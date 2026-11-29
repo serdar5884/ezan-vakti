@@ -107,6 +107,49 @@ class MainActivity : Activity(), SensorEventListener {
             ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             handler.postDelayed({ konumSec(ilk = true) }, 1300)
         }
+        if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent) }, 500)
+    }
+
+    override fun onNewIntent(yeni: Intent) {
+        super.onNewIntent(yeni)
+        setIntent(yeni)
+        davetIsle(yeni)
+    }
+
+    /** ezanvakti://hatim?kod=XXXXXX&cuz=N — davet sayfasındaki "Cüzü Kabul Et" */
+    private fun davetIsle(i: Intent?) {
+        val u = i?.data ?: return
+        if (u.scheme != "ezanvakti" || u.host != "hatim") return
+        i.data = null
+        val kod = OrtakHatim.normalKod(u.getQueryParameter("kod") ?: "")
+        if (kod.length != 6) { toast("Davet bağlantısı geçersiz"); return }
+        val istenen = u.getQueryParameter("cuz")?.toIntOrNull() ?: 0
+        ortakKod = kod; ortakVeri = null
+        altSayfa(Sayfa.ORTAK)
+        isimSor {
+            val uc = applicationContext
+            toast("Halkaya katılıyorsunuz…")
+            Thread {
+                val r = runCatching {
+                    val h = OrtakHatim.getir(kod) ?: return@runCatching "Halka bulunamadı"
+                    OrtakHatim.ekle(uc, kod, h.ad)
+                    val ben = OrtakHatim.cihaz(uc)
+                    val benim = (1..30).filter { h.cuzler[it]?.cihaz == ben }
+                    if (istenen in benim) return@runCatching "$istenen. cüz zaten sizde"
+                    if (benim.size >= OrtakHatim.EN_FAZLA) return@runCatching "Halkaya katıldınız. Zaten ${benim.size} cüzünüz var (en fazla ${OrtakHatim.EN_FAZLA})"
+                    val adaylar = (if (istenen in 1..30) listOf(istenen) else emptyList()) + (1..30).filter { h.cuzler[it] == null && it != istenen }
+                    for (n in adaylar) {
+                        if (h.cuzler[n] != null) continue
+                        if (OrtakHatim.cuzAl(uc, kod, n) == 1) return@runCatching "$n. cüz sizin. Allah kabul etsin"
+                    }
+                    "Halkaya katıldınız. Boş cüz kalmadı"
+                }
+                runOnUiThread {
+                    toast(r.getOrElse { if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Hata") })
+                    if (sayfa == Sayfa.ORTAK && ortakKod == kod) ortakYukle()
+                }
+            }.start()
+        }
     }
 
     private var zikirKutu: View? = null
@@ -4568,8 +4611,11 @@ class MainActivity : Activity(), SensorEventListener {
             .setNegativeButton("Vazgeç", null).show()
     }
 
-    private fun ortakPaylas(h: Halka) {
-        val m = "\"${h.ad}\" hatim halkasına katıl! 30 cüzü paylaşıp birlikte hatim ediyoruz.\n\nHalka kodu: ${h.kod}\n\nEzan Vakti uygulamasında Kur'an › Ortak hatim halkası › Hatme Katıl.\nUygulama: https://serdar5884.github.io/ezan-vakti/"
+    private fun ortakPaylas(h: Halka, cuz: Int = 0) {
+        val bag = "https://serdar5884.github.io/ezan-vakti/hatim.html?kod=${h.kod}" + if (cuz > 0) "&cuz=$cuz" else ""
+        val m = "\"${h.ad}\" hatim halkasına katıl! 30 cüzü paylaşıp birlikte hatim ediyoruz." +
+            (if (cuz > 0) "\n\nSenin için $cuz. cüzü ayırdım." else "") +
+            "\n\nCüzünü kabul etmek için dokun:\n$bag\n\n(Halka kodu: ${h.kod})"
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m) }, "Halkayı paylaş"))
     }
 
@@ -4775,7 +4821,12 @@ class MainActivity : Activity(), SensorEventListener {
                         when {
                             cz == null -> isimSor {
                                 val benimSayi = (1..30).count { h.cuzler[it]?.cihaz == ben }
-                                if (benimSayi >= OrtakHatim.EN_FAZLA) { toast("Bir kişi en fazla ${OrtakHatim.EN_FAZLA} cüz alabilir"); return@isimSor }
+                                if (benimSayi >= OrtakHatim.EN_FAZLA) {
+                                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$n. Cüz")
+                                        .setMessage("Bir kişi en fazla ${OrtakHatim.EN_FAZLA} cüz alabilir. Bu cüzü bir arkadaşına gönderebilirsin.")
+                                        .setPositiveButton("Birine gönder") { _, _ -> ortakPaylas(h, n) }.setNegativeButton("Kapat", null).show()
+                                    return@isimSor
+                                }
                                 AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$n. Cüz")
                                     .setMessage("Bu cüzü sen okuyacaksın. Üstlendikten sonra okuduğunu ya da başka yerden okuduğunu işaretleyebilirsin.\n\nBir kişi en fazla ${OrtakHatim.EN_FAZLA} cüz alabilir (şu an: $benimSayi).")
                                     .setPositiveButton("Üstlen") { _, _ ->
@@ -4787,7 +4838,8 @@ class MainActivity : Activity(), SensorEventListener {
                                                 if (sayfa == Sayfa.ORTAK) ortakYukle()
                                             }
                                         }.start()
-                                    }.setNegativeButton("Vazgeç", null).show()
+                                    }.setNeutralButton("Birine gönder") { _, _ -> ortakPaylas(h, n) }
+                                    .setNegativeButton("Vazgeç", null).show()
                             }
                             benimMi -> {
                                 val sec = if (cz!!.durum == 1) arrayOf("Oku", "Okunmadı olarak işaretle", "Cüzü bırak", "Okuduğum sayfa sayısı") else arrayOf("Oku", "Okudum (burada ya da başka yerden)", "Cüzü bırak", "Okuduğum sayfa sayısı")

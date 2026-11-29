@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hatim halkasına davet · Ezan Vakti</title>
+<meta name="description" content="Hatim halkasına katıl, cüzünü kabul et.">
+<meta property="og:title" content="Hatim halkasına davetlisiniz">
+<meta property="og:description" content="Cüzünü kabul et, hatmi birlikte bitirelim.">
+<meta property="og:image" content="https://serdar5884.github.io/ezan-vakti/logo.png">
+<link rel="icon" href="favicon.png">
+<style>
+:root{--zemin:#fbf7ec;--kart:#fffdf7;--yazi:#16281f;--yazi2:#5d6b62;--yesil:#1f6b4a;--altin:#b8862f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--yazi);min-height:100vh;
+  background:radial-gradient(900px 600px at 80% -10%,#f6e7bf 0%,transparent 60%),radial-gradient(700px 500px at -10% 40%,#e3f1e8 0%,transparent 60%),var(--zemin);
+  display:flex;align-items:center;justify-content:center;padding:24px}
+.kart{width:100%;max-width:420px;background:var(--kart);border:1px solid rgba(184,134,47,.25);border-radius:28px;padding:30px 24px;
+  box-shadow:0 20px 50px -20px rgba(31,107,74,.35);text-align:center;animation:gel .5s ease both}
+@keyframes gel{from{opacity:0;transform:translateY(14px)}}
+.logo{width:72px;height:72px;border-radius:20px}
+.ust{color:var(--altin);font-weight:700;letter-spacing:2px;font-size:12px;margin-top:16px}
+h1{font-family:Georgia,serif;font-size:28px;margin:8px 0 4px}
+.ar{font-family:'Amiri','Scheherazade New',serif;font-size:26px;color:var(--yesil);margin:6px 0}
+.alt{color:var(--yazi2);font-size:15px}
+.cuz{margin:22px auto 6px;width:120px;height:120px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 30% 30%,#2a8a62,#1f6b4a);color:#fff;box-shadow:0 0 0 8px rgba(31,107,74,.12)}
+.cuz b{font-size:40px;line-height:1}.cuz span{font-size:13px;opacity:.85}
+.bar{height:8px;background:#ece4cf;border-radius:8px;overflow:hidden;margin:16px 0 6px}.bar i{display:block;height:100%;background:var(--altin);width:0;transition:width .8s}
+.btn{display:block;width:100%;margin-top:22px;padding:17px;border:0;border-radius:18px;background:var(--yesil);color:#fff;font-size:18px;font-weight:700;
+  text-decoration:none;box-shadow:0 10px 24px -10px rgba(31,107,74,.8)}
+.btn:active{transform:scale(.98)}
+.ikinci{display:block;margin-top:14px;color:var(--yesil);font-weight:600;font-size:14px;text-decoration:none}
+.not{color:var(--yazi2);font-size:12.5px;margin-top:16px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="kart">
+  <img class="logo" src="logo.png" alt="Ezan Vakti">
+  <div class="ust">HATİM HALKASINA DAVET</div>
+  <h1 id="ad">Hatim halkası</h1>
+  <div class="ar">خَتْمُ الْقُرْآن</div>
+  <div class="alt" id="durum">Halka bilgileri yükleniyor…</div>
+  <div class="cuz" id="cuzKutu"><b id="cuzNo">?</b><span>cüz</span></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="alt" id="ilerleme"></div>
+  <a class="btn" id="kabul" href="#">Cüzü Kabul Et</a>
+  <a class="ikinci" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">Uygulama yüklü değil mi? Ücretsiz indir</a>
+  <p class="not">Düğmeye basınca Ezan Vakti uygulaması açılır, halkaya katılırsınız ve cüz size ayrılır. Okuyunca uygulamada "Okudum" demeniz yeterli.</p>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const kod = (q.get('kod') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let cuz = parseInt(q.get('cuz') || '0', 10) || 0;
+const DB = 'https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app';
+const apk = 'https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk';
+const $ = id => document.getElementById(id);
+function baglanti(n) {
+  const yol = 'hatim?kod=' + kod + (n ? '&cuz=' + n : '');
+  return 'intent://' + yol + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(apk) + ';end';
+}
+if (kod.length !== 6) {
+  $('durum').textContent = 'Davet bağlantısı geçersiz.'; $('kabul').style.display = 'none';
+} else {
+  $('kabul').href = baglanti(cuz);
+  fetch(DB + '/halkalar/' + kod + '.json').then(r => r.json()).then(h => {
+    if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; $('kabul').style.display = 'none'; return; }
+    $('ad').textContent = h.ad || 'Hatim halkası';
+    const c = h.cuzler || {};
+    const al = n => c[n] != null;
+    const biten = Object.values(c).filter(x => x && x.durum === 1).length;
+    $('bar').style.width = (biten / 30 * 100) + '%';
+    $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
+    if (cuz && al(cuz)) cuz = 0;   // davet edilen cüz alınmışsa ilk boş cüz
+    if (!cuz) for (let n = 1; n <= 30; n++) if (!al(n)) { cuz = n; break; }
+    if (!cuz) { $('durum').textContent = 'Bu hatimde boş cüz kalmadı. Yine de halkaya katılabilirsiniz.'; $('cuzNo').textContent = '✓'; $('kabul').textContent = 'Halkaya Katıl'; $('kabul').href = baglanti(0); return; }
+    $('cuzNo').textContent = cuz;
+    $('durum').textContent = 'Size ' + cuz + '. cüz ayrılacak.';
+    $('kabul').href = baglanti(cuz);
+  }).catch(() => { $('durum').textContent = 'Halka kodu: ' + kod; $('cuzKutu').style.display = 'none'; });
+}
+</script>
+</body>
+</html>
