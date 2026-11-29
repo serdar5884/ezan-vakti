@@ -2187,7 +2187,7 @@ class MainActivity : Activity(), SensorEventListener {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
         }, lp(alt = 12))
         k.addView(etiket("Okunuş (Latin harfleriyle)"), lp(alt = 4))
-        k.addView(anahtar("Okunuşu göster", "Çeviri ve Karışık görünümde ayetlerin okunuşu da yazılır (Öğren sekmesinde hep açık)", ayar.okunusGoster) { ayar.okunusGoster = it; yenile() })
+        k.addView(anahtar("Okunuşu göster", "Meali ve Karışık görünümde ayetlerin okunuşu da yazılır (Öğren sekmesinde hep açık)", ayar.okunusGoster) { ayar.okunusGoster = it; yenile() })
         k.addView(adimlayici("Okunuş yazı boyutu", ayar.okunusPunto, "", 11, 26) { ayar.okunusPunto = it; goster(Sayfa.SURE) }, lp(alt = 10))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
