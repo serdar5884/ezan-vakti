@@ -123,6 +123,25 @@ object WidgetGuncelle {
         for (id in kucukIds) {
             val rv = RemoteViews(ctx.packageName, if (uyari) R.layout.widget_kucuk_uyari else R.layout.widget_kucuk)
             doldur(rv, false)
+            // Yatay küçük widget: "Öğleye" + sayaç, yanında sıradaki 3 vakit
+            val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#FFE08A")
+            rv.setTextViewText(R.id.w_etiket, VakitHesap.YONELME[d.sonrakiIndex])
+            rv.setInt(R.id.w_ayrac, "setColorFilter", Color.WHITE)
+            rv.setInt(R.id.w_ayrac, "setImageAlpha", 60)
+            val kAd = intArrayOf(R.id.w_k_ad0, R.id.w_k_ad1, R.id.w_k_ad2)
+            val kSaat = intArrayOf(R.id.w_k_saat0, R.id.w_k_saat1, R.id.w_k_saat2)
+            val kHl = intArrayOf(R.id.w_k_hl0, R.id.w_k_hl1, R.id.w_k_hl2)
+            for (j in 0 until 3) {
+                val vi = (d.sonrakiIndex + j) % 6
+                val ilk = j == 0
+                rv.setTextViewText(kAd[j], VakitHesap.ADLAR[vi])
+                rv.setTextViewText(kSaat[j], Alarmlar.saat(if (ilk) d.sonrakiZaman else d.bugun[vi]))
+                rv.setInt(kHl[j], "setColorFilter", if (ilk) vurgu else Color.WHITE)
+                rv.setInt(kHl[j], "setImageAlpha", if (ilk) 235 else 32)
+                val yaziRenk = if (ilk) Color.parseColor("#26310F") else Color.WHITE
+                rv.setTextColor(kAd[j], if (ilk) yaziRenk else Color.parseColor("#CCFFFFFF"))
+                rv.setTextColor(kSaat[j], yaziRenk)
+            }
             m.updateAppWidget(id, rv)
         }
 
