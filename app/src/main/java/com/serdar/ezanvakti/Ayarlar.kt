@@ -27,12 +27,12 @@ class Ayarlar(ctx: Context) {
     fun setDuzeltme(i: Int, v: Int) = sp.edit().putInt("duz$i", v).apply()
     fun duzeltmeler() = IntArray(6) { duzeltme(it) }
 
-    /** Vakit girince bildirim (varsayılan: Güneş hariç hepsi açık) */
-    fun bildirim(i: Int) = sp.getBoolean("bil$i", i != 1)
+    /** Vakit girince bildirim (varsayılan: öğle, ikindi, akşam, yatsı açık) */
+    fun bildirim(i: Int) = sp.getBoolean("bil$i", i >= 2)
     fun setBildirim(i: Int, v: Boolean) = sp.edit().putBoolean("bil$i", v).apply()
 
     /** Vakitten önce hatırlatma (dk, 0 = kapalı) */
-    fun onceDk(i: Int) = sp.getInt("once$i", 0)
+    fun onceDk(i: Int) = sp.getInt("once$i", if (i >= 2) 15 else 0)
     fun setOnceDk(i: Int, v: Int) = sp.edit().putInt("once$i", v).apply()
 
     var cumaHatirlat: Boolean
@@ -217,7 +217,7 @@ class Ayarlar(ctx: Context) {
 
     // Ezan
     var ezanAcik: Boolean
-        get() = sp.getBoolean("ezanAcik", true)
+        get() = sp.getBoolean("ezanAcik", false)
         set(v) = sp.edit().putBoolean("ezanAcik", v).apply()
     fun ezanVakit(i: Int) = sp.getBoolean("ezanV$i", true)
     fun setEzanVakit(i: Int, v: Boolean) = sp.edit().putBoolean("ezanV$i", v).apply()

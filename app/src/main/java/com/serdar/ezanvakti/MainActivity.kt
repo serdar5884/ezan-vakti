@@ -3306,11 +3306,12 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(sk)
         val bk = kart(16)
         bk.addView(yazi("Ezan kaydı nasıl seçilir?", 15.5f, YAZI, true))
-        bk.addView(yazi("Bir vakte dokunun → \"Telefondan ezan kaydı seç\". Telefonunuzdaki mp3 ezan kayıtlarından istediğinizi seçebilirsiniz. " +
+        bk.addView(yazi("Bir vakte dokunun ve \"Telefondan ezan kaydı seç\" deyin. Telefonunuzdaki mp3 ezan kayıtlarından istediğinizi seçebilirsiniz. " +
             "Sabah için Sabâ, öğle için Râst, ikindi için Hicâz, akşam için Segâh, yatsı için Uşşâk makamı gelenekseldir. " +
             "Ezan okunurken bildirimdeki \"Durdur\" ile susturabilirsiniz.", 13f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
         k.addView(bk)
-        k.addView(menuSatiri("◷", "Bildirim ve hatırlatma ayarları", "5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
+        k.addView(etiket("Vakit bildirimleri ve hatırlatma"), lp(ust = 10, alt = 8))
+        bildirimIcerik(k)
         return kaydirma(k)
     }
 
@@ -5412,7 +5413,12 @@ class MainActivity : Activity(), SensorEventListener {
     private fun bildirimAyarlari(): View {
         val k = kolon()
         k.addView(baslik("Vakit Bildirimleri", "Her vakit için ayrı hatırlatma", geri = true))
+        bildirimIcerik(k)
+        return kaydirma(k)
+    }
 
+    /** Her vakit için bildirim ve önceden hatırlatma ayarları (Ezan sayfasının altında da gösterilir) */
+    private fun bildirimIcerik(k: LinearLayout) {
         val v = Vakit.bugunIcin(this)
         for (i in 0 until 6) {
             val c = kart()
@@ -5453,7 +5459,6 @@ class MainActivity : Activity(), SensorEventListener {
             Alarmlar.bildir(this, 99, "Deneme bildirimi", "Bildirimler çalışıyor. ${ayar.konumAdi}")
         }, LinearLayout.LayoutParams(0, -2, 1f))
         k.addView(b, lp(ust = 4))
-        return kaydirma(k)
     }
 
     // ------------------------------------------------------------------ İZİNLER
