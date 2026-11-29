@@ -78,11 +78,16 @@ object OrtakHatim {
         throw RuntimeException("Kod üretilemedi")
     }
 
-    /** Boşsa cüzü alır; başkası almışsa false */
-    fun cuzAl(ctx: Context, kod: String, no: Int): Boolean {
-        val m = istek("GET", "halkalar/$kod/cuzler/$no").trim()
-        if (m != "null" && JSONObject(m).optString("cihaz") != cihaz(ctx)) return false
-        yaz(ctx, kod, no, 0); return true
+    const val EN_FAZLA = 3
+
+    /** Boşsa cüzü alır. 1: alındı, 0: başkası almış, 2: kişi sınırı (en fazla 3 cüz) doldu */
+    fun cuzAl(ctx: Context, kod: String, no: Int): Int {
+        val h = getir(kod) ?: return 0
+        val ben = cihaz(ctx)
+        val mevcut = h.cuzler[no]
+        if (mevcut != null) return if (mevcut.cihaz == ben) 1 else 0
+        if (h.cuzler.values.count { it.cihaz == ben } >= EN_FAZLA) return 2
+        yaz(ctx, kod, no, 0); return 1
     }
     /** Cüzün sayfa sayısı (son cüz 23 sayfa) */
     fun cuzSayfa(no: Int) = (if (no < 30) Mushaf.CUZ_SAYFA[no] else Mushaf.SAYFA_SAYISI + 1) - Mushaf.CUZ_SAYFA[no - 1]
@@ -101,9 +106,9 @@ object OrtakHatim {
             val ortak = minOf(son, cs) - maxOf(bas, cb) + 1
             if (ortak <= 0) continue
             val cz = mevcut.cuzler[n]
-            if (cz != null && cz.cihaz != ben) { if (cz.durum == 0) atlanan.add(n); continue }
-            if (cz?.durum == 1) continue
-            val top = minOf(cuzSayfa(n), (cz?.sayfa ?: 0) + ortak)
+            if (cz == null || cz.cihaz != ben) { if (cz?.durum != 1) atlanan.add(n); continue }
+            if (cz.durum == 1) continue
+            val top = minOf(cuzSayfa(n), cz.sayfa + ortak)
             if (top >= cuzSayfa(n)) yaz(ctx, kod, n, 1) else yaz(ctx, kod, n, 0, top)
         }
         return atlanan
