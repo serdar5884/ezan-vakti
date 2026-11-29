@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -149,7 +149,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        medyaDurdur()
+        medyaDurdur(); hutbeSesDurdur()
         tanima?.let { runCatching { it.destroy() } }; tanima = null
         super.onDestroy()
     }
@@ -172,6 +172,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
+            Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; goster(Sayfa.ORTAK) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
@@ -386,6 +387,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
+        if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
         sayfa = s
@@ -411,6 +413,9 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.EZBER_CALIS -> ezberCalis()
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
+            Sayfa.TAKVIM -> takvimSayfasi()
+            Sayfa.HUTBE -> hutbeSayfasi()
+            Sayfa.HUTBE_OKU -> hutbeOku()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
@@ -753,6 +758,8 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
         kesfetKart("👥", "Ortak Hatim", "Cüzleri paylaş, birlikte oku") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
+        kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
+        kesfetKart("📅\uFE0E", "Takvim", "Miladi, hicri ve dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
         kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
         kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
         kesfetKart("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) }
@@ -791,6 +798,8 @@ class MainActivity : Activity(), SensorEventListener {
 
         // En altta: sık kullanılan ayar ve bölümler
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
+        k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
+        k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
         k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
         k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
         k.addView(menuSatiri("❁", "Dualar", "Günün ve haftanın duası") { altSayfa(Sayfa.DUALAR) })
@@ -4142,6 +4151,329 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ DUALAR
 
     // ------------------------------------------------------------------ ZEKÂT / FİTRE
+    // ---------- Takvim ----------
+    private var takvimHicri = false
+    private var takvimSecili: LocalDate = LocalDate.now()
+    private var takvimHicriBas: LocalDate? = null
+
+    private fun hicriAyBasi(t: LocalDate): LocalDate {
+        var g = t
+        while (Takvim.hicri(g, ayar.hicriFark).gun != 1) g = g.minusDays(1)
+        return g
+    }
+
+    private fun takvimSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Takvim", "", geri = true))
+        val bugun = LocalDate.now()
+        // görünen aralık
+        val bas: LocalDate; val son: LocalDate; val ustBaslik: String; val altBaslik: String
+        if (takvimHicri) {
+            bas = takvimHicriBas ?: hicriAyBasi(takvimSecili).also { takvimHicriBas = it }
+            var e = bas.plusDays(28); while (Takvim.hicri(e.plusDays(1), ayar.hicriFark).gun != 1) e = e.plusDays(1)
+            son = e
+            val h = Takvim.hicri(bas, ayar.hicriFark)
+            ustBaslik = "${h.ayAdi} ${h.yil}"
+            altBaslik = if (bas.month == son.month) "${Takvim.AYLAR[bas.monthValue - 1]} ${bas.year}" else "${Takvim.AYLAR[bas.monthValue - 1]} – ${Takvim.AYLAR[son.monthValue - 1]} ${son.year}"
+        } else {
+            bas = takvimAy.atDay(1); son = takvimAy.atEndOfMonth()
+            val h1 = Takvim.hicri(bas, ayar.hicriFark); val h2 = Takvim.hicri(son, ayar.hicriFark)
+            ustBaslik = "${Takvim.AYLAR[takvimAy.monthValue - 1]} ${takvimAy.year}"
+            altBaslik = if (h1.ayAdi == h2.ayAdi) "${h1.ayAdi} ${h1.yil}" else "${h1.ayAdi} – ${h2.ayAdi} ${h2.yil}"
+        }
+        fun ayDegistir(ileri: Boolean) {
+            if (takvimHicri) {
+                takvimHicriBas = if (ileri) son.plusDays(1) else hicriAyBasi(bas.minusDays(1))
+            } else takvimAy = if (ileri) takvimAy.plusMonths(1) else takvimAy.minusMonths(1)
+            goster(Sayfa.TAKVIM)
+        }
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        nav.addView(yuvarlakIkon("‹") { ayDegistir(false) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val bs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        bs.addView(yazi(ustBaslik, 22f, YAZI, true))
+        bs.addView(yazi(altBaslik, 13f, VURGU, true), lp(ust = 2))
+        nav.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(yazi("Bugün", 13f, VURGU, true).apply {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener { takvimAy = YearMonth.now(); takvimSecili = bugun; takvimHicriBas = null; goster(Sayfa.TAKVIM) }
+        })
+        nav.addView(yuvarlakIkon("›") { ayDegistir(true) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        k.addView(nav, lp(alt = 12))
+        k.addView(secimSeridi(listOf("Miladi", "Hicri"), if (takvimHicri) 1 else 0) {
+            takvimHicri = it == 1
+            if (takvimHicri) takvimHicriBas = hicriAyBasi(takvimSecili) else takvimAy = YearMonth.from(takvimSecili)
+            goster(Sayfa.TAKVIM)
+        }, lp(alt = 12))
+
+        val dini = Takvim.diniGunler(bas.minusDays(2), ayar.hicriFark)
+        val diniTarih = dini.associateBy { it.tarih }
+        val c = kart(10)
+        val baslikSatir = LinearLayout(this)
+        for (g in Takvim.GUNLER_KISA) baslikSatir.addView(yazi(g, 12f, YAZI2, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(baslikSatir, lp(alt = 6))
+        var gun = bas.minusDays((bas.dayOfWeek.value - 1).toLong())
+        while (gun <= son) {
+            val satir = LinearLayout(this)
+            for (j in 0 until 7) {
+                val t = gun
+                val icinde = !t.isBefore(bas) && !t.isAfter(son)
+                val dg = diniTarih[t]
+                val secili = t == takvimSecili
+                val h = Takvim.hicri(t, ayar.hicriFark)
+                val buyuk = if (takvimHicri) h.gun else t.dayOfMonth
+                val kucuk = if (takvimHicri) t.dayOfMonth else h.gun
+                val hucre = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(6))
+                    background = when {
+                        secili -> yuvarlak(VURGU, dpf(12))
+                        t == bugun -> yuvarlak(Color.TRANSPARENT, dpf(12), dp(2), VURGU)
+                        else -> null
+                    }
+                    alpha = if (icinde) 1f else 0.35f
+                    setOnClickListener { takvimSecili = t; if (!icinde) { if (takvimHicri) takvimHicriBas = hicriAyBasi(t) else takvimAy = YearMonth.from(t) }; goster(Sayfa.TAKVIM) }
+                }
+                val renk = if (secili) VURGU_YAZI else if (t.dayOfWeek == DayOfWeek.FRIDAY) VURGU else YAZI
+                hucre.addView(yazi(buyuk.toString(), 17f, renk, true).apply { gravity = Gravity.CENTER })
+                hucre.addView(yazi(kucuk.toString(), 10f, if (secili) VURGU_YAZI else YAZI2).apply { gravity = Gravity.CENTER })
+                hucre.addView(yazi(if (dg != null) (if (dg.gece) "☾" else "●") else " ", 9f, if (secili) VURGU_YAZI else VURGU, true).apply { gravity = Gravity.CENTER })
+                satir.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                gun = gun.plusDays(1)
+            }
+            c.addView(satir)
+        }
+        c.addView(yazi(if (takvimHicri) "Büyük rakam hicri, küçük rakam miladi gündür. ☾ gece, ● gün olarak kutlanan dini günler."
+            else "Büyük rakam miladi, küçük rakam hicri gündür. ☾ gece, ● gün olarak kutlanan dini günler.", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        k.addView(c)
+
+        // seçili gün
+        val sc = kart(14)
+        val sh = Takvim.hicri(takvimSecili, ayar.hicriFark)
+        sc.addView(etiket(if (takvimSecili == bugun) "Bugün" else Takvim.GUNLER_KISA[takvimSecili.dayOfWeek.value - 1]))
+        sc.addView(yazi(Takvim.uzunTarih(takvimSecili), 18f, YAZI, true), lp(ust = 6))
+        sc.addView(yazi("Hicri: $sh", 14f, YAZI2), lp(ust = 4))
+        sc.addView(yazi("Rumi: ${Takvim.rumi(takvimSecili)}", 14f, YAZI2), lp(ust = 2))
+        diniTarih[takvimSecili]?.let { sc.addView(yazi((if (it.gece) "☾  " else "✿  ") + it.ad + if (it.gece) " (akşamı)" else "", 15f, VURGU, true), lp(ust = 8)) }
+        sc.addView(yazi("Bu günün namaz vakitleri ›", 14f, VURGU, true).apply {
+            setPadding(0, dp(10), 0, 0); setOnClickListener { seciliGun = takvimSecili; goster(Sayfa.VAKIT) }
+        })
+        k.addView(sc)
+        k.addView(menuSatiri("▦", "İmsakiye", "Bu ayın tüm vakitleri") { imsakiyeAy = YearMonth.from(takvimSecili); altSayfa(Sayfa.IMSAKIYE) })
+
+        // ayın dini günleri
+        val buAy = dini.filter { !it.tarih.isBefore(bas) && !it.tarih.isAfter(son) }
+        k.addView(etiket("★  Dini günler"), lp(ust = 10, alt = 8))
+        val listelenen = buAy.ifEmpty { dini.filter { !it.tarih.isBefore(bugun) }.take(3) }
+        if (buAy.isEmpty()) k.addView(yazi("Bu ay dini gün yok. Yaklaşanlar:", 13f, YAZI2), lp(alt = 6))
+        for (dg in listelenen) {
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
+                setOnClickListener {
+                    takvimSecili = dg.tarih
+                    if (takvimHicri) takvimHicriBas = hicriAyBasi(dg.tarih) else takvimAy = YearMonth.from(dg.tarih)
+                    goster(Sayfa.TAKVIM)
+                }
+            }
+            val tk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            tk.addView(yazi(dg.tarih.dayOfMonth.toString(), 20f, VURGU, true).apply { gravity = Gravity.CENTER })
+            tk.addView(yazi(Takvim.AYLAR_KISA[dg.tarih.monthValue - 1], 11f, YAZI2).apply { gravity = Gravity.CENTER })
+            r.addView(tk, LinearLayout.LayoutParams(dp(48), -2).apply { marginEnd = dp(12) })
+            val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            ad.addView(yazi(dg.ad, 16f, YAZI, true))
+            val kalan = ChronoUnit.DAYS.between(bugun, dg.tarih)
+            ad.addView(yazi((if (dg.gece) "Akşamı · " else "") + when { kalan == 0L -> "Bugün"; kalan > 0 -> "$kalan gün sonra"; else -> "${-kalan} gün önce" }, 12f, YAZI2), lp(ust = 2))
+            r.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi("›", 20f, YAZI2))
+            k.addView(r, lp(alt = 8))
+        }
+        k.addView(menuSatiri("☪", "Tüm dini gün ve geceler", "Önümüzdeki bir yıl") { altSayfa(Sayfa.DINI) }, lp(ust = 6))
+        return kaydirma(k)
+    }
+
+    // ---------- Cuma hutbesi ----------
+    private var hutbeListe: List<HutbeKaydi> = emptyList()
+    private var hutbeSecili: HutbeKaydi? = null
+    private var hutbeYukleniyor = false
+    private var hutbeMedya: android.media.MediaPlayer? = null
+    private var hutbeDinleTv: TextView? = null
+    private val hutbeIndiriliyor = HashSet<LocalDate>()
+
+    private fun hutbeSesDurdur() {
+        hutbeMedya?.let { runCatching { it.stop() }; it.release() }; hutbeMedya = null
+        hutbeDinleTv?.text = "▶  Hutbeyi dinle"
+    }
+
+    private fun hutbeListeYukle() {
+        if (hutbeYukleniyor) return
+        hutbeYukleniyor = true
+        val uc = applicationContext
+        Thread {
+            val r = runCatching { Hutbeler.liste(uc) }
+            runOnUiThread {
+                hutbeYukleniyor = false
+                r.onSuccess { hutbeListe = it }.onFailure { if (hutbeListe.isEmpty()) toast("Hutbe listesi alınamadı: internet bağlantısını kontrol edin") }
+                if (sayfa == Sayfa.HUTBE) goster(Sayfa.HUTBE)
+            }
+        }.start()
+    }
+
+    private fun hutbeIndir(h: HutbeKaydi, sesDe: Boolean, sonra: (() -> Unit)? = null) {
+        if (!hutbeIndiriliyor.add(h.tarih)) return
+        val uc = applicationContext
+        if (sayfa == Sayfa.HUTBE) goster(Sayfa.HUTBE)
+        Thread {
+            val r = runCatching { Hutbeler.pdfIndir(uc, h); if (sesDe && h.ses.isNotEmpty()) runCatching { Hutbeler.sesIndir(uc, h) } }
+            runOnUiThread {
+                hutbeIndiriliyor.remove(h.tarih)
+                r.onFailure { toast("Hutbe indirilemedi (${it.message ?: "bağlantı hatası"})") }
+                if (sayfa == Sayfa.HUTBE) goster(Sayfa.HUTBE)
+                if (r.isSuccess) sonra?.invoke()
+            }
+        }.start()
+    }
+
+    private fun hutbeSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Cuma Hutbesi", "Diyanet İşleri Başkanlığı", geri = true))
+        if (hutbeListe.isEmpty()) hutbeListe = Hutbeler.kayitli(this)
+        if (!hutbeYukleniyor && (hutbeListe.isEmpty() || hutbeGuncellendi != LocalDate.now())) { hutbeGuncellendi = LocalDate.now(); k.post { hutbeListeYukle() } }
+        if (hutbeListe.isEmpty()) {
+            k.addView(yazi(if (hutbeYukleniyor) "Hutbeler yükleniyor…" else "Hutbe listesi için internet bağlantısı gerekli.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30))
+            return kaydirma(k)
+        }
+        val ilk = hutbeListe.first()
+        val bk = kart(18).apply { setOnClickListener { hutbeAc(ilk) } }
+        bk.addView(etiket("Bu haftanın hutbesi"))
+        bk.addView(yazi(ilk.baslik, 24f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }, lp(ust = 8))
+        bk.addView(yazi(Takvim.uzunTarih(ilk.tarih), 13.5f, YAZI2), lp(ust = 4))
+        val bb = LinearLayout(this)
+        bb.addView(anaButon("Oku") { hutbeAc(ilk) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        bb.addView(ikinciButon("▶  Dinle") { hutbeSecili = ilk; goster(Sayfa.HUTBE_OKU); hutbeDinle(ilk) }, LinearLayout.LayoutParams(0, -2, 1f))
+        bk.addView(bb, lp(ust = 14))
+        k.addView(bk)
+
+        val indirilen = hutbeListe.filter { Hutbeler.indirildi(this, it) }
+        k.addView(etiket("Önceki hutbeler"), lp(ust = 8, alt = 8))
+        for (h in hutbeListe.drop(1).take(60)) {
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(12), dp(12))
+                setOnClickListener { hutbeAc(h) }
+            }
+            val tk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            tk.addView(yazi(h.tarih.dayOfMonth.toString(), 19f, VURGU, true).apply { gravity = Gravity.CENTER })
+            tk.addView(yazi("${Takvim.AYLAR_KISA[h.tarih.monthValue - 1]} ${h.tarih.year % 100}", 10.5f, YAZI2).apply { gravity = Gravity.CENTER })
+            r.addView(tk, LinearLayout.LayoutParams(dp(50), -2).apply { marginEnd = dp(12) })
+            r.addView(yazi(h.baslik, 15.5f, YAZI, true).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+            val durum = when {
+                h.tarih in hutbeIndiriliyor -> "…"
+                h in indirilen -> "✓"
+                else -> "⬇"
+            }
+            r.addView(yazi(durum, 18f, if (durum == "✓") VURGU else YAZI2, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(10), dp(6), dp(4), dp(6))
+                if (durum == "⬇") setOnClickListener { hutbeIndir(h, true) { toast("İndirildi; internetsiz okunabilir") } }
+            })
+            k.addView(r, lp(alt = 8))
+        }
+        if (indirilen.isNotEmpty()) k.addView(yazi("İndirilenleri sil (${indirilen.size})", 13f, YAZI2).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("İndirilen hutbe dosyaları silinsin mi?")
+                    .setPositiveButton("Sil") { _, _ -> Hutbeler.klasor(this@MainActivity).listFiles()?.filter { it.name != "liste.json" }?.forEach { it.delete() }; goster(Sayfa.HUTBE) }
+                    .setNegativeButton("Vazgeç", null).show()
+            }
+        }, lp(ust = 4))
+        k.addView(yazi(Hutbeler.KAYNAK, 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        return kaydirma(k)
+    }
+    private var hutbeGuncellendi: LocalDate? = null
+
+    private fun hutbeAc(h: HutbeKaydi) {
+        hutbeSecili = h
+        goster(Sayfa.HUTBE_OKU)
+    }
+
+    private fun hutbeDinle(h: HutbeKaydi) {
+        if (hutbeMedya != null) { hutbeSesDurdur(); return }
+        val yerel = Hutbeler.sesDosya(this, h)
+        val kaynak = if (yerel.exists() && yerel.length() > 10_000) yerel.absolutePath else h.ses
+        if (kaynak.isEmpty()) { toast("Bu hutbenin sesli kaydı yok"); return }
+        val mp = android.media.MediaPlayer(); hutbeMedya = mp
+        hutbeDinleTv?.text = "…  Yükleniyor"
+        try {
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(kaynak)
+            mp.setOnPreparedListener { it.start(); hutbeDinleTv?.text = "❚❚  Durdur" }
+            mp.setOnCompletionListener { hutbeSesDurdur() }
+            mp.setOnErrorListener { _, _, _ -> toast("Hutbe sesi çalınamadı (internet gerekli)"); hutbeSesDurdur(); true }
+            mp.prepareAsync()
+            if (kaynak.startsWith("http")) { val uc = applicationContext; Thread { runCatching { Hutbeler.sesIndir(uc, h) } }.start() }
+        } catch (e: Exception) { hutbeSesDurdur(); toast("Hutbe sesi açılamadı") }
+    }
+
+    private fun hutbeOku(): View {
+        val h = hutbeSecili ?: return hutbeSayfasi()
+        val dis = FrameLayout(this)
+        val k = kolon()
+        k.addView(baslik(h.baslik, Takvim.uzunTarih(h.tarih), geri = true))
+        val sayfalar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(sayfalar)
+        val durum = yazi("Hutbe hazırlanıyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }
+        sayfalar.addView(durum, lp(ust = 30))
+        k.addView(yazi(Hutbeler.KAYNAK, 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10, alt = 70))
+        dis.addView(kaydirma(k), FrameLayout.LayoutParams(-1, -1))
+        hutbeDinleTv = yazi(if (hutbeMedya != null) "❚❚  Durdur" else "▶  Hutbeyi dinle", 16f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(26)); elevation = dpf(6)
+            setPadding(dp(26), dp(14), dp(26), dp(14))
+            setOnClickListener { hutbeDinle(h) }
+            visibility = if (h.ses.isEmpty() && !Hutbeler.sesDosya(this@MainActivity, h).exists()) View.GONE else View.VISIBLE
+        }
+        dis.addView(hutbeDinleTv, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) })
+
+        fun ciz(f: java.io.File) {
+            sayfalar.removeAllViews()
+            val gen = resources.displayMetrics.widthPixels - dp(32)
+            runCatching {
+                val pfd = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                android.graphics.pdf.PdfRenderer(pfd).use { r ->
+                    for (i in 0 until r.pageCount) {
+                        r.openPage(i).use { pg ->
+                            val olcek = gen.toFloat() / pg.width
+                            val bmp = android.graphics.Bitmap.createBitmap(gen, (pg.height * olcek).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(Color.WHITE)
+                            pg.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            sayfalar.addView(android.widget.ImageView(this).apply {
+                                setImageBitmap(bmp); adjustViewBounds = true
+                                background = yuvarlak(Color.WHITE, dpf(8)); clipToOutline = true
+                            }, lp(alt = 10))
+                        }
+                    }
+                }
+            }.onFailure {
+                runCatching { f.delete() }
+                sayfalar.addView(yazi("Hutbe dosyası açılamadı. Geri dönüp tekrar deneyin.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30))
+            }
+        }
+        val f = Hutbeler.pdfDosya(this, h)
+        if (Hutbeler.indirildi(this, h)) k.post { ciz(f) }
+        else {
+            val uc = applicationContext
+            Thread {
+                val r = runCatching { Hutbeler.pdfIndir(uc, h) }
+                runOnUiThread {
+                    if (sayfa != Sayfa.HUTBE_OKU || hutbeSecili != h) return@runOnUiThread
+                    r.onSuccess { ciz(it) }.onFailure { e ->
+                        durum.text = "Hutbe indirilemedi (${e.message ?: "bağlantı hatası"}).\nİnternet bağlantınızı kontrol edin."
+                        sayfalar.addView(ikinciButon("Tarayıcıda aç") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.turkiye.gov.tr/diyanet-isleri-cuma-ve-bayram-hutbeleri"))) } }, lp(ust = 12))
+                    }
+                }
+            }.start()
+        }
+        return dis
+    }
+
     // ---------- Ortak hatim ----------
     private var ortakKod: String? = null
     private var ortakVeri: Halka? = null
