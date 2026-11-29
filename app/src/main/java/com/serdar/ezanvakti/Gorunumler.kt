@@ -800,7 +800,12 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
         }
         sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.46f).toInt())
         // her kart aynı boya uzar (içindeki kart match_parent)
-        for (k in 0 until ic.childCount) ic.getChildAt(k).layoutParams.height = sabitH
+        for (k in 0 until ic.childCount) {
+            val c = ic.getChildAt(k)
+            c.layoutParams.height = sabitH
+            // kısa kartın içeriği ortalansın
+            ((c as? android.view.ViewGroup)?.getChildAt(0) as? android.widget.LinearLayout)?.let { it.gravity = it.gravity or android.view.Gravity.CENTER_VERTICAL }
+        }
         super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(sabitH, MeasureSpec.EXACTLY))
         setMeasuredDimension(measuredWidth, sabitH)
     }
