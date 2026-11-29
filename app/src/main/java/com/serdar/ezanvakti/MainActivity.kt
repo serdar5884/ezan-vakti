@@ -172,7 +172,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
-            Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; goster(Sayfa.ORTAK) } else goster(Sayfa.KURAN)
+            Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; goster(Sayfa.ORTAK) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
@@ -507,6 +507,15 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
         sol.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h", 13.5f, YAZI2).apply { maxLines = 2 }, lp(ust = 4))
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            addView(yazi("➤", 18f, VURGU, true).apply { gravity = Gravity.CENTER; rotation = -45f })
+            addView(yazi("Kıble", 11f, YAZI, true).apply { gravity = Gravity.CENTER })
+            contentDescription = "Kıble pusulası"
+            setOnClickListener { goster(Sayfa.KIBLE) }
+        }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
         ust.addView(yazi("⏰\uFE0E", 22f, VURGU, true).apply {
             gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(24), dp(1), VURGU)
@@ -714,13 +723,50 @@ class MainActivity : Activity(), SensorEventListener {
         fun noktaBoya(sec: Int) {
             for (i in 0 until noktalar.childCount) {
                 val n = noktalar.getChildAt(i)
-                n.background = yuvarlak(if (i == sec) VURGU else CIZGI, dpf(4))
+                n.background = yuvarlak(if (i == sec) VURGU else (YAZI2 and 0x00FFFFFF) or 0x66000000, dpf(4))
                 n.layoutParams.width = if (i == sec) dp(20) else dp(7); n.requestLayout()
             }
         }
         noktaBoya(0)
         kaydirici.sayfaDegisti = { noktaBoya(it) }
-        k.addView(noktalar, lp(ust = 6, alt = 14))
+        k.addView(noktalar, lp(ust = 8, alt = 18))
+
+        // Keşfet: diğer bölümlere kısayol kartları (yatay kaydırılır)
+        val kb = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+        kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) })
+        kb.addView(TextView(this).apply { text = "اكتشف"; typeface = mushafYazi; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
+        k.addView(kb, lp(alt = 10))
+        val kesfet = LinearLayout(this)
+        fun kesfetKart(ikon: String, ad: String, alt: String, f: () -> Unit) {
+            kesfet.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
+                if (!tema.koyu) elevation = dpf(2)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+                    LinearLayout.LayoutParams(dp(46), dp(46)))
+                addView(yazi(ad, 16f, YAZI, true).apply { maxLines = 1 }, lp(ust = 12))
+                addView(yazi(alt, 12f, YAZI2).apply { maxLines = 2 }, lp(ust = 2))
+                setOnClickListener { f() }
+            }, LinearLayout.LayoutParams(dp(136), -1).apply { marginEnd = dp(10) })
+        }
+        kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
+        kesfetKart("👥", "Ortak Hatim", "Cüzleri paylaş, birlikte oku") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) }
+        kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
+        kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
+        kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
+        kesfetKart("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) }
+        kesfetKart("✓", "Namaz Takibi", "Kılınanlar ve kaza") { goster(Sayfa.TAKIP) }
+        kesfetKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }
+        kesfetKart("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) }
+        kesfetKart("☾", "Dini Günler", "Kandil ve bayramlar") { altSayfa(Sayfa.DINI) }
+        kesfetKart("⚖", "Zekât", "Zekât ve fitre hesabı") { altSayfa(Sayfa.ZEKAT) }
+        kesfetKart("➤", "Kıble", "Pusula ve kıble saati") { goster(Sayfa.KIBLE) }
+        k.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false
+            setPadding(0, dp(2), 0, dp(6))
+            addView(kesfet, ViewGroup.LayoutParams(-2, -2))
+        }, lp(alt = 14))
 
         // Hicri / Rumi
         val tk = kart()
@@ -1947,7 +1993,7 @@ class MainActivity : Activity(), SensorEventListener {
         val k = kolon()
         k.addView(baslik("Kur'ân-ı Kerîm", "Mushaf · 604 sayfa · Diyanet meali"))
         k.addView(hatimKarti())
-        k.addView(menuSatiri("👥", "Ortak hatim halkası", "Arkadaşlarınla 30 cüzü paylaşıp birlikte hatim et") { ortakKod = null; ortakVeri = null; goster(Sayfa.ORTAK) })
+        k.addView(menuSatiri("👥", "Ortak hatim halkası", "Arkadaşlarınla 30 cüzü paylaşıp birlikte hatim et") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) })
         if (ayar.kaldigiSayfa > 0) {
             val sp = ayar.kaldigiSayfa
             val c = kart(14).apply { setOnClickListener { okuAc(sp) } }

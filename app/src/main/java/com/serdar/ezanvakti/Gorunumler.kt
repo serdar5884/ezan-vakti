@@ -793,7 +793,16 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
         for (i in 0 until ic.childCount) enUzun = maxOf(enUzun, ic.getChildAt(i).measuredHeight)
         for (i in 0 until ic.childCount) {
             val c = ic.getChildAt(i)
-            if (c.minimumHeight < enUzun && c.measuredHeight < enUzun) { c.minimumHeight = enUzun; post { c.requestLayout() } }
+            if (c.minimumHeight < enUzun && c.measuredHeight < enUzun) {
+                c.minimumHeight = enUzun
+                // içteki kart da uzasın (yoksa kartın altında boşluk kalır), içerik ortalansın
+                if (c is android.view.ViewGroup && c.childCount == 1) {
+                    val ic2 = c.getChildAt(0)
+                    ic2.minimumHeight = enUzun - c.paddingTop - c.paddingBottom
+                    if (ic2 is android.widget.LinearLayout) ic2.gravity = ic2.gravity or android.view.Gravity.CENTER_VERTICAL
+                }
+                post { c.requestLayout() }
+            }
         }
     }
 
