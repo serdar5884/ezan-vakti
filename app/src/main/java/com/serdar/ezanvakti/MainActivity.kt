@@ -99,15 +99,9 @@ class MainActivity : Activity(), SensorEventListener {
         temaUygula()
 
         // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil)
-        if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
-
         if (ayar.ilkAcilis) {
-            ayar.ilkAcilis = false
-            if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            handler.postDelayed({ konumSec(ilk = true) }, 1300)
-        }
+            karsilamaGoster()
+        } else if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
         Duyurular.kanal(this); Duyurular.abone(this)
         if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent) }, 500)
     }
@@ -231,6 +225,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (karsilamaOrtu != null) { if (karsilamaAdim > 0) { karsilamaAdim--; karsilamaCiz() } else finish(); return }
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
         if (yatayKapat()) return
@@ -470,6 +465,160 @@ class MainActivity : Activity(), SensorEventListener {
         handler.postDelayed({ acilisKaldir() }, 1300)
     }
 
+    // ------------------------------------------------------------------ İLK KURULUM (karşılama)
+
+    private var karsilamaOrtu: FrameLayout? = null
+    private var karsilamaAdim = 0
+
+    private fun karsilamaGoster() {
+        val t = if (tema.koyu) tema else Temalar.liste.first { it.ad == "Zümrüt Gece" }
+        val ortu = FrameLayout(this).apply { isClickable = true }
+        ortu.addView(ArkaPlanView(this, t), FrameLayout.LayoutParams(-1, -1))
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        karsilamaOrtu = ortu
+        karsilamaAdim = 0
+        karsilamaCiz()
+    }
+
+    private fun karsilamaCiz() {
+        val ortu = karsilamaOrtu ?: return
+        while (ortu.childCount > 1) ortu.removeViewAt(1)
+        val altin = Color.parseColor("#F2CC6B"); val beyaz = Color.WHITE; val soluk = Color.parseColor("#CCFFFFFF")
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(26), dp(40), dp(26), dp(24)) }
+        fun dugme(m: String, ana: Boolean = true, f: () -> Unit) = yazi(m, 17f, if (ana) Color.parseColor("#1B2A22") else beyaz, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(20), dp(15), dp(20), dp(15))
+            background = if (ana) yuvarlak(altin, dpf(28)) else yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(28), dp(1), Color.parseColor("#55FFFFFF"))
+            setOnClickListener { f() }
+        }
+        fun ilerle() { karsilamaAdim++; karsilamaCiz() }
+        val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        when (karsilamaAdim) {
+            0 -> {
+                icerik.addView(ImageView(this).apply { setImageResource(R.drawable.logo); elevation = dpf(12) }, LinearLayout.LayoutParams(dp(120), dp(120)))
+                icerik.addView(yazi("السَّلَامُ عَلَيْكُمْ", 30f, altin, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, lp(ust = 22))
+                icerik.addView(yazi("Esselâmu Aleyküm", 26f, beyaz, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); gravity = Gravity.CENTER }, lp(ust = 6))
+                icerik.addView(yazi("Ezan Vaktim'e hoş geldiniz", 17f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+                icerik.addView(yazi("Namaz vakitleri, ezan ve hatırlatmalar, Kur'an, dualar, hadisler ve ortak hatim bir arada.", 14f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 14))
+                val ciftler = listOf(listOf("◷  Canlı vakit sayacı", "🔔︎  Ezan ve hatırlatma"), listOf("📖︎  Kur'an ve ezber", "🕋  Ortak hatim"))
+                for (cift in ciftler) {
+                    val s = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                    for (m in cift) s.addView(yazi(m, 12.5f, beyaz).apply {
+                        background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(16), dp(1), Color.parseColor("#33FFFFFF")); setPadding(dp(12), dp(8), dp(12), dp(8))
+                    }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+                    icerik.addView(s, lp(ust = if (cift === ciftler.first()) 18 else 0))
+                }
+            }
+            1 -> {
+                icerik.addView(yazi("📍", 46f, beyaz).apply { gravity = Gravity.CENTER })
+                icerik.addView(yazi("Konumunuz", 26f, beyaz, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+                icerik.addView(yazi("Vakitlerin doğru hesaplanması için bulunduğunuz il ve ilçeyi seçin.", 14.5f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 18))
+                val kart = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16))
+                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                }
+                kart.addView(yazi(ayar.konumAdi.replace(" (Konumum)", ""), 22f, beyaz, true).apply { gravity = Gravity.CENTER })
+                val v = runCatching { Vakit.bugunIcin(this) }.getOrNull()
+                if (v != null) {
+                    val sat = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                    for (i in 0 until 6) {
+                        val sut = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                        sut.addView(yazi(VakitHesap.ADLAR[i], 11f, soluk).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                        sut.addView(yazi(Alarmlar.saat(v[i]), 14.5f, altin, true).apply { gravity = Gravity.CENTER })
+                        sat.addView(sut, LinearLayout.LayoutParams(0, -2, 1f))
+                    }
+                    kart.addView(sat, lp(ust = 12))
+                }
+                icerik.addView(kart, LinearLayout.LayoutParams(-1, -2))
+                icerik.addView(dugme("⌖  Konumumu bul (GPS)", false) { gpsBul() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+                icerik.addView(dugme("İl / ilçe seç", false) { yeniKonumSec(true) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            }
+            2 -> {
+                icerik.addView(yazi("🔔︎", 42f, beyaz).apply { gravity = Gravity.CENTER })
+                icerik.addView(yazi("Bildirimler", 26f, beyaz, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+                icerik.addView(yazi("Hangi vakitlerde haber verelim? Sonradan Ayarlar'dan değiştirebilirsiniz.", 14.5f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 14))
+                val tablo = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(10), dp(10))
+                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                }
+                val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                bas.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                bas.addView(yazi("Vaktinde", 12.5f, altin, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(78), -2))
+                bas.addView(yazi("15 dk önce", 12.5f, altin, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(78), -2))
+                tablo.addView(bas)
+                fun anahtarim(acik: Boolean, f: (Boolean) -> Unit) = android.widget.Switch(this).apply {
+                    isChecked = acik
+                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(altin, Color.parseColor("#DDDDDD")))
+                    trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.parseColor("#88F2CC6B"), Color.parseColor("#55FFFFFF")))
+                    setOnCheckedChangeListener { _, b -> f(b) }
+                }
+                for (i in 0 until 6) {
+                    val s = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2), 0, dp(2)) }
+                    s.addView(yazi(VakitHesap.ADLAR[i], 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
+                    s.addView(FrameLayout(this).apply { addView(anahtarim(ayar.bildirim(i)) { b -> ayar.setBildirim(i, b) }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }, LinearLayout.LayoutParams(dp(78), dp(44)))
+                    s.addView(FrameLayout(this).apply { addView(anahtarim(ayar.onceDk(i) > 0) { b -> ayar.setOnceDk(i, if (b) 15 else 0) }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }, LinearLayout.LayoutParams(dp(78), dp(44)))
+                    tablo.addView(s)
+                }
+                icerik.addView(tablo, LinearLayout.LayoutParams(-1, -2))
+                val ez = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(10), dp(10))
+                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                }
+                val ezm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                ezm.addView(yazi("Ezan sesi", 16f, beyaz, true))
+                ezm.addView(yazi("Vakit girince ezan okunsun", 12.5f, soluk))
+                ez.addView(ezm, LinearLayout.LayoutParams(0, -2, 1f))
+                ez.addView(anahtarim(ayar.ezanAcik) { b -> ayar.ezanAcik = b })
+                icerik.addView(ez, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            }
+            else -> {
+                icerik.addView(yazi("بِسْمِ اللّٰهِ", 36f, altin, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER })
+                icerik.addView(yazi("Hayırla Geldiniz", 30f, beyaz, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); gravity = Gravity.CENTER }, lp(ust = 14))
+                icerik.addView(yazi("Rabbim vakitlerinizi bereketli, namazlarınızı makbul, gönlünüzü huzurlu eylesin.", 16f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }, lp(ust = 12))
+                val alinti = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16))
+                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                }
+                alinti.addView(yazi("\"Allah katında amellerin en sevimlisi, vaktinde kılınan namazdır.\"", 15.5f, beyaz).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC); setLineSpacing(0f, 1.15f) })
+                alinti.addView(yazi("— Buhârî, Mevâkît 5; Müslim, Îmân 137", 12.5f, altin, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+                icerik.addView(alinti, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+                icerik.addView(yazi("📍 ${ayar.konumAdi.replace(" (Konumum)", "")} için vakitler hazır", 13.5f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 18))
+            }
+        }
+        k.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true
+            addView(FrameLayout(this@MainActivity).apply { addView(icerik, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)) })
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Adım noktaları
+        val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        for (i in 0 until 4) noktalar.addView(View(this).apply { background = yuvarlak(if (i == karsilamaAdim) altin else Color.parseColor("#55FFFFFF"), dpf(4)) },
+            LinearLayout.LayoutParams(if (i == karsilamaAdim) dp(22) else dp(8), dp(8)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        k.addView(noktalar, lp(ust = 12, alt = 14))
+        val alt = when (karsilamaAdim) {
+            0 -> dugme("Başlayalım") { ilerle() }
+            1 -> dugme("Devam") { ilerle() }
+            2 -> dugme("Devam") {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                degisti(); ilerle()
+            }
+            else -> dugme("Bismillah, başlayalım") { karsilamaBitir() }
+        }
+        k.addView(alt, LinearLayout.LayoutParams(-1, -2))
+        if (karsilamaAdim in 1..2) k.addView(yazi("‹ Geri", 14f, soluk, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0); setOnClickListener { karsilamaAdim--; karsilamaCiz() }
+        })
+        ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
+        icerik.alpha = 0f; icerik.translationX = dpf(30)
+        icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
+    }
+
+    private fun karsilamaBitir() {
+        val o = karsilamaOrtu ?: return
+        karsilamaOrtu = null
+        ayar.ilkAcilis = false
+        degisti(); goster(Sayfa.VAKIT)
+        o.animate().alpha(0f).setDuration(450).withEndAction { kok.removeView(o) }.start()
+    }
+
     private var acilisOrtu: View? = null
     private var acilisBitis = 0L
 
@@ -487,6 +636,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun goster(s: Sayfa) {
+        if (karsilamaOrtu != null) handler.post { if (karsilamaAdim == 1) karsilamaCiz() }
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
