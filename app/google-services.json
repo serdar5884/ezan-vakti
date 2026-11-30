@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "220032406080",
+    "firebase_url": "https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "ezan-vakti-87e62",
+    "storage_bucket": "ezan-vakti-87e62.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:220032406080:android:3ad16758e7d1ddfec905a5",
+        "android_client_info": {
+          "package_name": "com.serdar.ezanvakti"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQvo13cvWP3j-VWT8WgbYPGZuFzy1RqUU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

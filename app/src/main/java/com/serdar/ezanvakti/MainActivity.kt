@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -108,13 +108,15 @@ class MainActivity : Activity(), SensorEventListener {
             ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             handler.postDelayed({ konumSec(ilk = true) }, 1300)
         }
-        if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent) }, 500)
+        Duyurular.kanal(this); Duyurular.abone(this)
+        if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent) }, 500)
     }
 
     override fun onNewIntent(yeni: Intent) {
         super.onNewIntent(yeni)
         setIntent(yeni)
         davetIsle(yeni)
+        duyuruIsle(yeni)
     }
 
     /** ezanvakti://hatim?kod=XXXXXX[&cuz=N][&uye=ID] — davet sayfasındaki kabul düğmesi */
@@ -187,6 +189,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        Duyurular.topla(this)
         if (acilisOrtu != null && SystemClock.uptimeMillis() >= acilisBitis) acilisKaldir()
         else if (acilisOrtu != null) handler.postDelayed({ acilisKaldir() }, acilisBitis - SystemClock.uptimeMillis())
         val gunDegisti = cizilenGun != null && cizilenGun != LocalDate.now()
@@ -514,6 +517,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.TAKVIM -> takvimSayfasi()
             Sayfa.HADISLER -> hadislerSayfasi()
             Sayfa.MEKANLAR -> mekanlarSayfasi()
+            Sayfa.DUYURULAR -> duyurularSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
             Sayfa.HUTBE -> hutbeSayfasi()
             Sayfa.HUTBE_OKU -> hutbeOku()
@@ -929,6 +933,7 @@ class MainActivity : Activity(), SensorEventListener {
         // En altta: sık kullanılan ayar ve bölümler
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
+        k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
@@ -4387,6 +4392,65 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var mekanBolge = "Mekke"
 
+    private fun duyuruAlt(): String {
+        val n = Duyurular.okunmamis(this)
+        return if (n > 0) "$n yeni duyuru" else if (Duyurular.acik(this)) "Paylaşımlar ve haberler" else "Duyuru bildirimleri kapalı"
+    }
+
+    private fun duyuruGit(sayfaAdi: String?, link: String?) {
+        if (!link.isNullOrBlank()) { webAc(link); return }
+        when (sayfaAdi?.lowercase(java.util.Locale("tr"))?.trim()) {
+            null, "" -> {}
+            "kuran", "kur'an" -> goster(Sayfa.KURAN)
+            "zikir" -> goster(Sayfa.ZIKIR)
+            "takip" -> goster(Sayfa.TAKIP)
+            "kible", "kıble" -> goster(Sayfa.KIBLE)
+            "hutbe" -> altSayfa(Sayfa.HUTBE)
+            "mekanlar", "mekânlar" -> altSayfa(Sayfa.MEKANLAR)
+            "hadis", "hadisler" -> { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
+            "dua", "dualar" -> altSayfa(Sayfa.DUALAR)
+            "takvim" -> { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
+            "hatim" -> { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
+            "tebrik" -> altSayfa(Sayfa.TEBRIK)
+            "esma" -> altSayfa(Sayfa.ESMA)
+            "dini" -> altSayfa(Sayfa.DINI)
+            "imsakiye" -> { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) }
+            else -> altSayfa(Sayfa.DUYURULAR)
+        }
+    }
+
+    /** Duyuru bildirimine dokunulunca: sayfa/link verisi */
+    private fun duyuruIsle(i: Intent?) {
+        val e = i?.extras ?: return
+        val sayfaAdi = e.getString("sayfa"); val link = e.getString("link")
+        val fcm = e.containsKey("google.message_id") || e.getBoolean("duyuru", false)
+        if (!fcm && sayfaAdi == null && link == null) return
+        Duyurular.topla(this)
+        i.removeExtra("sayfa"); i.removeExtra("link"); i.removeExtra("duyuru"); i.removeExtra("google.message_id")
+        if (sayfaAdi == null && link == null) altSayfa(Sayfa.DUYURULAR) else duyuruGit(sayfaAdi, link)
+    }
+
+    private fun duyurularSayfasi(): View {
+        val k = kolon()
+        Duyurular.topla(this); Duyurular.okundu(this)
+        k.addView(baslik("Duyurular", "Paylaşımlar, haberler ve hatırlatmalar", geri = true))
+        k.addView(anahtar("Duyuru bildirimleri", "Kapatırsanız duyurular bildirim olarak gelmez. Ezan ve vakit bildirimleri etkilenmez.", Duyurular.acik(this)) {
+            Duyurular.ayarla(this, it)
+        }, lp(alt = 12))
+        val l = Duyurular.liste(this)
+        if (l.isEmpty()) k.addView(yazi("Henüz duyuru yok. Yeni paylaşımlar geldiğinde burada görünür.", 14f, YAZI2).apply { gravity = Gravity.CENTER; setPadding(0, dp(30), 0, dp(30)) })
+        val fmt = java.text.SimpleDateFormat("d MMMM yyyy, HH:mm", java.util.Locale("tr"))
+        for (d in l) {
+            val c = kart()
+            if (d.baslik.isNotBlank()) c.addView(yazi(d.baslik, 16.5f, YAZI, true))
+            if (d.metin.isNotBlank()) c.addView(yazi(d.metin, 14.5f, YAZI2).apply { setLineSpacing(0f, 1.15f); setTextIsSelectable(true) }, lp(ust = 4))
+            c.addView(yazi(fmt.format(java.util.Date(d.zaman)), 11.5f, YAZI2), lp(ust = 8))
+            if (d.sayfa != null || d.link != null) c.addView(yazi("Aç ›", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { duyuruGit(d.sayfa, d.link) } })
+            k.addView(c)
+        }
+        return k
+    }
+
     private fun webAc(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("Açılamadı") }
     }
@@ -6061,6 +6125,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+        k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })
         k.addView(menuSatiri("➤", "Kıble pusulası", "Kalibrasyon ve ince ayar") { altSayfa(Sayfa.KIBLE) })
