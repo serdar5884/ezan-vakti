@@ -4338,25 +4338,32 @@ class MainActivity : Activity(), SensorEventListener {
     private fun hadislerSayfasi(): View {
         val k = kolon()
         k.addView(baslik("Hadisler", "${Hadisler.LISTE.size} hadis · ${Hadisler.KONULAR.size} konu", geri = true))
+        // arama
+        val ara = girdiKutusu("🔍  Hadislerde ara (örn. komşu, sabır, oruç)", false).apply {
+            setText(hadisArama); setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        k.addView(ara, lp(alt = 10))
         // konu çipleri (yatay kaydırılır)
         val cipler = LinearLayout(this)
-        fun cip(ad: String, konu: String?) {
-            val sec = hadisKonu == konu
-            cipler.addView(yazi(ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
-                background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
-                setPadding(dp(14), dp(8), dp(14), dp(8))
-                setOnClickListener { hadisKonu = konu; goster(Sayfa.HADISLER) }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
-        cip("Tümü", null)
-        Hadisler.KONULAR.forEach { cip(it, it) }
         val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }
         k.addView(hs, lp(alt = 12))
-        hadisKonu?.let { secili -> hs.post { (0 until cipler.childCount).map { cipler.getChildAt(it) }.firstOrNull { (it as? TextView)?.text == secili }?.let { hs.scrollTo(maxOf(0, it.left - dp(16)), 0) } } }
-        val konular = if (hadisKonu == null) Hadisler.KONULAR else listOf(hadisKonu!!)
-        for (konu in konular) {
-            if (hadisKonu == null) k.addView(etiket(konu), lp(ust = 8, alt = 8))
-            for (h in Hadisler.konuda(konu)) {
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(liste)
+        k.addView(yazi("Kaynak: ${Hadisler.KITAP}. Hadis numaraları ve kaynakları kitaptaki gibidir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+
+        fun sade(t: String) = t.lowercase(java.util.Locale("tr")).replace('â', 'a').replace('î', 'i').replace('û', 'u').replace('’', '\'')
+        fun doldur() {
+            liste.removeAllViews()
+            val q = sade(hadisArama.trim())
+            val sonuc = Hadisler.LISTE.filter { h ->
+                (hadisKonu == null || q.isNotEmpty() || h.konu == hadisKonu) &&
+                    (q.isEmpty() || q.split(' ').filter { it.isNotBlank() }.all { w -> sade(h.metin + " " + h.konu + " " + h.kaynak).contains(w) })
+            }
+            if (q.isNotEmpty()) liste.addView(yazi(if (sonuc.isEmpty()) "\"${hadisArama.trim()}\" için hadis bulunamadı." else "${sonuc.size} hadis bulundu", 13f, YAZI2), lp(alt = 8))
+            var sonKonu: String? = null
+            for (h in sonuc) {
+                if ((hadisKonu == null || q.isNotEmpty()) && h.konu != sonKonu) { liste.addView(etiket(h.konu), lp(ust = 8, alt = 8)); sonKonu = h.konu }
                 val c = kart(16)
                 c.addView(TextView(this).apply {
                     text = "“${h.metin}”"; textSize = 17f; setTextColor(YAZI)
@@ -4369,12 +4376,40 @@ class MainActivity : Activity(), SensorEventListener {
                     setOnClickListener { hikayeGoster("HADİS-İ ŞERİF", h.metin, null, null, h.kaynak) }
                 })
                 c.addView(alt, lp(ust = 10))
-                k.addView(c)
+                liste.addView(c)
             }
         }
-        k.addView(yazi("Kaynak: ${Hadisler.KITAP}. Hadis numaraları ve kaynakları kitaptaki gibidir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        fun cipleriCiz() {
+            cipler.removeAllViews()
+            fun cip(ad: String, konu: String?) {
+                val sec = hadisKonu == konu && hadisArama.isBlank()
+                cipler.addView(yazi(ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                    background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    setOnClickListener {
+                        hadisKonu = konu
+                        if (hadisArama.isNotEmpty()) { hadisArama = ""; ara.setText("") }
+                        cipleriCiz(); doldur()
+                    }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            cip("Tümü", null)
+            Hadisler.KONULAR.forEach { cip(it, it) }
+        }
+        cipleriCiz(); doldur()
+        hadisKonu?.let { secili -> hs.post { (0 until cipler.childCount).map { cipler.getChildAt(it) }.firstOrNull { (it as? TextView)?.text == secili }?.let { hs.scrollTo(maxOf(0, it.left - dp(16)), 0) } } }
+        ara.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) {
+                val yeni = e?.toString() ?: ""
+                if (yeni == hadisArama) return
+                hadisArama = yeni; cipleriCiz(); doldur()
+            }
+        })
         return kaydirma(k)
     }
+    private var hadisArama = ""
 
     // ---------- Takvim ----------
     private var takvimHicri = false
