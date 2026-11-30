@@ -4255,10 +4255,47 @@ class MainActivity : Activity(), SensorEventListener {
                 ttsDurum = 3; runOnUiThread { arapcaSesYok() }; return@TextToSpeech
             }
             t.setSpeechRate(0.7f)
+            val sp = getSharedPreferences("ogren", MODE_PRIVATE)
+            sp.getString("ses", null)?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
+            t.setPitch(sp.getFloat("perde", 1f))
             ttsDurum = 2
-            ttsBekleyen?.let { b -> t.speak(b, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
+            ttsBekleyen?.let { b -> if (b.isNotEmpty()) t.speak(b, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
             ttsBekleyen = null
+            ttsSonra?.let { f -> ttsSonra = null; runOnUiThread { f() } }
         }
+    }
+
+    private var ttsSonra: (() -> Unit)? = null
+
+    /** Arapça seslerden seçim (erkek/kadın) ve ses kalınlığı */
+    private fun sesSec() {
+        if (ttsDurum != 2) { ttsSonra = { sesSec() }; seslendir(""); return }
+        val t = tts ?: return
+        val sesler = runCatching { t.voices?.filter { it.locale.language == "ar" && !it.features.contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            ?.sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name })) }.getOrNull().orEmpty()
+        if (sesler.isEmpty()) { toast("Telefonda seçilebilir Arapça ses bulunamadı"); return }
+        val sp = getSharedPreferences("ogren", MODE_PRIVATE)
+        val ornek = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        ic.addView(yazi("Her sese dokunup dinleyin, erkek sesi bulunca seçili kalsın. Sesler telefonun metin okuma motoruna göre değişir.", 13f, YAZI2), lp(alt = 10))
+        val secili = sp.getString("ses", t.voice?.name)
+        sesler.forEachIndexed { i, v ->
+            val sec = v.name == secili
+            ic.addView(menuSatiri(if (sec) "✓" else "🔊", "Ses ${i + 1}" + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+                runCatching { t.voice = v }
+                sp.edit().putString("ses", v.name).apply()
+                t.speak(ornek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
+            })
+        }
+        ic.addView(yazi("Ses kalınlığı", 15f, YAZI, true), lp(ust = 12, alt = 8))
+        val perdeler = listOf(0.75f, 0.9f, 1f)
+        ic.addView(secimSeridi(listOf("Kalın", "Biraz kalın", "Normal"), perdeler.indexOf(sp.getFloat("perde", 1f)).let { if (it < 0) 2 else it }) {
+            sp.edit().putFloat("perde", perdeler[it]).apply(); t.setPitch(perdeler[it])
+            t.speak(ornek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
+        })
+        ic.addView(yazi("İpucu: Erkek ses yoksa \"Kalın\" seçeneği sesi erkek sesine yaklaştırır.", 12f, YAZI2), lp(ust = 8))
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Seslendirme sesi").setView(ScrollView(this).apply { addView(ic) })
+            .setPositiveButton("Tamam") { _, _ -> if (sayfa == Sayfa.OGREN) goster(Sayfa.OGREN) }.show()
     }
 
     private fun arapcaSesYok() {
@@ -4283,6 +4320,7 @@ class MainActivity : Activity(), SensorEventListener {
         bar.post { dolu.layoutParams.width = bar.width * n / top; dolu.requestLayout() }
         ik.addView(yazi("Harflere ve hecelere dokunarak dinleyin. Her derste Diyanet'in video dersine de ulaşabilirsiniz.", 12.5f, YAZI2), lp(ust = 10))
         k.addView(ik)
+        k.addView(menuSatiri("🔊", "Seslendirme sesi", "Erkek ya da kadın sesi seçin, kalınlığını ayarlayın") { sesSec() })
         for (d in Ogren.DERSLER) {
             val bitti = Ogren.tamam(this, d.no)
             val c = kart(14).apply { setOnClickListener { dersNo = d.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) } }
