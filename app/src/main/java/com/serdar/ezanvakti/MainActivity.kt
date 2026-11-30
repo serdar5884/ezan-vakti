@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -512,6 +512,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ESMA -> esmaSayfasi()
             Sayfa.EZBER -> ezberSayfasi()
             Sayfa.EZBER_CALIS -> ezberCalis()
+            Sayfa.MAHREC -> mahrecSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
@@ -546,7 +547,7 @@ class MainActivity : Activity(), SensorEventListener {
         )
         val aktif = when (sayfa) {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
-            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS -> Sayfa.KURAN
+            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC -> Sayfa.KURAN
             else -> sayfa
         }
         val navResim = mapOf(Sayfa.VAKIT to R.drawable.nav_ana, Sayfa.KURAN to R.drawable.nav_kuran, Sayfa.TAKIP to R.drawable.nav_takip,
@@ -3494,6 +3495,7 @@ class MainActivity : Activity(), SensorEventListener {
         sk.addView(IlerlemeGrafik(this, oranlar, etiketler, VURGU, YAZI2), lp(-1, dp(150), ust = 8))
         sk.addView(yazi("Okuma, kontrol ve dinleme ilerlemeniz otomatik kaydedilir.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         k.addView(sk)
+        k.addView(menuSatiri("ع", "Mahreç ve Tecvid Rehberi", "Harflerin çıkış yerleri, sıfatları ve tecvid renkleri") { mahrecSekme = 0; altSayfa(Sayfa.MAHREC) })
 
         val hk = kart(14)
         hk.addView(yazi("Günlük hedef (ayet)", 15.5f, YAZI, true), lp(alt = 8))
@@ -4107,17 +4109,47 @@ class MainActivity : Activity(), SensorEventListener {
         nav.addView(yazi("${ezberSure}:${a.no}  ·  Ayet ${ezberAyet + 1} / ${ezberAyetler.size}", 15f, YAZI, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
         nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
         ic.addView(nav, lp(alt = 10))
+        ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
         val c = kart(16)
-        c.addView(TextView(this).apply {
+        val ayetTv = TextView(this).apply {
             typeface = bilgisayarYazi ?: mushafYazi; textSize = 30f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
             text = SpannableStringBuilder(a.metin + "  ").apply { val m = length; append("○"); setSpan(AyetSpan(a.no, VURGU), m, length, 0) }
-        })
+            highlightColor = Color.TRANSPARENT
+        }
+        c.addView(ayetTv)
+        if (ayar.tecvidli) {
+            val sureNo = ezberSure; val ayetNo = a.no; val uc = applicationContext
+            val tecvidBilgi = yazi(if (Tecvid.hazir(this, sureNo)) "" else "Tecvidli metin yükleniyor…", 12f, YAZI2).apply { gravity = Gravity.CENTER }
+            c.addView(tecvidBilgi, lp(ust = 6))
+            Thread {
+                val m = Tecvid.sure(uc, sureNo)
+                runOnUiThread {
+                    if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli) return@runOnUiThread
+                    val isaretli = m?.get(ayetNo)
+                    if (isaretli == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
+                    val sb = Tecvid.boya(isaretli) { k ->
+                        AlertDialog.Builder(this, diyalogTema()).setTitle(k.ad).setMessage(k.aciklama)
+                            .setPositiveButton("Tamam", null).setNeutralButton("Tüm kurallar") { _, _ -> mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }.show()
+                    }
+                    sb.append(" \u00a0"); val mm = sb.length; sb.append("○"); sb.setSpan(AyetSpan(ayetNo, VURGU), mm, sb.length, 0)
+                    ayetTv.text = sb
+                    ayetTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                    tecvidBilgi.text = "Renkli harflere dokunun: tecvid kuralını görün"
+                }
+            }.start()
+        }
         if (ayar.mealGoster && a.meal.isNotEmpty()) c.addView(yazi(a.meal, 13.5f, YAZI2), lp(ust = 10))
         ic.addView(c)
         ic.addView(yazi("Tekrar sayısı", 15f, YAZI, true), lp(ust = 12, alt = 8))
         val ts = listOf(1, 3, 5, 10)
         ic.addView(secimSeridi(ts.map { "${it}×" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) })
+        ic.addView(yazi("Okuma hızı", 15f, YAZI, true), lp(ust = 12, alt = 8))
+        val hz = listOf(0.5f, 0.75f, 1f)
+        ic.addView(secimSeridi(listOf("Yavaş 0.5×", "0.75×", "Normal"), hz.indexOf(ayar.ezberHiz).let { if (it < 0) 2 else it }) {
+            ayar.ezberHiz = hz[it]
+            medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(hz[it]) } }
+        })
         mikDugme = yazi(if (medya != null) "■" else "▶", 34f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#5BE3A0"), VURGU)).apply { shape = GradientDrawable.OVAL }
@@ -4127,6 +4159,61 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(mikDugme, LinearLayout.LayoutParams(dp(92), dp(92)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
         ic.addView(yazi("${hafizAdi()} · ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         alan.addView(kaydirma(ic), LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private var mahrecSekme = 0
+
+    private fun mahrecSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Mahreç ve Tecvid", "Harflerin çıkış yerleri ve tecvid renkleri", geri = true))
+        k.addView(secimSeridi(listOf("Mahreçler", "Tecvid renkleri", "Karışan harfler"), mahrecSekme) { mahrecSekme = it; goster(Sayfa.MAHREC) }, lp(alt = 12))
+        val arapYazi = bilgisayarYazi ?: mushafYazi
+        when (mahrecSekme) {
+            0 -> for ((bolge, acik) in Mahrec.BOLGELER) {
+                k.addView(etiket(bolge), lp(ust = 8, alt = 2))
+                k.addView(yazi(acik, 12.5f, YAZI2), lp(alt = 8))
+                for (h in Mahrec.HARFLER.filter { it.bolge == bolge }) {
+                    val c = kart(14)
+                    val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                    r.addView(yazi(h.harf, if (h.harf.length > 2) 22f else 34f, VURGU, true).apply {
+                        typeface = arapYazi; gravity = Gravity.CENTER
+                        background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(14))
+                    }, LinearLayout.LayoutParams(dp(62), dp(62)).apply { marginEnd = dp(12) })
+                    val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    ic.addView(yazi(h.ad, 16.5f, YAZI, true))
+                    ic.addView(yazi(h.mahrec, 13.5f, YAZI2).apply { setLineSpacing(0f, 1.1f) }, lp(ust = 2))
+                    r.addView(ic, LinearLayout.LayoutParams(0, -2, 1f))
+                    c.addView(r)
+                    val sf = Mahrec.sifatlar(h)
+                    if (sf.isNotEmpty()) c.addView(yazi("Sıfatları: " + sf.joinToString(" · "), 12.5f, VURGU), lp(ust = 8))
+                    if (h.dikkat.isNotEmpty()) c.addView(yazi("⚠ " + h.dikkat, 12.5f, YAZI2), lp(ust = 4))
+                    k.addView(c)
+                }
+            }
+            1 -> {
+                k.addView(yazi("Ezber ekranındaki \"Dinle & Tekrar\" bölümünde ayetler bu renklerle gösterilir. Renkli harfe dokunarak kuralı görebilirsiniz.", 13f, YAZI2), lp(alt = 10))
+                for (kr in Tecvid.KURALLAR.values.distinctBy { it.ad }) {
+                    val c = kart(14)
+                    val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                    r.addView(View(this).apply { background = yuvarlak(kr.renk, dpf(9)) }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
+                    r.addView(yazi(kr.ad, 16f, kr.renk, true))
+                    c.addView(r)
+                    c.addView(yazi(kr.aciklama, 13.5f, YAZI2).apply { setLineSpacing(0f, 1.1f) }, lp(ust = 6))
+                    k.addView(c)
+                }
+            }
+            else -> {
+                k.addView(yazi("Okurken en sık karıştırılan harfler. Hafızın okuyuşunu yavaşlatıp dinleyerek farkı yakalayın.", 13f, YAZI2), lp(alt = 10))
+                for ((harfler, fark) in Mahrec.KARISANLAR) {
+                    val c = kart(14)
+                    c.addView(yazi(harfler, 30f, VURGU, true).apply { typeface = arapYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL })
+                    c.addView(yazi(fark, 14f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.1f) }, lp(ust = 6))
+                    k.addView(c)
+                }
+            }
+        }
+        k.addView(yazi("Tecvid renkleri: Quran.com. Mahreç bilgileri özet niteliğindedir; doğru telaffuz için bir hocadan dinleyerek öğrenmek en iyisidir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        return kaydirma(k)
     }
 
     // ---- Dinle & Tekrar
@@ -4141,7 +4228,7 @@ class MainActivity : Activity(), SensorEventListener {
             val kaynak = SesOnbellek.kaynak(this, ayar.hafiz, ezberSure, a.no)
             mp.setDataSource(kaynak)
             if (kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ezberSure, a.no)
-            mp.setOnPreparedListener { it.start() }
+            mp.setOnPreparedListener { p -> runCatching { if (ayar.ezberHiz != 1f) p.playbackParams = p.playbackParams.setSpeed(ayar.ezberHiz) }; p.start() }
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
                 tekrarKalan--

@@ -1,0 +1,106 @@
+package com.serdar.ezanvakti
+
+import android.content.Context
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.ClickableSpan
+import android.text.style.ForegroundColorSpan
+import android.view.View
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class TecvidKurali(val ad: String, val renk: Int, val aciklama: String)
+
+/** Tecvidli (renkli) Kur'an metni: Quran.com API (text_uthmani_tajweed) */
+object Tecvid {
+    val KURALLAR: LinkedHashMap<String, TecvidKurali> = linkedMapOf(
+        "madda_normal" to TecvidKurali("Med-i Tabîî", 0xFFD98C1A.toInt(),
+            "Tabii med: Med harfi (ا و ي) sükûnlu ve kendinden önceki harf uygun harekeliyse 1 elif miktarı (2 hareke) uzatılır."),
+        "madda_permissible" to TecvidKurali("Med-i Câiz / Ârız", 0xFFE0A020.toInt(),
+            "Câiz (munfasıl) med: Med harfinden sonra başka kelimede hemze gelir. Ârız med: Durakta son harf sükûnlanır. Kıraate göre 1 ile 4 elif arası uzatılabilir."),
+        "madda_obligatory" to TecvidKurali("Med-i Muttasıl", 0xFFC0392B.toInt(),
+            "Vâcib med: Med harfinden sonra aynı kelimede hemze gelir. 2,5 ya da 4 elif miktarı uzatılır; kısa okunmaz."),
+        "madda_necessary" to TecvidKurali("Med-i Lâzım", 0xFF8E1B1B.toInt(),
+            "Lâzım med: Med harfinden sonra aslî sükûn ya da şedde gelir. 3 elif (6 hareke) uzatılır."),
+        "ghunnah" to TecvidKurali("Gunne", 0xFF2E9E4F.toInt(),
+            "Şeddeli nun (نّ) ve şeddeli mim (مّ) genizden, yaklaşık 1 elif miktarı tutularak okunur."),
+        "ikhafa" to TecvidKurali("İhfâ", 0xFF8E44AD.toInt(),
+            "Nun sâkin veya tenvinden sonra ihfâ harflerinden biri gelirse nun sesi gizlenir, genizden (gunne ile) okunur."),
+        "ikhafa_shafawi" to TecvidKurali("İhfâ-i Şefevî", 0xFFB05CC8.toInt(),
+            "Mim sâkinden sonra ب gelirse mim dudaklar hafifçe kapanarak gizlenir ve gunne ile okunur."),
+        "iqlab" to TecvidKurali("İklâb", 0xFF2C7BB6.toInt(),
+            "Nun sâkin veya tenvinden sonra ب gelirse nun, mim sesine çevrilir ve gunne ile okunur."),
+        "idgham_ghunnah" to TecvidKurali("İdğâm-ı Meal Gunne", 0xFF27AE60.toInt(),
+            "Nun sâkin veya tenvinden sonra ي ن م و harfleri gelirse nun bu harfe katılır ve gunne ile okunur."),
+        "idgham_wo_ghunnah" to TecvidKurali("İdğâm-ı Bilâ Gunne", 0xFF7F8C8D.toInt(),
+            "Nun sâkin veya tenvinden sonra ل ya da ر gelirse nun bu harfe katılır, gunne yapılmaz."),
+        "idgham_shafawi" to TecvidKurali("İdğâm-ı Misleyn (Mim)", 0xFF16A085.toInt(),
+            "Mim sâkinden sonra mim gelirse ikisi birleşir, şeddeli mim gibi gunne ile okunur."),
+        "idgham_mutajanisayn" to TecvidKurali("İdğâm-ı Mütecâniseyn", 0xFF5D6D7E.toInt(),
+            "Mahreçleri aynı, sıfatları farklı iki harften ilki sâkin olunca ikinciye katılarak okunur (örn. ت–ط, د–ت)."),
+        "idgham_mutaqaribayn" to TecvidKurali("İdğâm-ı Mütekâribeyn", 0xFF6C7A89.toInt(),
+            "Mahreçleri birbirine yakın iki harften ilki sâkin olunca ikinciye katılarak okunur (örn. ل–ر, ق–ك)."),
+        "qalaqah" to TecvidKurali("Kalkale", 0xFF1F6FD1.toInt(),
+            "ق ط ب ج د harfleri sâkin olunca, sesin sekmesi (yankılanması) ile okunur."),
+        "laam_shamsiyah" to TecvidKurali("Lâm-ı Şemsiyye", 0xFF999999.toInt(),
+            "Harf-i tariften (ال) sonra şemsî harf gelirse lâm okunmaz, sonraki harf şeddeli okunur."),
+        "ham_wasl" to TecvidKurali("Hemze-i Vasl", 0xFFAAAAAA.toInt(),
+            "Kelime başındaki vasl hemzesi; önceki kelimeye bağlanarak okunurken okunmaz, sadece okumaya bununla başlanırsa okunur."),
+        "slnt" to TecvidKurali("Okunmayan Harf", 0xFFAAAAAA.toInt(),
+            "Yazıda olup okunuşta telaffuz edilmeyen harf.")
+    )
+
+    private fun dosya(c: Context, sure: Int) = File(File(c.filesDir, "tecvid").apply { mkdirs() }, "$sure.json")
+
+    /** Surenin tecvidli metni: ayetNo -> işaretli metin. Önce önbellek, yoksa internet. */
+    fun sure(c: Context, sure: Int): Map<Int, String>? {
+        val f = dosya(c, sure)
+        val ham = if (f.exists() && f.length() > 10) f.readText() else runCatching {
+            val b = (URL("https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?chapter_number=$sure").openConnection() as HttpURLConnection).run {
+                connectTimeout = 10000; readTimeout = 15000; setRequestProperty("Accept", "application/json")
+                inputStream.bufferedReader().use { it.readText() }
+            }
+            f.writeText(b); b
+        }.getOrNull() ?: return null
+        return runCatching {
+            val a = JSONObject(ham).getJSONArray("verses")
+            (0 until a.length()).associate { i ->
+                val o = a.getJSONObject(i)
+                o.getString("verse_key").substringAfter(':').toInt() to o.getString("text_uthmani_tajweed")
+            }
+        }.getOrNull()
+    }
+
+    fun hazir(c: Context, sure: Int) = dosya(c, sure).let { it.exists() && it.length() > 10 }
+
+    private val ETIKET = Regex("<tajweed class=\"?([a-z_]+)\"?>(.*?)</tajweed>|<span class=\"?end\"?>.*?</span>|<[^>]+>")
+
+    /** İşaretli metni renkli metne çevir; renkli parçaya dokununca kural adı ve açıklaması döner */
+    fun boya(isaretli: String, dokun: (TecvidKurali) -> Unit): SpannableStringBuilder {
+        val sb = SpannableStringBuilder()
+        var i = 0
+        for (m in ETIKET.findAll(isaretli)) {
+            sb.append(isaretli.substring(i, m.range.first))
+            val sinif = m.groups[1]?.value
+            val ic = m.groups[2]?.value
+            if (sinif != null && ic != null) {
+                val bas = sb.length
+                sb.append(ic)
+                KURALLAR[sinif]?.let { k ->
+                    sb.setSpan(ForegroundColorSpan(k.renk), bas, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(object : ClickableSpan() {
+                        override fun onClick(widget: View) = dokun(k)
+                        override fun updateDrawState(ds: TextPaint) { ds.isUnderlineText = false; ds.color = k.renk }
+                    }, bas, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            i = m.range.last + 1
+        }
+        sb.append(isaretli.substring(i))
+        while (sb.isNotEmpty() && sb.last().isWhitespace()) sb.delete(sb.length - 1, sb.length)
+        return sb
+    }
+}

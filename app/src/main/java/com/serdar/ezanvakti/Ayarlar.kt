@@ -162,6 +162,14 @@ class Ayarlar(ctx: Context) {
     var kuranPunto: Int
         get() = sp.getInt("kuranPunto", 24)
         set(v) = sp.edit().putInt("kuranPunto", v).apply()
+    var tecvidli: Boolean
+        get() = sp.getBoolean("tecvidli", true)
+        set(v) = sp.edit().putBoolean("tecvidli", v).apply()
+
+    var ezberHiz: Float
+        get() = sp.getFloat("ezberHiz", 1f)
+        set(v) = sp.edit().putFloat("ezberHiz", v).apply()
+
     var mealGoster: Boolean
         get() = sp.getBoolean("mealGoster", true)
         set(v) = sp.edit().putBoolean("mealGoster", v).apply()
