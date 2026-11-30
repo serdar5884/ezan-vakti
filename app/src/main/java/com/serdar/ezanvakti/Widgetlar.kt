@@ -52,6 +52,13 @@ object WidgetGuncelle {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** Kalan süre "SS:DD" (saniyesiz, yukarı yuvarlanmış dakika). */
+    /** "6 saat 44 dk" / "44 dakika" */
+    fun kalanUzun(ms: Long): String {
+        val dk = ((ms.coerceAtLeast(0) + 59_999) / 60_000)
+        val s = dk / 60; val d = dk % 60
+        return when { s == 0L -> "$d dakika"; d == 0L -> "$s saat"; else -> "$s saat $d dk" }
+    }
+
     fun kalanYazi(ms: Long): String {
         val dk = ((ms.coerceAtLeast(0) + 59_999) / 60_000)
         return String.format("%02d:%02d", dk / 60, dk % 60)
@@ -254,7 +261,7 @@ object DurumBildirimi {
         val kalanDk = (kalanMs.coerceAtLeast(0) + 59_999) / 60_000
         val ad = VakitHesap.ADLAR[d.sonrakiIndex]
         val baslik = if (mod == 2) "${ayar.konumAdi} • Sıradaki: $ad ${Alarmlar.saat(d.sonrakiZaman)}"
-        else "$ad vaktine ${WidgetGuncelle.kalanYazi(kalanMs)} kaldı"
+        else "$ad vaktine ${WidgetGuncelle.kalanUzun(kalanMs)} kaldı"
         val vurgulu = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
 
         fun gorunum(layout: Int, tabloZorla: Boolean): RemoteViews {
