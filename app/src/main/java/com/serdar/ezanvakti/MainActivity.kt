@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -513,6 +513,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
             Sayfa.HADISLER -> hadislerSayfasi()
+            Sayfa.MEKANLAR -> mekanlarSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
             Sayfa.HUTBE -> hutbeSayfasi()
             Sayfa.HUTBE_OKU -> hutbeOku()
@@ -885,6 +886,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("🕋", "Hatme Katıl & Başlat", "Açık hatimden cüz seç") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
         kesfetKart("👥", "Ortak Hatim", "Halka kur, cüzleri paylaş") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
+        kesfetKart("🕋", "Kutsal Mekânlar", "360° gez, canlı izle") { altSayfa(Sayfa.MEKANLAR) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
         kesfetKart("📅\uFE0E", "Takvim", "Miladi, hicri ve dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
         kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
@@ -927,6 +929,7 @@ class MainActivity : Activity(), SensorEventListener {
         // En altta: sık kullanılan ayar ve bölümler
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
+        k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
         k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
@@ -4381,6 +4384,54 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ ZEKÂT / FİTRE
     // ---------- Hadisler ----------
     private var hadisKonu: String? = null
+
+    private var mekanBolge = "Mekke"
+
+    private fun webAc(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("Açılamadı") }
+    }
+
+    private fun gez360(m: Mekan) {
+        val sv = Intent(Intent.ACTION_VIEW, Uri.parse("google.streetview:cbll=${m.enlem},${m.boylam}&cbp=0,0,0,0,0")).setPackage("com.google.android.apps.maps")
+        if (runCatching { startActivity(sv) }.isSuccess) return
+        webAc("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${m.enlem},${m.boylam}")
+    }
+
+    private fun mekanlarSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Kutsal Mekânlar", "360° gezin, haritada görün, canlı izleyin", geri = true))
+        val cipler = LinearLayout(this)
+        k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }, lp(alt = 12))
+        for (b in Mekanlar.BOLGELER) {
+            val sec = b == mekanBolge
+            cipler.addView(yazi(b, 14f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(8))
+                background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+                setOnClickListener { mekanBolge = b; goster(sayfa) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        for (m in Mekanlar.LISTE.filter { it.yer == mekanBolge }) {
+            val c = kart()
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(yazi(m.ad, 18f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi(m.arapca, 17f, VURGU).apply { medineYazi?.let { typeface = it } })
+            c.addView(ust)
+            c.addView(yazi(m.bilgi, 14f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 8))
+            val bt = LinearLayout(this)
+            bt.addView(anaButon(if (m.tur != null) "◎ ${m.turAd}" else "◎ 360° Gez") { if (m.tur != null) webAc(m.tur) else gez360(m) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            bt.addView(ikinciButon(if (m.canli != null) "● Canlı izle" else "⌖ Haritada") {
+                if (m.canli != null) webAc(m.canli)
+                else webAc("geo:${m.enlem},${m.boylam}?q=${m.enlem},${m.boylam}(${Uri.encode(m.ad)})")
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(bt, lp(ust = 12))
+            if (m.tur != null) c.addView(yazi("Google 360° görünüm ›", 13f, VURGU, true).apply {
+                setPadding(0, dp(10), 0, 0); setOnClickListener { gez360(m) }
+            })
+            k.addView(c)
+        }
+        k.addView(yazi("360° görüntüler Google Haritalar'dan; Mescid-i Nebevî turu Kral Fahd Kur'an Basım Kompleksi'nden, Mescid-i Aksâ turu Al Jazeera'dan açılır. İnternet gerekir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        return k
+    }
 
     private fun hadislerSayfasi(): View {
         val k = kolon()
