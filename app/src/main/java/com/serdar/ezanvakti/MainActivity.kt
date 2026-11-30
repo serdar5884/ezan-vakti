@@ -2164,17 +2164,16 @@ class MainActivity : Activity(), SensorEventListener {
             rk.addView(yazi("${Kuran.sureler[Mushaf.sureOf(sp) - 1].ad} Sûresi", 18f, YAZI, true))
             rk.addView(yazi("Cüz ${Mushaf.cuzOf(sp)} • Sayfa $sp", 13f, YAZI2), lp(ust = 2))
             r.addView(rk, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(yazi("→", 20f, VURGU_YAZI, true).apply {
-                gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
+            r.addView(yazi("›", 26f, VURGU_YAZI, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(2), 0, 0, dp(3))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
             }, LinearLayout.LayoutParams(dp(42), dp(42)))
             c.addView(r, lp(ust = 8))
             k.addView(c)
         }
         val ez = kart(14).apply { setOnClickListener { goster(Sayfa.EZBER) } }
         val ezr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ezr.addView(yazi("🎙\uFE0E", 22f, VURGU_YAZI, true).apply {
-            gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+        ezr.addView(bolumGorsel(R.drawable.bolum_ezber), LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(12) })
         val ezk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ezk.addView(yazi("Kur'an Ezber", 17f, YAZI, true))
         ezk.addView(yazi("Ayeti gizle, oku; hatalarını anında gör · Seri ${Ezber.seri(this)} gün", 12.5f, YAZI2), lp(ust = 2))
