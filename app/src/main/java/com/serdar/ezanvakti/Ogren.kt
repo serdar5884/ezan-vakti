@@ -100,6 +100,41 @@ object Ogren {
             emptyList(), tur = 3, video = "Diyanet Elif-Bâ İhlas suresi okuma")
     )
 
+    /** Harfin Türkçe okunuştaki sessizi ve kalın mı */
+    private val SESSIZ = mapOf(
+        "ا" to "", "أ" to "", "ب" to "b", "ت" to "t", "ث" to "s", "ج" to "c", "ح" to "h", "خ" to "h", "د" to "d", "ذ" to "z",
+        "ر" to "r", "ز" to "z", "س" to "s", "ش" to "ş", "ص" to "s", "ض" to "d", "ط" to "t", "ظ" to "z", "ع" to "", "غ" to "ğ",
+        "ف" to "f", "ق" to "k", "ك" to "k", "ل" to "l", "م" to "m", "ن" to "n", "و" to "v", "ه" to "h", "ي" to "y"
+    )
+    private const val KALIN = "خصضطظغقحع"
+    private val HAREKE = mapOf('\u064E' to "üstün", '\u0650' to "esre", '\u064F' to "ötre",
+        '\u064B' to "iki üstün", '\u064D' to "iki esre", '\u064C' to "iki ötre", '\u0652' to "cezim")
+
+    private fun sesli(h: String, hareke: Char): String {
+        val kalin = h in KALIN || (h == "ر" && hareke != '\u0650' && hareke != '\u064D')
+        return when (hareke) {
+            '\u064E', '\u064B' -> if (kalin) "a" else "e"
+            '\u0650', '\u064D' -> if (kalin) "ı" else "i"
+            else -> if (kalin) "u" else "ü"
+        }.let { if (h == "ح" || h == "ع") mapOf("a" to "a", "ı" to "i", "u" to "u")[it] ?: it else it }
+    }
+
+    /** Tek harf + hareke hecelerinin Türkçe anlatımı: "Be üstün be". Diğerleri için null. */
+    fun turkce(metin: String): String? {
+        harf(metin)?.let { return it.ad }
+        val parcalar = metin.split(' ').filter { it.isNotBlank() }
+        val cumle = parcalar.map { p ->
+            val h = p.take(1); val hr = p.drop(1)
+            val ad = harf(if (h == "أ") "ا" else h)?.ad ?: return null
+            if (hr.length != 1) return null
+            val isim = HAREKE[hr[0]] ?: return null
+            if (hr[0] == '\u0652') return null
+            val ses = (SESSIZ[h] ?: "") + sesli(if (h == "أ") "ا" else h, hr[0]) + if (hr[0] in "\u064B\u064D\u064C") "n" else ""
+            "$ad $isim $ses"
+        }
+        return cumle.joinToString(", ")
+    }
+
     private fun sp(c: Context) = c.getSharedPreferences("ogren", Context.MODE_PRIVATE)
     fun tamam(c: Context, no: Int) = sp(c).getBoolean("d$no", false)
     fun tamamla(c: Context, no: Int) = sp(c).edit().putBoolean("d$no", true).apply()

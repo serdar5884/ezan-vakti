@@ -215,7 +215,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         medyaDurdur(); hutbeSesDurdur()
-        tts?.shutdown(); tts = null
+        tts?.shutdown(); tts = null; trTts?.shutdown(); trTts = null
         tanima?.let { runCatching { it.destroy() } }; tanima = null
         super.onDestroy()
     }
@@ -4240,9 +4240,41 @@ class MainActivity : Activity(), SensorEventListener {
     private var ttsBekleyen: String? = null
     private var dersNo = 1
 
-    private fun seslendir(metin: String) {
+    private var trTts: android.speech.tts.TextToSpeech? = null
+    private var trDurum = 0 // 0 yok, 1 hazırlanıyor, 2 hazır, 3 Türkçe yok
+    @Volatile private var arapSonra: String? = null
+    private fun turkceAcik() = getSharedPreferences("ogren", MODE_PRIVATE).getBoolean("turkce", true)
+
+    private fun trHazirla() {
+        if (trDurum != 0) return
+        trDurum = 1
+        trTts = android.speech.tts.TextToSpeech(applicationContext) { st ->
+            val t = trTts
+            if (st != android.speech.tts.TextToSpeech.SUCCESS || t == null) { trDurum = 3; return@TextToSpeech }
+            val r = t.setLanguage(java.util.Locale("tr", "TR"))
+            if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) { trDurum = 3; return@TextToSpeech }
+            t.setSpeechRate(0.9f)
+            val sp = getSharedPreferences("ogren", MODE_PRIVATE)
+            sp.getString("trSes", null)?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
+            t.setPitch(sp.getFloat("perde", 1f))
+            t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { val a = arapSonra; arapSonra = null; if (a != null) tts?.speak(a, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { onDone(id) }
+            })
+            trDurum = 2
+        }
+    }
+
+    /** Arapça okur; Türkçe anlatım açıksa önce Türkçe açıklamayı söyler (örn. "Be üstün be") */
+    private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
+        if (tr != null && turkceAcik()) trHazirla()
+        if (tr != null && turkceAcik() && trDurum == 2 && ttsDurum == 2) {
+            tts?.stop(); arapSonra = metin
+            trTts?.speak(tr, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tr"); return
+        }
         when (ttsDurum) {
-            2 -> { tts?.speak(metin, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren"); return }
+            2 -> { trTts?.stop(); arapSonra = null; tts?.speak(metin, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren"); return }
             3 -> { arapcaSesYok(); return }
             1 -> { ttsBekleyen = metin; return }
         }
@@ -4287,10 +4319,13 @@ class MainActivity : Activity(), SensorEventListener {
                 t.speak(ornek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
             })
         }
+        ic.addView(anahtar("Türkçe anlatımlı", "Önce Türkçe söyler (örn. \"Be üstün be\"), sonra Arapça okur", turkceAcik()) {
+            sp.edit().putBoolean("turkce", it).apply(); if (it) trHazirla()
+        }, lp(ust = 10))
         ic.addView(yazi("Ses kalınlığı", 15f, YAZI, true), lp(ust = 12, alt = 8))
         val perdeler = listOf(0.75f, 0.9f, 1f)
         ic.addView(secimSeridi(listOf("Kalın", "Biraz kalın", "Normal"), perdeler.indexOf(sp.getFloat("perde", 1f)).let { if (it < 0) 2 else it }) {
-            sp.edit().putFloat("perde", perdeler[it]).apply(); t.setPitch(perdeler[it])
+            sp.edit().putFloat("perde", perdeler[it]).apply(); t.setPitch(perdeler[it]); trTts?.setPitch(perdeler[it])
             t.speak(ornek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
         })
         ic.addView(yazi("İpucu: Erkek ses yoksa \"Kalın\" seçeneği sesi erkek sesine yaklaştırır.", 12f, YAZI2), lp(ust = 8))
@@ -4320,7 +4355,7 @@ class MainActivity : Activity(), SensorEventListener {
         bar.post { dolu.layoutParams.width = bar.width * n / top; dolu.requestLayout() }
         ik.addView(yazi("Harflere ve hecelere dokunarak dinleyin. Her derste Diyanet'in video dersine de ulaşabilirsiniz.", 12.5f, YAZI2), lp(ust = 10))
         k.addView(ik)
-        k.addView(menuSatiri("🔊", "Seslendirme sesi", "Erkek ya da kadın sesi seçin, kalınlığını ayarlayın") { sesSec() })
+        k.addView(menuSatiri("🔊", "Seslendirme sesi", (if (turkceAcik()) "Türkçe anlatımlı · " else "") + "erkek/kadın ses, kalınlık") { sesSec() })
         for (d in Ogren.DERSLER) {
             val bitti = Ogren.tamam(this, d.no)
             val c = kart(14).apply { setOnClickListener { dersNo = d.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) } }
@@ -4351,13 +4386,13 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun harfDetay(h: ElifHarf) {
-        seslendir(h.arapcaAd)
+        seslendir(h.arapcaAd, "${h.ad} harfi")
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(yazi(h.harf, 54f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(80), -2))
         val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ad.addView(yazi(h.ad, 22f, YAZI, true))
-        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { seslendir(h.arapcaAd) } })
+        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { seslendir(h.arapcaAd, "${h.ad} harfi") } })
         ust.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
         ic.addView(ust)
         ic.addView(etiket("Çıkış yeri (mahreç)"), lp(ust = 10, alt = 6))
@@ -4377,7 +4412,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(hk)
         ic.addView(etiket("Yazılışı"), lp(ust = 12, alt = 6))
         val yk = KelimeAkis(this, dp(6))
-        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendir(h.arapcaAd) })
+        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendir(h.arapcaAd, "${h.ad}, $yer") })
         ic.addView(yk)
         if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, YAZI2), lp(ust = 6))
         AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
@@ -4410,7 +4445,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (soruHedef.isEmpty()) soruOlustur(d)
         kap.addView(yazi("Soru ${soruNo + 1} / 5 · Dinleyin ve duyduğunuzu seçin", 13f, YAZI2), lp(ust = 4))
-        kap.addView(anaButon("🔊 Dinle") { seslendir(soruSesi(d)) }, lp(ust = 10))
+        kap.addView(anaButon("🔊 Dinle") { seslendir(soruSesi(d), null) }, lp(ust = 10))
         val ak = KelimeAkis(this, dp(8))
         var cevaplandi = false
         for (s in soruSecenek) {
@@ -4427,7 +4462,7 @@ class MainActivity : Activity(), SensorEventListener {
             ak.addView(kutu)
         }
         kap.addView(ak, lp(ust = 12))
-        if (soruNo == 0 && soruDogru == 0) kap.post { seslendir(soruSesi(d)) }
+        if (soruNo == 0 && soruDogru == 0) kap.post { seslendir(soruSesi(d), null) }
     }
 
     private val IHLAS = listOf("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "اَللّٰهُ الصَّمَدُۚ", "لَمْ يَلِدْ وَلَمْ يُولَدْۙ", "وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ")
@@ -4446,6 +4481,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun dersSayfasi(): View {
+        if (turkceAcik()) trHazirla()
         val d = Ogren.DERSLER.firstOrNull { it.no == dersNo } ?: Ogren.DERSLER[0]
         val k = kolon()
         k.addView(baslik("${d.no}. ${d.baslik}", if (Ogren.tamam(this, d.no)) "Tamamlandı ✓" else d.ozet, geri = true))
@@ -4464,7 +4500,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val c = kart(12).apply { setOnClickListener { harfDetay(h) } }
                 c.addView(yazi(h.ad + if (!h.birlesir) "  ·  birleşmez" else "", 14f, YAZI, true))
                 val ak = KelimeAkis(this, dp(6))
-                for ((yer, sekil) in Ogren.yazilislar(h)) ak.addView(harfKutu(sekil, yer, 26f) { seslendir(h.arapcaAd) })
+                for ((yer, sekil) in Ogren.yazilislar(h)) ak.addView(harfKutu(sekil, yer, 26f) { seslendir(h.arapcaAd, "${h.ad}, $yer") })
                 c.addView(ak, lp(ust = 6))
                 k.addView(c)
             }
