@@ -993,8 +993,11 @@ class GunSeridi(ctx: Context, private val v: LongArray, private val yarinImsak: 
         val gece = son - v[4]
         p.style = Paint.Style.FILL; p.color = (yazi2 and 0x00FFFFFF) or (0x22 shl 24)
         c.drawRoundRect(RectF(x(v[4]), geceUst, x(son), geceUst + geceH), 6 * d, 6 * d, p)
+        // Teheccüd: gecenin son üçte biri
+        p.color = (vurgu and 0x00FFFFFF) or (0x44 shl 24)
+        c.drawRoundRect(RectF(x(v[4] + gece * 2 / 3), geceUst, x(son), geceUst + geceH), 6 * d, 6 * d, p)
         p.textSize = 10.5f * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
-        for ((oran, ad) in listOf(1f / 3 to "1/3", 0.5f to "½", 2f / 3 to "2/3", 5f / 6 to "Seher")) {
+        for ((oran, ad) in listOf(1f / 3 to "⅓", 0.5f to "½", 2f / 3 to "⅔", 5f / 6 to "Seher")) {
             val xx = x(v[4] + (gece * oran).toLong())
             p.color = vurgu; p.strokeWidth = 1.5f * d; c.drawLine(xx, geceUst, xx, geceUst + geceH, p)
             p.color = yazi; c.drawText(ad, xx, geceUst + geceH / 2 + 4 * d, p)

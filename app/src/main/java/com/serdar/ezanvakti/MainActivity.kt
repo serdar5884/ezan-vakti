@@ -1144,16 +1144,37 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
-    /** Günün zamanları: İşrak, Kuşluk, Evvâbîn, gecenin bölümleri ve Seher + 24 saatlik şerit */
-    private fun gunZamanlari(v: LongArray, bugunMu: Boolean): View {
+    /** Günün zamanları: İşrak, Kuşluk, Evvâbîn, gecenin bölümleri, Teheccüd ve Seher + 24 saatlik şerit */
+    private fun gunZamanlari(v0: LongArray, bugunMu: Boolean): View {
+        val simdi = System.currentTimeMillis()
+        // Gece yarısından sonra imsaka kadar önceki gecenin çizelgesi geçerli
+        val dunGecesi = bugunMu && simdi < v0[0]
+        val v = if (dunGecesi) runCatching { Vakit.bugunIcin(this, seciliGun.minusDays(1)) }.getOrDefault(v0) else v0
+        val yarin = if (dunGecesi) v0[0] else runCatching { Vakit.bugunIcin(this, seciliGun.plusDays(1))[0] }.getOrDefault(v[0] + 24 * 3600_000L)
         val kd = ayar.kerahatDk * 60_000L
-        val yarin = runCatching { Vakit.bugunIcin(this, seciliGun.plusDays(1))[0] }.getOrDefault(v[0] + 24 * 3600_000L)
         val israk = v[1] + kd
         val kusluk = v[1] + (v[4] - v[1]) / 4
         val gece = yarin - v[4]
-        val zamanlar = listOf(
-            "İşrak" to israk, "Kuşluk" to kusluk, "Evvâbîn" to v[4],
-            "Gece ⅓" to v[4] + gece / 3, "Gece yarısı" to v[4] + gece / 2, "Gece ⅔" to v[4] + gece * 2 / 3, "Seher" to v[4] + gece * 5 / 6)
+        val g13 = v[4] + gece / 3; val g12 = v[4] + gece / 2; val g23 = v[4] + gece * 2 / 3; val seher = v[4] + gece * 5 / 6
+        val sehir = ayar.konumAdi.replace(" (Konumum)", "")
+        val aciklama = mapOf(
+            "İşrak" to "Güneş doğup kerahat vakti (${ayar.kerahatDk} dk) çıkınca başlar. İşrak namazı bu vakitte kılınır.",
+            "Kuşluk" to "Gündüzün dörtte biri geçince. Kuşluk (duhâ) namazının en faziletli vaktidir; öğleden önceki kerahate kadar kılınabilir.",
+            "Evvâbîn" to "Akşam namazından sonra. Evvâbîn namazı akşamın farz ve sünnetinden sonra, yatsıya kadar kılınır.",
+            "Gece ⅓" to "Şer'î gece akşamdan imsaka kadardır. Gecenin ilk üçte biri burada biter; yatsıyı bu vakte kadar kılmak müstehaptır.",
+            "Gece yarısı" to "Akşam ile imsakın tam ortası. Yatsı namazı gece yarısından önce kılınmalı, daha sonraya bırakmak mekruhtur.",
+            "Gece ⅔" to "Gecenin son üçte biri başlar. Hadiste Allah'ın rahmetinin dünya semasına indiği vakit olarak geçer.",
+            "Teheccüd" to "Gecenin son üçte biri (${Alarmlar.saat(g23)} – ${Alarmlar.saat(yarin)}). Teheccüd namazının en faziletli vaktidir; yatsıdan sonra biraz uyuyup kalkarak kılınır.",
+            "Seher" to "Gecenin son altıda biri, imsaka kadar. Dua, istiğfar ve teheccüd için en kıymetli vakittir.")
+        fun bilgi(ad: String) {
+            AlertDialog.Builder(this, diyalogTema()).setTitle(ad).setMessage((aciklama[ad] ?: "") + "\n\nSaatler $sehir vakitlerine göre hesaplanır.")
+                .setPositiveButton("Tamam", null).setNeutralButton("Tümü") { _, _ ->
+                    AlertDialog.Builder(this, diyalogTema()).setTitle("Günün zamanları")
+                        .setMessage(aciklama.entries.joinToString("\n\n") { "${it.key}: ${it.value}" }).setPositiveButton("Tamam", null).show()
+                }.show()
+        }
+        val zamanlar = listOf("İşrak" to israk, "Kuşluk" to kusluk, "Evvâbîn" to v[4], "Gece ⅓" to g13,
+            "Gece yarısı" to g12, "Gece ⅔" to g23, "Teheccüd" to g23, "Seher" to seher)
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(4)) }
         val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         bas.addView(yazi("Günün zamanları", 16f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -1161,27 +1182,52 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(dp(8), dp(4), dp(4), dp(4))
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Günün zamanları")
-                    .setMessage("İşrak: Güneş doğup kerahat vakti (${ayar.kerahatDk} dk) çıkınca; işrak namazı vakti.\n\n" +
-                        "Kuşluk (Duhâ): Gündüzün dörtte biri geçince; kuşluk namazının en faziletli vakti.\n\n" +
-                        "Evvâbîn: Akşam namazından sonra kılınan evvâbîn namazının vakti.\n\n" +
-                        "Gece ⅓, Gece yarısı, Gece ⅔: Akşamdan imsaka kadar olan şer'î gecenin bölümleri. Yatsı namazı gece yarısından önce kılınmalıdır.\n\n" +
-                        "Seher: Gecenin son altıda biri; teheccüd, dua ve istiğfar için en kıymetli vakit.\n\n" +
-                        "Saatler ${ayar.konumAdi.replace(" (Konumum)", "")} vakitlerine göre hesaplanır.")
+                    .setMessage(aciklama.entries.joinToString("\n\n") { "${it.key}: ${it.value}" } + "\n\nSaatler $sehir vakitlerine göre hesaplanır. Bir zamana dokunarak da açıklamasını görebilirsiniz.")
                     .setPositiveButton("Tamam", null).show()
             }
         })
-        k.addView(bas, lp(alt = 8))
-        val simdi = System.currentTimeMillis()
-        val siradaki = if (bugunMu) zamanlar.firstOrNull { it.second > simdi }?.first else null
+        k.addView(bas, lp(alt = 6))
+        // Şu an hangi vakitteyiz
+        if (bugunMu) {
+            val ana = when {
+                simdi < v[0] -> "Gece"
+                simdi < v[1] -> "Sabah namazı vakti"
+                simdi < israk -> "Kerahat vakti (güneş doğuyor)"
+                simdi < kusluk -> "İşrak vakti"
+                simdi < v[2] - kd -> "Kuşluk vakti"
+                simdi < v[2] -> "Kerahat vakti (istiva)"
+                simdi < v[3] -> "Öğle namazı vakti"
+                simdi < v[4] - kd -> "İkindi namazı vakti"
+                simdi < v[4] -> "Kerahat vakti (güneş batıyor)"
+                simdi < v[5] -> "Akşam namazı vakti · Evvâbîn"
+                else -> "Yatsı namazı vakti"
+            }
+            val geceParca = when {
+                simdi < v[4] || simdi >= yarin -> null
+                simdi >= seher -> "Seher vakti · Teheccüd"
+                simdi >= g23 -> "Gecenin son üçte biri · Teheccüd"
+                simdi >= g12 -> "Gece yarısını geçti"
+                simdi >= g13 -> "Gecenin ikinci üçte biri"
+                else -> "Gecenin ilk üçte biri"
+            }
+            k.addView(yazi("● Şu an: $ana" + (geceParca?.let { "\n   $it" } ?: ""), 13.5f, VURGU, true).apply {
+                background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+            }, lp(alt = 8))
+        }
+        val siradaki = if (bugunMu) zamanlar.firstOrNull { it.second > simdi && it.first != "Teheccüd" }?.first else null
+        val icindeTeheccud = bugunMu && simdi in g23 until yarin
         for (satir in listOf(zamanlar.take(4), zamanlar.drop(4))) {
             val s = LinearLayout(this)
             for ((ad, z) in satir) {
-                val sec = ad == siradaki
+                val sec = ad == siradaki || (ad == "Teheccüd" && icindeTeheccud)
                 s.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(2), dp(6), dp(2), dp(6))
                     background = yuvarlak(if (sec) (VURGU and 0x00FFFFFF) or 0x2E000000 else KART, dpf(12), dp(1), if (sec) VURGU else CIZGI)
                     addView(yazi(ad, 11.5f, if (sec) VURGU else YAZI2, sec).apply { gravity = Gravity.CENTER; maxLines = 1 })
-                    addView(yazi(Alarmlar.saat(z), 16.5f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" })
+                    addView(yazi(if (ad == "Teheccüd") "${Alarmlar.saat(z)}–${Alarmlar.saat(yarin)}" else Alarmlar.saat(z),
+                        if (ad == "Teheccüd") 13f else 16.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum" })
+                    setOnClickListener { bilgi(ad) }
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
             }
             k.addView(s, lp(alt = 6))
