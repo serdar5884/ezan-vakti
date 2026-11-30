@@ -209,8 +209,8 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                         else -> "${VakitHesap.ADLAR[i]}: ${Alarmlar.saat(t)} • ${p.konumAdi}"
                     }
                     val sehir = p.konumAdi.replace(" (Konumum)", "").substringBefore(",").trim()
-                    val bas = if (p.bildirimdeDua) "${if (cuma) "Cuma" else VakitHesap.ADLAR[i]} · ${Alarmlar.saat(t)} · $sehir" else baslik
-                    val soz = if (p.bildirimdeDua) Hadisler.kisaSoz(i * 2) else null
+                    val bas = if (p.sozVar(i)) "${if (cuma) "Cuma" else VakitHesap.ADLAR[i]} · ${Alarmlar.saat(t)} · $sehir" else baslik
+                    val soz = if (p.sozVar(i)) Hadisler.kisaSoz(i * 2) else null
                     val kisa = soz ?: metin
                     val ek = StringBuilder(kisa)
                     if (soz != null && i <= 1) ek.append("\n\n").append(if (i == 0) "Sabah namazı vakti başladı." else "Sabah namazının vakti çıktı.")
@@ -222,8 +222,8 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             }
             "HATIRLAT" -> {
                 val m = intent.getStringExtra("metin") ?: ""
-                if (p.bildirimdeDua) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
-                else Alarmlar.bildir(ctx, 20, "Hatırlatma", m)
+                if (p.sozSiklik == 3) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
+                else Alarmlar.bildir(ctx, 20, m, "Namaza hazırlanma vakti")
             }
             "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")

@@ -6115,7 +6115,12 @@ class MainActivity : Activity(), SensorEventListener {
         })
         ok.addView(anahtar("Kerahat bildirimi", "Güneş doğunca ve akşamdan önce kerahat vaktini bildir", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
         ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
-        ok.addView(anahtar("Bildirimlerde hadis ve dua", "Vakit ve hatırlatma bildirimlerinde her seferinde farklı kısa bir hadis ya da dua", ayar.bildirimdeDua) { ayar.bildirimdeDua = it })
+        val sozAdlar = arrayOf("Kapalı", "Günde 1 kez (öğle)", "Günde 2 kez (öğle ve akşam)", "Her bildirimde")
+        ok.addView(menuSatiri("☙", "Bildirimlerde hadis ve dua", sozAdlar[ayar.sozSiklik.coerceIn(0, 3)]) {
+            AlertDialog.Builder(this, diyalogTema()).setTitle("Hadis ve dua sıklığı")
+                .setSingleChoiceItems(sozAdlar, ayar.sozSiklik.coerceIn(0, 3)) { d, w -> ayar.sozSiklik = w; d.dismiss(); goster(sayfa) }
+                .setNegativeButton("Vazgeç", null).show()
+        })
         k.addView(ok)
 
         // Menüler

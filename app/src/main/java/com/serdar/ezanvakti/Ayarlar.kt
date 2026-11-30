@@ -135,6 +135,13 @@ class Ayarlar(ctx: Context) {
     var ezanDuasi: Boolean
         get() = sp.getBoolean("ezanDuasi", true)
         set(v) = sp.edit().putBoolean("ezanDuasi", v).apply()
+    /** Bildirimlerde hadis/dua sıklığı: 0 kapalı, 1 günde 1 (öğle), 2 günde 2 (öğle+akşam), 3 her bildirimde */
+    var sozSiklik: Int
+        get() = sp.getInt("sozSiklik", if (sp.getBoolean("bildirimdeDua", true)) 2 else 0)
+        set(v) = sp.edit().putInt("sozSiklik", v).apply()
+
+    fun sozVar(i: Int) = when (sozSiklik) { 1 -> i == 2; 2 -> i == 2 || i == 4; 3 -> true; else -> false }
+
     var bildirimdeDua: Boolean
         get() = sp.getBoolean("bildirimdeDua", true)
         set(v) = sp.edit().putBoolean("bildirimdeDua", v).apply()
