@@ -46,19 +46,35 @@
 </header>
 <main>
 
-  <div class="kart" id="anahtarKart">
-    <details id="anahtarDetay">
-      <summary>🔑 GitHub anahtarı <span id="anahtarDurum" class="kucuk"></span></summary>
-      <label for="anahtar">Anahtar (yalnızca bu cihazda saklanır)</label>
-      <input id="anahtar" type="password" placeholder="github_pat_..." autocomplete="off">
-      <div class="ipucu">Bir kez girmeniz yeterli. Panel duyuruyu bu anahtarla GitHub'a kaydeder, GitHub da Firebase'e gönderir.</div>
-      <div class="satir" style="margin-top:10px">
-        <button class="ikinci" onclick="anahtarKaydet()">Kaydet</button>
-        <button class="ikinci" onclick="anahtarSil()">Bu cihazdan sil</button>
-      </div>
-    </details>
+  <div class="kart" id="girisKart">
+    <div id="girisForm" style="display:none">
+      <h2>🔒 Giriş</h2>
+      <label for="sifre">Panel şifresi</label>
+      <input id="sifre" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')giris()">
+      <button class="ana" id="girisBtn" onclick="giris()">Giriş yap</button>
+      <div class="mesaj" id="girisMesaj"></div>
+    </div>
+    <div id="kurulumForm" style="display:none">
+      <h2>⚙️ İlk kurulum</h2>
+      <div class="ipucu">Bir kez yapılır. GitHub anahtarınız seçtiğiniz şifreyle kilitlenip saklanır; sonra her cihazdan yalnızca şifreyle girersiniz.</div>
+      <label for="kAnahtar">GitHub anahtarı</label>
+      <input id="kAnahtar" type="password" placeholder="github_pat_..." autocomplete="off">
+      <label for="kSifre">Panel şifresi (en az 10 karakter)</label>
+      <input id="kSifre" type="password" autocomplete="new-password">
+      <label for="kSifre2">Şifre tekrar</label>
+      <input id="kSifre2" type="password" autocomplete="new-password">
+      <div class="ipucu">Uzun ve tahmin edilemez bir şifre seçin (harf, rakam, işaret karışık). Şifreyi unutursanız kurulumu yeni bir anahtarla tekrar yaparsınız.</div>
+      <button class="ana" id="kurBtn" onclick="kur()">Kaydet ve giriş yap</button>
+      <div class="mesaj" id="kurMesaj"></div>
+    </div>
+    <div id="acikBilgi" style="display:none;justify-content:space-between;align-items:center;gap:8px">
+      <span class="kucuk">✓ Giriş yapıldı</span>
+      <span><button class="ikinci" onclick="kurulumAc()">Şifre / anahtar değiştir</button>
+      <button class="ikinci" onclick="cikis()">Çıkış</button></span>
+    </div>
   </div>
 
+  <div id="panel" style="display:none">
   <div class="kart">
     <h2>Yeni duyuru</h2>
     <label for="baslik">Başlık</label>
@@ -115,25 +131,87 @@
     </div>
     <div id="liste" class="kucuk">Yükleniyor…</div>
   </div>
+  </div>
 </main>
 
 <script>
 const DEPO = "serdar5884/ezan-vakti", YOL = "duyuru/kuyruk.json";
 const API = `https://api.github.com/repos/${DEPO}/contents/${YOL}`;
 const $ = id => document.getElementById(id);
-let anahtar = "";
-try { anahtar = localStorage.getItem("ghAnahtar") || ""; } catch (e) {}
+const KILIT_YOL = "duyuru/panel-anahtar.json";
+const KILIT_API = `https://api.github.com/repos/${DEPO}/contents/${KILIT_YOL}`;
+let anahtar = "", kilitSha = null;
+try { anahtar = sessionStorage.getItem("ghAnahtar") || ""; } catch (e) {}
 
-function anahtarDurumu() {
-  $("anahtarDurum").textContent = anahtar ? "· kayıtlı ✓" : "· girilmedi";
-  $("anahtarDetay").open = !anahtar;
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function turet(sifre, tuz) {
+  const ham = await crypto.subtle.importKey("raw", new TextEncoder().encode(sifre), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: tuz, iterations: 600000, hash: "SHA-256" }, ham, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-function anahtarKaydet() {
-  anahtar = $("anahtar").value.trim();
-  try { localStorage.setItem("ghAnahtar", anahtar); } catch (e) {}
-  $("anahtar").value = ""; anahtarDurumu(); yukle();
+async function kilitle(metin, sifre) {
+  const tuz = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await turet(sifre, tuz), new TextEncoder().encode(metin));
+  return { v: 1, s: b64(tuz), iv: b64(iv), c: b64(c) };
 }
-function anahtarSil() { anahtar = ""; try { localStorage.removeItem("ghAnahtar"); } catch (e) {} anahtarDurumu(); }
+async function ac(k, sifre) {
+  const d = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(k.iv) }, await turet(sifre, ub64(k.s)), ub64(k.c));
+  return new TextDecoder().decode(d);
+}
+async function kilitOku() {
+  const r = await fetch(KILIT_API + "?t=" + Date.now(), { cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Bağlantı hatası (" + r.status + ")");
+  const j = await r.json(); kilitSha = j.sha;
+  return JSON.parse(b64Coz(j.content));
+}
+function gorunum(durum) {
+  $("girisForm").style.display = durum === "giris" ? "block" : "none";
+  $("kurulumForm").style.display = durum === "kurulum" ? "block" : "none";
+  $("acikBilgi").style.display = durum === "acik" ? "flex" : "none";
+  $("panel").style.display = durum === "acik" ? "block" : "none";
+  if (durum === "acik") { onizle(); yukle(); }
+}
+function mesajYaz(id, t, iyi) { const m = $(id); m.textContent = t; m.className = "mesaj " + (iyi ? "iyi" : "kotu"); }
+async function basla() {
+  if (anahtar) { gorunum("acik"); return; }
+  try { gorunum((await kilitOku()) ? "giris" : "kurulum"); }
+  catch (e) { gorunum("giris"); mesajYaz("girisMesaj", e.message, false); }
+}
+async function giris() {
+  const sifre = $("sifre").value; if (!sifre) return;
+  $("girisBtn").disabled = true; $("girisBtn").textContent = "Kontrol ediliyor…";
+  try {
+    const k = await kilitOku();
+    if (!k) { gorunum("kurulum"); return; }
+    anahtar = await ac(k, sifre);
+    try { sessionStorage.setItem("ghAnahtar", anahtar); } catch (e) {}
+    $("sifre").value = ""; gorunum("acik");
+  } catch (e) { mesajYaz("girisMesaj", e.name === "OperationError" ? "Şifre yanlış." : e.message, false); }
+  $("girisBtn").disabled = false; $("girisBtn").textContent = "Giriş yap";
+}
+async function kur() {
+  const t = $("kAnahtar").value.trim() || anahtar, s1 = $("kSifre").value, s2 = $("kSifre2").value;
+  if (!t) { mesajYaz("kurMesaj", "GitHub anahtarını girin.", false); return; }
+  if (s1.length < 10) { mesajYaz("kurMesaj", "Şifre en az 10 karakter olmalı.", false); return; }
+  if (s1 !== s2) { mesajYaz("kurMesaj", "Şifreler aynı değil.", false); return; }
+  $("kurBtn").disabled = true; $("kurBtn").textContent = "Kaydediliyor…";
+  try {
+    await kilitOku();
+    const icerik = JSON.stringify(await kilitle(t, s1)) + "\n";
+    const r = await fetch(KILIT_API, { method: "PUT", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Panel anahtarı güncellendi", content: b64Yap(icerik), ...(kilitSha ? { sha: kilitSha } : {}) }) });
+    if (r.status === 401) throw new Error("GitHub anahtarı geçersiz.");
+    if (r.status === 403 || r.status === 404) throw new Error("Anahtarın ezan-vakti deposuna yazma izni yok (Contents: Read and write).");
+    if (!r.ok) throw new Error("Kaydedilemedi (" + r.status + ")");
+    anahtar = t; try { sessionStorage.setItem("ghAnahtar", t); } catch (e) {}
+    $("kAnahtar").value = $("kSifre").value = $("kSifre2").value = "";
+    gorunum("acik");
+  } catch (e) { mesajYaz("kurMesaj", e.message, false); }
+  $("kurBtn").disabled = false; $("kurBtn").textContent = "Kaydet ve giriş yap";
+}
+function kurulumAc() { gorunum("kurulum"); $("kAnahtar").placeholder = "Boş bırakırsanız mevcut anahtar kullanılır"; }
+function cikis() { anahtar = ""; try { sessionStorage.removeItem("ghAnahtar"); localStorage.removeItem("ghAnahtar"); } catch (e) {} gorunum("giris"); }
 
 function onizle() {
   $("onBaslik").textContent = $("baslik").value || "Başlık";
@@ -181,7 +259,7 @@ async function degistir(f, not) {
 }
 
 async function gonder() {
-  if (!anahtar) { bildir("Önce yukarıdan GitHub anahtarını girin.", false); $("anahtarDetay").open = true; return; }
+  if (!anahtar) { gorunum("giris"); return; }
   const baslik = $("baslik").value.trim(), metin = $("metin").value.trim();
   if (!baslik && !metin) { bildir("Başlık ya da mesaj yazın.", false); return; }
   let sayfa = $("sayfa").value, link = "";
@@ -228,7 +306,7 @@ async function yukle() {
   } catch (e) { $("liste").textContent = e.message; }
 }
 
-anahtarDurumu(); onizle(); yukle();
+basla();
 </script>
 </body>
 </html>
