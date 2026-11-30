@@ -4433,6 +4433,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun duyurularSayfasi(): View {
         val k = kolon()
         Duyurular.topla(this); Duyurular.okundu(this)
+        val uc = applicationContext
+        Thread { if (Duyurular.uzaktan(uc)) runOnUiThread { Duyurular.okundu(uc); if (sayfa == Sayfa.DUYURULAR && !isFinishing) goster(Sayfa.DUYURULAR) } }.start()
         k.addView(baslik("Duyurular", "Paylaşımlar, haberler ve hatırlatmalar", geri = true))
         k.addView(anahtar("Duyuru bildirimleri", "Kapatırsanız duyurular bildirim olarak gelmez. Ezan ve vakit bildirimleri etkilenmez.", Duyurular.acik(this)) {
             Duyurular.ayarla(this, it)
