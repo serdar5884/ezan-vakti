@@ -238,7 +238,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
-            Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else goster(Sayfa.ORTAK) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
+            Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
@@ -881,14 +881,13 @@ class MainActivity : Activity(), SensorEventListener {
                 if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(58), dp(58)))
                 else addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
                     LinearLayout.LayoutParams(dp(58), dp(58)))
-                addView(yazi(ad, 16f, YAZI, true).apply { maxLines = 1 }, lp(ust = 12))
-                addView(yazi(alt, 12f, YAZI2).apply { maxLines = 2 }, lp(ust = 2))
+                addView(yazi(ad, 16f, YAZI, true).apply { maxLines = 2 }, lp(ust = 12))
+                addView(yazi(alt, 12f, YAZI2).apply { maxLines = if (ad.length > 14) 1 else 2 }, lp(ust = 2))
                 setOnClickListener { f() }
             }, LinearLayout.LayoutParams(dp(136), -1).apply { marginEnd = dp(10) })
         }
         kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
-        kesfetKart("🕋", "Hatme Katıl & Başlat", "Açık hatimden cüz seç") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
-        kesfetKart("👥", "Ortak Hatim", "Halka kur, cüzleri paylaş") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) }
+        kesfetKart("🕋", "Hatme Katıl & Başlat", "Halka kur, cüz al") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
         kesfetKart("🕋", "Kutsal Mekânlar", "360° gez, canlı izle") { altSayfa(Sayfa.MEKANLAR) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
@@ -2210,7 +2209,7 @@ class MainActivity : Activity(), SensorEventListener {
         val k = kolon()
         k.addView(baslik("Kur'ân-ı Kerîm", "Mushaf · 604 sayfa · Diyanet meali"))
         k.addView(hatimKarti())
-        k.addView(menuSatiri("👥", "Ortak hatim halkası", "Arkadaşlarınla 30 cüzü paylaşıp birlikte hatim et") { ortakKod = null; ortakVeri = null; altSayfa(Sayfa.ORTAK) })
+        k.addView(menuSatiri("🕋", "Hatme Katıl & Başlat", "Halka kur, açık hatimlere katıl, cüzlerini takip et") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) })
         if (ayar.kaldigiSayfa > 0) {
             val sp = ayar.kaldigiSayfa
             val c = kart(14).apply { setOnClickListener { okuAc(sp) } }
@@ -5149,6 +5148,11 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(baslik("Hatme Katıl & Başlat", "Açık hatimden cüz seçin ya da kendi hatminizi başlatın", geri = true))
         k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
         k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
+        val benim = OrtakHatim.halkalar(this)
+        if (benim.isNotEmpty()) {
+            k.addView(etiket("Halkalarım (${benim.size})"), lp(ust = 10, alt = 8))
+            for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) })
+        }
         val l = acikListe
         if (l == null) { k.post { acikYukle() }; k.addView(yazi("Hatimler yükleniyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 24)); return kaydirma(k) }
         k.addView(etiket("Açık hatimler (${l.size})"), lp(ust = 10, alt = 8))
@@ -5180,13 +5184,18 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(c)
         }
         k.addView(yazi("⚐ ile uygunsuz hatimleri bildirebilirsiniz.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        if (OrtakHatim.isim(this).isNotBlank()) k.addView(yazi("Görünen adınız: ${OrtakHatim.isim(this)}  ·  Değiştir", 12.5f, VURGU).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { OrtakHatim.setIsim(this@MainActivity, ""); isimSor { goster(Sayfa.HATIM_LISTE) } }
+        }, lp(ust = 10))
         return kaydirma(k)
     }
 
     private fun ortakSayfasi(): View {
         val k = kolon()
         val kod = ortakKod
-        if (kod == null) {
+        if (kod == null) return hatimListesi()
+        if (false) {
             k.addView(baslik("Ortak Hatim", "Cüzleri paylaşın, hatmi birlikte bitirin", geri = true))
             val bilgi = kart(16)
             bilgi.addView(yazi("Nasıl çalışır?", 16f, YAZI, true))
@@ -5370,7 +5379,7 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("Bu halka listenizden kaldırılsın mı? Üstlendiğiniz cüzler halkada kalır.")
-                    .setPositiveButton("Kaldır") { _, _ -> OrtakHatim.cik(this@MainActivity, kod); ortakKod = null; ortakVeri = null; goster(Sayfa.ORTAK) }
+                    .setPositiveButton("Kaldır") { _, _ -> OrtakHatim.cik(this@MainActivity, kod); ortakKod = null; ortakVeri = null; acikListe = null; goster(Sayfa.HATIM_LISTE) }
                     .setNegativeButton("Vazgeç", null).show()
             }
         }, lp(ust = 14))
