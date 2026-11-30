@@ -620,21 +620,21 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(2), dp(4), dp(2), dp(4))
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
-            addView(yazi("Kıble", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER })
+            addView(yazi("Kıble", 10f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(dp(60), dp(48)).apply { marginEnd = dp(8) })
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(2), dp(4), dp(2), dp(4))
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_bildirim); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
-            addView(yazi("Bildirim", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER })
+            addView(yazi("Bildirim", 10f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(dp(60), dp(48)).apply { marginEnd = dp(8) })
         ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         k.addView(ust, lp(alt = 14))
 
