@@ -613,7 +613,10 @@ class MainActivity : Activity(), SensorEventListener {
         val ust = LinearLayout(this).apply { gravity = Gravity.TOP }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { konumSec() } }
         sol.addView(yazi(selam, 15f, VURGU, true))
-        sol.addView(yazi(ayar.konumAdi.replace(" (Konumum)", "") + "  ⌄", 26f, YAZI, true).apply { maxLines = 1 }, lp(ust = 4))
+        sol.addView(yazi(ayar.konumAdi.replace(" (Konumum)", "") + " ⌄", 24f, YAZI, true).apply {
+            setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
+            setAutoSizeTextTypeUniformWithConfiguration(14, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }, LinearLayout.LayoutParams(-1, dp(34)).apply { topMargin = dp(4) })
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
         sol.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h", 13.5f, YAZI2).apply { maxLines = 2 }, lp(ust = 4))
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
@@ -621,21 +624,21 @@ class MainActivity : Activity(), SensorEventListener {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
             setPadding(dp(2), dp(4), dp(2), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
-            addView(yazi("Kıble", 10f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
+            addView(yazi("Kıble", 9f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(dp(60), dp(48)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(dp(50), dp(42)).apply { marginEnd = dp(6); marginStart = dp(4) })
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
             setPadding(dp(2), dp(4), dp(2), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_bildirim); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
-            addView(yazi("Bildirim", 10f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_bildirim); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
+            addView(yazi("Bildirim", 9f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(60), dp(48)).apply { marginEnd = dp(8) })
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }, LinearLayout.LayoutParams(dp(50), dp(42)).apply { marginEnd = dp(6); marginStart = dp(4) })
+        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(42), dp(42)))
         k.addView(ust, lp(alt = 14))
 
         // 7 günlük şerit
@@ -1286,6 +1289,42 @@ class MainActivity : Activity(), SensorEventListener {
     private fun diyalogTema() = if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
 
     private fun konumSec(ilk: Boolean = false) {
+        if (!ilk) ayar.konumGecmiseEkle()
+        val liste = ayar.sonKonumlar
+        if (ilk || liste.isEmpty()) { yeniKonumSec(ilk); return }
+        val ctw = android.view.ContextThemeWrapper(this, diyalogTema())
+        val kap = LinearLayout(ctw).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(4)) }
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle("Şehir seçin").setView(ScrollView(ctw).apply { addView(kap) })
+            .setNegativeButton("Kapat", null).create()
+        val simdiki = ayar.konumAdi.replace(" (Konumum)", "")
+        fun doldur() {
+            kap.removeAllViews()
+            kap.addView(menuSatiri("＋", "Yeni şehir ekle", "İl/ilçe listesi, GPS ya da yurt dışı") { d.dismiss(); yeniKonumSec(false) }, lp(alt = 10))
+            for (s in ayar.sonKonumlar) {
+                val p = s.split('|'); val ad = p[0]; val sec = ad == simdiki
+                val satir = LinearLayout(ctw).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = yuvarlak(if (sec) (VURGU and 0x00FFFFFF) or 0x33000000 else KART, dpf(14), dp(1), if (sec) VURGU else CIZGI)
+                    setPadding(dp(14), dp(4), dp(4), dp(4))
+                    setOnClickListener {
+                        d.dismiss()
+                        ayar.enlem = p[1].toDouble(); ayar.boylam = p[2].toDouble(); ayar.il = p[3]; ayar.konumAdi = ad
+                        ayar.konumGecmiseEkle(); degisti(); goster(sayfa)
+                    }
+                }
+                satir.addView(yazi((if (sec) "✓ " else "") + ad, 15.5f, YAZI, sec).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
+                if (!sec) satir.addView(yazi("✕", 16f, YAZI2, true).apply {
+                    gravity = Gravity.CENTER; contentDescription = "$ad sil"
+                    setOnClickListener { ayar.sonKonumlar = ayar.sonKonumlar.filter { it.substringBefore('|') != ad }; doldur() }
+                }, LinearLayout.LayoutParams(dp(44), dp(44)))
+                else satir.addView(View(ctw), LinearLayout.LayoutParams(dp(8), dp(44)))
+                kap.addView(satir, lp(alt = 6))
+            }
+        }
+        doldur(); d.show()
+    }
+
+    private fun yeniKonumSec(ilk: Boolean) {
         val adlar = mutableListOf("⌖  Konumumu bul (GPS)", "🌍︎  Yurt dışı şehir ara")
         adlar.addAll(Iller.liste.map { it.ad })
         aramaliListe(if (ilk) "Hoş geldiniz! İlinizi seçin" else "İl seçin", adlar) { i ->

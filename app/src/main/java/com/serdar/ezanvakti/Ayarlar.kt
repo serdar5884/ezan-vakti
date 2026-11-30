@@ -5,6 +5,17 @@ import android.content.Context
 class Ayarlar(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("ezan", Context.MODE_PRIVATE)
 
+    /** Önceden seçilen konumlar: "ad|enlem|boylam|il" satırları */
+    var sonKonumlar: List<String>
+        get() = (sp.getString("sonKonumlar", "") ?: "").split("\n").filter { it.count { c -> c == '|' } == 3 }
+        set(v) = sp.edit().putString("sonKonumlar", v.joinToString("\n")).apply()
+
+    fun konumGecmiseEkle() {
+        val ad = konumAdi.replace(" (Konumum)", "")
+        val l = sonKonumlar.filter { it.substringBefore('|') != ad }
+        sonKonumlar = (listOf("$ad|$enlem|$boylam|$il") + l).take(15)
+    }
+
     var konumAdi: String
         get() = sp.getString("konumAdi", "İstanbul")!!
         set(v) = sp.edit().putString("konumAdi", v).apply()
