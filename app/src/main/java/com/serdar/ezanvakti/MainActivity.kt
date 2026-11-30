@@ -626,11 +626,15 @@ class MainActivity : Activity(), SensorEventListener {
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
         }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
-        ust.addView(yazi("⏰\uFE0E", 22f, VURGU, true).apply {
-            gravity = Gravity.CENTER
-            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(24), dp(1), VURGU)
+        ust.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_alarm); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            addView(yazi("Alarm", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER })
+            contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
         ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         k.addView(ust, lp(alt = 14))
 
