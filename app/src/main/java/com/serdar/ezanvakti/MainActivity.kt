@@ -341,6 +341,11 @@ class MainActivity : Activity(), SensorEventListener {
             "hadis" in b -> R.drawable.bolum_hadis
             "hutbe" in b -> R.drawable.bolum_hutbe
             "ezber" in b -> R.drawable.bolum_ezber
+            "izin" in b -> R.drawable.bolum_izin
+            "gizlilik" in b -> R.drawable.bolum_gizlilik
+            "bildirim" in b -> R.drawable.bolum_bildirim
+            "alarm" in b -> R.drawable.bolum_alarm
+            "hafız" in b -> R.drawable.bolum_hafiz
             else -> null
         }
     }
