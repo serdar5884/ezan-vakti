@@ -6115,7 +6115,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         ok.addView(anahtar("Kerahat bildirimi", "Güneş doğunca ve akşamdan önce kerahat vaktini bildir", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
         ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
-        ok.addView(anahtar("Bildirimlerde dua göster", "Vakit bildirimlerine günün duasını ekle", ayar.bildirimdeDua) { ayar.bildirimdeDua = it })
+        ok.addView(anahtar("Bildirimlerde hadis ve dua", "Vakit ve hatırlatma bildirimlerinde her seferinde farklı kısa bir hadis ya da dua", ayar.bildirimdeDua) { ayar.bildirimdeDua = it })
         k.addView(ok)
 
         // Menüler

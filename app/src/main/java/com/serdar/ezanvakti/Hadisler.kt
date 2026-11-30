@@ -210,5 +210,20 @@ object Hadisler {
     )
     val KONULAR: List<String> = LISTE.map { it.konu }.distinct()
     fun konuda(k: String) = LISTE.filter { it.konu == k }
+    private fun kisaKaynak(k: String) = k.split(";").map { it.trim().substringBefore(",").trim() }.filter { it.isNotEmpty() }.distinct().joinToString("; ")
+
+    /** Bildirimler için kısa hadis ve dualar (bildirime sığacak uzunlukta) */
+    val KISA: List<String> by lazy {
+        val h = LISTE.filter { it.metin.length <= 150 }.map { "${it.metin} — ${kisaKaynak(it.kaynak)}" }
+        val d = (Dualar.GUNLUK + Dualar.SABAH_AKSAM).filter { it.anlam.length <= 150 }.map { "${it.anlam} — ${kisaKaynak(it.kaynak)}" }
+        val l = mutableListOf<String>(); val hi = h.iterator(); val di = d.iterator()
+        while (hi.hasNext() || di.hasNext()) { repeat(3) { if (hi.hasNext()) l.add(hi.next()) }; if (di.hasNext()) l.add(di.next()) }
+        l
+    }
+
+    /** Her bildirimde farklı bir söz: gün ve sıra numarasına göre döner */
+    fun kisaSoz(sira: Int, t: LocalDate = LocalDate.now()): String =
+        KISA[Math.floorMod(t.toEpochDay() * 11 + sira * 3, KISA.size.toLong()).toInt()]
+
     fun gunun(t: LocalDate = LocalDate.now()) = LISTE[Math.floorMod(t.toEpochDay() * 37, LISTE.size.toLong()).toInt()]
 }

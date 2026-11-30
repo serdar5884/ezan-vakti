@@ -99,7 +99,7 @@ object Alarmlar {
                 if (dk > 0) {
                     val t = v[i] - dk * 60_000L
                     if (t > simdi + 1000 && t < enYakin) {
-                        enYakin = t; metin = "${VakitHesap.ADLAR[i]} vaktine $dk dakika kaldı (${saat(v[i])})"
+                        enYakin = t; metin = "${VakitHesap.ADLAR[i]} · $dk dk kaldı · ${saat(v[i])}"
                     }
                 }
             }
@@ -208,15 +208,23 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                         1 -> "Güneş: ${Alarmlar.saat(t)} • ${p.konumAdi}. Sabah namazının vakti çıktı."
                         else -> "${VakitHesap.ADLAR[i]}: ${Alarmlar.saat(t)} • ${p.konumAdi}"
                     }
-                    val ek = StringBuilder(metin)
+                    val sehir = p.konumAdi.replace(" (Konumum)", "").substringBefore(",").trim()
+                    val bas = if (p.bildirimdeDua) "${if (cuma) "Cuma" else VakitHesap.ADLAR[i]} · ${Alarmlar.saat(t)} · $sehir" else baslik
+                    val soz = if (p.bildirimdeDua) Hadisler.kisaSoz(i * 2) else null
+                    val kisa = soz ?: metin
+                    val ek = StringBuilder(kisa)
+                    if (soz != null && i <= 1) ek.append("\n\n").append(if (i == 0) "Sabah namazı vakti başladı." else "Sabah namazının vakti çıktı.")
                     if (p.ezanDuasi && i != 1) ek.append("\n\nEzan Duası: ").append(Dualar.EZAN_DUASI.okunus)
-                    if (p.bildirimdeDua) Dualar.gunun().let { ek.append("\n\n").append(it.anlam).append(" (").append(it.kaynak).append(")") }
                     // Ezan okunacaksa bildirim sessiz gelsin (iki ses üst üste binmesin)
-                    Alarmlar.bildir(ctx, 10 + i, baslik, metin, sessiz = EzanServisi.okunacak(ctx, i), uzun = ek.toString())
+                    Alarmlar.bildir(ctx, 10 + i, bas, kisa, sessiz = EzanServisi.okunacak(ctx, i), uzun = ek.toString())
                 }
                 if (System.currentTimeMillis() - t < 10 * 60_000L) EzanServisi.vakitGirdi(ctx, i)
             }
-            "HATIRLAT" -> Alarmlar.bildir(ctx, 20, "Hatırlatma", intent.getStringExtra("metin") ?: "")
+            "HATIRLAT" -> {
+                val m = intent.getStringExtra("metin") ?: ""
+                if (p.bildirimdeDua) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
+                else Alarmlar.bildir(ctx, 20, "Hatırlatma", m)
+            }
             "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
