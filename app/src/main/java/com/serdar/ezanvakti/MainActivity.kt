@@ -630,8 +630,8 @@ class MainActivity : Activity(), SensorEventListener {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
             setPadding(dp(10), dp(4), dp(10), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_alarm); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
-            addView(yazi("Alarm", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER })
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_bildirim); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            addView(yazi("Bildirim", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER })
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
         }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) })
