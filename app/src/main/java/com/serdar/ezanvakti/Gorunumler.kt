@@ -751,7 +751,7 @@ class KonfetiView(ctx: Context, private val bitince: () -> Unit) : View(ctx) {
 
 /** Sayfa sayfa kayan, kendiliğinden ilerleyen kart şeridi (elle de kaydırılabilir).
  *  Yüksekliği o an görünen kartın boyuna göre yumuşakça değişir. */
-class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : android.widget.HorizontalScrollView(ctx) {
+class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private val maxOran: Float = 0.38f) : android.widget.HorizontalScrollView(ctx) {
     val ic = android.widget.LinearLayout(ctx).apply {
         orientation = android.widget.LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = android.view.Gravity.TOP
     }
@@ -798,7 +798,7 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000) : androi
             c.measure(MeasureSpec.makeMeasureSpec(g, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             enUzun = maxOf(enUzun, c.measuredHeight)
         }
-        sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * 0.38f).toInt())
+        sabitH = minOf(enUzun, (resources.displayMetrics.heightPixels * maxOran).toInt())
         // her kart aynı boya uzar (içindeki kart match_parent)
         for (k in 0 until ic.childCount) {
             val c = ic.getChildAt(k)
@@ -937,6 +937,83 @@ class KelimeAkis(ctx: Context, private val bosluk: Int) : android.view.ViewGroup
             // sağdan sola
             c.layout(gen - x - c.measuredWidth, y, gen - x, y + c.measuredHeight)
             x += c.measuredWidth + bosluk; satirH = maxOf(satirH, c.measuredHeight)
+        }
+    }
+}
+
+
+/** Günün 24 saatlik şeridi: vakit dilimleri, gecenin bölümleri ve şimdiki an */
+class GunSeridi(ctx: Context, private val v: LongArray, private val yarinImsak: Long, private val israk: Long, private val kusluk: Long,
+                private val simdi: Long?, private val vurgu: Int, private val yazi: Int, private val yazi2: Int, private val cizgi: Int, private val uyari: Int) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d = resources.displayMetrics.density
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (156 * d).toInt())
+
+    override fun onDraw(c: Canvas) {
+        val bas = v[0]; val son = yarinImsak; val top = (son - bas).toFloat()
+        fun x(t: Long) = ((t - bas) / top).coerceIn(0f, 1f) * width
+        val cetvelH = 20 * d; val anaUst = cetvelH + 2 * d; val anaH = 70 * d; val geceUst = anaUst + anaH + 6 * d; val geceH = 30 * d
+        // Saat cetveli
+        p.textSize = 10 * d; p.color = yazi2; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = false
+        val z = java.time.ZoneId.systemDefault()
+        var t = java.time.Instant.ofEpochMilli(bas).atZone(z).withMinute(0).withSecond(0).withNano(0).plusHours(1)
+        while (t.toInstant().toEpochMilli() < son) {
+            val xx = x(t.toInstant().toEpochMilli())
+            p.strokeWidth = 1 * d; p.color = (yazi2 and 0x00FFFFFF) or (0x66 shl 24)
+            c.drawLine(xx, cetvelH - 4 * d, xx, cetvelH, p)
+            if (t.hour % 3 == 0) { p.color = yazi2; c.drawText("%02d".format(t.hour), xx, cetvelH - 7 * d, p) }
+            t = t.plusHours(1)
+        }
+        // Ana dilimler
+        val dilimler = listOf(
+            Triple("Sabah", v[0], v[1]), Triple("Kerahat", v[1], israk), Triple("Kuşluk", israk, v[2]),
+            Triple("Öğle", v[2], v[3]), Triple("İkindi", v[3], v[4]), Triple("Akşam", v[4], v[5]), Triple("Yatsı", v[5], son))
+        dilimler.forEachIndexed { i, (ad, a, b) ->
+            val x1 = x(a); val x2 = x(b)
+            val icinde = simdi != null && simdi in a until b
+            p.style = Paint.Style.FILL
+            p.color = when {
+                icinde -> vurgu
+                ad == "Kerahat" -> (uyari and 0x00FFFFFF) or (0x33 shl 24)
+                else -> (vurgu and 0x00FFFFFF) or ((if (i % 2 == 0) 0x2A else 0x44) shl 24)
+            }
+            c.drawRoundRect(RectF(x1 + 1 * d, anaUst, x2 - 1 * d, anaUst + anaH), 6 * d, 6 * d, p)
+            val etiket = if (ad == "Kerahat") "" else ad
+            p.color = if (icinde) Color.WHITE else yazi; p.textSize = 12 * d; p.isFakeBoldText = true
+            val gen = p.measureText(etiket)
+            if (etiket.isNotEmpty()) {
+                if (gen < x2 - x1 - 6 * d) { p.textAlign = Paint.Align.CENTER; c.drawText(etiket, (x1 + x2) / 2, anaUst + anaH / 2 + 4 * d, p) }
+                else if (x2 - x1 > 13 * d) {
+                    c.save(); c.translate((x1 + x2) / 2 + 4 * d, anaUst + anaH / 2); c.rotate(-90f)
+                    p.textAlign = Paint.Align.CENTER; c.drawText(etiket, 0f, 0f, p); c.restore()
+                }
+            }
+        }
+        // Gece bölümleri (akşamdan imsaka)
+        val gece = son - v[4]
+        p.style = Paint.Style.FILL; p.color = (yazi2 and 0x00FFFFFF) or (0x22 shl 24)
+        c.drawRoundRect(RectF(x(v[4]), geceUst, x(son), geceUst + geceH), 6 * d, 6 * d, p)
+        p.textSize = 10.5f * d; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
+        for ((oran, ad) in listOf(1f / 3 to "1/3", 0.5f to "½", 2f / 3 to "2/3", 5f / 6 to "Seher")) {
+            val xx = x(v[4] + (gece * oran).toLong())
+            p.color = vurgu; p.strokeWidth = 1.5f * d; c.drawLine(xx, geceUst, xx, geceUst + geceH, p)
+            p.color = yazi; c.drawText(ad, xx, geceUst + geceH / 2 + 4 * d, p)
+        }
+        p.color = yazi2; p.textAlign = Paint.Align.LEFT; p.isFakeBoldText = false; p.textSize = 10.5f * d
+        val gx = x(v[4]) - p.measureText("Gece") - 6 * d
+        if (gx > 0) c.drawText("Gece", gx, geceUst + geceH / 2 + 4 * d, p)
+        // Şimdi
+        if (simdi != null && simdi in bas until son) {
+            val xx = x(simdi)
+            p.color = uyari; p.strokeWidth = 2.5f * d
+            c.drawLine(xx, anaUst - 2 * d, xx, geceUst + geceH + 4 * d, p)
+            val saat = java.time.Instant.ofEpochMilli(simdi).atZone(z).let { "%02d:%02d".format(it.hour, it.minute) }
+            p.textSize = 11 * d; p.isFakeBoldText = true
+            val w = p.measureText(saat) + 12 * d
+            val lx = (xx - w / 2).coerceIn(0f, width - w)
+            val ly = geceUst + geceH + 6 * d
+            p.style = Paint.Style.FILL; c.drawRoundRect(RectF(lx, ly, lx + w, ly + 18 * d), 9 * d, 9 * d, p)
+            p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; c.drawText(saat, lx + w / 2, ly + 13 * d, p)
         }
     }
 }

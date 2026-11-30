@@ -845,7 +845,19 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(sayacYazi, LinearLayout.LayoutParams(dp(160), dp(54)).apply { topMargin = dp(2) })
         ic.addView(sayacAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        k.addView(halkaKutu, lp(-1, dp(228)))
+        // Sağa kaydırınca: günün zamanları (İşrak, Kuşluk, Evvâbîn, gece bölümleri, Seher)
+        val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f)
+        ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(228), Gravity.CENTER)) })
+        ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
+        k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
+        val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun noktaCiz(s: Int) {
+            noktalar.removeAllViews()
+            for (i in 0 until 2) noktalar.addView(View(this).apply { background = yuvarlak(if (i == s) VURGU else CIZGI, dpf(3)) },
+                LinearLayout.LayoutParams(if (i == s) dp(18) else dp(6), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        noktaCiz(0); ustKaydir.sayfaDegisti = { noktaCiz(it) }
+        k.addView(noktalar, lp(ust = 2, alt = 8))
 
         // Kerahat vakti uyarısı
         if (bugunMu) {
@@ -1130,6 +1142,52 @@ class MainActivity : Activity(), SensorEventListener {
             // son 15 dakikada sayaç yazısı da halkanın rengini alır
             sayacYazi?.setTextColor(if (h.kalanDk < 15f) h.halkaRengi() else YAZI)
         }
+    }
+
+    /** Günün zamanları: İşrak, Kuşluk, Evvâbîn, gecenin bölümleri ve Seher + 24 saatlik şerit */
+    private fun gunZamanlari(v: LongArray, bugunMu: Boolean): View {
+        val kd = ayar.kerahatDk * 60_000L
+        val yarin = runCatching { Vakit.bugunIcin(this, seciliGun.plusDays(1))[0] }.getOrDefault(v[0] + 24 * 3600_000L)
+        val israk = v[1] + kd
+        val kusluk = v[1] + (v[4] - v[1]) / 4
+        val gece = yarin - v[4]
+        val zamanlar = listOf(
+            "İşrak" to israk, "Kuşluk" to kusluk, "Evvâbîn" to v[4],
+            "Gece ⅓" to v[4] + gece / 3, "Gece yarısı" to v[4] + gece / 2, "Gece ⅔" to v[4] + gece * 2 / 3, "Seher" to v[4] + gece * 5 / 6)
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bas.addView(yazi("Günün zamanları", 16f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        bas.addView(yazi("ⓘ Nedir?", 13f, VURGU, true).apply {
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Günün zamanları")
+                    .setMessage("İşrak: Güneş doğup kerahat vakti (${ayar.kerahatDk} dk) çıkınca; işrak namazı vakti.\n\n" +
+                        "Kuşluk (Duhâ): Gündüzün dörtte biri geçince; kuşluk namazının en faziletli vakti.\n\n" +
+                        "Evvâbîn: Akşam namazından sonra kılınan evvâbîn namazının vakti.\n\n" +
+                        "Gece ⅓, Gece yarısı, Gece ⅔: Akşamdan imsaka kadar olan şer'î gecenin bölümleri. Yatsı namazı gece yarısından önce kılınmalıdır.\n\n" +
+                        "Seher: Gecenin son altıda biri; teheccüd, dua ve istiğfar için en kıymetli vakit.\n\n" +
+                        "Saatler ${ayar.konumAdi.replace(" (Konumum)", "")} vakitlerine göre hesaplanır.")
+                    .setPositiveButton("Tamam", null).show()
+            }
+        })
+        k.addView(bas, lp(alt = 8))
+        val simdi = System.currentTimeMillis()
+        val siradaki = if (bugunMu) zamanlar.firstOrNull { it.second > simdi }?.first else null
+        for (satir in listOf(zamanlar.take(4), zamanlar.drop(4))) {
+            val s = LinearLayout(this)
+            for ((ad, z) in satir) {
+                val sec = ad == siradaki
+                s.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(2), dp(6), dp(2), dp(6))
+                    background = yuvarlak(if (sec) (VURGU and 0x00FFFFFF) or 0x2E000000 else KART, dpf(12), dp(1), if (sec) VURGU else CIZGI)
+                    addView(yazi(ad, 11.5f, if (sec) VURGU else YAZI2, sec).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    addView(yazi(Alarmlar.saat(z), 16.5f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" })
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            }
+            k.addView(s, lp(alt = 6))
+        }
+        k.addView(GunSeridi(this, v, yarin, israk, kusluk, if (bugunMu) simdi else null, VURGU, YAZI, YAZI2, CIZGI, UYARI), lp(ust = 4))
+        return k
     }
 
     // ------------------------------------------------------------------ Kartlar
