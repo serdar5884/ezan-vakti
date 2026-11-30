@@ -148,13 +148,13 @@ class MahrecCizim(ctx: Context, private val harf: String, private val vurgu: Int
             quadTo(46f, 200f, 78f, 204f); lineTo(100f, 206f); quadTo(118f, 222f, 120f, 252f); lineTo(214f, 252f)
             quadTo(206f, 180f, 214f, 130f); cubicTo(222f, 60f, 186f, 12f, 118f, 12f); close()
         }
-        p.color = (yazi and 0x00FFFFFF) or 0x10000000; c.drawPath(bas, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = (yazi and 0x00FFFFFF) or 0x66000000; c.drawPath(bas, p)
+        p.color = (yazi and 0x00FFFFFF) or (0x10 shl 24); c.drawPath(bas, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = (yazi and 0x00FFFFFF) or (0x66 shl 24); c.drawPath(bas, p)
         // Geniz boşluğu
-        p.style = Paint.Style.FILL; p.color = (cizgi and 0x00FFFFFF) or 0x55000000
+        p.style = Paint.Style.FILL; p.color = (cizgi and 0x00FFFFFF) or (0x55 shl 24)
         c.drawRoundRect(RectF(58f, 96f, 172f, 114f), 9f, 9f, p)
         // Damak (sert + yumuşak) ve küçük dil
-        p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = (yazi and 0x00FFFFFF) or 0x99000000
+        p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = (yazi and 0x00FFFFFF) or (0x99 shl 24)
         c.drawPath(Path().apply { moveTo(54f, 134f); quadTo(90f, 118f, 132f, 121f); quadTo(158f, 124f, 170f, 136f); quadTo(174f, 146f, 168f, 150f) }, p)
         // Boğaz arka duvarı
         c.drawPath(Path().apply { moveTo(176f, 116f); quadTo(194f, 160f, 190f, 250f) }, p)
@@ -163,7 +163,7 @@ class MahrecCizim(ctx: Context, private val harf: String, private val vurgu: Int
         // Dişler
         p.style = Paint.Style.FILL; p.color = Color.WHITE
         c.drawRoundRect(RectF(47f, 134f, 56f, 146f), 2f, 2f, p); c.drawRoundRect(RectF(48f, 153f, 57f, 164f), 2f, 2f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = (yazi and 0x00FFFFFF) or 0x88000000
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = (yazi and 0x00FFFFFF) or (0x88 shl 24)
         c.drawRoundRect(RectF(47f, 134f, 56f, 146f), 2f, 2f, p); c.drawRoundRect(RectF(48f, 153f, 57f, 164f), 2f, 2f, p)
         // Dil
         val dil = Path().apply {
@@ -177,7 +177,7 @@ class MahrecCizim(ctx: Context, private val harf: String, private val vurgu: Int
         c.drawOval(RectF(30f, 139f, 44f, 149f), p); c.drawOval(RectF(31f, 151f, 45f, 162f), p)
         // Çıkış noktası
         val k = nokta(); val (x, y) = NOKTALAR[k] ?: (112f to 104f)
-        p.style = Paint.Style.FILL; p.color = (vurgu and 0x00FFFFFF) or 0x44000000; c.drawCircle(x, y, 13f, p)
+        p.style = Paint.Style.FILL; p.color = (vurgu and 0x00FFFFFF) or (0x44 shl 24); c.drawCircle(x, y, 13f, p)
         p.color = vurgu; c.drawCircle(x, y, 6f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.WHITE; c.drawCircle(x, y, 6f, p)
         c.restore()
