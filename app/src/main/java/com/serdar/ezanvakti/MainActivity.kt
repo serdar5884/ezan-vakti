@@ -332,7 +332,7 @@ class MainActivity : Activity(), SensorEventListener {
             b.startsWith("dua") -> R.drawable.bolum_dua
             "zikir" in b -> R.drawable.bolum_zikir
             "imsakiye" in b -> R.drawable.bolum_imsakiye
-            "takip" in b || "kaza" in b -> R.drawable.bolum_takip
+            "takip" in b || "takib" in b || "kaza" in b -> R.drawable.bolum_takip
             "dini gün" in b || "dinî gün" in b -> R.drawable.bolum_dini
             "takvim" in b -> R.drawable.bolum_takvim
             "zekât" in b || "zekat" in b -> R.drawable.bolum_zekat
