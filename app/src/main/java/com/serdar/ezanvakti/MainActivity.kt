@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -215,6 +215,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         medyaDurdur(); hutbeSesDurdur()
+        tts?.shutdown(); tts = null
         tanima?.let { runCatching { it.destroy() } }; tanima = null
         super.onDestroy()
     }
@@ -240,6 +241,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
+            Sayfa.DERS -> { medyaDurdur(); tts?.stop(); goster(Sayfa.OGREN) }
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
     }
@@ -513,6 +515,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.EZBER -> ezberSayfasi()
             Sayfa.EZBER_CALIS -> ezberCalis()
             Sayfa.MAHREC -> mahrecSayfasi()
+            Sayfa.OGREN -> ogrenSayfasi()
+            Sayfa.DERS -> dersSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
@@ -547,7 +551,7 @@ class MainActivity : Activity(), SensorEventListener {
         )
         val aktif = when (sayfa) {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
-            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC -> Sayfa.KURAN
+            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS -> Sayfa.KURAN
             else -> sayfa
         }
         val navResim = mapOf(Sayfa.VAKIT to R.drawable.nav_ana, Sayfa.KURAN to R.drawable.nav_kuran, Sayfa.TAKIP to R.drawable.nav_takip,
@@ -889,6 +893,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
         kesfetKart("🕋", "Hatme Katıl & Başlat", "Halka kur, cüz al") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
+        kesfetKart("ا", "Kur'an Öğreniyorum", "Elif-Bâ, harften ayete") { altSayfa(Sayfa.OGREN) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
         kesfetKart("🕋", "Kutsal Mekânlar", "360° gez, canlı izle") { altSayfa(Sayfa.MEKANLAR) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
@@ -934,6 +939,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Kısayollar"), lp(ust = 10, alt = 8))
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
         k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
+        k.addView(menuSatiri("ا", "Kur'an Öğreniyorum", "Elif-Bâ: harfler, harekeler, mahreçler") { altSayfa(Sayfa.OGREN) })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
@@ -2237,6 +2243,17 @@ class MainActivity : Activity(), SensorEventListener {
         ezr.addView(yazi("›", 24f, YAZI2))
         ez.addView(ezr)
         k.addView(ez)
+        val og = kart(14).apply { setOnClickListener { altSayfa(Sayfa.OGREN) } }
+        val ogr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ogr.addView(yazi("ا ب", 26f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+            LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(12) })
+        val ogk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ogk.addView(yazi("Kur'an Öğreniyorum", 17f, YAZI, true))
+        ogk.addView(yazi("Elif-Bâ · ${Ogren.tamamSayi(this)}/${Ogren.DERSLER.size} ders · harf, hareke, mahreç", 12.5f, YAZI2), lp(ust = 2))
+        ogr.addView(ogk, LinearLayout.LayoutParams(0, -2, 1f))
+        ogr.addView(yazi("›", 24f, YAZI2))
+        og.addView(ogr)
+        k.addView(og)
 
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(secimSeridi(listOf("Sûreler", "Cüz", "Yer İmleri"), kuranSekme) { kuranSekme = it; goster(Sayfa.KURAN) },
@@ -4213,6 +4230,230 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         k.addView(yazi("Tecvid renkleri: Quran.com. Mahreç bilgileri özet niteliğindedir; doğru telaffuz için bir hocadan dinleyerek öğrenmek en iyisidir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        return kaydirma(k)
+    }
+
+    // ------------------------------------------------------------------ KUR'AN ÖĞRENİYORUM (Elif-Bâ)
+
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsDurum = 0 // 0 yok, 1 hazırlanıyor, 2 hazır, 3 Arapça yok
+    private var ttsBekleyen: String? = null
+    private var dersNo = 1
+
+    private fun seslendir(metin: String) {
+        when (ttsDurum) {
+            2 -> { tts?.speak(metin, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren"); return }
+            3 -> { arapcaSesYok(); return }
+            1 -> { ttsBekleyen = metin; return }
+        }
+        ttsDurum = 1; ttsBekleyen = metin
+        tts = android.speech.tts.TextToSpeech(applicationContext) { st ->
+            val t = tts
+            if (st != android.speech.tts.TextToSpeech.SUCCESS || t == null) { ttsDurum = 3; runOnUiThread { arapcaSesYok() }; return@TextToSpeech }
+            val r = t.setLanguage(java.util.Locale("ar"))
+            if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                ttsDurum = 3; runOnUiThread { arapcaSesYok() }; return@TextToSpeech
+            }
+            t.setSpeechRate(0.7f)
+            ttsDurum = 2
+            ttsBekleyen?.let { b -> t.speak(b, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
+            ttsBekleyen = null
+        }
+    }
+
+    private fun arapcaSesYok() {
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Arapça ses yüklü değil")
+            .setMessage("Harflerin seslendirilmesi için telefonun metin okuma (Google Konuşma Hizmetleri) Arapça ses paketi gerekli. Yükleme ekranını açalım mı?")
+            .setPositiveButton("Yükle") { _, _ ->
+                runCatching { startActivity(Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }.onFailure { toast("Ayarlar > Metin okuma çıkışı'ndan Arapça'yı yükleyin") }
+                ttsDurum = 0; tts?.shutdown(); tts = null
+            }.setNegativeButton("Vazgeç") { _, _ -> ttsDurum = 0; tts?.shutdown(); tts = null }.show()
+    }
+
+    private fun ogrenSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Kur'an Öğreniyorum", "Elif-Bâ: harften ayete adım adım", geri = true))
+        val n = Ogren.tamamSayi(this); val top = Ogren.DERSLER.size
+        val ik = kart(16)
+        ik.addView(yazi("$n / $top ders tamamlandı", 16f, YAZI, true))
+        val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(4)) }
+        val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(4)) }
+        bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
+        ik.addView(bar, lp(-1, dp(8), ust = 10))
+        bar.post { dolu.layoutParams.width = bar.width * n / top; dolu.requestLayout() }
+        ik.addView(yazi("Harflere ve hecelere dokunarak dinleyin. Her derste Diyanet'in video dersine de ulaşabilirsiniz.", 12.5f, YAZI2), lp(ust = 10))
+        k.addView(ik)
+        for (d in Ogren.DERSLER) {
+            val bitti = Ogren.tamam(this, d.no)
+            val c = kart(14).apply { setOnClickListener { dersNo = d.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) } }
+            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            r.addView(yazi(if (bitti) "✓" else "${d.no}", 16f, if (bitti) VURGU_YAZI else VURGU, true).apply {
+                gravity = Gravity.CENTER
+                background = yuvarlak(if (bitti) VURGU else (VURGU and 0x00FFFFFF) or 0x22000000, dpf(20))
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+            val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            ic.addView(yazi(d.baslik, 16f, YAZI, true))
+            ic.addView(yazi(d.ozet, 13f, YAZI2).apply { maxLines = 1 }, lp(ust = 2))
+            r.addView(ic, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi("›", 24f, YAZI2))
+            c.addView(r)
+            k.addView(c)
+        }
+        k.addView(yazi("Seslendirme telefonun Arapça metin okuma sesiyle yapılır; doğru telaffuz için hafız okuyuşunu ve video dersleri de dinleyin.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        return kaydirma(k)
+    }
+
+    private fun harfKutu(metin: String, alt: String?, boyut: Float, tikla: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        background = yuvarlak(KART, dpf(16), dp(1), CIZGI)
+        setPadding(dp(14), dp(8), dp(14), dp(8)); minimumWidth = dp(70)
+        addView(yazi(metin, boyut, YAZI, false).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL })
+        if (alt != null) addView(yazi(alt, 12f, YAZI2, true).apply { gravity = Gravity.CENTER })
+        setOnClickListener { tikla() }
+    }
+
+    private fun harfDetay(h: ElifHarf) {
+        seslendir(h.arapcaAd)
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi(h.harf, 54f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(80), -2))
+        val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ad.addView(yazi(h.ad, 22f, YAZI, true))
+        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { seslendir(h.arapcaAd) } })
+        ust.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
+        ic.addView(ust)
+        ic.addView(etiket("Çıkış yeri (mahreç)"), lp(ust = 10, alt = 6))
+        ic.addView(MahrecCizim(this, h.harf, VURGU, CIZGI, YAZI), LinearLayout.LayoutParams(dp(250), -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        Ogren.mahrecBilgi(h.harf)?.let { m ->
+            ic.addView(yazi(m.mahrec, 14f, YAZI), lp(ust = 8))
+            val sf = Mahrec.sifatlar(m)
+            if (sf.isNotEmpty()) ic.addView(yazi("Sıfatları: " + sf.joinToString(" · "), 12.5f, VURGU), lp(ust = 6))
+            if (m.dikkat.isNotEmpty()) ic.addView(yazi("⚠ " + m.dikkat, 12.5f, YAZI2), lp(ust = 4))
+        }
+        ic.addView(etiket("Harekeli okunuşu"), lp(ust = 12, alt = 6))
+        val hk = KelimeAkis(this, dp(6))
+        val tb = if (h.harf == "ا") "أ" else h.harf
+        for (x in listOf("َ", "ِ", "ُ")) { val s = tb + x; hk.addView(harfKutu(s, null, 30f) { seslendir(s) }) }
+        val cz = if (h.harf == "ا") "أَبْ" else "أَ" + h.harf + "ْ"
+        hk.addView(harfKutu(cz, null, 30f) { seslendir(cz) })
+        ic.addView(hk)
+        ic.addView(etiket("Yazılışı"), lp(ust = 12, alt = 6))
+        val yk = KelimeAkis(this, dp(6))
+        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendir(h.arapcaAd) })
+        ic.addView(yk)
+        if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, YAZI2), lp(ust = 6))
+        AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
+    }
+
+    // Alıştırma durumu
+    private var soruNo = 0
+    private var soruDogru = 0
+    private var soruHedef = ""
+    private var soruSecenek: List<String> = emptyList()
+    private fun dersSoruSifirla() { soruNo = 0; soruDogru = 0; soruHedef = "" }
+
+    private fun soruOlustur(d: Ders) {
+        val havuz = d.ogeler.filter { !it.contains(' ') }.ifEmpty { d.ogeler }
+        soruHedef = havuz.random()
+        soruSecenek = (havuz.filter { it != soruHedef }.shuffled().take(3) + soruHedef).shuffled()
+    }
+
+    private fun soruSesi(d: Ders) = if (d.tur == 0) (Ogren.harf(soruHedef)?.arapcaAd ?: soruHedef) else soruHedef
+
+    private fun alistirmaCiz(kap: LinearLayout, d: Ders) {
+        kap.removeAllViews()
+        kap.addView(yazi("Alıştırma", 17f, YAZI, true))
+        if (soruNo >= 5) {
+            val gecti = soruDogru >= 4
+            if (gecti) Ogren.tamamla(this, d.no)
+            kap.addView(yazi(if (gecti) "Tebrikler! 5 sorudan $soruDogru doğru. Ders tamamlandı ✓" else "5 sorudan $soruDogru doğru. Dersi tamamlamak için en az 4 doğru gerekli.", 15f, if (gecti) VURGU else YAZI2, true), lp(ust = 8))
+            kap.addView(ikinciButon("Tekrar dene") { dersSoruSifirla(); alistirmaCiz(kap, d) }, lp(ust = 10))
+            return
+        }
+        if (soruHedef.isEmpty()) soruOlustur(d)
+        kap.addView(yazi("Soru ${soruNo + 1} / 5 · Dinleyin ve duyduğunuzu seçin", 13f, YAZI2), lp(ust = 4))
+        kap.addView(anaButon("🔊 Dinle") { seslendir(soruSesi(d)) }, lp(ust = 10))
+        val ak = KelimeAkis(this, dp(8))
+        var cevaplandi = false
+        for (s in soruSecenek) {
+            val kutu = harfKutu(s, null, 30f) {}
+            kutu.setOnClickListener {
+                if (cevaplandi) return@setOnClickListener
+                cevaplandi = true
+                val dogru = s == soruHedef
+                if (dogru) soruDogru++
+                kutu.background = yuvarlak(if (dogru) (VURGU and 0x00FFFFFF) or 0x55000000 else 0x55C0392B, dpf(16), dp(2), if (dogru) VURGU else 0xFFC0392B.toInt())
+                if (!dogru) toast("Doğrusu: $soruHedef")
+                handler.postDelayed({ soruNo++; soruHedef = ""; if (sayfa == Sayfa.DERS && dersNo == d.no) alistirmaCiz(kap, d) }, if (dogru) 700 else 1600)
+            }
+            ak.addView(kutu)
+        }
+        kap.addView(ak, lp(ust = 12))
+        if (soruNo == 0 && soruDogru == 0) kap.post { seslendir(soruSesi(d)) }
+    }
+
+    private val IHLAS = listOf("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "اَللّٰهُ الصَّمَدُۚ", "لَمْ يَلِدْ وَلَمْ يُولَدْۙ", "وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ")
+
+    private fun ayetCal(sure: Int, ayet: Int) {
+        medyaDurdur()
+        val mp = android.media.MediaPlayer(); medya = mp
+        runCatching {
+            val kaynak = SesOnbellek.kaynak(this, ayar.hafiz, sure, ayet)
+            mp.setDataSource(kaynak)
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener { if (medya === mp) medyaDurdur() }
+            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); true }
+            mp.prepareAsync()
+        }.onFailure { medyaDurdur(); toast("Ses çalınamadı") }
+    }
+
+    private fun dersSayfasi(): View {
+        val d = Ogren.DERSLER.firstOrNull { it.no == dersNo } ?: Ogren.DERSLER[0]
+        val k = kolon()
+        k.addView(baslik("${d.no}. ${d.baslik}", if (Ogren.tamam(this, d.no)) "Tamamlandı ✓" else d.ozet, geri = true))
+        val ac = kart(16)
+        ac.addView(yazi(d.aciklama, 14.5f, YAZI).apply { setLineSpacing(0f, 1.15f) })
+        ac.addView(ikinciButon("▶ Diyanet video dersini izle") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(d.video)) }, lp(ust = 12))
+        k.addView(ac)
+        when (d.tur) {
+            0 -> {
+                k.addView(yazi("Harfe dokunun: adını dinleyin, mahrecini görün", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 8))
+                val ak = KelimeAkis(this, dp(8))
+                for (hs in d.ogeler) Ogren.harf(hs)?.let { h -> ak.addView(harfKutu(h.harf, h.ad, 40f) { harfDetay(h) }) }
+                k.addView(ak)
+            }
+            1 -> for (h in Ogren.HARFLER) {
+                val c = kart(12).apply { setOnClickListener { harfDetay(h) } }
+                c.addView(yazi(h.ad + if (!h.birlesir) "  ·  birleşmez" else "", 14f, YAZI, true))
+                val ak = KelimeAkis(this, dp(6))
+                for ((yer, sekil) in Ogren.yazilislar(h)) ak.addView(harfKutu(sekil, yer, 26f) { seslendir(h.arapcaAd) })
+                c.addView(ak, lp(ust = 6))
+                k.addView(c)
+            }
+            2 -> {
+                k.addView(yazi("Önce kendiniz okuyun, sonra dokunup dinleyin", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 8))
+                val ak = KelimeAkis(this, dp(8))
+                for (o in d.ogeler) ak.addView(harfKutu(o, null, if (o.length > 6) 26f else 34f) { seslendir(o) })
+                k.addView(ak)
+            }
+            else -> IHLAS.forEachIndexed { i, a ->
+                val c = kart(14)
+                c.addView(yazi(a, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
+                c.addView(yazi("▶ ${hafizAdi()} okusun", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { ayetCal(112, i + 1) } })
+                k.addView(c)
+            }
+        }
+        if (d.tur == 0 || d.tur == 2) {
+            val kap = kart(16)
+            k.addView(kap, lp(ust = 6))
+            alistirmaCiz(kap, d)
+        } else if (!Ogren.tamam(this, d.no)) {
+            k.addView(anaButon("Dersi tamamladım ✓") { Ogren.tamamla(this, d.no); toast("Ders tamamlandı"); goster(Sayfa.DERS) }, lp(ust = 10))
+        }
+        val nav = LinearLayout(this)
+        if (d.no > 1) nav.addView(ikinciButon("‹ Önceki ders") { dersNo = d.no - 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        if (d.no < Ogren.DERSLER.size) nav.addView(anaButon("Sonraki ders ›") { dersNo = d.no + 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(nav, lp(ust = 14))
         return kaydirma(k)
     }
 
