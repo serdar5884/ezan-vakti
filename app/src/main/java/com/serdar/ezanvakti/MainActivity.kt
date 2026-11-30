@@ -850,14 +850,14 @@ class MainActivity : Activity(), SensorEventListener {
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(228), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
         k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
-        val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        fun noktaCiz(s: Int) {
-            noktalar.removeAllViews()
-            for (i in 0 until 2) noktalar.addView(View(this).apply { background = yuvarlak(if (i == s) VURGU else CIZGI, dpf(3)) },
+        val ustNoktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun ustNoktaCiz(s: Int) {
+            ustNoktalar.removeAllViews()
+            for (i in 0 until 2) ustNoktalar.addView(View(this).apply { background = yuvarlak(if (i == s) VURGU else CIZGI, dpf(3)) },
                 LinearLayout.LayoutParams(if (i == s) dp(18) else dp(6), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
         }
-        noktaCiz(0); ustKaydir.sayfaDegisti = { noktaCiz(it) }
-        k.addView(noktalar, lp(ust = 2, alt = 8))
+        ustNoktaCiz(0); ustKaydir.sayfaDegisti = { ustNoktaCiz(it) }
+        k.addView(ustNoktalar, lp(ust = 2, alt = 8))
 
         // Kerahat vakti uyarısı
         if (bugunMu) {
