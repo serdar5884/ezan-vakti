@@ -135,6 +135,34 @@ object Ogren {
         return cumle.joinToString(", ")
     }
 
+    /** Harekeli hece/kelimenin elif-bâ usulü okunuşu: بَ → "be", بِ → "bi", قُ → "ku", أَبْ → "eb", بً → "ben".
+     *  Şedde, med harfi vb. içerenlerde null (Arapça seslendirmeye bırakılır). */
+    fun okunus(metin: String): String? {
+        val parcalar = metin.split(' ').filter { it.isNotBlank() }
+        if (parcalar.isEmpty()) return null
+        return parcalar.map { p ->
+            val sb = StringBuilder(); var i = 0
+            while (i < p.length) {
+                var h = p[i].toString()
+                if (h == "ـ") { i++; continue }
+                if (h == "أ" || h == "إ" || h == "ء") h = if (h == "إ") "إ" else "ا"
+                val sessiz = if (h == "إ") "" else SESSIZ[h] ?: return null
+                i++
+                var hareke: Char? = if (h == "إ") '\u0650' else null
+                while (i < p.length && p[i] in '\u064B'..'\u0652') {
+                    if (p[i] == '\u0651') return null
+                    hareke = p[i]; i++
+                }
+                val hk = hareke ?: return null
+                val asil = if (h == "إ") "ا" else h
+                if (hk == '\u0652') sb.append(sessiz)
+                else sb.append(sessiz).append(sesli(asil, hk)).append(if (hk in "\u064B\u064D\u064C") "n" else "")
+            }
+            if (sb.isEmpty()) return null
+            sb.toString()
+        }.joinToString(", ")
+    }
+
     private fun sp(c: Context) = c.getSharedPreferences("ogren", Context.MODE_PRIVATE)
     fun tamam(c: Context, no: Int) = sp(c).getBoolean("d$no", false)
     fun tamamla(c: Context, no: Int) = sp(c).edit().putBoolean("d$no", true).apply()

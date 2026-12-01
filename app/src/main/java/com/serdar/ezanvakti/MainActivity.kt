@@ -4504,9 +4504,9 @@ class MainActivity : Activity(), SensorEventListener {
         trDurum = 1
         trTts = android.speech.tts.TextToSpeech(applicationContext) { st ->
             val t = trTts
-            if (st != android.speech.tts.TextToSpeech.SUCCESS || t == null) { trDurum = 3; return@TextToSpeech }
+            if (st != android.speech.tts.TextToSpeech.SUCCESS || t == null) { trDurum = 3; trBekleyen = null; return@TextToSpeech }
             val r = t.setLanguage(java.util.Locale("tr", "TR"))
-            if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) { trDurum = 3; return@TextToSpeech }
+            if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) { trDurum = 3; trBekleyen = null; return@TextToSpeech }
             t.setSpeechRate(0.9f)
             val sp = getSharedPreferences("ogren", MODE_PRIVATE)
             sp.getString("trSes", null)?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
@@ -4517,11 +4517,28 @@ class MainActivity : Activity(), SensorEventListener {
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) { onDone(id) }
             })
             trDurum = 2
+            trBekleyen?.let { b -> trBekleyen = null; t.speak(b, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hece") }
         }
     }
 
-    /** Arapça okur; Türkçe anlatım açıksa önce Türkçe açıklamayı söyler (örn. "Be üstün be") */
+    @Volatile private var trBekleyen: String? = null
+
+    /** Harekeli heceler elif-bâ usulü Türkçe okunur ("be, bi, bü"); kelime ve ayetleri Arapça ses okur */
     private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
+        val ok = Ogren.okunus(metin)
+        if (ok != null) {
+            val soz = if (tr != null && turkceAcik()) tr else ok
+            trHazirla()
+            when (trDurum) {
+                2 -> { tts?.stop(); arapSonra = null; trTts?.speak(soz, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hece"); return }
+                1 -> { trBekleyen = soz; return }
+                else -> {} // Türkçe ses yoksa Arapça sese düş
+            }
+        }
+        seslendirArapca(metin, tr)
+    }
+
+    private fun seslendirArapca(metin: String, tr: String?) {
         if (tr != null && turkceAcik()) trHazirla()
         if (tr != null && turkceAcik() && trDurum == 2 && ttsDurum == 2) {
             tts?.stop(); arapSonra = metin
@@ -4575,7 +4592,7 @@ class MainActivity : Activity(), SensorEventListener {
         fun doldur() {
             ic.removeAllViews()
             ic.addView(yazi("Sese dokunun: dinlersiniz ve seçilir (✓). Erkek sesi bulana kadar deneyin; sesler telefona göre değişir.", 13f, YAZI2), lp(alt = 10))
-            ic.addView(anahtar("Türkçe anlatımlı", "Önce Türkçe söyler (örn. \"Be üstün be\"), sonra Arapça okur", turkceAcik()) {
+            ic.addView(anahtar("Türkçe anlatımlı", "Heceleri anlatarak okur: \"Be üstün be\". Kapalıyken sadece \"be\" der.", turkceAcik()) {
                 sp.edit().putBoolean("turkce", it).apply(); if (it) trHazirla()
             })
             ic.addView(etiket("Arapça ses"), lp(ust = 12, alt = 6))
@@ -4666,14 +4683,22 @@ class MainActivity : Activity(), SensorEventListener {
         setOnClickListener { tikla() }
     }
 
+    /** Harfin adı: Türkçe ses varsa "Be", yoksa Arapça adı */
+    private fun harfAdiOku(h: ElifHarf) {
+        trHazirla()
+        if (trDurum == 2) { tts?.stop(); arapSonra = null; trTts?.speak(h.ad, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "harf") }
+        else if (trDurum == 1) trBekleyen = h.ad
+        else seslendirArapca(h.arapcaAd, null)
+    }
+
     private fun harfDetay(h: ElifHarf) {
-        seslendir(h.arapcaAd, "${h.ad} harfi")
+        harfAdiOku(h)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(yazi(h.harf, 54f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(80), -2))
         val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ad.addView(yazi(h.ad, 22f, YAZI, true))
-        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { seslendir(h.arapcaAd, "${h.ad} harfi") } })
+        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { harfAdiOku(h) } })
         ust.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
         ic.addView(ust)
         ic.addView(etiket("Çıkış yeri (mahreç)"), lp(ust = 10, alt = 6))
@@ -4712,6 +4737,8 @@ class MainActivity : Activity(), SensorEventListener {
         soruSecenek = (havuz.filter { it != soruHedef }.shuffled().take(3) + soruHedef).shuffled()
     }
 
+    private fun soruOku(d: Ders) { val h = if (d.tur == 0) Ogren.harf(soruHedef) else null; if (h != null) harfAdiOku(h) else seslendir(soruHedef, null) }
+
     private fun soruSesi(d: Ders) = if (d.tur == 0) (Ogren.harf(soruHedef)?.arapcaAd ?: soruHedef) else soruHedef
 
     private fun alistirmaCiz(kap: LinearLayout, d: Ders) {
@@ -4726,7 +4753,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (soruHedef.isEmpty()) soruOlustur(d)
         kap.addView(yazi("Soru ${soruNo + 1} / 5 · Dinleyin ve duyduğunuzu seçin", 13f, YAZI2), lp(ust = 4))
-        kap.addView(anaButon("🔊 Dinle") { seslendir(soruSesi(d), null) }, lp(ust = 10))
+        kap.addView(anaButon("🔊 Dinle") { soruOku(d) }, lp(ust = 10))
         val ak = KelimeAkis(this, dp(8))
         var cevaplandi = false
         for (s in soruSecenek) {
@@ -4743,7 +4770,7 @@ class MainActivity : Activity(), SensorEventListener {
             ak.addView(kutu)
         }
         kap.addView(ak, lp(ust = 12))
-        if (soruNo == 0 && soruDogru == 0) kap.post { seslendir(soruSesi(d), null) }
+        if (soruNo == 0 && soruDogru == 0) kap.post { soruOku(d) }
     }
 
     private val IHLAS = listOf("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "اَللّٰهُ الصَّمَدُۚ", "لَمْ يَلِدْ وَلَمْ يُولَدْۙ", "وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ")
