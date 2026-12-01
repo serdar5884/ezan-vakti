@@ -29,7 +29,7 @@ object Takvim {
         "${t.dayOfMonth} ${AYLAR[t.monthValue - 1]} ${t.year} ${GUNLER[t.dayOfWeek.value - 1]}"
 
     /** Diyanet İşleri Başkanlığı hicri ay başlangıçları (yıl, ay 0-11, ayın 1. gününün miladi tarihi).
-     *  Kaynak: Diyanet 2026 ve 2027 Dini Günler Listeleri (vakithesaplama.diyanet.gov.tr icerik 153/154) ve
+     *  Kaynak: Diyanet 2026, 2027 ve 2028 Dini Günler Listeleri (vakithesaplama.diyanet.gov.tr icerik 153/154) ve
      *  bu listelerle birebir tutan Diyanet takvimli hicri ay tabloları. Tablo dışındaki tarihlerde Ümmü'l-Kurâ hesabı kullanılır. */
     private val DIYANET = listOf(
         Triple(1447, 0, LocalDate.of(2025, 6, 26)),
@@ -63,7 +63,19 @@ object Takvim {
         Triple(1449, 4, LocalDate.of(2027, 10, 1)),
         Triple(1449, 5, LocalDate.of(2027, 10, 31)),
         Triple(1449, 6, LocalDate.of(2027, 11, 29)),
-        Triple(1449, 7, LocalDate.of(2027, 12, 29))
+        Triple(1449, 7, LocalDate.of(2027, 12, 29)),
+        Triple(1449, 8, LocalDate.of(2028, 1, 28)),
+        Triple(1449, 9, LocalDate.of(2028, 2, 26)),
+        Triple(1449, 10, LocalDate.of(2028, 3, 27)),
+        Triple(1449, 11, LocalDate.of(2028, 4, 26)),
+        Triple(1450, 0, LocalDate.of(2028, 5, 25)),
+        Triple(1450, 1, LocalDate.of(2028, 6, 24)),
+        Triple(1450, 2, LocalDate.of(2028, 7, 23)),
+        Triple(1450, 3, LocalDate.of(2028, 8, 21)),
+        Triple(1450, 4, LocalDate.of(2028, 9, 20)),
+        Triple(1450, 5, LocalDate.of(2028, 10, 19)),
+        Triple(1450, 6, LocalDate.of(2028, 11, 18)),
+        Triple(1450, 7, LocalDate.of(2028, 12, 17))
     )
 
     private fun diyanetHicri(d: LocalDate): HicriTarih? {
