@@ -783,14 +783,24 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
         sol.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h", 13.5f, YAZI2).apply { maxLines = 2 }, lp(ust = 4))
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        fun ustResim(res: Int, aciklama: String, f: () -> Unit) = ImageView(this).apply {
-            setImageResource(res); scaleType = ImageView.ScaleType.CENTER_CROP
-            background = yuvarlak(Color.TRANSPARENT, dpf(14)); clipToOutline = true
-            elevation = dpf(3); contentDescription = aciklama
-            setOnClickListener { f() }
-        }
-        ust.addView(ustResim(R.drawable.ust_kible, "Kıble pusulası") { goster(Sayfa.KIBLE) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8); marginStart = dp(4) })
-        ust.addView(ustResim(R.drawable.ust_bildirim, "Ezan ve vakit alarmları") { altSayfa(Sayfa.EZAN) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8) })
+        // Kıble: açık zeminde vurgu renkli pusula + Kâbe; Bildirim: vurgu renkli dairede zil
+        ust.addView(FrameLayout(this).apply {
+            background = yuvarlak(KART, dpf(23), dp(1), CIZGI); elevation = dpf(2)
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_kible_ik); setColorFilter(VURGU) },
+                FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            contentDescription = "Kıble pusulası"
+            setOnClickListener { goster(Sayfa.KIBLE) }
+        }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8); marginStart = dp(4) })
+        ust.addView(FrameLayout(this).apply {
+            background = yuvarlak(KART, dpf(23), dp(1), CIZGI); elevation = dpf(2)
+            addView(FrameLayout(this@MainActivity).apply {
+                background = yuvarlak(VURGU, dpf(17))
+                addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_zil); setColorFilter(VURGU_YAZI) },
+                    FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+            contentDescription = "Ezan ve vakit alarmları"
+            setOnClickListener { altSayfa(Sayfa.EZAN) }
+        }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8) })
         ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(46), dp(46)))
         k.addView(ust, lp(alt = 14))
 
