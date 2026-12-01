@@ -28,17 +28,41 @@ object Takvim {
     fun uzunTarih(t: LocalDate) =
         "${t.dayOfMonth} ${AYLAR[t.monthValue - 1]} ${t.year} ${GUNLER[t.dayOfWeek.value - 1]}"
 
-    /** Diyanet İşleri Başkanlığı hicri ay başlangıçları (yıl, ay 0-11, 1. günün miladi tarihi).
-     *  Kaynak: vakithesaplama.diyanet.gov.tr 2027 Dini Günler Listesi. 1 Recep 1448, 26 Recep (Miraç, 4 Ocak 2027) üzerinden;
-     *  1 Cemâziyelâhir 1448 ise 30 günlük ay varsayımıyla. Tablo dışındaki tarihlerde Ümmü'l-Kurâ hesabı kullanılır. */
+    /** Diyanet İşleri Başkanlığı hicri ay başlangıçları (yıl, ay 0-11, ayın 1. gününün miladi tarihi).
+     *  Kaynak: Diyanet 2026 ve 2027 Dini Günler Listeleri (vakithesaplama.diyanet.gov.tr icerik 153/154) ve
+     *  bu listelerle birebir tutan Diyanet takvimli hicri ay tabloları. Tablo dışındaki tarihlerde Ümmü'l-Kurâ hesabı kullanılır. */
     private val DIYANET = listOf(
-        Triple(1448, 5, LocalDate.of(2026, 11, 10)), Triple(1448, 6, LocalDate.of(2026, 12, 10)),
-        Triple(1448, 7, LocalDate.of(2027, 1, 9)), Triple(1448, 8, LocalDate.of(2027, 2, 8)),
-        Triple(1448, 9, LocalDate.of(2027, 3, 9)), Triple(1448, 10, LocalDate.of(2027, 4, 8)),
-        Triple(1448, 11, LocalDate.of(2027, 5, 7)), Triple(1449, 0, LocalDate.of(2027, 6, 6)),
-        Triple(1449, 1, LocalDate.of(2027, 7, 5)), Triple(1449, 2, LocalDate.of(2027, 8, 3)),
-        Triple(1449, 3, LocalDate.of(2027, 9, 2)), Triple(1449, 4, LocalDate.of(2027, 10, 1)),
-        Triple(1449, 5, LocalDate.of(2027, 10, 31)), Triple(1449, 6, LocalDate.of(2027, 11, 29)),
+        Triple(1447, 0, LocalDate.of(2025, 6, 26)),
+        Triple(1447, 1, LocalDate.of(2025, 7, 26)),
+        Triple(1447, 2, LocalDate.of(2025, 8, 24)),
+        Triple(1447, 3, LocalDate.of(2025, 9, 23)),
+        Triple(1447, 4, LocalDate.of(2025, 10, 23)),
+        Triple(1447, 5, LocalDate.of(2025, 11, 21)),
+        Triple(1447, 6, LocalDate.of(2025, 12, 21)),
+        Triple(1447, 7, LocalDate.of(2026, 1, 20)),
+        Triple(1447, 8, LocalDate.of(2026, 2, 19)),
+        Triple(1447, 9, LocalDate.of(2026, 3, 20)),
+        Triple(1447, 10, LocalDate.of(2026, 4, 18)),
+        Triple(1447, 11, LocalDate.of(2026, 5, 18)),
+        Triple(1448, 0, LocalDate.of(2026, 6, 16)),
+        Triple(1448, 1, LocalDate.of(2026, 7, 15)),
+        Triple(1448, 2, LocalDate.of(2026, 8, 14)),
+        Triple(1448, 3, LocalDate.of(2026, 9, 12)),
+        Triple(1448, 4, LocalDate.of(2026, 10, 12)),
+        Triple(1448, 5, LocalDate.of(2026, 11, 10)),
+        Triple(1448, 6, LocalDate.of(2026, 12, 10)),
+        Triple(1448, 7, LocalDate.of(2027, 1, 9)),
+        Triple(1448, 8, LocalDate.of(2027, 2, 8)),
+        Triple(1448, 9, LocalDate.of(2027, 3, 9)),
+        Triple(1448, 10, LocalDate.of(2027, 4, 8)),
+        Triple(1448, 11, LocalDate.of(2027, 5, 7)),
+        Triple(1449, 0, LocalDate.of(2027, 6, 6)),
+        Triple(1449, 1, LocalDate.of(2027, 7, 5)),
+        Triple(1449, 2, LocalDate.of(2027, 8, 3)),
+        Triple(1449, 3, LocalDate.of(2027, 9, 2)),
+        Triple(1449, 4, LocalDate.of(2027, 10, 1)),
+        Triple(1449, 5, LocalDate.of(2027, 10, 31)),
+        Triple(1449, 6, LocalDate.of(2027, 11, 29)),
         Triple(1449, 7, LocalDate.of(2027, 12, 29))
     )
 
