@@ -327,6 +327,7 @@ class MainActivity : Activity(), SensorEventListener {
         val b = baslik.lowercase(java.util.Locale("tr"))
         return when {
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
+            "öğreniyorum" in b -> R.drawable.bolum_ogren
             b.startsWith("kur'an") || b.startsWith("kuran") -> R.drawable.bolum_kuran
             "tebrik" in b -> R.drawable.bolum_tebrik
             b.startsWith("dua") -> R.drawable.bolum_dua
@@ -355,8 +356,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun bolumGorsel(res: Int) = ImageView(this).apply {
         setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER
-        elevation = dpf(3); outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-        background = yuvarlak(Color.TRANSPARENT, dpf(12))
     }
 
     private fun menuSatiri(ikon: String, metin: String, aciklama: String = "", tikla: () -> Unit) = LinearLayout(this).apply {
@@ -365,7 +364,7 @@ class MainActivity : Activity(), SensorEventListener {
         setPadding(dp(14), dp(14), dp(16), dp(14))
         if (!tema.koyu) elevation = dpf(2)
         val resim = bolumResmi(metin)
-        if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
+        if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(12) })
         else addView(yazi(ikon, 18f, VURGU_YAZI, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14))
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
@@ -534,6 +533,23 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(kart, LinearLayout.LayoutParams(-1, -2))
                 icerik.addView(dugme("⌖  Konumumu bul (GPS)", false) { gpsBul() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
                 icerik.addView(dugme("İl / ilçe seç", false) { yeniKonumSec(true) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                // Dil
+                val dilAdlari = arrayOf("Türkçe", "English (yakında)", "Deutsch (yakında)", "العربية (yakında)")
+                val dilSatir = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
+                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                    addView(yazi("🌐  Dil", 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi("Türkçe  ›", 15f, altin, true))
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Dil")
+                            .setSingleChoiceItems(dilAdlari, 0) { d, w ->
+                                if (w != 0) toast("Bu dil yakında eklenecek. Şimdilik uygulama Türkçe.")
+                                d.dismiss()
+                            }.show()
+                    }
+                }
+                icerik.addView(yazi("Dil", 13f, soluk, true), lp(ust = 18, alt = 6))
+                icerik.addView(dilSatir, LinearLayout.LayoutParams(-1, -2))
             }
             2 -> {
                 icerik.addView(yazi("🔔︎", 42f, beyaz).apply { gravity = Gravity.CENTER })
@@ -924,7 +940,7 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(6), dp(12), dp(6), dp(12))
             if (!tema.koyu) elevation = dpf(2)
             val resim = bolumResmi(ad)
-            if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(54), dp(54)))
+            if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(60), dp(60)))
             else addView(yazi(ikon, 18f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(12)) },
                 LinearLayout.LayoutParams(dp(38), dp(38)))
             addView(yazi(ad, 13.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 8))
@@ -1052,7 +1068,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (!tema.koyu) elevation = dpf(2)
                 setPadding(dp(14), dp(14), dp(14), dp(14))
                 val resim = bolumResmi(ad)
-                if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(58), dp(58)))
+                if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(64), dp(64)))
                 else addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
                     LinearLayout.LayoutParams(dp(58), dp(58)))
                 addView(yazi(ad, 16f, YAZI, true).apply { maxLines = 2 }, lp(ust = 12))
@@ -2498,7 +2514,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val ez = kart(14).apply { setOnClickListener { goster(Sayfa.EZBER) } }
         val ezr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ezr.addView(bolumGorsel(R.drawable.bolum_ezber), LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(12) })
+        ezr.addView(bolumGorsel(R.drawable.bolum_ezber), LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(12) })
         val ezk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ezk.addView(yazi("Kur'an Ezber", 17f, YAZI, true))
         ezk.addView(yazi("Ayeti gizle, oku; hatalarını anında gör · Seri ${Ezber.seri(this)} gün", 12.5f, YAZI2), lp(ust = 2))
@@ -2508,8 +2524,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ez)
         val og = kart(14).apply { setOnClickListener { altSayfa(Sayfa.OGREN) } }
         val ogr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ogr.addView(yazi("ا ب", 26f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
-            LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(12) })
+        ogr.addView(bolumGorsel(R.drawable.bolum_ogren), LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(12) })
         val ogk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ogk.addView(yazi("Kur'an Öğreniyorum", 17f, YAZI, true))
         ogk.addView(yazi("Elif-Bâ · ${Ogren.tamamSayi(this)}/${Ogren.DERSLER.size} ders · harf, hareke, mahreç", 12.5f, YAZI2), lp(ust = 2))
@@ -5893,7 +5908,7 @@ class MainActivity : Activity(), SensorEventListener {
         for (a in l) {
             val c = kart(14).apply { setOnClickListener { ortakKod = a.kod; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) } }
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            r.addView(bolumGorsel(R.drawable.bolum_hatim), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+            r.addView(bolumGorsel(R.drawable.bolum_hatim), LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(12) })
             val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             ic.addView(yazi(a.ad, 16.5f, YAZI, true).apply { maxLines = 2 })
             ic.addView(yazi("${a.bos} boş cüz  ·  ${a.biten}/30 okundu", 12.5f, YAZI2), lp(ust = 2))
