@@ -17,3 +17,4 @@ object Reklam {
     @Suppress("UNUSED_PARAMETER")
     fun yukle(ctx: Context, kap: FrameLayout, yer: String) { }
 }
+// Sürüm 1.0.153 (Play kapalı test)
