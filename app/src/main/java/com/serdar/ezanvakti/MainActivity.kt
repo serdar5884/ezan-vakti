@@ -658,6 +658,17 @@ class MainActivity : Activity(), SensorEventListener {
     private var acilisOrtu: View? = null
     private var acilisBitis = 0L
 
+    // ------------------------------------------------------------------ reklam alanları
+    // Şimdilik gizli (GONE): yer kaplamaz, kullanıcı görmez. İleride AdMob eklenince
+    // Reklam.aktif açılır ve bu kaplara banner yerleştirilir. Kur'an, ezber, ders, kıble,
+    // alarm ve ezan ekranlarına bilerek reklam alanı konmadı.
+    private fun reklamAlani(yer: String): FrameLayout = FrameLayout(this).apply {
+        tag = "reklam:$yer"
+        visibility = if (Reklam.aktif(this@MainActivity, yer)) View.VISIBLE else View.GONE
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) }
+        if (visibility == View.VISIBLE) Reklam.yukle(this@MainActivity, this, yer)
+    }
+
     private fun acilisKaldir() {
         acilisOrtu?.let { it.animate().cancel(); kok.removeView(it) }
         acilisOrtu = null
@@ -1123,6 +1134,7 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(0, dp(2), 0, dp(6))
             addView(kesfet, ViewGroup.LayoutParams(-2, -2))
         }, lp(alt = 14))
+        k.addView(reklamAlani("kesfet"))
 
         // Hicri / Rumi
         val tk = kart()
@@ -5306,6 +5318,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (d.sayfa != null || d.link != null) c.addView(yazi("Aç ›", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { duyuruGit(d.sayfa, d.link) } })
             k.addView(c)
         }
+        k.addView(reklamAlani("duyurular"))
         return k
     }
 
@@ -5352,6 +5365,7 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(c)
         }
         k.addView(yazi("360° görüntüler Google Haritalar'dan; Mescid-i Nebevî turu Kral Fahd Kur'an Basım Kompleksi'nden, Mescid-i Aksâ turu Al Jazeera'dan açılır. İnternet gerekir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        k.addView(reklamAlani("mekanlar"))
         return k
     }
 
@@ -5567,6 +5581,7 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(r, lp(alt = 8))
         }
         k.addView(menuSatiri("☪", "Tüm dini gün ve geceler", "Önümüzdeki bir yıl") { altSayfa(Sayfa.DINI) }, lp(ust = 6))
+        k.addView(reklamAlani("takvim"))
         return kaydirma(k)
     }
 
@@ -6648,6 +6663,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         k.addView(yazi("Hicri tarihler Ümmü'l-Kurâ takvimine göre hesaplanır; Diyanet takvimiyle 1 gün fark olursa Ayarlar'dan düzeltebilirsiniz.",
             12f, YAZI2), lp(ust = 6))
+        k.addView(reklamAlani("dini_gunler"))
         return kaydirma(k)
     }
 
