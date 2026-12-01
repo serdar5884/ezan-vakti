@@ -167,6 +167,11 @@ object WidgetGuncelle {
         val tr = java.util.Locale("tr")
         for (id in seritIds) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_serit)
+            // Uzun açılan şeritte vakit adları da görünsün
+            val opt = m.getAppWidgetOptions(id)
+            val yukseklik = maxOf(opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+            val adGorun = if (yukseklik >= 100) android.view.View.VISIBLE else android.view.View.GONE
+            for (sid in intArrayOf(R.id.s_ad0, R.id.s_ad1, R.id.s_ad2, R.id.s_ad3, R.id.s_ad4, R.id.s_ad5)) rv.setViewVisibility(sid, adGorun)
             // uygulamanın seçili temasının renkleri (diğer widget'larla aynı)
             val st = Temalar.secili(ctx)
             val sZemin = if (st.koyu) karistir(st.orta, st.alt, 0.7f) else if (st.ad == "Kabul Kapısı") koyulas(st.vurgu, 0.8f) else karistir(st.vurgu, Color.WHITE, 0.18f)
@@ -194,6 +199,7 @@ object WidgetGuncelle {
                 val koyuYazi = koyulas(sZemin, 0.45f)
                 rv.setInt(sIk[j], "setColorFilter", if (aktif) koyuYazi else sVurgu)
                 rv.setTextColor(sSaat[j], if (aktif) koyuYazi else Color.WHITE)
+                rv.setTextColor(intArrayOf(R.id.s_ad0, R.id.s_ad1, R.id.s_ad2, R.id.s_ad3, R.id.s_ad4, R.id.s_ad5)[j], if (aktif) koyuYazi else Color.argb(204, 255, 255, 255))
             }
             rv.setOnClickPendingIntent(R.id.s_kok, acPi(ctx))
             m.updateAppWidget(id, rv)
