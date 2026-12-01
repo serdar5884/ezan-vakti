@@ -9,6 +9,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.serdar.ezanvakti"
         minSdk = 26
         targetSdk = 34

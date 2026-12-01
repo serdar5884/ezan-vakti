@@ -745,6 +745,7 @@ class MainActivity : Activity(), SensorEventListener {
             oge.addView(yazi(ad, 10.5f, if (secili) YAZI else YAZI2, secili).apply { gravity = Gravity.CENTER }, lp(ust = 4))
             altMenu.addView(oge, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        if (Ceviri.acik(this)) Ceviri.uygula(this, altMenu)
     }
 
     // ------------------------------------------------------------------ VAKİTLER (ANA SAYFA)
@@ -795,6 +796,7 @@ class MainActivity : Activity(), SensorEventListener {
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { konumSec() } }
         sol.addView(yazi(selam, 15f, VURGU, true))
         sol.addView(yazi(ayar.konumAdi.replace(" (Konumum)", "") + " ⌄", 24f, YAZI, true).apply {
+            setTag(R.id.ceviri_son, text.toString())
             setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(14, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }, LinearLayout.LayoutParams(-1, dp(34)).apply { topMargin = dp(4) })

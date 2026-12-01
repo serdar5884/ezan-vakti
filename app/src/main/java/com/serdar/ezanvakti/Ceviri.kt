@@ -32,7 +32,7 @@ object Ceviri {
         Triple("Kerahat vakti", "makruh time", "время макрух" to "وقت الكراهة"),
         Triple("Kerahat", "Makruh time", "Время макрух" to "وقت الكراهة"),
         Triple("İmsakiye", "Prayer timetable", "Расписание намазов" to "إمساكية"),
-        Triple("İmsak", "Imsak (Fajr)", "Имсак" to "الإمساك"),
+        Triple("İmsak", "Imsak", "Имсак" to "الإمساك"),
         Triple("Öğle", "Dhuhr", "Зухр" to "الظهر"),
         Triple("İkindi", "Asr", "Аср" to "العصر"),
         Triple("Akşam namazı", "Maghrib prayer", "намаз Магриб" to "صلاة المغرب"),
@@ -81,7 +81,13 @@ object Ceviri {
         Triple("Hutbe", "Khutbah", "Хутба" to "الخطبة"),
         Triple("hutbe", "khutbah", "хутба" to "خطبة"),
         Triple("Fıkıh & İlmihal", "Fiqh & Ilmihal", "Фикх и ильмихаль" to "الفقه والعلم الحال"),
-        Triple("Ezan Vaktim", "Ezan Vaktim", "Ezan Vaktim" to "Ezan Vaktim")
+        Triple("Ezan Vaktim", "Ezan Vaktim", "Ezan Vaktim" to "Ezan Vaktim"),
+        Triple("Muharrem", "Muharram", "Мухаррам" to "محرم"), Triple("Safer", "Safar", "Сафар" to "صفر"),
+        Triple("Rebiülevvel", "Rabi al-Awwal", "Раби аль-авваль" to "ربيع الأول"), Triple("Rebiülâhir", "Rabi al-Akhir", "Раби ас-сани" to "ربيع الآخر"),
+        Triple("Cemâziyelevvel", "Jumada al-Ula", "Джумада аль-уля" to "جمادى الأولى"), Triple("Cemâziyelâhir", "Jumada al-Akhirah", "Джумада аль-ахира" to "جمادى الآخرة"),
+        Triple("Recep", "Rajab", "Раджаб" to "رجب"), Triple("Receb", "Rajab", "Раджаб" to "رجب"), Triple("Şaban", "Shaban", "Шабан" to "شعبان"),
+        Triple("Ramazan", "Ramadan", "Рамадан" to "رمضان"), Triple("Şevval", "Shawwal", "Шавваль" to "شوال"),
+        Triple("Zilkade", "Dhu al-Qadah", "Зуль-каада" to "ذو القعدة"), Triple("Zilhicce", "Dhu al-Hijjah", "Зуль-хиджа" to "ذو الحجة")
     ).sortedByDescending { it.first.length }
 
     private val desen by lazy { TERIM.map { Regex("(?<![\\p{L}'])" + Regex.escape(it.first) + "(?![\\p{L}])") } }
@@ -93,6 +99,43 @@ object Ceviri {
             r = desen[i].replace(r) { k }
         }
         return r
+    }
+
+    /** Tam eşleşen kısa yazılar (gün kısaltmaları, menü, vakit adları): makineye gitmeden doğrudan */
+    private val TAM: Map<String, Map<String, String>> by lazy {
+        val gunler = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
+        val gunUzun = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+        val sabit = mapOf(
+            "en" to listOf("Home", "Quran", "Tracker", "Dhikr", "Qibla", "Settings", "Imsak", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha", "Today", "Explore", "Shortcuts", "Today's Prayer Times", "Timetable ›"),
+            "de" to listOf("Start", "Koran", "Tracker", "Dhikr", "Qibla", "Einstellungen", "Imsak", "Sonnenaufgang", "Dhuhr", "Asr", "Maghrib", "Isha", "Heute", "Entdecken", "Verknüpfungen", "Heutige Gebetszeiten", "Gebetszeiten ›"),
+            "fr" to listOf("Accueil", "Coran", "Suivi", "Dhikr", "Qibla", "Réglages", "Imsak", "Lever du soleil", "Dhuhr", "Asr", "Maghrib", "Isha", "Aujourd'hui", "Découvrir", "Raccourcis", "Horaires du jour", "Calendrier ›"),
+            "nl" to listOf("Start", "Koran", "Volgen", "Dhikr", "Qibla", "Instellingen", "Imsak", "Zonsopgang", "Dhuhr", "Asr", "Maghrib", "Isha", "Vandaag", "Ontdekken", "Snelkoppelingen", "Gebedstijden vandaag", "Rooster ›"),
+            "ru" to listOf("Главная", "Коран", "Учёт", "Зикр", "Кибла", "Настройки", "Имсак", "Восход", "Зухр", "Аср", "Магриб", "Иша", "Сегодня", "Обзор", "Ярлыки", "Время намазов сегодня", "Расписание ›"),
+            "ar" to listOf("الرئيسية", "القرآن", "المتابعة", "الذكر", "القبلة", "الإعدادات", "الإمساك", "الشروق", "الظهر", "العصر", "المغرب", "العشاء", "اليوم", "استكشف", "اختصارات", "مواقيت اليوم", "الإمساكية ›"))
+        val anahtar = listOf("Anasayfa", "Kur'an", "Takip", "Zikir", "Kıble", "Ayarlar", "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı", "Bugün", "Keşfet", "KISAYOLLAR", "Bugünün Vakitleri", "İmsakiye ›")
+        sabit.mapValues { (d, l) ->
+            val m = HashMap<String, String>()
+            anahtar.forEachIndexed { i, k -> m[k] = l[i] }
+            val loc = java.util.Locale(d)
+            java.time.DayOfWeek.values().forEachIndexed { i, g ->
+                m[gunler[i]] = g.getDisplayName(java.time.format.TextStyle.SHORT, loc).replaceFirstChar { it.uppercase(loc) }.trimEnd('.')
+                m[gunUzun[i]] = g.getDisplayName(java.time.format.TextStyle.FULL, loc).replaceFirstChar { it.uppercase(loc) }
+            }
+            m
+        }
+    }
+
+    /** "X vaktine kalan süre" gibi kalıplar */
+    private val KALAN = Regex("^(\\S+) vaktine kalan süre$")
+    private fun kalip(s: String, d: String): String? {
+        KALAN.find(s)?.let { m ->
+            val v = TAM[d]?.get(m.groupValues[1]) ?: return null
+            return when (d) {
+                "en" -> "Time left until $v"; "de" -> "Verbleibende Zeit bis $v"; "fr" -> "Temps restant avant $v"
+                "nl" -> "Resterende tijd tot $v"; "ru" -> "До намаза $v осталось"; "ar" -> "الوقت المتبقي حتى $v"; else -> null
+            }
+        }
+        return null
     }
 
     private const val ON = "ceviri"
@@ -157,7 +200,11 @@ object Ceviri {
     fun t(c: Context, s: String, sonra: ((String) -> Unit)? = null): String {
         if (!acik(c) || !cevrilebilir(s)) return s
         val d = dil(c); yukle(c, d)
+        TAM[d]?.get(s.trim())?.let { return it }
+        kalip(s.trim(), d)?.let { return it }
         onbellek[s]?.let { return it }
+        // Tamamı sözlükteki bir terimse doğrudan
+        TERIM.firstOrNull { it.first == s.trim() }?.let { (_, en, ruar) -> return when (d) { "ru" -> ruar.first; "ar" -> ruar.second; else -> en } }
         val tr = cevirmen(c) ?: return s
         val liste = bekleyen[s]
         if (liste != null) { sonra?.let { liste.add(it) }; return s }
