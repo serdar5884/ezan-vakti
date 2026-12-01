@@ -6,13 +6,13 @@ plugins {
 
 android {
     namespace = "com.serdar.ezanvakti"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.serdar.ezanvakti"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }

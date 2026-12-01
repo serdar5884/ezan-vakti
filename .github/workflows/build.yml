@@ -22,7 +22,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.13"
 
       - name: İmza anahtarını hazırla
         env:
@@ -54,4 +54,5 @@ jobs:
           body: "Telefonda bu sayfadan EzanVakti.apk dosyasını indirip kurun."
           files: |
             EzanVakti.apk
+            EzanVakti-PlayStore.aab
             EzanVakti-PlayStore.aab

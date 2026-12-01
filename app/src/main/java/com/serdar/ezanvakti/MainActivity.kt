@@ -43,6 +43,15 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var arka: ArkaPlanView
     private lateinit var icerik: FrameLayout
     private lateinit var altMenu: LinearLayout
+    private var sistemUst = 0
+    private var sistemAlt = 0
+
+    private fun boslukUygula() {
+        val menuVar = altMenu.visibility == View.VISIBLE
+        icerik.setPadding(0, sistemUst, 0, if (menuVar) 0 else sistemAlt)
+        altMenu.setPadding(dp(6), dp(8), dp(6), dp(8) + sistemAlt)
+        karsilamaOrtu?.getChildAt(1)?.let { it.setPadding(it.paddingLeft, dp(40) + sistemUst, it.paddingRight, dp(24) + sistemAlt) }
+    }
     private var sayfa = Sayfa.VAKIT
     private var geriSayfa = Sayfa.VAKIT
     private var seciliGun: LocalDate = LocalDate.now()
@@ -96,6 +105,13 @@ class MainActivity : Activity(), SensorEventListener {
         dikey.addView(altMenu, LinearLayout.LayoutParams(-1, -2))
         kok.addView(dikey, FrameLayout.LayoutParams(-1, -1))
         setContentView(kok)
+        // Android 15+ (hedef API 35+): uygulama sistem çubuklarının altına uzanır; içerik çubukların altında kalmasın
+        if (Build.VERSION.SDK_INT >= 35) kok.setOnApplyWindowInsetsListener { _, ins ->
+            val b = ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            sistemUst = b.top; sistemAlt = b.bottom
+            boslukUygula()
+            ins
+        }
         temaUygula()
 
         // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil)
@@ -261,7 +277,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (!tema.koyu) setStroke(dp(1), CIZGI)
         }
         altMenu.elevation = dpf(10)
-        altMenu.setPadding(dp(6), dp(8), dp(6), dp(8))
+        altMenu.setPadding(dp(6), dp(8), dp(6), dp(8) + sistemAlt)
     }
 
     // ------------------------------------------------------------------ yardımcılar
@@ -624,6 +640,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
         Ceviri.uygula(this, k)
+        if (Build.VERSION.SDK_INT >= 35) k.setPadding(k.paddingLeft, dp(40) + sistemUst, k.paddingRight, dp(24) + sistemAlt)
         icerik.alpha = 0f; icerik.translationX = dpf(30)
         icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
     }
@@ -700,6 +717,7 @@ class MainActivity : Activity(), SensorEventListener {
             handler.postDelayed({ if (sayfa == s) Ceviri.uygula(this, icerik) }, 1200)
         }
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 35) boslukUygula()
         if (s != Sayfa.SURE) window.decorView.keepScreenOn = false
         if (eskiKaydirma > 0) {
             // Yenilemede sayfa titremeden aynı yerde kalsın
