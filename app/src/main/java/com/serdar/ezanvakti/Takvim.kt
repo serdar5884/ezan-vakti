@@ -28,8 +28,32 @@ object Takvim {
     fun uzunTarih(t: LocalDate) =
         "${t.dayOfMonth} ${AYLAR[t.monthValue - 1]} ${t.year} ${GUNLER[t.dayOfWeek.value - 1]}"
 
+    /** Diyanet İşleri Başkanlığı hicri ay başlangıçları (yıl, ay 0-11, 1. günün miladi tarihi).
+     *  Kaynak: vakithesaplama.diyanet.gov.tr 2027 Dini Günler Listesi. 1 Recep 1448, 26 Recep (Miraç, 4 Ocak 2027) üzerinden;
+     *  1 Cemâziyelâhir 1448 ise 30 günlük ay varsayımıyla. Tablo dışındaki tarihlerde Ümmü'l-Kurâ hesabı kullanılır. */
+    private val DIYANET = listOf(
+        Triple(1448, 5, LocalDate.of(2026, 11, 10)), Triple(1448, 6, LocalDate.of(2026, 12, 10)),
+        Triple(1448, 7, LocalDate.of(2027, 1, 9)), Triple(1448, 8, LocalDate.of(2027, 2, 8)),
+        Triple(1448, 9, LocalDate.of(2027, 3, 9)), Triple(1448, 10, LocalDate.of(2027, 4, 8)),
+        Triple(1448, 11, LocalDate.of(2027, 5, 7)), Triple(1449, 0, LocalDate.of(2027, 6, 6)),
+        Triple(1449, 1, LocalDate.of(2027, 7, 5)), Triple(1449, 2, LocalDate.of(2027, 8, 3)),
+        Triple(1449, 3, LocalDate.of(2027, 9, 2)), Triple(1449, 4, LocalDate.of(2027, 10, 1)),
+        Triple(1449, 5, LocalDate.of(2027, 10, 31)), Triple(1449, 6, LocalDate.of(2027, 11, 29)),
+        Triple(1449, 7, LocalDate.of(2027, 12, 29))
+    )
+
+    private fun diyanetHicri(d: LocalDate): HicriTarih? {
+        val i = DIYANET.indexOfLast { !d.isBefore(it.third) }
+        if (i < 0) return null
+        val (yil, ay, bas) = DIYANET[i]
+        val gun = (d.toEpochDay() - bas.toEpochDay()).toInt() + 1
+        if (i == DIYANET.lastIndex && gun > 29) return null
+        return HicriTarih(gun, ay, yil)
+    }
+
     fun hicri(t: LocalDate, fark: Int): HicriTarih {
         val d = t.plusDays(fark.toLong())
+        diyanetHicri(d)?.let { return it }
         val cal = IslamicCalendar(ULocale("tr_TR"))
         cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
         val ms = d.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -79,16 +103,16 @@ object Takvim {
                 if (!t.isBefore(baslangic)) sonuc.add(DiniGun(t, ad, gece, ac))
             }
             // Gece kandilleri: hicri günün öncesindeki akşam (miladi önceki gün)
-            if (yarin.ay == 6 && yarin.gun == 1) ekle("Üç Ayların Başlangıcı", false, "Recep ayı başlıyor")
+            if (h.ay == 6 && h.gun == 1) ekle("Üç Ayların Başlangıcı", false, "Recep ayının ilk günü")
             if (yarin.ay == 6 && yarin.gun <= 7 && t.plusDays(1).dayOfWeek.value == 5 && !oncekiRecepPerseVar) {
                 ekle("Regaib Kandili", true, "Recep ayının ilk cuma gecesi"); oncekiRecepPerseVar = true
             }
             if (yarin.ay == 7) oncekiRecepPerseVar = false
             if (yarin.ay == 6 && yarin.gun == 27) ekle("Miraç Kandili", true, "Recep ayının 27. gecesi")
             if (yarin.ay == 7 && yarin.gun == 15) ekle("Berat Kandili", true, "Şaban ayının 15. gecesi")
-            if (yarin.ay == 8 && yarin.gun == 1) ekle("Ramazan Başlangıcı", false, "İlk sahur bu gece")
+            if (h.ay == 8 && h.gun == 1) ekle("Ramazan Başlangıcı", false, "İlk oruç; ilk sahur bir önceki gece")
             if (yarin.ay == 8 && yarin.gun == 27) ekle("Kadir Gecesi", true, "Ramazan ayının 27. gecesi")
-            if (h.ay == 8 && yarin.ay == 9) ekle("Ramazan Bayramı Arifesi", false, "")
+            if (h.ay == 8 && yarin.ay == 9) ekle("Ramazan Bayramı Arifesi", false, "Arefe günü")
             if (h.ay == 9 && h.gun in 1..3) ekle("Ramazan Bayramı ${h.gun}. Gün", false, "")
             if (h.ay == 11 && h.gun == 9) ekle("Kurban Bayramı Arifesi", false, "Arefe günü")
             if (h.ay == 11 && h.gun in 10..13) ekle("Kurban Bayramı ${h.gun - 9}. Gün", false, "")
