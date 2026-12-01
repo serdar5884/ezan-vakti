@@ -135,6 +135,26 @@ object Ogren {
         return cumle.joinToString(", ")
     }
 
+    /** Sesli anlatım metinleri (tırnak, parantez, Arapça harf içermez) */
+    val SESLI = mapOf(
+        1 to "Birinci ders. Harfler. Kur'an harfleri sağdan sola okunur ve yazılır. Bu derste ilk yedi harfi tanıyacağız: elif, be, te, se, cim, ha ve hı. Harfe dokunarak adını dinleyin ve çıkış yerini görün.",
+        2 to "İkinci ders. Harfler. Bu derste dal, zel, ra, ze, sin, şın ve sad harflerini öğreneceğiz. Dal, zel, ra ve ze kendinden sonraki harfle birleşmez. Sin, şın ve sad dişler ve dil ucu ile okunur.",
+        3 to "Üçüncü ders. Harfler. Bu derste dad, tı, zı, ayn, ğayn, fe ve kaf harflerini öğreneceğiz. Dad, tı, zı, ğayn ve kaf kalın harflerdir, ağız dolgun okunur. Ayn boğazın ortasından çıkar.",
+        4 to "Dördüncü ders. Harfler. Son yedi harf: kef, lam, mim, nun, vav, he ve ye. Vav kendinden sonraki harfle birleşmez. Mim ve nun harflerinde genizden gelen gunne sesi vardır.",
+        5 to "Beşinci ders. Harflerin yazılışı. Harfler kelimenin başında, ortasında ve sonunda farklı şekillerde yazılır. Elif, dal, zel, ra, ze ve vav sadece kendinden önceki harfe bağlanır.",
+        6 to "Altıncı ders. Üstün. Harfin üstündeki küçük eğik çizgiye üstün denir. Üstün, harfe e sesi verir. Kalın harflerde a sesiyle okunur. Örneğin be üstün be, kaf üstün ka.",
+        7 to "Yedinci ders. Esre. Harfin altındaki küçük eğik çizgiye esre denir. Esre, harfe i sesi verir. Kalın harflerde ı sesiyle okunur. Örneğin be esre bi, kaf esre kı.",
+        8 to "Sekizinci ders. Ötre. Harfin üstündeki küçük vav şekline ötre denir. Ötre, harfe ü sesi verir. Kalın harflerde u sesiyle okunur. Örneğin be ötre bü, kaf ötre ku.",
+        9 to "Dokuzuncu ders. Üç hareke bir arada. Aynı harfi üstün, esre ve ötre ile sırayla okuyun. Örneğin be, bi, bü. Harekelerin sesleri arasındaki farka dikkat edin.",
+        10 to "Onuncu ders. Cezm. Harfin üstündeki küçük daireye cezm denir. Cezimli harf harekesizdir ve kendinden önceki harfe bağlanarak okunur. Örneğin eb, min.",
+        11 to "On birinci ders. Şedde. Harfin üstündeki küçük işarete şedde denir. Şeddeli harf iki kez okunur. İlki kendinden önceki harfe bağlanır, ikincisi harekesiyle okunur. Örneğin rabbe.",
+        12 to "On ikinci ders. Tenvin. Çift üstün, çift esre ve çift ötreye tenvin denir. Tenvin, kelimenin sonuna n sesi ekler. Örneğin ben, bin, bün.",
+        13 to "On üçüncü ders. Med harfleri. Üstünden sonra elif, esreden sonra ye, ötreden sonra vav gelirse ses bir elif miktarı uzatılır. Örneğin baa, bii, buu.",
+        14 to "On dördüncü ders. Uzatma işareti. Harfin üstündeki dalgalı çizgiye med işareti denir. Bu işaretli yerler normal uzatmadan daha uzun okunur, iki ile dört elif miktarı.",
+        15 to "On beşinci ders. Kelime okuma. Öğrendiğiniz harf ve harekelerle Kur'an'dan sık geçen kelimeleri okuyun. Önce kendiniz okuyun, sonra dokunup dinleyerek kontrol edin.",
+        16 to "On altıncı ders. Ayet okuma. Artık ayet okuyabilirsiniz. İhlas suresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın."
+    )
+
     /** Harekeli hece/kelimenin elif-bâ usulü okunuşu: بَ → "be", بِ → "bi", قُ → "ku", أَبْ → "eb", بً → "ben".
      *  Şedde, med harfi vb. içerenlerde null (Arapça seslendirmeye bırakılır). */
     fun okunus(metin: String): String? {

@@ -236,7 +236,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
-            Sayfa.DERS -> { medyaDurdur(); tts?.stop(); goster(Sayfa.OGREN) }
+            Sayfa.DERS -> { medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
     }
@@ -4532,7 +4532,7 @@ class MainActivity : Activity(), SensorEventListener {
             when (trDurum) {
                 2 -> { tts?.stop(); arapSonra = null; trTts?.speak(soz, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hece"); return }
                 1 -> { trBekleyen = soz; return }
-                else -> {} // Türkçe ses yoksa Arapça sese düş
+                else -> { toast("Heceler için telefonda Türkçe ses paketi gerekli (Ayarlar > Metin okuma çıkışı)"); return }
             }
         }
         seslendirArapca(metin, tr)
@@ -4638,6 +4638,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun ogrenSayfasi(): View {
+        trHazirla()
         val k = kolon()
         k.addView(baslik("Kur'an Öğreniyorum", "Elif-Bâ: harften ayete adım adım", geri = true))
         val n = Ogren.tamamSayi(this); val top = Ogren.DERSLER.size
@@ -4782,7 +4783,6 @@ class MainActivity : Activity(), SensorEventListener {
             ak.addView(kutu)
         }
         kap.addView(ak, lp(ust = 12))
-        if (soruNo == 0 && soruDogru == 0) kap.post { soruOku(d) }
     }
 
     private val IHLAS = listOf("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "اَللّٰهُ الصَّمَدُۚ", "لَمْ يَلِدْ وَلَمْ يُولَدْۙ", "وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ")
@@ -4800,14 +4800,17 @@ class MainActivity : Activity(), SensorEventListener {
         }.onFailure { medyaDurdur(); toast("Ses çalınamadı") }
     }
 
+    private var anlatilanDers = -1
+
     private fun dersSayfasi(): View {
-        if (turkceAcik()) trHazirla()
+        trHazirla()
         val d = Ogren.DERSLER.firstOrNull { it.no == dersNo } ?: Ogren.DERSLER[0]
+        if (anlatilanDers != d.no) { anlatilanDers = d.no; handler.postDelayed({ if (sayfa == Sayfa.DERS && dersNo == d.no) anlatimOku(Ogren.SESLI[d.no] ?: d.aciklama) }, 400) }
         val k = kolon()
         k.addView(baslik("${d.no}. ${d.baslik}", if (Ogren.tamam(this, d.no)) "Tamamlandı ✓" else d.ozet, geri = true))
         val ac = kart(16)
         ac.addView(yazi(d.aciklama, 14.5f, YAZI).apply { setLineSpacing(0f, 1.15f) })
-        ac.addView(yazi("🔊 Anlatımı dinle", 14f, VURGU, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { anlatimOku("${d.no}. ders: ${d.baslik}. ${d.aciklama}") } })
+        ac.addView(yazi("🔊 Anlatımı dinle", 14f, VURGU, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { anlatimOku(Ogren.SESLI[d.no] ?: d.aciklama) } })
         ac.addView(ikinciButon("▶ Diyanet video dersini izle") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(d.video)) }, lp(ust = 12))
         ac.addView(ikinciButon("🔊 Diyanet Elif-Bâ'da sesli dinle") { webAc("https://kuran.diyanet.gov.tr/elifba/") }, lp(ust = 8))
         k.addView(ac)
