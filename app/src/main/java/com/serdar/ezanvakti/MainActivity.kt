@@ -783,25 +783,15 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
         sol.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} • $h", 13.5f, YAZI2).apply { maxLines = 2 }, lp(ust = 4))
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        ust.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
-            setPadding(dp(2), dp(4), dp(2), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
-            addView(yazi("Kıble", 9f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
-            contentDescription = "Kıble pusulası"
-            setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(dp(50), dp(42)).apply { marginEnd = dp(6); marginStart = dp(4) })
-        ust.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
-            setPadding(dp(2), dp(4), dp(2), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_bildirim); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
-            addView(yazi("Bildirim", 9f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
-            contentDescription = "Ezan ve vakit alarmları"
-            setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(50), dp(42)).apply { marginEnd = dp(6); marginStart = dp(4) })
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        fun ustResim(res: Int, aciklama: String, f: () -> Unit) = ImageView(this).apply {
+            setImageResource(res); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = yuvarlak(Color.TRANSPARENT, dpf(14)); clipToOutline = true
+            elevation = dpf(3); contentDescription = aciklama
+            setOnClickListener { f() }
+        }
+        ust.addView(ustResim(R.drawable.ust_kible, "Kıble pusulası") { goster(Sayfa.KIBLE) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8); marginStart = dp(4) })
+        ust.addView(ustResim(R.drawable.ust_bildirim, "Ezan ve vakit alarmları") { altSayfa(Sayfa.EZAN) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8) })
+        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(46), dp(46)))
         k.addView(ust, lp(alt = 14))
 
         // 7 günlük şerit
