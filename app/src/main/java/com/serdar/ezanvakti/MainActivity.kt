@@ -787,7 +787,7 @@ class MainActivity : Activity(), SensorEventListener {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), VURGU)
             setPadding(dp(2), dp(4), dp(2), dp(4))
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.bolum_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_kible); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(22), dp(22)))
             addView(yazi("Kıble", 9f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; setSingleLine(true) })
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
