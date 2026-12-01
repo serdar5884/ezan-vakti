@@ -480,11 +480,13 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.addView(k, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         k.alpha = 0f; k.translationY = dpf(20)
-        k.animate().alpha(1f).translationY(0f).setDuration(600).start()
+        k.animate().alpha(1f).translationY(0f).setDuration(700).start()
         acilisOrtu = ortu
-        acilisBitis = SystemClock.uptimeMillis() + 1300
-        handler.postDelayed({ ortu.animate().alpha(0f).setDuration(350).start() }, 950)
-        handler.postDelayed({ acilisKaldir() }, 1300)
+        acilisBitis = SystemClock.uptimeMillis() + 2800
+        handler.postDelayed({ if (acilisOrtu === ortu) ortu.animate().alpha(0f).setDuration(400).start() }, 2400)
+        handler.postDelayed({ if (acilisOrtu === ortu) acilisKaldir() }, 2800)
+        // dokununca hemen geç
+        ortu.setOnClickListener { ortu.animate().alpha(0f).setDuration(250).withEndAction { if (acilisOrtu === ortu) acilisKaldir() }.start() }
     }
 
     // ------------------------------------------------------------------ İLK KURULUM (karşılama)
