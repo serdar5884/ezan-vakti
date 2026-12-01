@@ -356,6 +356,10 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun bolumGorsel(res: Int) = ImageView(this).apply {
         setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER
+        elevation = dpf(3); outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        background = yuvarlak(Color.TRANSPARENT, dpf(13))
+        // Temaya uyan ince çerçeve
+        foreground = yuvarlak(Color.TRANSPARENT, dpf(13), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
     }
 
     private fun menuSatiri(ikon: String, metin: String, aciklama: String = "", tikla: () -> Unit) = LinearLayout(this).apply {
