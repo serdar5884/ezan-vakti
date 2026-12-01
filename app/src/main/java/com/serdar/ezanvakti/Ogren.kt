@@ -155,6 +155,22 @@ object Ogren {
         16 to "On altıncı ders. Ayet okuma. Artık ayet okuyabilirsiniz. İhlas suresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın."
     )
 
+    /** Arapça sesin heceyi "harf + hareke adı" diye değil hece olarak okuması için:
+     *  tek hece kısa harekeyi uzun sesliyle yazar (بَ → بَا, بِ → بِي, بُ → بُو), tenvini nun ile (بً → بَنْ). */
+    fun arapcaHece(metin: String): String? {
+        if (okunus(metin) == null) return null
+        return metin.split(' ').filter { it.isNotBlank() }.joinToString(" ") { p ->
+            if (p.length != 2) p else {
+                val h = p[0]; val k = p[1]
+                when (k) {
+                    '\u064E' -> "$h\u064Eا"; '\u0650' -> "$h\u0650ي"; '\u064F' -> "$h\u064Fو"
+                    '\u064B' -> "$h\u064Eنْ"; '\u064D' -> "$h\u0650نْ"; '\u064C' -> "$h\u064Fنْ"
+                    else -> p
+                }
+            }
+        }
+    }
+
     /** Harekeli hece/kelimenin elif-bâ usulü okunuşu: بَ → "be", بِ → "bi", قُ → "ku", أَبْ → "eb", بً → "ben".
      *  Şedde, med harfi vb. içerenlerde null (Arapça seslendirmeye bırakılır). */
     fun okunus(metin: String): String? {

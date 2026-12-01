@@ -4509,7 +4509,8 @@ class MainActivity : Activity(), SensorEventListener {
             if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) { trDurum = 3; trBekleyen = null; return@TextToSpeech }
             t.setSpeechRate(0.9f)
             val sp = getSharedPreferences("ogren", MODE_PRIVATE)
-            sp.getString("trSes", null)?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
+            val trAd = sp.getString("trSes", null) ?: sesListesi(t, "tr").getOrNull(5)?.name?.also { sp.edit().putString("trSes", it).apply() }
+            trAd?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
             t.setPitch(sp.getFloat("perde", 1f))
             t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
@@ -4525,16 +4526,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Harekeli heceler elif-bâ usulü Türkçe okunur ("be, bi, bü"); kelime ve ayetleri Arapça ses okur */
     private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
-        val ok = Ogren.okunus(metin)
-        if (ok != null) {
-            val soz = ok
-            trHazirla()
-            when (trDurum) {
-                2 -> { tts?.stop(); arapSonra = null; trTts?.speak(soz, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hece"); return }
-                1 -> { trBekleyen = soz; return }
-                else -> { toast("Heceler için telefonda Türkçe ses paketi gerekli (Ayarlar > Metin okuma çıkışı)"); return }
-            }
-        }
+        // Harf ve heceler Arapça sesle; hece "harf + hareke adı" diye okunmasın diye hece biçimine çevrilir
+        Ogren.arapcaHece(metin)?.let { seslendirArapca(it, null); return }
         seslendirArapca(metin, tr)
     }
 
@@ -4559,7 +4552,8 @@ class MainActivity : Activity(), SensorEventListener {
             }
             t.setSpeechRate(0.7f)
             val sp = getSharedPreferences("ogren", MODE_PRIVATE)
-            sp.getString("ses", null)?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
+            val arAd = sp.getString("ses", null) ?: sesListesi(t, "ar").getOrNull(7)?.name?.also { sp.edit().putString("ses", it).apply() }
+            arAd?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
             t.setPitch(sp.getFloat("perde", 1f))
             ttsDurum = 2
             ttsBekleyen?.let { b -> if (b.isNotEmpty()) t.speak(b, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
@@ -4569,6 +4563,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var ttsSonra: (() -> Unit)? = null
+
+    /** Dildeki yüklü sesler: önce telefondakiler, sonra internetliler, ada göre */
+    private fun sesListesi(m: android.speech.tts.TextToSpeech?, dil: String): List<android.speech.tts.Voice> = runCatching {
+        m?.voices?.filter { it.locale.language == dil && !it.features.contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            ?.sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
+    }.getOrNull().orEmpty()
 
     /** Arapça ve Türkçe sesten seçim (erkek/kadın) ve ses kalınlığı */
     private var sesSecDeneme = 0
@@ -4580,12 +4580,11 @@ class MainActivity : Activity(), SensorEventListener {
         }
         sesSecDeneme = 0
         val t = tts ?: return
-        fun liste(m: android.speech.tts.TextToSpeech?, dil: String) = runCatching {
-            m?.voices?.filter { it.locale.language == dil && !it.features.contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
-                ?.sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
-        }.getOrNull().orEmpty()
-        val arSesler = liste(t, "ar")
-        val trSesler = if (trDurum == 2) liste(trTts, "tr") else emptyList()
+        val arSesler = sesListesi(t, "ar")
+        val trSesler = if (trDurum == 2) sesListesi(trTts, "tr") else emptyList()
+        // Varsayılan sesler (Arapça 8, Türkçe 6) listenin en başında
+        fun basaAl(l: List<android.speech.tts.Voice>, i: Int) = if (l.size > i) listOf(i) + l.indices.filter { it != i } else l.indices.toList()
+        val arSira = basaAl(arSesler, 7); val trSira = basaAl(trSesler, 5)
         val sp = getSharedPreferences("ogren", MODE_PRIVATE)
         val arOrnek = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
@@ -4594,8 +4593,8 @@ class MainActivity : Activity(), SensorEventListener {
             ic.addView(yazi("Sese dokunun: dinlersiniz ve seçilir (✓). Erkek sesi bulana kadar deneyin; sesler telefona göre değişir.", 13f, YAZI2), lp(alt = 10))
             ic.addView(etiket("Arapça ses"), lp(ust = 12, alt = 6))
             val arSecili = sp.getString("ses", null) ?: t.voice?.name
-            arSesler.forEachIndexed { i, v ->
-                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${i + 1}" + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+            for (i in arSira) { val v = arSesler[i]
+                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${i + 1}" + (if (i == 7) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                     runCatching { t.voice = v }; t.setPitch(sp.getFloat("perde", 1f))
                     sp.edit().putString("ses", v.name).apply()
                     t.speak(arOrnek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
@@ -4605,8 +4604,8 @@ class MainActivity : Activity(), SensorEventListener {
             if (trSesler.isNotEmpty()) {
                 ic.addView(etiket("Türkçe ses (anlatım)"), lp(ust = 12, alt = 6))
                 val trSecili = sp.getString("trSes", null) ?: trTts?.voice?.name
-                trSesler.forEachIndexed { i, v ->
-                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${i + 1}" + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+                for (i in trSira) { val v = trSesler[i]
+                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${i + 1}" + (if (i == 5) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                         val m = trTts ?: return@menuSatiri
                         runCatching { m.voice = v }; m.setPitch(sp.getFloat("perde", 1f))
                         sp.edit().putString("trSes", v.name).apply()
@@ -4692,13 +4691,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
-    /** Harfin adı: Türkçe ses varsa "Be", yoksa Arapça adı */
-    private fun harfAdiOku(h: ElifHarf) {
-        trHazirla()
-        if (trDurum == 2) { tts?.stop(); arapSonra = null; trTts?.speak(h.ad, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "harf") }
-        else if (trDurum == 1) trBekleyen = h.ad
-        else seslendirArapca(h.arapcaAd, null)
-    }
+    /** Harfin adı Arapça sesle */
+    private fun harfAdiOku(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
     private fun harfDetay(h: ElifHarf) {
         harfAdiOku(h)
@@ -4731,7 +4725,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(hk)
         ic.addView(etiket("Yazılışı"), lp(ust = 12, alt = 6))
         val yk = KelimeAkis(this, dp(6))
-        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendir(h.arapcaAd, "${h.ad}, $yer") })
+        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendirArapca(h.arapcaAd, null) })
         ic.addView(yk)
         if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, YAZI2), lp(ust = 6))
         AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
@@ -4825,7 +4819,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val c = kart(12).apply { setOnClickListener { harfDetay(h) } }
                 c.addView(yazi(h.ad + if (!h.birlesir) "  ·  birleşmez" else "", 14f, YAZI, true))
                 val ak = KelimeAkis(this, dp(6))
-                for ((yer, sekil) in Ogren.yazilislar(h)) ak.addView(harfKutu(sekil, yer, 26f) { seslendir(h.arapcaAd, "${h.ad}, $yer") })
+                for ((yer, sekil) in Ogren.yazilislar(h)) ak.addView(harfKutu(sekil, yer, 26f) { seslendirArapca(h.arapcaAd, null) })
                 c.addView(ak, lp(ust = 6))
                 k.addView(c)
             }
