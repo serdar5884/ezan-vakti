@@ -795,7 +795,7 @@ class MainActivity : Activity(), SensorEventListener {
         val ust = LinearLayout(this).apply { gravity = Gravity.TOP }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { konumSec() } }
         sol.addView(yazi(selam, 15f, VURGU, true))
-        sol.addView(yazi(ayar.konumAdi.replace(" (Konumum)", "") + " ⌄", 24f, YAZI, true).apply {
+        sol.addView(yazi(kisaKonum() + " ⌄", 24f, YAZI, true).apply {
             setTag(R.id.ceviri_son, text.toString())
             setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(14, 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -808,20 +808,20 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak(ustZemin, dpf(18), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_ok); setColorFilter(VURGU) }, LinearLayout.LayoutParams(dp(20), dp(20)))
-            addView(yazi("Kıble", 10.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false }, lp(ust = 3))
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_ok); setColorFilter(VURGU) }, LinearLayout.LayoutParams(dp(17), dp(17)))
+            addView(yazi("Kıble", 9.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false }, lp(ust = 2))
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(dp(52), dp(48)).apply { marginEnd = dp(8); marginStart = dp(4) })
+        }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { marginEnd = dp(6); marginStart = dp(4) })
         ust.addView(FrameLayout(this).apply {
-            background = yuvarlak(ustZemin, dpf(24), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
+            background = yuvarlak(ustZemin, dpf(20), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_alarm); setColorFilter(VURGU) },
-                FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
-        ust.addView(yuvarlakIkon("🌐") { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        ust.addView(yuvarlakIkon("🌐") { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(40), dp(40)))
         k.addView(ust, lp(alt = 14))
 
         // 7 günlük şerit
@@ -5173,6 +5173,13 @@ class MainActivity : Activity(), SensorEventListener {
     private var hadisKonu: String? = null
 
     private var mekanBolge = "Mekke"
+
+    /** Üstte gösterilecek kısa konum: "Merkez, Sivas" → Sivas, "İmranlı, Sivas" → İmranlı */
+    private fun kisaKonum(): String {
+        val p = ayar.konumAdi.replace(" (Konumum)", "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (p.isEmpty()) return ayar.konumAdi
+        return if (p[0].equals("Merkez", true) && p.size > 1) p[1] else p[0]
+    }
 
     /** Uygulama dili: Google çeviri motoru (telefonda) ile */
     private fun dilSec() {
