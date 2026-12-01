@@ -4600,6 +4600,24 @@ class MainActivity : Activity(), SensorEventListener {
             ?.sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
     }.getOrNull().orEmpty()
 
+    /** Kadın sesleri: önce kullanıcının telefonundaki listede belirttiği numaralar (bir kez ada çevrilip saklanır),
+     *  olmazsa Google ses kodlarına göre (Arapça arc/arz, Türkçe cfs/efu/mfm ve genel "-language" sesleri) */
+    private fun kadinSesleri(ar: List<android.speech.tts.Voice>, tr: List<android.speech.tts.Voice>,
+                             basaAl: (List<android.speech.tts.Voice>, Int) -> List<Int>): Set<String> {
+        val sp = getSharedPreferences("ogren", MODE_PRIVATE)
+        sp.getStringSet("kadinSes", null)?.let { if (it.isNotEmpty()) return it }
+        if (ar.size == 9 && tr.size >= 10) {
+            val arS = basaAl(ar, 6); val trS = basaAl(tr, 5)
+            val k = HashSet<String>()
+            for (no in listOf(2, 3, 6, 7, 9)) arS.getOrNull(no - 1)?.let { k.add(ar[it].name) }
+            for (no in listOf(2, 4, 5, 6, 8, 9, 10)) trS.getOrNull(no - 1)?.let { k.add(tr[it].name) }
+            sp.edit().putStringSet("kadinSes", k).apply()
+            return k
+        }
+        val kodlar = listOf("-arc-", "-arz-", "-cfs-", "-efu-", "-mfm-")
+        return (ar + tr).filter { v -> kodlar.any { v.name.contains(it) } || v.name.endsWith("-language") }.map { it.name }.toSet()
+    }
+
     /** Arapça ve Türkçe sesten seçim (erkek/kadın) ve ses kalınlığı */
     private var sesSecDeneme = 0
     private fun sesSec() {
@@ -4610,11 +4628,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
         sesSecDeneme = 0
         val t = tts ?: return
-        val arSesler = sesListesi(t, "ar")
-        val trSesler = if (trDurum == 2) sesListesi(trTts, "tr") else emptyList()
+        val arTum = sesListesi(t, "ar")
+        val trTum = if (trDurum == 2) sesListesi(trTts, "tr") else emptyList()
         // Varsayılan sesler (Arapça 7, Türkçe 6) listenin en başında, 1 numara
         fun basaAl(l: List<android.speech.tts.Voice>, i: Int) = if (l.size > i) listOf(i) + l.indices.filter { it != i } else l.indices.toList()
-        val arSira = basaAl(arSesler, 6); val trSira = basaAl(trSesler, 5)
+        // Kadın sesleri listeden çıkar (kullanıcının dinleyip belirlediği numaralar)
+        val gizli = kadinSesleri(arTum, trTum, ::basaAl)
+        val arVarsayilan = arTum.getOrNull(6); val trVarsayilan = trTum.getOrNull(5)
+        val arSesler = arTum.filter { it.name !in gizli }; val trSesler = trTum.filter { it.name !in gizli }
+        val arSira = basaAl(arSesler, arSesler.indexOf(arVarsayilan).let { if (it < 0) 0 else it })
+        val trSira = basaAl(trSesler, trSesler.indexOf(trVarsayilan).let { if (it < 0) 0 else it })
         val sp = getSharedPreferences("ogren", MODE_PRIVATE)
         val arOrnek = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
@@ -4624,7 +4647,7 @@ class MainActivity : Activity(), SensorEventListener {
             ic.addView(etiket("Arapça ses"), lp(ust = 12, alt = 6))
             val arSecili = sp.getString("ses", null) ?: t.voice?.name
             arSira.forEachIndexed { no, i -> val v = arSesler[i]
-                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${no + 1}" + (if (i == 6) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${no + 1}" + (if (v == arVarsayilan) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                     runCatching { t.voice = v }; t.setPitch(sp.getFloat("perde", 1f))
                     sp.edit().putString("ses", v.name).apply()
                     t.speak(arOrnek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
@@ -4635,7 +4658,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ic.addView(etiket("Türkçe ses (anlatım)"), lp(ust = 12, alt = 6))
                 val trSecili = sp.getString("trSes", null) ?: trTts?.voice?.name
                 trSira.forEachIndexed { no, i -> val v = trSesler[i]
-                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${no + 1}" + (if (i == 5) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${no + 1}" + (if (v == trVarsayilan) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                         val m = trTts ?: return@menuSatiri
                         runCatching { m.voice = v }; m.setPitch(sp.getFloat("perde", 1f))
                         sp.edit().putString("trSes", v.name).apply()
