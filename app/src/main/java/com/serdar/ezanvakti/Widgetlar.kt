@@ -212,11 +212,15 @@ object WidgetGuncelle {
         am.cancel(pi)
         if (!aktif) return
         val zaman = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
+        // Vakte 1 saatten az kaldıysa durum çubuğundaki dakika her dakika kesin güncellensin (telefon uyusa da)
+        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= 61 * 60_000L }.getOrDefault(false)
+        val tur = if (sonSaat) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, zaman, pi)
-            else am.set(AlarmManager.RTC, zaman, pi)
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+                if (sonSaat) am.setExactAndAllowWhileIdle(tur, zaman, pi) else am.setExact(tur, zaman, pi)
+            } else if (sonSaat) am.setAndAllowWhileIdle(tur, zaman, pi) else am.set(tur, zaman, pi)
         } catch (e: SecurityException) {
-            am.set(AlarmManager.RTC, zaman, pi)
+            am.set(tur, zaman, pi)
         }
     }
 }
