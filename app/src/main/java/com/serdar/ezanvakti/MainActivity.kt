@@ -340,6 +340,7 @@ class MainActivity : Activity(), SensorEventListener {
             "esmâ" in b || "esma" in b -> R.drawable.bolum_esma
             "hadis" in b -> R.drawable.bolum_hadis
             "hutbe" in b -> R.drawable.bolum_hutbe
+            "fıkıh" in b || "ilmihal" in b -> R.drawable.bolum_fikih
             "ezber" in b -> R.drawable.bolum_ezber
             "izin" in b -> R.drawable.bolum_izin
             "gizlilik" in b -> R.drawable.bolum_gizlilik
@@ -1074,7 +1075,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("☾", "Dini Günler", "Kandil ve bayramlar") { altSayfa(Sayfa.DINI) }
         kesfetKart("⚖", "Zekât", "Zekât ve fitre hesabı") { altSayfa(Sayfa.ZEKAT) }
         kesfetKart("➤", "Kıble", "Pusula ve kıble saati") { goster(Sayfa.KIBLE) }
-        kesfetKart("✒\uFE0E", "Fıkıh", "Fıkıhtan Bir Mesele kanalı") { fikihAc() }
+        kesfetKart("✒\uFE0E", "Fıkıh & İlmihal", "Fıkıhtan Bir Mesele kanalı") { fikihAc() }
         k.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false
             setPadding(0, dp(2), 0, dp(6))
@@ -1107,7 +1108,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
         k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("ا", "Kur'an Öğreniyorum", "Elif-Bâ: harfler, harekeler, mahreçler") { altSayfa(Sayfa.OGREN) })
-        k.addView(menuSatiri("✒\uFE0E", "Fıkıh", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() })
+        k.addView(menuSatiri("✒\uFE0E", "Fıkıh & İlmihal", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
