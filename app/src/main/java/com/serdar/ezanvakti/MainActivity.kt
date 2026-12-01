@@ -4701,13 +4701,27 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
 
-    private fun harfKutu(metin: String, alt: String?, boyut: Float, tikla: () -> Unit) = LinearLayout(this).apply {
+    private val HARF_ALTIN = Color.parseColor("#F2CC6B")
+
+    /** Harf/hece kutusu; dokununca kısa süre altın renkte yanar. koyu = yeşil-altın harf penceresi için */
+    private fun harfKutu(metin: String, alt: String?, boyut: Float, koyu: Boolean = false, tikla: () -> Unit): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-        background = yuvarlak(KART, dpf(16), dp(1), CIZGI)
+        val zemin = if (koyu) yuvarlak(Color.parseColor("#1AFFFFFF"), dpf(16), dp(1), Color.parseColor("#55F2CC6B")) else yuvarlak(KART, dpf(16), dp(1), CIZGI)
+        background = zemin
         setPadding(dp(14), dp(8), dp(14), dp(8)); minimumWidth = dp(70)
-        addView(yazi(metin, boyut, YAZI, false).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL })
-        if (alt != null) addView(yazi(alt, 12f, YAZI2, true).apply { gravity = Gravity.CENTER })
-        setOnClickListener { tikla() }
+        val harfTv = yazi(metin, boyut, if (koyu) Color.WHITE else YAZI, false).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
+        addView(harfTv)
+        if (alt != null) addView(yazi(alt, 12f, if (koyu) Color.parseColor("#CCFFFFFF") else YAZI2, true).apply { gravity = Gravity.CENTER })
+        setOnClickListener {
+            val isik = if (koyu) HARF_ALTIN else VURGU
+            background = yuvarlak((isik and 0x00FFFFFF) or 0x4D000000, dpf(16), dp(2), isik)
+            val eskiRenk = harfTv.currentTextColor
+            harfTv.setTextColor(if (koyu) HARF_ALTIN else VURGU)
+            harfTv.setShadowLayer(dpf(10), 0f, 0f, isik)
+            animate().scaleX(1.1f).scaleY(1.1f).setDuration(120).withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(200).start() }.start()
+            postDelayed({ background = zemin; harfTv.setTextColor(eskiRenk); harfTv.setShadowLayer(0f, 0f, 0f, 0) }, 900)
+            tikla()
+        }
     }
 
     /** Ders anlatımları ve açıklamalar Türkçe sesle okunur */
@@ -4729,39 +4743,54 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun harfDetay(h: ElifHarf) {
         harfAdiTurkce(h)
-        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        // Yeşil zemin, altın vurgular
+        val altin = HARF_ALTIN; val beyaz = Color.WHITE; val soluk = Color.parseColor("#CCFFFFFF")
+        fun baslikYaz(m: String) = yazi(m.uppercase(java.util.Locale("tr")), 12.5f, altin, true).apply { letterSpacing = 0.12f }
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ust.addView(yazi(h.harf, 54f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(80), -2))
+        ust.addView(yazi(h.harf, 56f, altin, true).apply {
+            typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER
+            setShadowLayer(dpf(14), 0f, 0f, (altin and 0x00FFFFFF) or 0x88000000.toInt())
+            background = yuvarlak(Color.parseColor("#14FFFFFF"), dpf(22), dp(1), Color.parseColor("#66F2CC6B"))
+            setOnClickListener { harfAdiTurkce(h) }
+        }, LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginEnd = dp(16) })
         val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ad.addView(yazi(h.ad, 22f, YAZI, true))
-        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { harfAdiTurkce(h) } })
+        ad.addView(yazi(h.ad, 26f, beyaz, true))
+        ad.addView(yazi("🔊 Dinle", 15f, altin, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { harfAdiTurkce(h) } })
         ust.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
         ic.addView(ust)
-        ic.addView(etiket("Çıkış yeri (mahreç)"), lp(ust = 10, alt = 6))
-        ic.addView(MahrecCizim(this, h.harf, VURGU, CIZGI, YAZI), LinearLayout.LayoutParams(dp(250), -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        ic.addView(baslikYaz("Çıkış yeri (mahreç)"), lp(ust = 16, alt = 8))
+        ic.addView(FrameLayout(this).apply {
+            background = yuvarlak(Color.parseColor("#12FFFFFF"), dpf(20), dp(1), Color.parseColor("#33F2CC6B"))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            addView(MahrecCizim(this@MainActivity, h.harf, altin, Color.parseColor("#4D8F7A"), beyaz), FrameLayout.LayoutParams(dp(240), -2, Gravity.CENTER_HORIZONTAL))
+        }, LinearLayout.LayoutParams(-1, -2))
         Ogren.mahrecBilgi(h.harf)?.let { m ->
-            ic.addView(yazi(m.mahrec, 14f, YAZI), lp(ust = 8))
-            ic.addView(yazi("🔊 Açıklamayı dinle", 14f, VURGU, true).apply {
+            ic.addView(yazi(m.mahrec, 14.5f, beyaz).apply { setLineSpacing(0f, 1.12f) }, lp(ust = 10))
+            ic.addView(yazi("🔊 Açıklamayı dinle", 14f, altin, true).apply {
                 setPadding(0, dp(6), 0, 0)
                 setOnClickListener { anlatimOku("${h.ad} harfi. ${m.mahrec} ${if (m.dikkat.isNotEmpty()) "Dikkat: " + m.dikkat else ""}") }
             })
             val sf = Mahrec.sifatlar(m)
-            if (sf.isNotEmpty()) ic.addView(yazi("Sıfatları: " + sf.joinToString(" · "), 12.5f, VURGU), lp(ust = 6))
-            if (m.dikkat.isNotEmpty()) ic.addView(yazi("⚠ " + m.dikkat, 12.5f, YAZI2), lp(ust = 4))
+            if (sf.isNotEmpty()) ic.addView(yazi("Sıfatları: " + sf.joinToString(" · "), 12.5f, altin), lp(ust = 8))
+            if (m.dikkat.isNotEmpty()) ic.addView(yazi("⚠ " + m.dikkat, 12.5f, soluk), lp(ust = 4))
         }
-        ic.addView(etiket("Harekeli okunuşu"), lp(ust = 12, alt = 6))
+        ic.addView(baslikYaz("Harekeli okunuşu"), lp(ust = 16, alt = 8))
         val hk = KelimeAkis(this, dp(6))
         val tb = if (h.harf == "ا") "أ" else h.harf
-        for (x in listOf("َ", "ِ", "ُ")) { val s = tb + x; hk.addView(harfKutu(s, null, 30f) { seslendir(s) }) }
-        val cz = if (h.harf == "ا") "أَبْ" else "أَ" + h.harf + "ْ"
-        hk.addView(harfKutu(cz, null, 30f) { seslendir(cz) })
+        for (x in listOf("\u064E", "\u0650", "\u064F")) { val s = tb + x; hk.addView(harfKutu(s, null, 30f, true) { seslendir(s) }) }
+        val cz = if (h.harf == "ا") "أَبْ" else "أَ" + h.harf + "\u0652"
+        hk.addView(harfKutu(cz, null, 30f, true) { seslendir(cz) })
         ic.addView(hk)
-        ic.addView(etiket("Yazılışı"), lp(ust = 12, alt = 6))
+        ic.addView(baslikYaz("Yazılışı"), lp(ust = 16, alt = 8))
         val yk = KelimeAkis(this, dp(6))
-        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f) { seslendirArapca(h.arapcaAd, null) })
+        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f, true) { seslendirArapca(h.arapcaAd, null) })
         ic.addView(yk)
-        if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, YAZI2), lp(ust = 6))
-        AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
+        if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, soluk), lp(ust = 8))
+        val d = AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
+        d.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#0E3B2C"), Color.parseColor("#155C42"))).apply { cornerRadius = dpf(26); setStroke(dp(1), Color.parseColor("#66F2CC6B")) })
+        d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(altin)
     }
 
     // Alıştırma durumu
