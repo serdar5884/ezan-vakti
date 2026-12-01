@@ -751,7 +751,7 @@ class KonfetiView(ctx: Context, private val bitince: () -> Unit) : View(ctx) {
 
 /** Sayfa sayfa kayan, kendiliğinden ilerleyen kart şeridi (elle de kaydırılabilir).
  *  Yüksekliği o an görünen kartın boyuna göre yumuşakça değişir. */
-class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private val maxOran: Float = 0.38f) : android.widget.HorizontalScrollView(ctx) {
+class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private val maxOran: Float = 0.38f, private val degisken: Boolean = false) : android.widget.HorizontalScrollView(ctx) {
     val ic = android.widget.LinearLayout(ctx).apply {
         orientation = android.widget.LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = android.view.Gravity.TOP
     }
@@ -782,15 +782,41 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private 
     /** Tüm kartlar aynı boyda: en uzun kart kadar, ama ekranın en fazla %46'sı */
     private var sabitH = 0
 
+    /** Değişken yükseklik: her sayfa kendi boyunda, geçişte yükseklik yumuşakça değişir */
+    private var sayfaH = IntArray(0)
+    private var yukAnim: android.animation.ValueAnimator? = null
+
     fun git(i: Int) {
         val n = ic.childCount; if (n == 0) return
         sayfa = ((i % n) + n) % n
         smoothScrollTo(sayfa * width, 0)
+        if (degisken && sayfa < sayfaH.size && gorunenH > 0 && sayfaH[sayfa] != gorunenH) {
+            yukAnim?.cancel()
+            yukAnim = android.animation.ValueAnimator.ofInt(gorunenH, sayfaH[sayfa]).apply {
+                duration = 260
+                addUpdateListener { gorunenH = it.animatedValue as Int; requestLayout() }
+                start()
+            }
+        }
         sayfaDegisti?.invoke(sayfa)
     }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val gen = MeasureSpec.getSize(wSpec)
+        if (degisken) {
+            if (sayfaH.size != ic.childCount) sayfaH = IntArray(ic.childCount)
+            for (k in 0 until ic.childCount) {
+                val c = ic.getChildAt(k)
+                c.layoutParams.height = -2
+                val g = if (gen > 0) gen else maxOf(1, c.layoutParams.width)
+                c.measure(MeasureSpec.makeMeasureSpec(g, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                sayfaH[k] = c.measuredHeight
+            }
+            if (yukAnim?.isRunning != true) gorunenH = sayfaH.getOrElse(sayfa) { 0 }
+            super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(gorunenH, MeasureSpec.EXACTLY))
+            setMeasuredDimension(measuredWidth, gorunenH)
+            return
+        }
         var enUzun = 0
         for (k in 0 until ic.childCount) {
             val c = ic.getChildAt(k)
@@ -860,7 +886,7 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private 
     override fun fling(velocityX: Int) {}
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(adim); postDelayed(adim, aralikMs) }
-    override fun onDetachedFromWindow() { removeCallbacks(adim); animator?.cancel(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { removeCallbacks(adim); animator?.cancel(); yukAnim?.cancel(); super.onDetachedFromWindow() }
 }
 
 /** Oynatıcı diski: iç içe halkalar, çalarken dönen ince çizgiler. */

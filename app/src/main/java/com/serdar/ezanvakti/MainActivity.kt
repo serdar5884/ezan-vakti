@@ -870,7 +870,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(sayacAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         // Sağa kaydırınca: günün zamanları (İşrak, Kuşluk, Evvâbîn, gece bölümleri, Seher)
-        val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f)
+        val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f, degisken = true)
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(228), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
         k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
