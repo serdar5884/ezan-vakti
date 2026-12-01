@@ -4580,7 +4580,9 @@ class MainActivity : Activity(), SensorEventListener {
             }
             t.setSpeechRate(0.7f)
             val sp = getSharedPreferences("ogren", MODE_PRIVATE)
-            val arAd = sp.getString("ses", null) ?: sesListesi(t, "ar").getOrNull(7)?.name?.also { sp.edit().putString("ses", it).apply() }
+            // Varsayılan Arapça ses: 7. ses (bir kez, eski varsayılanın yerine)
+            if (sp.getInt("sesSurum", 0) < 2) sp.edit().remove("ses").putInt("sesSurum", 2).apply()
+            val arAd = sp.getString("ses", null) ?: sesListesi(t, "ar").getOrNull(6)?.name?.also { sp.edit().putString("ses", it).apply() }
             arAd?.let { ad -> runCatching { t.voices?.firstOrNull { it.name == ad }?.let { t.voice = it } } }
             t.setPitch(sp.getFloat("perde", 1f))
             ttsDurum = 2
@@ -4610,9 +4612,9 @@ class MainActivity : Activity(), SensorEventListener {
         val t = tts ?: return
         val arSesler = sesListesi(t, "ar")
         val trSesler = if (trDurum == 2) sesListesi(trTts, "tr") else emptyList()
-        // Varsayılan sesler (Arapça 8, Türkçe 6) listenin en başında
+        // Varsayılan sesler (Arapça 7, Türkçe 6) listenin en başında, 1 numara
         fun basaAl(l: List<android.speech.tts.Voice>, i: Int) = if (l.size > i) listOf(i) + l.indices.filter { it != i } else l.indices.toList()
-        val arSira = basaAl(arSesler, 7); val trSira = basaAl(trSesler, 5)
+        val arSira = basaAl(arSesler, 6); val trSira = basaAl(trSesler, 5)
         val sp = getSharedPreferences("ogren", MODE_PRIVATE)
         val arOrnek = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
@@ -4621,8 +4623,8 @@ class MainActivity : Activity(), SensorEventListener {
             ic.addView(yazi("Sese dokunun: dinlersiniz ve seçilir (✓). Erkek sesi bulana kadar deneyin; sesler telefona göre değişir.", 13f, YAZI2), lp(alt = 10))
             ic.addView(etiket("Arapça ses"), lp(ust = 12, alt = 6))
             val arSecili = sp.getString("ses", null) ?: t.voice?.name
-            for (i in arSira) { val v = arSesler[i]
-                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${i + 1}" + (if (i == 7) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+            arSira.forEachIndexed { no, i -> val v = arSesler[i]
+                ic.addView(menuSatiri(if (v.name == arSecili) "✓" else "🔊", "Arapça ses ${no + 1}" + (if (i == 6) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                     runCatching { t.voice = v }; t.setPitch(sp.getFloat("perde", 1f))
                     sp.edit().putString("ses", v.name).apply()
                     t.speak(arOrnek, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ornek")
@@ -4632,8 +4634,8 @@ class MainActivity : Activity(), SensorEventListener {
             if (trSesler.isNotEmpty()) {
                 ic.addView(etiket("Türkçe ses (anlatım)"), lp(ust = 12, alt = 6))
                 val trSecili = sp.getString("trSes", null) ?: trTts?.voice?.name
-                for (i in trSira) { val v = trSesler[i]
-                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${i + 1}" + (if (i == 5) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
+                trSira.forEachIndexed { no, i -> val v = trSesler[i]
+                    ic.addView(menuSatiri(if (v.name == trSecili) "✓" else "🔊", "Türkçe ses ${no + 1}" + (if (i == 5) " · varsayılan" else "") + if (v.isNetworkConnectionRequired) " (internetli)" else "", v.name) {
                         val m = trTts ?: return@menuSatiri
                         runCatching { m.voice = v }; m.setPitch(sp.getFloat("perde", 1f))
                         sp.edit().putString("trSes", v.name).apply()
@@ -4722,14 +4724,17 @@ class MainActivity : Activity(), SensorEventListener {
     /** Harfin adı Arapça sesle */
     private fun harfAdiOku(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
+    /** Harf penceresinin üstündeki harf: Türkçe sesle adı ("Se") */
+    private fun harfAdiTurkce(h: ElifHarf) = anlatimOku(h.ad)
+
     private fun harfDetay(h: ElifHarf) {
-        harfAdiOku(h)
+        harfAdiTurkce(h)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(yazi(h.harf, 54f, VURGU, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(80), -2))
         val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ad.addView(yazi(h.ad, 22f, YAZI, true))
-        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { harfAdiOku(h) } })
+        ad.addView(yazi("🔊 Dinle", 15f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)); setOnClickListener { harfAdiTurkce(h) } })
         ust.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
         ic.addView(ust)
         ic.addView(etiket("Çıkış yeri (mahreç)"), lp(ust = 10, alt = 6))
