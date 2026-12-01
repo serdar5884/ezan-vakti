@@ -4527,7 +4527,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
         val ok = Ogren.okunus(metin)
         if (ok != null) {
-            val soz = if (tr != null && turkceAcik()) tr else ok
+            val soz = ok
             trHazirla()
             when (trDurum) {
                 2 -> { tts?.stop(); arapSonra = null; trTts?.speak(soz, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hece"); return }
@@ -4592,9 +4592,6 @@ class MainActivity : Activity(), SensorEventListener {
         fun doldur() {
             ic.removeAllViews()
             ic.addView(yazi("Sese dokunun: dinlersiniz ve seçilir (✓). Erkek sesi bulana kadar deneyin; sesler telefona göre değişir.", 13f, YAZI2), lp(alt = 10))
-            ic.addView(anahtar("Türkçe anlatımlı", "Heceleri anlatarak okur: \"Be üstün be\". Kapalıyken sadece \"be\" der.", turkceAcik()) {
-                sp.edit().putBoolean("turkce", it).apply(); if (it) trHazirla()
-            })
             ic.addView(etiket("Arapça ses"), lp(ust = 12, alt = 6))
             val arSecili = sp.getString("ses", null) ?: t.voice?.name
             arSesler.forEachIndexed { i, v ->
@@ -4653,7 +4650,7 @@ class MainActivity : Activity(), SensorEventListener {
         bar.post { dolu.layoutParams.width = bar.width * n / top; dolu.requestLayout() }
         ik.addView(yazi("Harflere ve hecelere dokunarak dinleyin. Her derste Diyanet'in video dersine de ulaşabilirsiniz.", 12.5f, YAZI2), lp(ust = 10))
         k.addView(ik)
-        k.addView(menuSatiri("🔊", "Seslendirme sesi", (if (turkceAcik()) "Türkçe anlatımlı · " else "") + "erkek/kadın ses, kalınlık") { sesSec() })
+        k.addView(menuSatiri("🔊", "Seslendirme sesi", "Arapça ve Türkçe ses, erkek/kadın, kalınlık") { sesSec() })
         for (d in Ogren.DERSLER) {
             val bitti = Ogren.tamam(this, d.no)
             val c = kart(14).apply { setOnClickListener { dersNo = d.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) } }
@@ -4683,6 +4680,17 @@ class MainActivity : Activity(), SensorEventListener {
         setOnClickListener { tikla() }
     }
 
+    /** Ders anlatımları ve açıklamalar Türkçe sesle okunur */
+    private fun anlatimOku(metin: String) {
+        trHazirla()
+        val temiz = metin.replace(Regex("[\\u0600-\\u06FF\\u0750-\\u077F]+[\\u0600-\\u06FF\\s]*"), " ").replace(Regex("\\(\\s*\\)"), "").replace(Regex("\\s+"), " ")
+        when (trDurum) {
+            2 -> { tts?.stop(); arapSonra = null; trTts?.speak(temiz, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "anlatim") }
+            1 -> trBekleyen = temiz
+            else -> toast("Türkçe ses yüklü değil")
+        }
+    }
+
     /** Harfin adı: Türkçe ses varsa "Be", yoksa Arapça adı */
     private fun harfAdiOku(h: ElifHarf) {
         trHazirla()
@@ -4705,6 +4713,10 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(MahrecCizim(this, h.harf, VURGU, CIZGI, YAZI), LinearLayout.LayoutParams(dp(250), -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         Ogren.mahrecBilgi(h.harf)?.let { m ->
             ic.addView(yazi(m.mahrec, 14f, YAZI), lp(ust = 8))
+            ic.addView(yazi("🔊 Açıklamayı dinle", 14f, VURGU, true).apply {
+                setPadding(0, dp(6), 0, 0)
+                setOnClickListener { anlatimOku("${h.ad} harfi. ${m.mahrec} ${if (m.dikkat.isNotEmpty()) "Dikkat: " + m.dikkat else ""}") }
+            })
             val sf = Mahrec.sifatlar(m)
             if (sf.isNotEmpty()) ic.addView(yazi("Sıfatları: " + sf.joinToString(" · "), 12.5f, VURGU), lp(ust = 6))
             if (m.dikkat.isNotEmpty()) ic.addView(yazi("⚠ " + m.dikkat, 12.5f, YAZI2), lp(ust = 4))
@@ -4795,6 +4807,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(baslik("${d.no}. ${d.baslik}", if (Ogren.tamam(this, d.no)) "Tamamlandı ✓" else d.ozet, geri = true))
         val ac = kart(16)
         ac.addView(yazi(d.aciklama, 14.5f, YAZI).apply { setLineSpacing(0f, 1.15f) })
+        ac.addView(yazi("🔊 Anlatımı dinle", 14f, VURGU, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { anlatimOku("${d.no}. ders: ${d.baslik}. ${d.aciklama}") } })
         ac.addView(ikinciButon("▶ Diyanet video dersini izle") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(d.video)) }, lp(ust = 12))
         ac.addView(ikinciButon("🔊 Diyanet Elif-Bâ'da sesli dinle") { webAc("https://kuran.diyanet.gov.tr/elifba/") }, lp(ust = 8))
         k.addView(ac)
