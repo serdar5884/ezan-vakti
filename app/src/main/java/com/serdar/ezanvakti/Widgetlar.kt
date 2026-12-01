@@ -253,12 +253,10 @@ object DurumBildirimi {
         val c = Canvas(b)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
-            textSize = if (dk >= 100) 44f else if (dk >= 10) 60f else 66f
+            textSize = if (dk >= 10) 70f else 84f
         }
-        // Üstte dakika, altında küçük "dk"
-        c.drawText(dk.toString(), 48f, 56f, p)
-        p.textSize = 34f
-        c.drawText("dk", 48f, 92f, p)
+        val y = 48f - (p.descent() + p.ascent()) / 2f
+        c.drawText(dk.toString(), 48f, y, p)
         return Icon.createWithBitmap(b)
     }
 
