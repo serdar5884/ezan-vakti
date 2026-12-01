@@ -538,19 +538,12 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(dugme("⌖  Konumumu bul (GPS)", false) { gpsBul() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
                 icerik.addView(dugme("İl / ilçe seç", false) { yeniKonumSec(true) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 // Dil
-                val dilAdlari = arrayOf("Türkçe", "English (yakında)", "Deutsch (yakında)", "العربية (yakında)")
                 val dilSatir = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
                     background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
-                    addView(yazi("🌐  Dil", 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(yazi("Türkçe  ›", 15f, altin, true))
-                    setOnClickListener {
-                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Dil")
-                            .setSingleChoiceItems(dilAdlari, 0) { d, w ->
-                                if (w != 0) toast("Bu dil yakında eklenecek. Şimdilik uygulama Türkçe.")
-                                d.dismiss()
-                            }.show()
-                    }
+                    addView(yazi("🌐  Dil / Language", 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi(Ceviri.dilAdi(this@MainActivity) + "  ›", 15f, altin, true))
+                    setOnClickListener { dilSec() }
                 }
                 icerik.addView(yazi("Dil", 13f, soluk, true), lp(ust = 18, alt = 6))
                 icerik.addView(dilSatir, LinearLayout.LayoutParams(-1, -2))
@@ -630,6 +623,7 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0); setOnClickListener { karsilamaAdim--; karsilamaCiz() }
         })
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
+        Ceviri.uygula(this, k)
         icerik.alpha = 0f; icerik.translationX = dpf(30)
         icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
     }
@@ -701,6 +695,10 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> hutbeOku()
         }
         icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
+        if (Ceviri.acik(this)) {
+            Ceviri.uygula(this, v); Ceviri.uygula(this, altMenu)
+            handler.postDelayed({ if (sayfa == s) Ceviri.uygula(this, icerik) }, 1200)
+        }
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
         if (s != Sayfa.SURE) window.decorView.keepScreenOn = false
         if (eskiKaydirma > 0) {
@@ -810,7 +808,7 @@ class MainActivity : Activity(), SensorEventListener {
                 FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
             contentDescription = "Kıble pusulası"
             setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8); marginStart = dp(4) })
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(6); marginStart = dp(4) })
         ust.addView(FrameLayout(this).apply {
             background = yuvarlak(KART, dpf(23), dp(1), CIZGI); elevation = dpf(2)
             addView(FrameLayout(this@MainActivity).apply {
@@ -820,8 +818,9 @@ class MainActivity : Activity(), SensorEventListener {
             }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8) })
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(46), dp(46)))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(6) })
+        ust.addView(yuvarlakIkon("🌐") { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(6) })
+        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(42), dp(42)))
         k.addView(ust, lp(alt = 14))
 
         // 7 günlük şerit
@@ -1157,13 +1156,13 @@ class MainActivity : Activity(), SensorEventListener {
         val e = sayacEtiket ?: return
         val simdi = System.currentTimeMillis()
         val ramazan = Takvim.hicri(LocalDate.now(), ayar.hicriFark).ay == 8
-        e.text = when {
+        e.text = Ceviri.t(this, when {
             ramazan && d.sonrakiIndex == 4 -> "İftara kalan süre"
             ramazan && d.sonrakiIndex == 0 -> "Sahura (imsaka) kalan süre"
             else -> "${VakitHesap.ADLAR[d.sonrakiIndex]} vaktine kalan süre"
-        }
+        })
         sayacYazi?.text = WidgetGuncelle.kalanYazi(d.sonrakiZaman - simdi)
-        sayacAlt?.text = "◷ ${VakitHesap.ADLAR[d.sonrakiIndex]} • ${Alarmlar.saat(d.sonrakiZaman)}"
+        sayacAlt?.text = "◷ ${Ceviri.t(this, VakitHesap.ADLAR[d.sonrakiIndex])} • ${Alarmlar.saat(d.sonrakiZaman)}"
         halka?.gece = d.sonrakiIndex == 0 || d.sonrakiIndex == 1 || d.simdikiIndex >= 4
         halka?.oran = (simdi - d.oncekiZaman).toFloat() / (d.sonrakiZaman - d.oncekiZaman).toFloat()
         halka?.let { h ->
@@ -5139,6 +5138,27 @@ class MainActivity : Activity(), SensorEventListener {
     private var hadisKonu: String? = null
 
     private var mekanBolge = "Mekke"
+
+    /** Uygulama dili: Google çeviri motoru (telefonda) ile */
+    private fun dilSec() {
+        val adlar = Ceviri.DILLER.map { it.second }.toTypedArray()
+        val secili = Ceviri.DILLER.indexOfFirst { it.first == Ceviri.dil(this) }.coerceAtLeast(0)
+        AlertDialog.Builder(this, diyalogTema()).setTitle("🌐 Dil / Language")
+            .setSingleChoiceItems(adlar, secili) { d, w ->
+                d.dismiss()
+                val kod = Ceviri.DILLER[w].first
+                if (kod == Ceviri.dil(this)) return@setSingleChoiceItems
+                val bekle = if (kod != "tr") AlertDialog.Builder(this, diyalogTema()).setTitle(Ceviri.DILLER[w].second)
+                    .setMessage("Dil paketi indiriliyor (yaklaşık 30 MB, bir kez)…\nDownloading language pack…").setCancelable(false).show() else null
+                Ceviri.dilSec(this, kod) { tamam ->
+                    runOnUiThread {
+                        bekle?.dismiss()
+                        if (!tamam) { toast("Dil paketi indirilemedi. İnternet bağlantınızı kontrol edin."); return@runOnUiThread }
+                        if (karsilamaOrtu != null) { karsilamaCiz(); Ceviri.uygula(this, altMenu) } else recreate()
+                    }
+                }
+            }.setNegativeButton("Vazgeç", null).show()
+    }
 
     /** Fıkıh: "Fıkıhtan Bir Mesele" WhatsApp kanalı */
     private fun fikihAc() = webAc("https://whatsapp.com/channel/0029Va5z8tEDjiOefGbUwm11")
