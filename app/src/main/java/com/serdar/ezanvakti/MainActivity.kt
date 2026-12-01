@@ -1037,9 +1037,13 @@ class MainActivity : Activity(), SensorEventListener {
         kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) })
         kb.addView(TextView(this).apply { text = "اكتشف"; typeface = mushafYazi; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
         k.addView(kb, lp(alt = 10))
-        val kesfet = LinearLayout(this)
+        // İki satır: kartlar sırayla üst ve alt satıra dağılır
+        val kesfet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val kesfetUst = LinearLayout(this); val kesfetAlt = LinearLayout(this)
+        kesfet.addView(kesfetUst); kesfet.addView(kesfetAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+        var kesfetSayi = 0
         fun kesfetKart(ikon: String, ad: String, alt: String, f: () -> Unit) {
-            kesfet.addView(LinearLayout(this).apply {
+            (if (kesfetSayi++ % 2 == 0) kesfetUst else kesfetAlt).addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
                 if (!tema.koyu) elevation = dpf(2)
@@ -1070,6 +1074,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("☾", "Dini Günler", "Kandil ve bayramlar") { altSayfa(Sayfa.DINI) }
         kesfetKart("⚖", "Zekât", "Zekât ve fitre hesabı") { altSayfa(Sayfa.ZEKAT) }
         kesfetKart("➤", "Kıble", "Pusula ve kıble saati") { goster(Sayfa.KIBLE) }
+        kesfetKart("✒\uFE0E", "Fıkıh", "Fıkıhtan Bir Mesele kanalı") { fikihAc() }
         k.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false
             setPadding(0, dp(2), 0, dp(6))
@@ -1102,6 +1107,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
         k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("ا", "Kur'an Öğreniyorum", "Elif-Bâ: harfler, harekeler, mahreçler") { altSayfa(Sayfa.OGREN) })
+        k.addView(menuSatiri("✒\uFE0E", "Fıkıh", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
@@ -5111,6 +5117,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var hadisKonu: String? = null
 
     private var mekanBolge = "Mekke"
+
+    /** Fıkıh: "Fıkıhtan Bir Mesele" WhatsApp kanalı */
+    private fun fikihAc() = webAc("https://whatsapp.com/channel/0029Va5z8tEDjiOefGbUwm11")
 
     private fun duyuruAlt(): String {
         val n = Duyurular.okunmamis(this)
