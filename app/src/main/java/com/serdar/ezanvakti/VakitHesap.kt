@@ -170,7 +170,8 @@ object Vakit {
         VakitTablo.bul(ctx, ilAd, tarih)?.let { tablo ->
             // İlçe: il merkezinin tablo saatlerine, ilçe ile merkez arasındaki hesap farkı eklenir
             val merkez = Iller.liste.firstOrNull { it.ad == ilAd }
-            if (merkez != null && (abs(p.enlem - merkez.enlem) > 0.05 || abs(p.boylam - merkez.boylam) > 0.05)) {
+            val merkezSecili = p.konumAdi.startsWith("Merkez") || p.konumAdi == ilAd
+            if (merkez != null && !merkezSecili && (abs(p.enlem - merkez.enlem) > 0.05 || abs(p.boylam - merkez.boylam) > 0.05)) {
                 val ilce = VakitHesap.hamDakika(tarih, p.enlem, p.boylam)
                 val il = VakitHesap.hamDakika(tarih, merkez.enlem, merkez.boylam)
                 return LongArray(6) { i -> tablo[i] + Math.round(ilce[i] - il[i]) * 60_000L }

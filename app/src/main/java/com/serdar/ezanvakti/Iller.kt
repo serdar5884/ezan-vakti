@@ -59,6 +59,8 @@ object Iller {
     /** İlçe koordinatı: telefonun adres servisiyle bulunur, önbelleğe alınır; bulunamazsa null. Arka planda çağrılmalı. */
     @Suppress("DEPRECATION")
     fun ilceKonum(ctx: android.content.Context, il: String, ilce: String): Pair<Double, Double>? {
+        // "Merkez" ilçesi = il merkezi (adres servisi "Merkez"i başka yerlerle karıştırıyor)
+        if (ilce == "Merkez") liste.firstOrNull { it.ad == il }?.let { return it.enlem to it.boylam }
         val sp = ctx.getSharedPreferences("ilce_konum", android.content.Context.MODE_PRIVATE)
         val anahtar = "$il/$ilce"
         sp.getString(anahtar, null)?.split(",")?.let { if (it.size == 2) return it[0].toDouble() to it[1].toDouble() }
