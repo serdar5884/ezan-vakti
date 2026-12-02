@@ -88,8 +88,9 @@ object Takvim {
     }
 
     fun hicri(t: LocalDate, fark: Int): HicriTarih {
+        // Diyanet tablosu doğrudan Diyanet tarihlerini içerir: fark uygulanmaz
+        diyanetHicri(t)?.let { return it }
         val d = t.plusDays(fark.toLong())
-        diyanetHicri(d)?.let { return it }
         val cal = IslamicCalendar(ULocale("tr_TR"))
         cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
         val ms = d.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
