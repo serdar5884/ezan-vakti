@@ -4675,7 +4675,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, LinearLayout.LayoutParams(boy, boy).apply { bottomMargin = dp(16) })
             ic.addView(yazi(a.aciklama, 16f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.18f) }, lp(alt = 10))
             if (a.dualar.isNotEmpty()) {
-                val ak = KelimeAkis(this, dp(6))
+                val ak = KelimeAkis(this, dp(6), true)
                 for (key in a.dualar) NamazRehberi.DUALAR[key]?.let { du ->
                     ak.addView(yazi(du.ad, 14f, VURGU, true).apply {
                         background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)

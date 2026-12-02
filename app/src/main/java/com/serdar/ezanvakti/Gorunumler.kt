@@ -942,7 +942,7 @@ class DalgaView(ctx: Context, private val renk: Int, private val bos: Int, priva
 }
 
 /** Kelimeleri sağdan sola, satır satır dizen kap (kelime kelime meal için). */
-class KelimeAkis(ctx: Context, private val bosluk: Int) : android.view.ViewGroup(ctx) {
+class KelimeAkis(ctx: Context, private val bosluk: Int, private val soldan: Boolean = false) : android.view.ViewGroup(ctx) {
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val gen = MeasureSpec.getSize(wSpec)
         var x = 0; var y = 0; var satirH = 0
@@ -961,7 +961,8 @@ class KelimeAkis(ctx: Context, private val bosluk: Int) : android.view.ViewGroup
             val c = getChildAt(i)
             if (x > 0 && x + c.measuredWidth > gen) { x = 0; y += satirH + bosluk; satirH = 0 }
             // sağdan sola
-            c.layout(gen - x - c.measuredWidth, y, gen - x, y + c.measuredHeight)
+            if (soldan) c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+            else c.layout(gen - x - c.measuredWidth, y, gen - x, y + c.measuredHeight)
             x += c.measuredWidth + bosluk; satirH = maxOf(satirH, c.measuredHeight)
         }
     }
