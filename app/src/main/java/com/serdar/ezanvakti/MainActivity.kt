@@ -35,7 +35,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -252,6 +252,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
+            Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
             Sayfa.DERS -> { medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
@@ -712,6 +713,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.EZBER -> ezberSayfasi()
             Sayfa.EZBER_CALIS -> ezberCalis()
             Sayfa.MAHREC -> mahrecSayfasi()
+            Sayfa.NAMAZ -> namazSayfasi()
             Sayfa.OGREN -> ogrenSayfasi()
             Sayfa.DERS -> dersSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
@@ -1122,6 +1124,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("☙", "Hadisler", "${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
         kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
         kesfetKart("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) }
+        kesfetKart("🧎\uFE0E", "Namaz Rehberi", "Adım adım kılınış") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) }
         kesfetKart("✓", "Namaz Takibi", "Kılınanlar ve kaza") { goster(Sayfa.TAKIP) }
         kesfetKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }
         kesfetKart("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) }
@@ -1163,6 +1166,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("ا", "Kur'an Öğreniyorum", "Elif-Bâ: harfler, harekeler, mahreçler") { altSayfa(Sayfa.OGREN) })
         k.addView(menuSatiri("✒\uFE0E", "Fıkıh & İlmihal", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() })
+        k.addView(menuSatiri("🧎\uFE0E", "Namaz Rehberi", "Beş vakit namaz, abdest ve namaz duaları adım adım") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("🕌\uFE0E", "Cuma hutbesi", "Bu haftanın hutbesi; önceki haftaları indir, dinle") { altSayfa(Sayfa.HUTBE) })
@@ -4553,6 +4557,167 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var mahrecSekme = 0
+
+    // ------------------------------------------------------------------ namaz rehberi
+    private var namazSecim = -1      // -1 menü, 0..5 namaz, 10 abdest, 11 esaslar, 12 sûreler
+    private var namazBolum = 0
+    private val namazPref get() = getSharedPreferences("namaz_rehberi", MODE_PRIVATE)
+    private var namazKadin: Boolean
+        get() = namazPref.getBoolean("kadin", false)
+        set(v) { namazPref.edit().putBoolean("kadin", v).apply() }
+
+    private fun namazSayfasi(): View {
+        val k = kolon()
+        when (namazSecim) {
+            -1 -> namazMenu(k)
+            in 0..5 -> namazDetay(k, NamazRehberi.NAMAZLAR[namazSecim])
+            10 -> abdestSayfasi(k)
+            11 -> esaslarSayfasi(k)
+            12 -> surelerSayfasi(k)
+        }
+        return kaydirma(k)
+    }
+
+    private fun namazAc(i: Int) { namazSecim = i; namazBolum = 0; goster(Sayfa.NAMAZ) }
+
+    private fun namazMenuSatiri(ikon: String, ad: String, alt: String, tikla: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        background = yuvarlak(KART, dpf(18), dp(1), CIZGI)
+        setPadding(dp(14), dp(12), dp(12), dp(12))
+        addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+            LinearLayout.LayoutParams(dp(46), dp(46)))
+        val c = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, dp(6), 0) }
+        c.addView(yazi(ad, 16.5f, YAZI, true))
+        if (alt.isNotEmpty()) c.addView(yazi(alt, 12.5f, YAZI2), lp(ust = 2))
+        addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(yazi("›", 22f, YAZI2))
+        setOnClickListener { tikla() }
+        layoutParams = lp(alt = 8)
+    }
+
+    private fun namazMenu(k: LinearLayout) {
+        k.addView(baslik("Namaz Rehberi", "Diyanet ilmihaline göre adım adım", geri = true))
+        k.addView(etiket("Hazırlık"), lp(ust = 4, alt = 8))
+        k.addView(namazMenuSatiri("💧︎", "Abdest, Gusül, Teyemmüm", "Adım adım temizlik") { namazAc(10) })
+        k.addView(etiket("Beş vakit"), lp(ust = 14, alt = 8))
+        NamazRehberi.NAMAZLAR.forEachIndexed { i, n ->
+            k.addView(namazMenuSatiri(n.ikon, n.ad, "${n.toplam} rekât · " + n.bolumler.joinToString(" + ") { "${it.rekat} ${it.ad.lowercase(java.util.Locale("tr")).substringBefore(" (")}" }) { namazAc(i) })
+        }
+        k.addView(etiket("Bilgi"), lp(ust = 14, alt = 8))
+        k.addView(namazMenuSatiri("☰", "Namazın Esasları", "Farzlar, vâcipler, bozan şeyler") { namazAc(11) })
+        k.addView(namazMenuSatiri("۞", "Namaz Sûreleri ve Duaları", "Arapça, okunuş ve anlamı") { namazAc(12) })
+        k.addView(namazMenuSatiri("◎", "Tesbihat", "Namazdan sonra zikir") { goster(Sayfa.ZIKIR) })
+    }
+
+    private fun duaGoster(anahtar: String) {
+        val d = NamazRehberi.DUALAR[anahtar] ?: return
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        c.addView(yazi(d.arapca, 24f, YAZI).apply {
+            typeface = mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
+        }, lp(alt = 14))
+        c.addView(etiket("Okunuşu"), lp(alt = 4))
+        c.addView(yazi(d.okunus, 15f, YAZI).apply { setLineSpacing(0f, 1.2f) }, lp(alt = 12))
+        c.addView(etiket("Anlamı"), lp(alt = 4))
+        c.addView(yazi(d.anlam, 14f, YAZI2).apply { setLineSpacing(0f, 1.2f) })
+        AlertDialog.Builder(this, diyalogTema()).setTitle(d.ad).setView(ScrollView(this).apply { addView(c) })
+            .setPositiveButton("Tamam", null)
+            .setNeutralButton("🔊 Dinle", null).create().apply {
+                setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { seslendirArapca(d.arapca.replace("۞", " ").replace("۝", " "), null) } }
+                setOnDismissListener { tts?.stop() }
+            }.show()
+    }
+
+    private fun namazDetay(k: LinearLayout, n: NamazRehberi.Namaz) {
+        k.addView(baslik(n.ad + " Namazı", "${n.toplam} rekât", geri = true))
+        k.addView(secimSeridi(listOf("Erkek", "Kadın"), if (namazKadin) 1 else 0) { namazKadin = it == 1; goster(Sayfa.NAMAZ) }, lp(alt = 10))
+        if (namazBolum >= n.bolumler.size) namazBolum = 0
+        k.addView(secimSeridi(n.bolumler.map { "${it.ad.substringBefore(" (")} · ${it.rekat}" }, namazBolum) { namazBolum = it; goster(Sayfa.NAMAZ) }, lp(alt = 12))
+        k.addView(kart(14).apply {
+            addView(yazi("ⓘ  " + n.not, 13f, YAZI2).apply { setLineSpacing(0f, 1.15f) })
+        })
+        val b = n.bolumler[namazBolum]
+        val kadin = namazKadin
+        var no = 0
+        for ((rekat, adimlar) in NamazRehberi.adimlar(n, b, kadin)) {
+            k.addView(etiket("${b.ad} · $rekat"), lp(ust = 10, alt = 8))
+            for (a in adimlar) {
+                no++
+                val c = LinearLayout(this).apply {
+                    gravity = Gravity.TOP
+                    background = yuvarlak(KART, dpf(18), dp(1), CIZGI)
+                    setPadding(dp(10), dp(10), dp(12), dp(12))
+                }
+                c.addView(DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
+                    background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(14))
+                }, LinearLayout.LayoutParams(dp(78), dp(78)))
+                val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(2), 0, 0) }
+                val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                bas.addView(yazi("$no", 11f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(10)) },
+                    LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
+                bas.addView(yazi(a.baslik, 15.5f, YAZI, true))
+                sag.addView(bas)
+                sag.addView(yazi(a.aciklama, 13.5f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
+                if (a.dualar.isNotEmpty()) {
+                    val sira = LinearLayout(this)
+                    for (key in a.dualar) {
+                        val ad = NamazRehberi.DUALAR[key]?.ad ?: continue
+                        sira.addView(yazi("♪ $ad", 12.5f, VURGU, true).apply {
+                            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(12), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
+                            setPadding(dp(10), dp(6), dp(10), dp(6))
+                            setOnClickListener { duaGoster(key) }
+                        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+                    }
+                    sag.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) }, lp(ust = 8))
+                }
+                c.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+                k.addView(c, lp(alt = 8))
+            }
+        }
+        k.addView(yazi("Duaların üzerine dokunarak Arapçasını, okunuşunu ve anlamını görebilir, dinleyebilirsiniz.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+    }
+
+    private fun abdestSayfasi(k: LinearLayout) {
+        k.addView(baslik("Abdest", "Gusül ve teyemmüm", geri = true))
+        NamazRehberi.ABDEST.forEachIndexed { i, (ad, acik) ->
+            val c = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(12), dp(12), dp(14), dp(12))
+            }
+            c.addView(yazi("${i + 1}", 16f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14)) },
+                LinearLayout.LayoutParams(dp(36), dp(36)))
+            val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+            s.addView(yazi(ad, 15.5f, YAZI, true)); s.addView(yazi(acik, 13.5f, YAZI2), lp(ust = 3))
+            c.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+            k.addView(c, lp(alt = 8))
+        }
+        for ((b, m) in listOf("Abdestin farzları" to NamazRehberi.ABDEST_FARZ, "Gusül" to NamazRehberi.GUSUL, "Teyemmüm" to NamazRehberi.TEYEMMUM)) {
+            k.addView(etiket(b), lp(ust = 10, alt = 6))
+            k.addView(kart(14).apply { addView(yazi(m, 14f, YAZI).apply { setLineSpacing(0f, 1.15f) }) })
+        }
+    }
+
+    private fun esaslarSayfasi(k: LinearLayout) {
+        k.addView(baslik("Namazın Esasları", "Farzlar, vâcipler ve bozan şeyler", geri = true))
+        for ((b, l) in NamazRehberi.ESASLAR) {
+            k.addView(etiket(b), lp(ust = 8, alt = 6))
+            k.addView(kart(14).apply {
+                l.forEachIndexed { i, m ->
+                    addView(LinearLayout(this@MainActivity).apply {
+                        addView(yazi("${i + 1}.", 14f, VURGU, true), LinearLayout.LayoutParams(dp(26), -2))
+                        addView(yazi(m, 14f, YAZI), LinearLayout.LayoutParams(0, -2, 1f))
+                    }, lp(alt = if (i < l.size - 1) 8 else 0))
+                }
+            })
+        }
+    }
+
+    private fun surelerSayfasi(k: LinearLayout) {
+        k.addView(baslik("Namaz Sûreleri", "Namazda okunan sûre ve dualar", geri = true))
+        for (key in NamazRehberi.SURE_SIRASI) {
+            val d = NamazRehberi.DUALAR[key] ?: continue
+            k.addView(namazMenuSatiri("۞", d.ad, d.okunus.take(42) + if (d.okunus.length > 42) "…" else "") { duaGoster(key) })
+        }
+    }
 
     private fun mahrecSayfasi(): View {
         val k = kolon()
