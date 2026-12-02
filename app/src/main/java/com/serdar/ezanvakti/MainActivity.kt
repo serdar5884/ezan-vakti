@@ -4631,6 +4631,85 @@ class MainActivity : Activity(), SensorEventListener {
         }.show()
     }
 
+    /** Namazı adım adım tam ekranda oynatır; açıklamaları Türkçe ses okur, bitince sonraki adıma geçer. */
+    private fun namazOynat(n: NamazRehberi.Namaz, b: NamazRehberi.Bolum, kadin: Boolean) {
+        trHazirla()
+        val adimlar = NamazRehberi.adimlar(n, b, kadin).flatMap { (r, l) -> l.map { r to it } }
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val kok = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
+        }
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(22), dp(30), dp(22), dp(16)) }
+        kok.addView(ic, FrameLayout.LayoutParams(-1, -1))
+        var i = 0; var duraklat = false; var bitti = false
+        val sure = Runnable { }
+        var zamanlayici: Runnable = sure
+        fun durdur() { trTts?.stop(); handler.removeCallbacks(zamanlayici) }
+        lateinit var goster: () -> Unit
+        fun sonraki() { if (bitti) return; if (i < adimlar.size - 1) { i++; goster() } else { durdur() } }
+        trBitti = { id -> if (id == "oynat" && !duraklat && d.isShowing) { handler.removeCallbacks(zamanlayici); zamanlayici = Runnable { sonraki() }; handler.postDelayed(zamanlayici, 900) } }
+        goster = {
+            durdur()
+            val (rekat, a) = adimlar[i]
+            ic.removeAllViews()
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(yazi("${n.ad} · ${b.ad}".uppercase(java.util.Locale("tr")), 12.5f, VURGU, true).apply { letterSpacing = 0.12f })
+                addView(yazi("$rekat  ·  ${i + 1} / ${adimlar.size}", 13f, YAZI2), lp(ust = 2))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi("✕", 20f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setOnClickListener { d.dismiss() } },
+                LinearLayout.LayoutParams(dp(42), dp(42)))
+            ic.addView(ust, lp(alt = 10))
+            // ilerleme çubuğu
+            ic.addView(FrameLayout(this).apply {
+                background = yuvarlak(CIZGI, dpf(3))
+                addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(3)) },
+                    FrameLayout.LayoutParams(((resources.displayMetrics.widthPixels - dp(44)) * (i + 1f) / adimlar.size).toInt(), -1))
+            }, LinearLayout.LayoutParams(-1, dp(5)).apply { bottomMargin = dp(16) })
+            ic.addView(yazi(a.baslik, 28f, YAZI, true).apply { gravity = Gravity.CENTER; typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }, lp(alt = 14))
+            val boy = (resources.displayMetrics.widthPixels * 0.78f).toInt().coerceAtMost(dp(360))
+            val res = durusResmi(a.durus, kadin)
+            ic.addView(if (res != null) durusResimKutusu(res) else DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
+                background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(22))
+            }, LinearLayout.LayoutParams(boy, boy).apply { bottomMargin = dp(16) })
+            ic.addView(yazi(a.aciklama, 16f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.18f) }, lp(alt = 10))
+            if (a.dualar.isNotEmpty()) {
+                val ak = KelimeAkis(this, dp(6))
+                for (key in a.dualar) NamazRehberi.DUALAR[key]?.let { du ->
+                    ak.addView(yazi(du.ad, 14f, VURGU, true).apply {
+                        background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+                        setPadding(dp(12), dp(7), dp(12), dp(7)); setOnClickListener { duraklat = true; durdur(); duaGoster(key) }
+                    })
+                }
+                ic.addView(ak, lp(alt = 6))
+            }
+            ic.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+            // kontroller
+            val kont = LinearLayout(this).apply { gravity = Gravity.CENTER }
+            fun tus(m: String, ana: Boolean = false, f: () -> Unit) = yazi(m, if (ana) 22f else 18f, if (ana) VURGU_YAZI else YAZI, true).apply {
+                gravity = Gravity.CENTER; background = if (ana) yuvarlak(VURGU, dpf(32)) else yuvarlak(KART, dpf(26), dp(1), CIZGI); setOnClickListener { f() }
+            }
+            kont.addView(tus("⏮") { if (i > 0) { i--; duraklat = false; goster() } }, LinearLayout.LayoutParams(dp(54), dp(54)))
+            kont.addView(tus(if (duraklat) "▶" else "❚❚", true) { duraklat = !duraklat; if (duraklat) durdur(); goster() },
+                LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginStart = dp(22); marginEnd = dp(22) })
+            kont.addView(tus("⏭") { if (i < adimlar.size - 1) { i++; duraklat = false; goster() } }, LinearLayout.LayoutParams(dp(54), dp(54)))
+            ic.addView(kont, lp(ust = 8))
+            Ceviri.uygula(this, ic)
+            ic.alpha = 0f; ic.animate().alpha(1f).setDuration(350).start()
+            if (!duraklat) {
+                val metin = (a.baslik + ". " + a.aciklama + (if (a.dualar.isNotEmpty()) " Okunacaklar: " + a.dualar.mapNotNull { NamazRehberi.DUALAR[it]?.ad }.joinToString(", ") + "." else ""))
+                    .replace("\"", "").replace("–", ",")
+                if (trDurum == 2) { tts?.stop(); arapSonra = null; trTts?.speak(metin, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "oynat") }
+                else { zamanlayici = Runnable { sonraki() }; handler.postDelayed(zamanlayici, 4000L + metin.length * 55L) }
+            }
+        }
+        d.setContentView(kok)
+        d.setOnDismissListener { bitti = true; durdur(); trBitti = null; medyaDurdur() }
+        d.show()
+        handler.postDelayed({ if (d.isShowing) goster() }, if (trDurum == 2) 50 else 700)
+    }
+
     /** Duruş resimleri (yoksa null → çizim kullanılır). Selâm iki resimlidir: sağ, sol. */
     private fun durusResmi(d: NamazRehberi.Durus, kadin: Boolean): List<Int>? {
         if (kadin) return null
@@ -4690,6 +4769,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         val b = n.bolumler[namazBolum]
         val kadin = namazKadin
+        k.addView(anaButon("▶  Sesli ve adım adım oynat") { namazOynat(n, b, kadin) }, lp(alt = 6))
         var no = 0
         for ((rekat, adimlar) in NamazRehberi.adimlar(n, b, kadin)) {
             k.addView(etiket("${b.ad} · $rekat"), lp(ust = 10, alt = 8))
@@ -4854,7 +4934,10 @@ class MainActivity : Activity(), SensorEventListener {
             t.setPitch(sp.getFloat("perde", 1f))
             t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { val a = arapSonra; arapSonra = null; if (a != null) tts?.speak(a, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren") }
+                override fun onDone(id: String?) {
+                    val a = arapSonra; arapSonra = null; if (a != null) tts?.speak(a, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ogren")
+                    val b = trBitti; if (b != null) runOnUiThread { b(id) }
+                }
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) { onDone(id) }
             })
             trDurum = 2
@@ -4863,6 +4946,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     @Volatile private var trBekleyen: String? = null
+    /** Türkçe okuma bitince çağrılır (namaz oynatıcısı için) */
+    @Volatile private var trBitti: ((String?) -> Unit)? = null
 
     /** Harekeli heceler elif-bâ usulü Türkçe okunur ("be, bi, bü"); kelime ve ayetleri Arapça ses okur */
     private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
