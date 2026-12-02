@@ -4620,16 +4620,15 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi(d.okunus, 15f, YAZI).apply { setLineSpacing(0f, 1.2f) }, lp(alt = 12))
         c.addView(etiket("Anlamı"), lp(alt = 4))
         c.addView(yazi(d.anlam, 14f, YAZI2).apply { setLineSpacing(0f, 1.2f) })
-        AlertDialog.Builder(this, diyalogTema()).setTitle(d.ad).setView(ScrollView(this).apply { addView(c) })
+        // Sesli dinleme yalnız hafız kaydı olanlarda (Kur'an'dan okunanlar); diğerleri için imam kaydı eklenecek
+        val ayetler = NamazRehberi.AYETLER[anahtar]
+        val b = AlertDialog.Builder(this, diyalogTema()).setTitle(d.ad).setView(ScrollView(this).apply { addView(c) })
             .setPositiveButton("Tamam", null)
-            .setNeutralButton("🔊 Dinle", null).create().apply {
-                setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                    val ayetler = NamazRehberi.AYETLER[anahtar]
-                    if (ayetler != null) hafizSirali(ayetler)
-                    else seslendirArapca(d.arapca.replace("۞", " ").replace("۝", " "), null)
-                } }
-                setOnDismissListener { tts?.stop(); medyaDurdur() }
-            }.show()
+        if (ayetler != null) b.setNeutralButton("🔊 Dinle", null)
+        b.create().apply {
+            if (ayetler != null) setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { hafizSirali(ayetler) } }
+            setOnDismissListener { medyaDurdur() }
+        }.show()
     }
 
     /** Duruş resimleri (yoksa null → çizim kullanılır). Selâm iki resimlidir: sağ, sol. */
@@ -4729,7 +4728,7 @@ class MainActivity : Activity(), SensorEventListener {
                 k.addView(c, lp(alt = 8))
             }
         }
-        k.addView(yazi("Duaların üzerine dokunarak Arapçasını, okunuşunu ve anlamını görebilir, dinleyebilirsiniz.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        k.addView(yazi("Duaların üzerine dokunarak Arapçasını, okunuşunu ve anlamını görebilirsiniz. Fâtiha ve sûreleri Saad el-Gâmidî'den dinleyebilirsiniz.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
     }
 
     private fun abdestSayfasi(k: LinearLayout) {
