@@ -1662,27 +1662,91 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Arama kutulu liste penceresi; sec(asıl listedeki index) */
-    private fun aramaliListe(baslik: String, ogeler: List<String>, sec: (Int) -> Unit) {
-        val ctw = android.view.ContextThemeWrapper(this, diyalogTema())
-        val kap = LinearLayout(ctw).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), 0) }
-        val ara = EditText(ctw).apply { hint = "Ara…"; setSingleLine(); textSize = 16f }
-        kap.addView(ara)
-        var gorunen = ogeler.indices.toList()
-        val ad = ArrayAdapter(ctw, android.R.layout.simple_list_item_1, ArrayList(ogeler))
-        val lv = ListView(ctw).apply { adapter = ad }
-        kap.addView(lv, LinearLayout.LayoutParams(-1, dp(380)))
-        val d = AlertDialog.Builder(this, diyalogTema()).setTitle(baslik).setView(kap).setNegativeButton("Kapat", null).create()
-        fun tr(x: String) = x.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ö', 'o').replace('ü', 'u').replace('ş', 's').replace('ç', 'c').replace('ğ', 'g').replace('â', 'a').replace('î', 'i').replace('û', 'u')
-        ara.addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(e: android.text.Editable?) {
-                val q = tr(e?.toString()?.trim() ?: "")
-                gorunen = ogeler.indices.filter { q.isEmpty() || tr(ogeler[it]).contains(q) }
-                ad.clear(); ad.addAll(gorunen.map { ogeler[it] }); ad.notifyDataSetChanged()
+    private fun aramaliListe(baslik: String, ogeler: List<String>, sec: (Int) -> Unit) =
+        secimPenceresi(baslik, null, ogeler, true, null, sec)
+
+    /** Temaya uygun, kartlı seçim penceresi (il / ilçe / arama sonuçları). */
+    private fun secimPenceresi(baslik: String, altBaslik: String?, ogeler: List<String>, aramali: Boolean,
+                               geri: (() -> Unit)?, sec: (Int) -> Unit) {
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val kok = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta)).apply {
+                cornerRadius = dpf(26); setStroke(dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
             }
+            setPadding(dp(18), dp(20), dp(18), dp(14))
+        }
+        // Başlık
+        val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bas.addView(yazi("◈", 20f, VURGU, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x26000000, dpf(14))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val bk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        bk.addView(yazi(baslik, 20f, YAZI, true).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); maxLines = 2 })
+        if (altBaslik != null) bk.addView(yazi(altBaslik, 12.5f, YAZI2))
+        bas.addView(bk, LinearLayout.LayoutParams(0, -2, 1f))
+        bas.addView(yazi("✕", 17f, YAZI2, true).apply { gravity = Gravity.CENTER; setOnClickListener { d.dismiss() } },
+            LinearLayout.LayoutParams(dp(40), dp(40)))
+        kok.addView(bas, lp(alt = 14))
+        // Arama
+        val ara = EditText(this).apply {
+            hint = "🔍︎  Ara…"; setSingleLine(); textSize = 15.5f
+            setTextColor(YAZI); setHintTextColor(YAZI2)
+            background = yuvarlak((Color.WHITE and 0x00FFFFFF) or (if (tema.koyu) 0x14000000 else 0x0A000000), dpf(16), dp(1), CIZGI)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        if (aramali) kok.addView(ara, lp(alt = 12))
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        kok.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(liste) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (geri != null) kok.addView(yazi("‹  Geri", 15f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(2)); setOnClickListener { d.dismiss(); geri() }
+        })
+        fun tr(x: String) = x.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ö', 'o').replace('ü', 'u').replace('ş', 's').replace('ç', 'c').replace('ğ', 'g').replace('â', 'a').replace('î', 'i').replace('û', 'u')
+        fun doldur(q: String) {
+            liste.removeAllViews()
+            var sonHarf = ""
+            for (i in ogeler.indices) {
+                val m = ogeler[i]
+                if (q.isNotEmpty() && !tr(m).contains(q)) continue
+                val ozel = !m.first().isLetter()   // GPS, yurt dışı, il merkezi gibi özel satırlar
+                val harf = if (ozel) "" else m.first().uppercase()
+                if (!ozel && q.isEmpty() && aramali && harf != sonHarf) {
+                    liste.addView(yazi(harf, 12f, VURGU, true).apply { setPadding(dp(6), dp(10), 0, dp(4)) })
+                    sonHarf = harf
+                }
+                val satir = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = yuvarlak(if (ozel) (VURGU and 0x00FFFFFF) or 0x22000000 else KART, dpf(16), dp(1),
+                        if (ozel) (VURGU and 0x00FFFFFF) or 0x66000000 else CIZGI)
+                    setPadding(dp(12), dp(11), dp(12), dp(11))
+                    setOnClickListener { d.dismiss(); sec(i) }
+                }
+                val ikon = if (ozel) m.substringBefore(' ').trim() else harf
+                val metin = if (ozel) m.substringAfter(' ').trim() else m
+                satir.addView(yazi(ikon, if (ozel) 16f else 14f, if (ozel) VURGU else YAZI, true).apply {
+                    gravity = Gravity.CENTER
+                    background = yuvarlak(if (ozel) (VURGU and 0x00FFFFFF) or 0x30000000 else (VURGU and 0x00FFFFFF) or 0x1E000000, dpf(11))
+                }, LinearLayout.LayoutParams(dp(34), dp(34)))
+                satir.addView(yazi(metin, 15.5f, YAZI, ozel).apply { setPadding(dp(12), 0, 0, 0); maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+                satir.addView(yazi("›", 20f, YAZI2))
+                liste.addView(satir, lp(alt = 7))
+            }
+            if (liste.childCount == 0) liste.addView(yazi("Sonuç yok", 14f, YAZI2).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
+        }
+        ara.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) = doldur(tr(e?.toString()?.trim() ?: ""))
             override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
             override fun onTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
         })
-        lv.setOnItemClickListener { _, _, pos, _ -> d.dismiss(); sec(gorunen[pos]) }
+        doldur("")
+        Ceviri.uygula(this, kok)
+        d.setContentView(kok)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            val dm = resources.displayMetrics
+            setLayout((dm.widthPixels * 0.92f).toInt(), (dm.heightPixels * 0.82f).toInt())
+        }
         d.show()
     }
 
@@ -1712,32 +1776,28 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun ilceSec(il: Il) {
-        val ilceler = Iller.ilceler(this, il.ad)
-        val secenekler = listOf("${il.ad} (il merkezi)") + ilceler
-        AlertDialog.Builder(this, diyalogTema())
-            .setTitle("${il.ad} · İlçe seçin")
-            .setItems(secenekler.toTypedArray()) { _, i ->
-                ayar.il = il.ad
-                if (i == 0) {
-                    ayar.konumAdi = il.ad; ayar.enlem = il.enlem; ayar.boylam = il.boylam
-                    degisti(); goster(sayfa); return@setItems
-                }
-                val ilce = ilceler[i - 1]
-                toast("$ilce konumu bulunuyor…")
-                Thread {
-                    val k = Iller.ilceKonum(applicationContext, il.ad, ilce)
-                    runOnUiThread {
-                        if (k != null) { ayar.enlem = k.first; ayar.boylam = k.second; ayar.konumAdi = "$ilce, ${il.ad}" }
-                        else {
-                            ayar.enlem = il.enlem; ayar.boylam = il.boylam; ayar.konumAdi = "$ilce, ${il.ad}"
-                            toast("İlçe konumu bulunamadı (internet gerekli); il merkezi kullanıldı. GPS ile de bulabilirsiniz.")
-                        }
-                        degisti(); goster(sayfa)
-                    }
-                }.start()
+        val ilceler = Iller.ilceler(this, il.ad).filter { it != "Merkez" }
+        val secenekler = listOf("★ ${il.ad} (il merkezi)") + ilceler
+        secimPenceresi(il.ad, "İlçenizi seçin", secenekler, ilceler.size > 8, { yeniKonumSec(false) }) { i ->
+            ayar.il = il.ad
+            if (i == 0) {
+                ayar.konumAdi = il.ad; ayar.enlem = il.enlem; ayar.boylam = il.boylam
+                degisti(); goster(sayfa); return@secimPenceresi
             }
-            .setNegativeButton("Geri") { _, _ -> konumSec() }
-            .show()
+            val ilce = ilceler[i - 1]
+            toast("$ilce konumu bulunuyor…")
+            Thread {
+                val k = Iller.ilceKonum(applicationContext, il.ad, ilce)
+                runOnUiThread {
+                    if (k != null) { ayar.enlem = k.first; ayar.boylam = k.second; ayar.konumAdi = "$ilce, ${il.ad}" }
+                    else {
+                        ayar.enlem = il.enlem; ayar.boylam = il.boylam; ayar.konumAdi = "$ilce, ${il.ad}"
+                        toast("İlçe konumu bulunamadı (internet gerekli); il merkezi kullanıldı. GPS ile de bulabilirsiniz.")
+                    }
+                    degisti(); goster(sayfa)
+                }
+            }.start()
+        }
     }
 
     private fun gpsBul() {
