@@ -1,6 +1,7 @@
 package com.serdar.ezanvakti
 
 import java.time.LocalDate
+import kotlin.math.abs
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.*
@@ -157,7 +158,16 @@ data class Durum(
 object Vakit {
     fun bugunIcin(ctx: android.content.Context, tarih: LocalDate = LocalDate.now()): LongArray {
         val p = Ayarlar(ctx)
-        VakitTablo.bul(ctx, p.il, tarih)?.let { return it }
+        VakitTablo.bul(ctx, p.il, tarih)?.let { tablo ->
+            // İlçe: il merkezinin tablo saatlerine, ilçe ile merkez arasındaki hesap farkı eklenir
+            val merkez = Iller.liste.firstOrNull { it.ad == p.il }
+            if (merkez != null && (abs(p.enlem - merkez.enlem) > 0.005 || abs(p.boylam - merkez.boylam) > 0.005)) {
+                val ilce = VakitHesap.vakitler(tarih, p.enlem, p.boylam)
+                val il = VakitHesap.vakitler(tarih, merkez.enlem, merkez.boylam)
+                return LongArray(6) { i -> tablo[i] + (ilce[i] - il[i]) }
+            }
+            return tablo
+        }
         return VakitHesap.vakitler(tarih, p.enlem, p.boylam, ZoneId.systemDefault(), p.duzeltmeler())
     }
 
