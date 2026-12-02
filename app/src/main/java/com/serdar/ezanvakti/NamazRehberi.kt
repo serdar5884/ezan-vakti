@@ -90,6 +90,18 @@ object NamazRehberi {
             "Allah'ım! Senden yardım ister, günahlarımızın bağışlanmasını ve hidayet dileriz. Sana inanır, sana tövbe eder, sana dayanırız. Bütün hayırlarla seni överiz; sana şükreder, nankörlük etmeyiz. Sana karşı geleni bırakırız.\n\nAllah'ım! Yalnız sana kulluk eder, senin için namaz kılar ve secde ederiz. Sana koşar, sana yaklaşırız. Rahmetini umar, azabından korkarız. Şüphesiz azabın kâfirlere ulaşacaktır.")
     )
 
+    /** Kur'an'dan olanlar hafız sesiyle çalınır: anahtar → (sûre, ayet) listesi */
+    const val HAFIZ = "Ghamadi_40kbps"   // Saad el-Gâmidî
+    val AYETLER: Map<String, List<Pair<Int, Int>>> = mapOf(
+        "besmele" to listOf(1 to 1),
+        "fatiha" to (1..7).map { 1 to it },
+        "ihlas" to (1..4).map { 112 to it },
+        "kevser" to (1..3).map { 108 to it },
+        "asr" to (1..3).map { 103 to it },
+        "felak" to (1..5).map { 113 to it },
+        "nas" to (1..6).map { 114 to it }
+    )
+
     /** "Namaz Sûreleri ve Duaları" listesinin sırası */
     val SURE_SIRASI = listOf("subhaneke", "euzu", "fatiha", "ihlas", "kevser", "asr", "felak", "nas",
         "ruku", "kavme", "secde", "tahiyyat", "salli", "barik", "rabbena", "kunut", "selam")

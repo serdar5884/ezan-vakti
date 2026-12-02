@@ -4622,9 +4622,28 @@ class MainActivity : Activity(), SensorEventListener {
         AlertDialog.Builder(this, diyalogTema()).setTitle(d.ad).setView(ScrollView(this).apply { addView(c) })
             .setPositiveButton("Tamam", null)
             .setNeutralButton("🔊 Dinle", null).create().apply {
-                setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { seslendirArapca(d.arapca.replace("۞", " ").replace("۝", " "), null) } }
-                setOnDismissListener { tts?.stop() }
+                setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    val ayetler = NamazRehberi.AYETLER[anahtar]
+                    if (ayetler != null) hafizSirali(ayetler)
+                    else seslendirArapca(d.arapca.replace("۞", " ").replace("۝", " "), null)
+                } }
+                setOnDismissListener { tts?.stop(); medyaDurdur() }
             }.show()
+    }
+
+    /** Ayetleri sırayla Saad el-Gâmidî sesiyle çalar */
+    private fun hafizSirali(ayetler: List<Pair<Int, Int>>, i: Int = 0) {
+        if (i == 0) { tts?.stop(); medyaDurdur() }
+        if (i >= ayetler.size) { medyaDurdur(); return }
+        val (s, a) = ayetler[i]
+        val mp = android.media.MediaPlayer(); medya = mp
+        runCatching {
+            mp.setDataSource(SesOnbellek.kaynak(this, NamazRehberi.HAFIZ, s, a))
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener { if (medya === mp) { runCatching { mp.release() }; medya = null; hafizSirali(ayetler, i + 1) } }
+            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); true }
+            mp.prepareAsync()
+        }.onFailure { medyaDurdur(); toast("Ses çalınamadı") }
     }
 
     private fun namazDetay(k: LinearLayout, n: NamazRehberi.Namaz) {
