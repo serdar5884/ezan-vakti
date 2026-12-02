@@ -158,9 +158,11 @@ data class Durum(
 object Vakit {
     fun bugunIcin(ctx: android.content.Context, tarih: LocalDate = LocalDate.now()): LongArray {
         val p = Ayarlar(ctx)
-        VakitTablo.bul(ctx, p.il, tarih)?.let { tablo ->
+        // İl adı yoksa ya da tanınmıyorsa koordinata en yakın il kullanılır
+        val ilAd = if (Iller.liste.any { it.ad == p.il }) p.il else Iller.enYakin(p.enlem, p.boylam).ad
+        VakitTablo.bul(ctx, ilAd, tarih)?.let { tablo ->
             // İlçe: il merkezinin tablo saatlerine, ilçe ile merkez arasındaki hesap farkı eklenir
-            val merkez = Iller.liste.firstOrNull { it.ad == p.il }
+            val merkez = Iller.liste.firstOrNull { it.ad == ilAd }
             if (merkez != null && (abs(p.enlem - merkez.enlem) > 0.005 || abs(p.boylam - merkez.boylam) > 0.005)) {
                 val ilce = VakitHesap.vakitler(tarih, p.enlem, p.boylam)
                 val il = VakitHesap.vakitler(tarih, merkez.enlem, merkez.boylam)
