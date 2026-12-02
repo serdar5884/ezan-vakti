@@ -4632,6 +4632,40 @@ class MainActivity : Activity(), SensorEventListener {
             }.show()
     }
 
+    /** Duruş resimleri (yoksa null → çizim kullanılır). Selâm iki resimlidir: sağ, sol. */
+    private fun durusResmi(d: NamazRehberi.Durus, kadin: Boolean): List<Int>? {
+        if (kadin) return null
+        return when (d) {
+            NamazRehberi.Durus.NIYET -> listOf(R.drawable.namaz_e_niyet)
+            NamazRehberi.Durus.TEKBIR -> listOf(R.drawable.namaz_e_tekbir)
+            NamazRehberi.Durus.KIYAM -> listOf(R.drawable.namaz_e_kiyam)
+            NamazRehberi.Durus.RUKU -> listOf(R.drawable.namaz_e_ruku)
+            NamazRehberi.Durus.KAVME -> listOf(R.drawable.namaz_e_kavme)
+            NamazRehberi.Durus.SECDE -> listOf(R.drawable.namaz_e_secde)
+            NamazRehberi.Durus.CELSE, NamazRehberi.Durus.KADE -> listOf(R.drawable.namaz_e_kade)
+            NamazRehberi.Durus.SELAM -> listOf(R.drawable.namaz_e_selam_sag, R.drawable.namaz_e_selam_sol)
+        }
+    }
+
+    private fun durusResimKutusu(resimler: List<Int>): View = ImageView(this).apply {
+        setImageResource(resimler[0]); scaleType = ImageView.ScaleType.CENTER_CROP
+        background = yuvarlak(Color.parseColor("#F3EEDF"), dpf(16)); clipToOutline = true
+        if (resimler.size > 1) {   // selâm: sağa – sola sırayla
+            var i = 0
+            val r = object : Runnable { override fun run() { if (!isAttachedToWindow) return; i = (i + 1) % resimler.size; setImageResource(resimler[i]); postDelayed(this, 1400) } }
+            postDelayed(r, 1400)
+        }
+        setOnClickListener {
+            val buyuk = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(4)) }
+            for (res in resimler) buyuk.addView(ImageView(this@MainActivity).apply {
+                setImageResource(res); adjustViewBounds = true
+                background = yuvarlak(Color.parseColor("#F3EEDF"), dpf(18)); clipToOutline = true
+            }, lp(alt = 8))
+            AlertDialog.Builder(this@MainActivity, diyalogTema()).setView(ScrollView(this@MainActivity).apply { addView(buyuk) })
+                .setPositiveButton("Kapat", null).show()
+        }
+    }
+
     /** Ayetleri sırayla Saad el-Gâmidî sesiyle çalar */
     private fun hafizSirali(ayetler: List<Pair<Int, Int>>, i: Int = 0) {
         if (i == 0) { tts?.stop(); medyaDurdur() }
@@ -4667,7 +4701,9 @@ class MainActivity : Activity(), SensorEventListener {
                     background = yuvarlak(KART, dpf(18), dp(1), CIZGI)
                     setPadding(dp(10), dp(10), dp(12), dp(12))
                 }
-                c.addView(DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
+                val resimler = durusResmi(a.durus, kadin)
+                if (resimler != null) c.addView(durusResimKutusu(resimler), LinearLayout.LayoutParams(dp(104), dp(104)))
+                else c.addView(DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
                     background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(14))
                 }, LinearLayout.LayoutParams(dp(78), dp(78)))
                 val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(2), 0, 0) }
