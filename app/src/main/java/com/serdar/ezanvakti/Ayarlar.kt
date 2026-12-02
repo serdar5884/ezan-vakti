@@ -34,7 +34,9 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("hicriFark", 1)
         set(v) = sp.edit().putInt("hicriFark", v).apply()
 
-    fun duzeltme(i: Int) = sp.getInt("duz$i", 0)
+    /** Serhend/Diyanet karşılaştırmasına göre varsayılan düzeltme (dk): İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı */
+    private val VARSAYILAN_DUZELTME = intArrayOf(0, 0, -1, -2, -1, -1)
+    fun duzeltme(i: Int) = sp.getInt("duz$i", VARSAYILAN_DUZELTME[i])
     fun setDuzeltme(i: Int, v: Int) = sp.edit().putInt("duz$i", v).apply()
     fun duzeltmeler() = IntArray(6) { duzeltme(it) }
 
