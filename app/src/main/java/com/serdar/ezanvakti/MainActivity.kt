@@ -1178,6 +1178,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+        k.addView(yazi("Ezan Vaktim · ${surumBilgisi()}", 12f, YAZI2).apply { gravity = Gravity.CENTER; alpha = 0.8f }, lp(ust = 10))
 
         sayacGuncelle()
         return kaydirma(k)
@@ -7155,6 +7156,13 @@ class MainActivity : Activity(), SensorEventListener {
         return kutu
     }
 
+    /** "Sürüm 1.0.163 (263)" */
+    private fun surumBilgisi(): String = runCatching {
+        val p = packageManager.getPackageInfo(packageName, 0)
+        val kod = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
+        "Sürüm ${p.versionName} ($kod)"
+    }.getOrDefault("")
+
     private fun ayarlar(): View {
         val k = kolon()
         k.addView(baslik("Ayarlar"))
@@ -7293,9 +7301,10 @@ class MainActivity : Activity(), SensorEventListener {
         val hak = kart()
         hak.addView(etiket("Hakkında"))
         hak.addView(yazi("Kabul Kapısı • @kabulkapisi", 13.5f, VURGU, true).apply { setOnClickListener { instagramAc() } }, lp(ust = 8))
-        hak.addView(yazi("Namaz vakitleri Diyanet İşleri Başkanlığı'nın hesap yöntemiyle (İmsak 18°, Yatsı 17°, " +
-                "temkinler dahil) cihazınızda hesaplanır. İnternet bağlantısı gerekmez.", 13.5f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
+        hak.addView(yazi("Namaz vakitleri Diyanet İşleri Başkanlığı'nın resmî vakit tablolarından alınır; tablo dışındaki günlerde " +
+                "Diyanet'in hesap yöntemiyle cihazınızda hesaplanır. İnternet bağlantısı gerekmez.", 13.5f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
         k.addView(hak)
+        k.addView(yazi("Ezan Vaktim · ${surumBilgisi()}", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 4))
         val sv = kaydirma(k)
         val hedefY = ayarKaydirma
         sv.post { sv.scrollTo(0, hedefY) }
