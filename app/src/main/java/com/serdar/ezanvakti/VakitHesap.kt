@@ -157,6 +157,7 @@ data class Durum(
 object Vakit {
     fun bugunIcin(ctx: android.content.Context, tarih: LocalDate = LocalDate.now()): LongArray {
         val p = Ayarlar(ctx)
+        VakitTablo.bul(ctx, p.il, tarih)?.let { return it }
         return VakitHesap.vakitler(tarih, p.enlem, p.boylam, ZoneId.systemDefault(), p.duzeltmeler())
     }
 
@@ -172,6 +173,36 @@ object Vakit {
             Durum(bugun, -1, 0, bugun[0], dun[5])
         } else {
             Durum(bugun, sonraki - 1, sonraki, bugun[sonraki], bugun[sonraki - 1])
+        }
+    }
+}
+
+
+/** Diyanet'in il bazlı resmi vakit tablosu (assets/vakit_tablo.txt): il|yyyy-MM-dd|İmsak|Güneş|Öğle|İkindi|Akşam|Yatsı */
+object VakitTablo {
+    private var harita: Map<String, Array<String>>? = null
+
+    private fun yukle(ctx: android.content.Context): Map<String, Array<String>> {
+        harita?.let { return it }
+        val m = HashMap<String, Array<String>>(40000)
+        ctx.assets.open("vakit_tablo.txt").bufferedReader(Charsets.UTF_8).useLines { satirlar ->
+            satirlar.forEach { s ->
+                val p = s.split('|')
+                if (p.size == 8) m["${p[0]}|${p[1]}"] = arrayOf(p[2], p[3], p[4], p[5], p[6], p[7])
+            }
+        }
+        harita = m
+        return m
+    }
+
+    /** Tabloda o il ve gün varsa 6 vaktin epoch milisaniye karşılığı, yoksa null. */
+    fun bul(ctx: android.content.Context, il: String, tarih: LocalDate): LongArray? {
+        if (il.isBlank()) return null
+        val v = runCatching { yukle(ctx)["$il|$tarih"] }.getOrNull() ?: return null
+        val zone = ZoneId.systemDefault()
+        return LongArray(6) { i ->
+            val (h, m) = v[i].split(':').map { it.toInt() }
+            tarih.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
         }
     }
 }
