@@ -4786,10 +4786,7 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
         ust.addView(yazi("✕", 18f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setOnClickListener { d.dismiss() } },
             LinearLayout.LayoutParams(dp(40), dp(40)))
-        k.addView(ust)
-        k.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
-            maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        }, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(10) })
+        k.addView(ust, lp(alt = 14))
         govde(k, d)
         Ceviri.uygula(this, k)
         d.setContentView(FrameLayout(this).apply {
@@ -4840,10 +4837,7 @@ class MainActivity : Activity(), SensorEventListener {
                 toast("Mülk, Âyetü'l-Kürsî, Bakara son iki ayet, İhlâs, Felak, Nâs · Saad el-Gâmidî")
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             ust.addView(ikinciButon("■  Durdur") { medyaDurdur() }, LinearLayout.LayoutParams(-2, -2))
-            k.addView(ust)
-        k.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
-            maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        }, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(10) })
+        k.addView(ust, lp(alt = 14))
             for (u in Huzur.UYKU) {
                 val c = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(12), dp(12))
