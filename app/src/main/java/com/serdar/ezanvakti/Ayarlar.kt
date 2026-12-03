@@ -118,6 +118,9 @@ class Ayarlar(ctx: Context) {
     var vakitSessiz: Boolean
         get() = sp.getBoolean("vakitSessiz", false)
         set(v) = sp.edit().putBoolean("vakitSessiz", v).apply()
+    /** Vakit bazında sessize alma (0 sabah, 2 öğle, 3 ikindi, 4 akşam, 5 yatsı) */
+    fun vakitSessizAcik(i: Int) = sp.getBoolean("vakitSessiz_$i", true)
+    fun vakitSessizAyarla(i: Int, acik: Boolean) = sp.edit().putBoolean("vakitSessiz_$i", acik).apply()
     var vakitSessizDk: Int
         get() = sp.getInt("vakitSessizDk", 20)
         set(v) = sp.edit().putInt("vakitSessizDk", v).apply()

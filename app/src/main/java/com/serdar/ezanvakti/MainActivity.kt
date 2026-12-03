@@ -7379,7 +7379,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, lp(alt = 6))
         }
         sk.addView(anahtar("Vakitlerde telefonu sessize al",
-            "Her farz vakit girdiğinde ${ayar.vakitSessizDk} dk sessiz", ayar.vakitSessiz) {
+            "Seçili vakitler girdiğinde ${ayar.vakitSessizDk} dk sessiz", ayar.vakitSessiz) {
             ayar.vakitSessiz = it; degisti(); goster(Sayfa.AYAR)
         })
         if (ayar.vakitSessiz) {
@@ -7387,6 +7387,17 @@ class MainActivity : Activity(), SensorEventListener {
             sk.addView(secimSeridi(vs.map { "$it dk" }, vs.indexOf(ayar.vakitSessizDk).coerceAtLeast(0)) {
                 ayar.vakitSessizDk = vs[it]; degisti(); goster(Sayfa.AYAR)
             }, lp(alt = 6))
+            sk.addView(yazi("Hangi vakitlerde?", 13f, YAZI2), lp(ust = 4, alt = 8))
+            val sira = LinearLayout(this)
+            for ((i, ad) in listOf(0 to "Sabah", 2 to "Öğle", 3 to "İkindi", 4 to "Akşam", 5 to "Yatsı")) {
+                val acik = ayar.vakitSessizAcik(i)
+                sira.addView(yazi((if (acik) "✓ " else "") + ad, 13.5f, if (acik) VURGU_YAZI else YAZI, acik).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+                    background = if (acik) yuvarlak(VURGU, dpf(14)) else yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                    setOnClickListener { ayar.vakitSessizAyarla(i, !acik); degisti(); goster(Sayfa.AYAR) }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (i != 5) dp(5) else 0 })
+            }
+            sk.addView(sira, lp(alt = 8))
         }
         sk.addView(yazi("Sessiz modu", 15.5f, YAZI, true), lp(ust = 6, alt = 8))
         sk.addView(secimSeridi(listOf("Titreşim", "Tam sessiz"), ayar.sessizTur) {

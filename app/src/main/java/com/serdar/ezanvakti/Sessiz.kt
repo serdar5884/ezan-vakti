@@ -38,6 +38,7 @@ object Sessiz {
             if (p.vakitSessiz) {
                 for (i in intArrayOf(0, 2, 3, 4, 5)) {
                     if (i == 2 && cuma && p.cumaSessiz) continue
+                    if (!p.vakitSessizAcik(i)) continue
                     liste.add(Pencere(v[i], v[i] + p.vakitSessizDk * 60_000L, "${VakitHesap.ADLAR[i]} namazı"))
                 }
             }
