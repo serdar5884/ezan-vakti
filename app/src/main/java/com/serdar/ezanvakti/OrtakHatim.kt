@@ -20,7 +20,8 @@ object OrtakHatim {
     private const val DB = "https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app"
     private const val API = "AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w"
     private const val HARFLER = "ABCDEFGHJKLMNPRSTUVYZ23456789"
-    const val EN_FAZLA = 3
+    const val EN_FAZLA = 5
+    const val KISI_BASI_EN_FAZLA = 3
     const val ACIK = "acik"; const val DAVET = "davet"; const val ATAMA = "atama"
     const val SITE = "https://serdar5884.github.io/ezan-vakti/hatim.html"
 
@@ -117,7 +118,7 @@ object OrtakHatim {
         }
         uyeler.sortBy { it.cuzler.firstOrNull() ?: 99 }
         return Halka(kod, o.optString("ad", "Hatim halkası"), o.optInt("hatim"), cz,
-            o.optString("tur", ACIK).ifEmpty { ACIK }, o.optString("yonetici"), o.optInt("kisiBasi", EN_FAZLA).coerceIn(1, EN_FAZLA),
+            o.optString("tur", ACIK).ifEmpty { ACIK }, o.optString("yonetici"), o.optInt("kisiBasi", KISI_BASI_EN_FAZLA).coerceIn(1, EN_FAZLA),
             o.optBoolean("serbest", true), uyeler)
     }
 
@@ -130,7 +131,7 @@ object OrtakHatim {
                 istek("PUT", "halkalar/$kod/olusturma", System.currentTimeMillis().toString())
                 istek("PUT", "halkalar/$kod/hatim", "0")
                 istek("PUT", "halkalar/$kod/tur", JSONObject.quote(tur))
-                istek("PUT", "halkalar/$kod/kisiBasi", kisiBasi.coerceIn(1, EN_FAZLA).toString())
+                istek("PUT", "halkalar/$kod/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
                 istek("PUT", "halkalar/$kod/serbest", serbest.toString())
                 if (tur == ACIK) acikGuncelle(getir(kod) ?: return kod, adDa = true)
                 return kod
@@ -142,7 +143,7 @@ object OrtakHatim {
     /** Yönetici ayarları */
     fun ayarla(h: Halka, tur: String, kisiBasi: Int, serbest: Boolean) {
         istek("PUT", "halkalar/${h.kod}/tur", JSONObject.quote(tur))
-        istek("PUT", "halkalar/${h.kod}/kisiBasi", kisiBasi.coerceIn(1, EN_FAZLA).toString())
+        istek("PUT", "halkalar/${h.kod}/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
         istek("PUT", "halkalar/${h.kod}/serbest", serbest.toString())
         if (tur == ACIK) getir(h.kod)?.let { acikGuncelle(it, adDa = true) } else runCatching { istek("DELETE", "acik/${h.kod}") }
     }
