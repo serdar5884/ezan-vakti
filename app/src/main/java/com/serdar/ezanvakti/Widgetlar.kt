@@ -235,6 +235,7 @@ object WidgetGuncelle {
 object DurumBildirimi {
     const val KANAL = "durum_cubugu"
     const val KANAL_KILIT = "durum_kilit"
+    const val KANAL_GIZLI = "durum_gizli"
     private const val ID = 7
 
     fun kanal(ctx: Context) {
@@ -245,6 +246,13 @@ object DurumBildirimi {
             k.setShowBadge(false)
             k.setSound(null, null)
             k.enableVibration(false)
+            nm.createNotificationChannel(k)
+        }
+        if (nm.getNotificationChannel(KANAL_GIZLI) == null) {
+            // En düşük önem: durum çubuğunda simge görünmez, sadece aşağı çekince görünür
+            val k = NotificationChannel(KANAL_GIZLI, "Sayaç (simgesiz)", NotificationManager.IMPORTANCE_MIN)
+            k.description = "Bildirim panelinde kalan süre; durum çubuğunda simge göstermez"
+            k.setShowBadge(false); k.setSound(null, null); k.enableVibration(false)
             nm.createNotificationChannel(k)
         }
         if (nm.getNotificationChannel(KANAL_KILIT) == null) {
@@ -303,7 +311,9 @@ object DurumBildirimi {
         val ac = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val kilit = ayar.kilitEkrani
-        val n = Notification.Builder(ctx, if (kilit) KANAL_KILIT else KANAL)
+        val sonSaat = ayar.sonSaatDakika && kalanDk in 1..60
+        // Kilit ekranı açıksa ya da son saatte dakika gösterilecekse simge görünür; aksi hâlde durum çubuğu boş kalır
+        val n = Notification.Builder(ctx, when { kilit -> KANAL_KILIT; sonSaat -> KANAL; else -> KANAL_GIZLI })
             .setSmallIcon(ikon)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
