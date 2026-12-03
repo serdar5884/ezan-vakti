@@ -21,7 +21,7 @@ object OrtakHatim {
     private const val API = "AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w"
     private const val HARFLER = "ABCDEFGHJKLMNPRSTUVYZ23456789"
     const val EN_FAZLA = 5
-    const val KISI_BASI_EN_FAZLA = 3
+    const val KISI_BASI_EN_FAZLA = 5
     const val ACIK = "acik"; const val DAVET = "davet"; const val ATAMA = "atama"
     const val SITE = "https://serdar5884.github.io/ezan-vakti/hatim.html"
 

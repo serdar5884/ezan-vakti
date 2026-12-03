@@ -217,7 +217,7 @@ function islemCiz(c, tur) {
   if (tur === 'davet') {
     const ben = uid && (h.uyeler || {})[uid];
     if (ben) return;
-    const n = Math.max(1, Math.min(3, h.kisiBasi || 1));
+    const n = Math.max(1, Math.min(5, h.kisiBasi || 1));
     const bos = []; for (let i = 1; i <= 30 && bos.length < n; i++) if (!c[i]) bos.push(i);
     k.style.display = 'block';
     k.innerHTML = '<h2></h2><div class="alt"></div>';
@@ -290,7 +290,7 @@ async function davetKabul() {
   try {
     await giris();
     const g = await istek('GET', 'halkalar/' + kod); h = g || h;
-    const c = cuzler(); const n = Math.max(1, Math.min(3, h.kisiBasi || 1));
+    const c = cuzler(); const n = Math.max(1, Math.min(5, h.kisiBasi || 1));
     const bos = []; for (let i = 1; i <= 30 && bos.length < n; i++) if (!c[i]) bos.push(i);
     await istek('PUT', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: bos.join(','), uid, t: Date.now() });
     const alinan = [];

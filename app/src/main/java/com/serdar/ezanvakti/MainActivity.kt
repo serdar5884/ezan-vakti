@@ -7186,7 +7186,7 @@ class MainActivity : Activity(), SensorEventListener {
         kap.addView(aciklama, lp(ust = 6))
         kap.addView(serbestK, lp(ust = 4))
         kap.addView(etiket("Kişi başı cüz"), lp(ust = 12, alt = 6))
-        kap.addView(secimSeridi(listOf("1", "2", "3"), kisi - 1) { kisi = it + 1 })
+        kap.addView(secimSeridi(listOf("1", "2", "3", "4", "5"), kisi - 1) { kisi = it + 1 })
         kap.addView(yazi("Davetlide kabul edene verilecek cüz sayısı; yeni hatimde cüzler bu kadar kayar.", 11.5f, YAZI2), lp(ust = 4))
         guncelle()
         AlertDialog.Builder(this, diyalogTema()).setTitle(if (h == null) "Yeni hatim halkası" else "Halka ayarları")
