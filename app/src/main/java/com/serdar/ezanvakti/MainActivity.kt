@@ -352,6 +352,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun bolumResmi(baslik: String): Int? {
         val b = baslik.lowercase(java.util.Locale("tr"))
         return when {
+            "uyumadan" in b -> R.drawable.bolum_uyku
+            "hâlime" in b || "halime" in b -> R.drawable.bolum_halim
             "namaz rehber" in b -> R.drawable.bolum_namaz
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
             "öğreniyorum" in b -> R.drawable.bolum_ogren
@@ -1121,8 +1123,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Uyumadan önce kısayolu
         k.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
-            addView(yazi("☾", 22f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
-                LinearLayout.LayoutParams(dp(46), dp(46)))
+            addView(bolumGorsel(R.drawable.bolum_uyku), LinearLayout.LayoutParams(dp(54), dp(54)))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0)
                 addView(yazi("Uyumadan Önce", 16f, YAZI, true))
@@ -4782,6 +4783,7 @@ class MainActivity : Activity(), SensorEventListener {
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(22), dp(18), dp(28)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val bs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bolumResmi(baslik)?.let { ust.addView(bolumGorsel(it), LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(12) }) }
         bs.addView(yazi(baslik, 26f, YAZI, true)); bs.addView(yazi(alt, 13f, YAZI2), lp(ust = 2))
         ust.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
         ust.addView(yazi("✕", 18f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setOnClickListener { d.dismiss() } },
