@@ -991,7 +991,7 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
-            for (i in 0 until 3) addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(1.5f)) },
+            for (i in 0 until 3) addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(2)) },
                 LinearLayout.LayoutParams(dp(if (i == 1) 14 else 18), dp(2)).apply { topMargin = if (i > 0) dp(4) else 0; gravity = Gravity.CENTER_HORIZONTAL })
             contentDescription = "Menü"
             setOnClickListener { anaMenu() }
