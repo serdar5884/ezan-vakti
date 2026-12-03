@@ -57,12 +57,12 @@ object Huzur {
     /** Uyumadan önce okunması tavsiye edilen sûre ve ayetler (Gâmidî) */
     data class Uyku(val ad: String, val aciklama: String, val sure: Int, val ayetler: List<Int>)
     val UYKU = listOf(
+        Uyku("Mülk Sûresi", "Peygamberimiz Mülk Sûresi'ni okumadan uyumazdı (Tirmizî).", 67, (1..30).toList()),
         Uyku("Âyetü'l-Kürsî", "Yatarken okuyana sabaha kadar Allah tarafından bir koruyucu bulunur (Buhârî).", 2, listOf(255)),
         Uyku("Bakara Sûresi'nin son iki ayeti", "Geceleyin okuyana yeter (Buhârî, Müslim).", 2, listOf(285, 286)),
         Uyku("İhlâs Sûresi", "Peygamberimiz her gece yatarken İhlâs, Felak ve Nâs'ı okurdu.", 112, (1..4).toList()),
         Uyku("Felak Sûresi", "", 113, (1..5).toList()),
         Uyku("Nâs Sûresi", "", 114, (1..6).toList()),
-        Uyku("Mülk Sûresi", "Peygamberimiz Mülk Sûresi'ni okumadan uyumazdı (Tirmizî).", 67, (1..30).toList()),
         Uyku("Secde Sûresi", "Peygamberimiz Secde ve Mülk sûrelerini okumadan uyumazdı (Tirmizî).", 32, (1..30).toList())
     )
 }

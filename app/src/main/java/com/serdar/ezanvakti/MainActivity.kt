@@ -1134,6 +1134,19 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(noktalar, lp(ust = 8, alt = 18))
 
         // Keşfet: diğer bölümlere kısayol kartları (yatay kaydırılır)
+        // Uyumadan önce kısayolu
+        k.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(yazi("☾", 22f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+                LinearLayout.LayoutParams(dp(46), dp(46)))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0)
+                addView(yazi("Uyumadan Önce", 16f, YAZI, true))
+                addView(yazi("Mülk, Âyetü'l-Kürsî ve son üç sûre · Gâmidî", 12.5f, YAZI2), lp(ust = 2))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("›", 22f, YAZI2))
+            setOnClickListener { uyumadanOnce() }
+        }, lp(ust = 4, alt = 14))
         val kb = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = yaziBaslik })
         kb.addView(TextView(this).apply { text = "اكتشف"; typeface = mushafYazi; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
@@ -4843,11 +4856,14 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun uyumadanOnce() {
-        tamEkran("Uyumadan Önce", "Peygamberimizin yatarken okuduğu sûre ve ayetler") { k, _ ->
-            k.addView(anaButon("▶  Tümünü dinle · Saad el-Gâmidî") {
-                hafizSirali(Huzur.UYKU.take(5).flatMap { u -> u.ayetler.map { u.sure to it } })
-                toast("Âyetü'l-Kürsî, Bakara son iki ayet, İhlâs, Felak, Nâs")
-            }, lp(alt = 14))
+        tamEkran("Uyumadan Önce", "Peygamberimizin yatarken okuduğu sûre ve ayetler") { k, d ->
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(anaButon("▶  Tümünü dinle") {
+                hafizSirali(Huzur.UYKU.dropLast(1).flatMap { u -> u.ayetler.map { u.sure to it } })
+                toast("Mülk, Âyetü'l-Kürsî, Bakara son iki ayet, İhlâs, Felak, Nâs · Saad el-Gâmidî")
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            ust.addView(ikinciButon("■  Durdur") { medyaDurdur() }, LinearLayout.LayoutParams(-2, -2))
+            k.addView(ust, lp(alt = 14))
             for (u in Huzur.UYKU) {
                 val c = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(12), dp(12))
@@ -4856,10 +4872,16 @@ class MainActivity : Activity(), SensorEventListener {
                     LinearLayout.LayoutParams(dp(44), dp(44)))
                 val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
                 s.addView(yazi(u.ad, 15.5f, YAZI, true))
-                s.addView(yazi((if (u.aciklama.isNotBlank()) u.aciklama + " · " else "") + "${u.ayetler.size} ayet", 12.5f, YAZI2), lp(ust = 2))
+                s.addView(yazi((if (u.aciklama.isNotBlank()) u.aciklama + " · " else "") + "${u.ayetler.size} ayet · Okumak için dokun", 12.5f, YAZI2), lp(ust = 2))
                 c.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
-                c.addView(yazi("▶", 16f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20)) }, LinearLayout.LayoutParams(dp(40), dp(40)))
-                c.setOnClickListener { hafizSirali(u.ayetler.map { u.sure to it }); toast("${u.ad} · Saad el-Gâmidî") }
+                c.addView(yazi("▶", 16f, VURGU_YAZI, true).apply {
+                    gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20))
+                    setOnClickListener { hafizSirali(u.ayetler.map { u.sure to it }); toast("${u.ad} · Saad el-Gâmidî") }
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                c.setOnClickListener {
+                    val sayfa = when { u.sure == 2 && u.ayetler.first() == 255 -> 42; u.sure == 2 && u.ayetler.first() == 285 -> 49; else -> Mushaf.SURE_SAYFA[u.sure - 1] }
+                    d.dismiss(); okuAc(sayfa, u.sure, u.ayetler.first())
+                }
                 k.addView(c, lp(alt = 8))
             }
             k.addView(yazi("Ekranı kapatabilirsin; okuma devam eder.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
