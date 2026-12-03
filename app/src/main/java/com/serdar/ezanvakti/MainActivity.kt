@@ -4829,16 +4829,51 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    // Uyumadan önce oynatıcı durumu: hangi liste çalıyor, kaldığı yerler
+    private var uykuAktif = -1
+    private var uykuIdx = 0
+    private var uykuMp: android.media.MediaPlayer? = null
+    private val uykuKalan = mutableMapOf<Int, Pair<Int, Int>>()
+
     private fun uyumadanOnce() {
         tamEkran("Uyumadan Önce", "Peygamberimizin yatarken okuduğu sûre ve ayetler") { k, d ->
-            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            ust.addView(anaButon("▶  Tümünü dinle") {
-                hafizSirali(Huzur.UYKU.dropLast(1).flatMap { u -> u.ayetler.map { u.sure to it } })
-                toast("Mülk, Âyetü'l-Kürsî, Bakara son iki ayet, İhlâs, Felak, Nâs · Saad el-Gâmidî")
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-            ust.addView(ikinciButon("■  Durdur") { medyaDurdur() }, LinearLayout.LayoutParams(-2, -2))
-        k.addView(ust, lp(alt = 14))
-            for (u in Huzur.UYKU) {
+            val TUMU = 100
+            val dugmeler = mutableMapOf<Int, (Boolean) -> Unit>()
+            fun caliyorMu(key: Int) = uykuAktif == key && uykuMp != null && medya === uykuMp
+            fun yenile() { dugmeler.forEach { (key, f) -> f(caliyorMu(key)) } }
+            fun cal(key: Int, liste: List<Pair<Int, Int>>, idx: Int, pos: Int) {
+                tts?.stop(); medyaDurdur()
+                if (idx >= liste.size) { uykuAktif = -1; uykuMp = null; uykuKalan.remove(key); handler.post { yenile() }; return }
+                uykuAktif = key; uykuIdx = idx
+                val (s, a) = liste[idx]
+                val mp = android.media.MediaPlayer(); medya = mp; uykuMp = mp
+                runCatching {
+                    mp.setDataSource(SesOnbellek.kaynak(this, NamazRehberi.HAFIZ, s, a))
+                    mp.setOnPreparedListener { if (pos > 0) it.seekTo(pos); it.start() }
+                    mp.setOnCompletionListener { if (medya === mp) { runCatching { mp.release() }; medya = null; cal(key, liste, idx + 1, 0) } }
+                    mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); uykuAktif = -1; yenile(); true }
+                    mp.prepareAsync()
+                }.onFailure { medyaDurdur(); uykuAktif = -1; toast("Ses çalınamadı") }
+                yenile()
+            }
+            fun durdurKaydet() {
+                if (uykuAktif != -1 && uykuMp != null && medya === uykuMp) {
+                    val p = runCatching { uykuMp!!.currentPosition }.getOrDefault(0)
+                    uykuKalan[uykuAktif] = uykuIdx to p
+                }
+                medyaDurdur(); uykuAktif = -1; uykuMp = null
+            }
+            fun degistir(key: Int, liste: List<Pair<Int, Int>>) {
+                if (caliyorMu(key)) { durdurKaydet(); yenile(); return }
+                durdurKaydet()
+                val (idx, pos) = uykuKalan[key] ?: (0 to 0)
+                cal(key, liste, idx, pos)
+            }
+            val tumListe = Huzur.UYKU.dropLast(1).flatMap { u -> u.ayetler.map { u.sure to it } }
+            val tumBtn = anaButon("▶  Tümünü dinle") { degistir(TUMU, tumListe) }
+            dugmeler[TUMU] = { c -> tumBtn.text = if (c) "❚❚  Durdur" else if (uykuKalan.containsKey(TUMU)) "▶  Devam et" else "▶  Tümünü dinle" }
+            k.addView(tumBtn, lp(alt = 14))
+            Huzur.UYKU.forEachIndexed { no, u ->
                 val c = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(12), dp(12))
                 }
@@ -4848,16 +4883,20 @@ class MainActivity : Activity(), SensorEventListener {
                 s.addView(yazi(u.ad, 15.5f, YAZI, true))
                 s.addView(yazi((if (u.aciklama.isNotBlank()) u.aciklama + " · " else "") + "${u.ayetler.size} ayet · Okumak için dokun", 12.5f, YAZI2), lp(ust = 2))
                 c.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
-                c.addView(yazi("▶", 16f, VURGU_YAZI, true).apply {
+                val liste = u.ayetler.map { u.sure to it }
+                val btn = yazi("▶", 16f, VURGU_YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20))
-                    setOnClickListener { hafizSirali(u.ayetler.map { u.sure to it }); toast("${u.ad} · Saad el-Gâmidî") }
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                    setOnClickListener { degistir(no, liste) }
+                }
+                dugmeler[no] = { cal -> btn.text = if (cal) "❚❚" else "▶" }
+                c.addView(btn, LinearLayout.LayoutParams(dp(40), dp(40)))
                 c.setOnClickListener {
                     val sayfa = when { u.sure == 2 && u.ayetler.first() == 255 -> 42; u.sure == 2 && u.ayetler.first() == 285 -> 49; else -> Mushaf.SURE_SAYFA[u.sure - 1] }
                     d.dismiss(); okuAc(sayfa, u.sure, u.ayetler.first())
                 }
                 k.addView(c, lp(alt = 8))
             }
+            yenile()
             k.addView(yazi("Ekranı kapatabilirsin; okuma devam eder.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         }
     }
