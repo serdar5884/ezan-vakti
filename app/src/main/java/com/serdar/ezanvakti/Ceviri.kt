@@ -140,6 +140,8 @@ object Ceviri {
 
     private const val ON = "ceviri"
     fun dil(c: Context): String = c.getSharedPreferences(ON, Context.MODE_PRIVATE).getString("dil", "tr") ?: "tr"
+    val BAYRAK = mapOf("tr" to "🇹🇷", "en" to "🇬🇧", "de" to "🇩🇪", "fr" to "🇫🇷", "nl" to "🇳🇱", "ru" to "🇷🇺", "ar" to "🇸🇦")
+    fun bayrak(c: Context) = BAYRAK[dil(c)] ?: "🇹🇷"
     fun dilAdi(c: Context) = DILLER.firstOrNull { it.first == dil(c) }?.second ?: "Türkçe"
     fun acik(c: Context) = dil(c) != "tr"
 

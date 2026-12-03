@@ -570,7 +570,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val dilSatir = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
                     background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
-                    addView(yazi("🌐  Dil / Language", 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi("${Ceviri.bayrak(this@MainActivity)}  Dil / Language", 16f, beyaz, true), LinearLayout.LayoutParams(0, -2, 1f))
                     addView(yazi(Ceviri.dilAdi(this@MainActivity) + "  ›", 15f, altin, true))
                     setOnClickListener { dilSec() }
                 }
@@ -870,7 +870,7 @@ class MainActivity : Activity(), SensorEventListener {
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
-        ust.addView(yuvarlakIkon("🌐") { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(40), dp(40)))
         k.addView(ust, lp(alt = 14))
 
@@ -4674,6 +4674,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ------------------------------------------------------------------ Hayır Kapısı · Bir Nefes
+    private var gorevlerAcik = false   // her açılışta kapalı başlar
     private fun hayirKapisiKarti(): View {
         HayirKapisi.namazPuani(this)
         val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p); val seri = HayirKapisi.seri(this)
@@ -4702,11 +4703,11 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1).apply { topMargin = dp(14); bottomMargin = dp(10) })
         val gb = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val yapilan = HayirKapisi.GOREVLER.count { HayirKapisi.gorevYapildi(this, it.id) } + (if (namaz == 5) 1 else 0) + (if (tamam) 1 else 0)
-        val acik = getSharedPreferences("hayir_kapisi", MODE_PRIVATE).getBoolean("gorevAcik", false)
+        val acik = gorevlerAcik
         gb.addView(yazi("Bugünün görevleri", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
         gb.addView(yazi("$yapilan/${HayirKapisi.GOREVLER.size + 2} · +${HayirKapisi.bugunToplam(this)}  ${if (acik) "▴" else "▾"}", 13.5f, VURGU, true))
         gb.setPadding(0, dp(4), 0, dp(4))
-        gb.setOnClickListener { getSharedPreferences("hayir_kapisi", MODE_PRIVATE).edit().putBoolean("gorevAcik", !acik).apply(); goster(Sayfa.VAKIT) }
+        gb.setOnClickListener { gorevlerAcik = !acik; goster(Sayfa.VAKIT) }
         c.addView(gb, lp(alt = 6))
         // kapalıyken ilerleme noktaları
         if (!acik) c.addView(LinearLayout(this).apply {
@@ -5987,9 +5988,9 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Uygulama dili: Google çeviri motoru (telefonda) ile */
     private fun dilSec() {
-        val adlar = Ceviri.DILLER.map { it.second }.toTypedArray()
+        val adlar = Ceviri.DILLER.map { "${Ceviri.BAYRAK[it.first] ?: ""}   ${it.second}" }.toTypedArray()
         val secili = Ceviri.DILLER.indexOfFirst { it.first == Ceviri.dil(this) }.coerceAtLeast(0)
-        AlertDialog.Builder(this, diyalogTema()).setTitle("🌐 Dil / Language")
+        AlertDialog.Builder(this, diyalogTema()).setTitle("${Ceviri.bayrak(this)}  Dil / Language")
             .setSingleChoiceItems(adlar, secili) { d, w ->
                 d.dismiss()
                 val kod = Ceviri.DILLER[w].first
