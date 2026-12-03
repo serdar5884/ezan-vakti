@@ -7093,7 +7093,7 @@ class MainActivity : Activity(), SensorEventListener {
         val bag = "https://serdar5884.github.io/ezan-vakti/hatim.html?kod=${h.kod}" + if (cuz > 0) "&cuz=$cuz" else ""
         val m = "\"${h.ad}\" hatim halkasına katıl! 30 cüzü paylaşıp birlikte hatim ediyoruz." +
             (if (cuz > 0) "\n\nSenin için $cuz. cüzü ayırdım." else if (h.tur == OrtakHatim.ATAMA) "\n\nBağlantıyı açıp adını seç, sana ayrılan cüzleri kabul et." else "") +
-            "\n\nCüzünü kabul etmek için dokun:\n$bag\n\n(Halka kodu: ${h.kod})"
+            "\n\nCüzünü almak için dokun (uygulama gerekmez):\n$bag\n\n(Halka kodu: ${h.kod})"
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m) }, "Halkayı paylaş"))
     }
 
