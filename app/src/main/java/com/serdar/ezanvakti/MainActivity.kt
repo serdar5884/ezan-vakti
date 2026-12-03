@@ -343,6 +343,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun bolumResmi(baslik: String): Int? {
         val b = baslik.lowercase(java.util.Locale("tr"))
         return when {
+            "namaz rehber" in b -> R.drawable.bolum_namaz
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
             "öğreniyorum" in b -> R.drawable.bolum_ogren
             b.startsWith("kur'an") || b.startsWith("kuran") -> R.drawable.bolum_kuran
