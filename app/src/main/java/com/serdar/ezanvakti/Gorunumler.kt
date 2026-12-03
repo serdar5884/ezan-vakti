@@ -655,7 +655,7 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         ayrac(c, cx, y, gen * 0.45f, (baslikRenk and 0x00FFFFFF) or 0xAA000000.toInt()); y += bosluk
         c.save(); c.translate(x, y); ml.draw(c); c.restore(); y += ml.height + bosluk
         kl?.let { c.save(); c.translate(x, y); it.draw(c); c.restore() }
-        val alt = duzen("Ezan Vaktim uygulaması\nInstagram · @kabulkapisi", w.toInt(), w * 0.028f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        val alt = duzen("Ezan Vaktim · Google Play'de\nInstagram · @kabulkapisi", w.toInt(), w * 0.028f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
         val altY = when (stil) { 3 -> h - w * 416f / 1884f - 8 * d - alt.height - 6 * d; 4 -> h * 0.965f - alt.height; else -> h - 19 * d - alt.height }
         c.save(); c.translate(0f, altY); alt.draw(c); c.restore()
     }
