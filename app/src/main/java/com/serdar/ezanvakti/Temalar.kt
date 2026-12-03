@@ -13,7 +13,8 @@ data class Tema(
     val yazi2: Int,                              // ikincil yazı
     val kart: Int,                               // kart zemini
     val kartCizgi: Int,                          // kart kenarı
-    val menu: Int                                // alt menü / widget zemini
+    val menu: Int,                               // alt menü / widget zemini
+    val hareketli: Boolean = false               // arka planda bulut ve nur hareketi
 )
 
 object Temalar {
@@ -27,6 +28,12 @@ object Temalar {
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
+        Tema("Nur Semâsı", c("#D6E6EF"), c("#EAF2F3"), c("#F8F5EA"), false,
+            c("#2D6F8F"), Color.WHITE, c("#18262E"), c("#2D6F8F"),
+            c("#F2FFFFFF"), c("#D3E1E7"), c("#FBFDFD"), hareketli = true),
+        Tema("Gül Bahçesi", c("#F1E1DC"), c("#F8EEE9"), c("#FCF7F3"), false,
+            c("#9C4A5B"), Color.WHITE, c("#2B1E21"), c("#9C4A5B"),
+            c("#FFFCFA"), c("#EAD5CF"), c("#FFFCFA")),
         koyuTema("Mavi Hilal", "#0A1230", "#18265A", "#3B3566", "#F2C94C", "#AFC0E8", "#0B1129"),
         koyuTema("Altın Hilal", "#140E05", "#33240E", "#5E421A", "#F5B942", "#E3CFA4", "#120C04"),
         koyuTema("Zümrüt Gece", "#04201A", "#0B3D31", "#13644F", "#E9C46A", "#A9D6C6", "#031A15"),

@@ -123,6 +123,49 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
     private val yildizlar = List(40) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.5f + rnd.nextFloat() * 1.0f, 0.2f + rnd.nextFloat() * 0.8f) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    // Hareketli tema: süzülen bulutlar ve yükselen nur zerreleri
+    private val bulutlar = List(6) { floatArrayOf(rnd.nextFloat(), 0.04f + rnd.nextFloat() * 0.55f, 0.7f + rnd.nextFloat() * 0.8f, 0.006f + rnd.nextFloat() * 0.01f) }
+    private val nurlar = List(28) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), 1.2f + rnd.nextFloat() * 2.2f, 0.015f + rnd.nextFloat() * 0.03f, rnd.nextFloat() * 6.28f) }
+    private val bas = System.currentTimeMillis()
+    private var nurIsik: android.graphics.Bitmap? = null
+    private fun isik(): android.graphics.Bitmap = nurIsik ?: run {
+        val s = (24 * d).toInt().coerceAtLeast(8)
+        val b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+        val pp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(s / 2f, s / 2f, s / 2f, intArrayOf(Color.argb(230, 255, 236, 170), Color.argb(90, 255, 222, 140), Color.argb(0, 255, 222, 140)),
+                floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
+        }
+        Canvas(b).drawCircle(s / 2f, s / 2f, s / 2f, pp); nurIsik = b; b
+    }
+    private val bp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private fun bulut(c: Canvas, x: Float, y: Float, o: Float) {
+        p.shader = null; p.color = Color.argb(105, 255, 255, 255)
+        val r = 26 * d * o
+        c.drawCircle(x, y, r, p); c.drawCircle(x + r * 1.1f, y - r * 0.35f, r * 1.25f, p)
+        c.drawCircle(x + r * 2.3f, y, r * 0.95f, p); c.drawOval(x - r * 0.6f, y - r * 0.2f, x + r * 3.1f, y + r * 0.75f, p)
+    }
+    private fun hareket(c: Canvas, w: Float, h: Float) {
+        val sn = (System.currentTimeMillis() - bas) / 1000f
+        // üstten süzülen yumuşak ışık
+        p.shader = android.graphics.RadialGradient(w * 0.5f, -h * 0.05f, w * 0.9f,
+            intArrayOf(Color.argb((60 + 25 * kotlin.math.sin(sn * 0.5f)).toInt(), 255, 244, 205), Color.argb(0, 255, 244, 205)), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h * 0.8f, p); p.shader = null
+        for (b in bulutlar) {
+            val gen = 110 * d * b[2] * 3.2f
+            val x = ((b[0] * (w + gen) + sn * b[3] * w) % (w + gen)) - gen
+            bulut(c, x, b[1] * h, b[2])
+        }
+        val ib = isik()
+        for (n in nurlar) {
+            val y = (1f - ((n[1] + sn * n[3]) % 1.1f)) * h
+            val x = n[0] * w + kotlin.math.sin(sn * 0.6f + n[4]) * 14 * d
+            val boy = n[2] * 5 * d
+            bp.alpha = (150 + 100 * kotlin.math.sin(sn * 1.3f + n[4])).toInt().coerceIn(40, 255)
+            c.drawBitmap(ib, null, android.graphics.RectF(x - boy, y - boy, x + boy, y + boy), bp)
+        }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (t.hareketli) invalidate() }
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         // Not: gradyan, kalemin saydamlığıyla çarpılır; önceki çizimden kalan düşük alfa
@@ -132,6 +175,7 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
         p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(t.ust, t.orta, t.alt), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, p)
         p.shader = null
+        if (t.hareketli) { hareket(c, w, h); p.shader = null }
         if (t.koyu) {
             for (y in yildizlar) {
                 p.color = Color.argb((y[3] * 45).toInt(), 255, 255, 255)
@@ -171,6 +215,7 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
             c.drawPath(uc, p)
             c.drawRect(mx - 8 * d, taban - 140 * d, mx + 8 * d, taban - 134 * d, p)
         }
+        if (t.hareketli && isAttachedToWindow) postInvalidateDelayed(40)
     }
 }
 
