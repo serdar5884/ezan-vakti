@@ -190,6 +190,11 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("kaldigiAyet", 1)
         set(v) = sp.edit().putInt("kaldigiAyet", v).apply()
 
+    /** Uygulama yazı boyutu çarpanı (sistem boyutunun üstüne) */
+    var yaziOlcek: Float
+        get() = sp.getFloat("yaziOlcek", 1f)
+        set(v) = sp.edit().putFloat("yaziOlcek", v).apply()
+
     var kaldigiSayfa: Int
         get() = sp.getInt("kaldigiSayfa", 0)
         set(v) = sp.edit().putInt("kaldigiSayfa", v).apply()

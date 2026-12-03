@@ -87,6 +87,14 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ yaşam döngüsü
 
+    override fun attachBaseContext(base: android.content.Context) {
+        val o = runCatching { Ayarlar(base).yaziOlcek }.getOrDefault(1f)
+        if (o == 1f) { super.attachBaseContext(base); return }
+        val c = android.content.res.Configuration(base.resources.configuration)
+        c.fontScale = c.fontScale * o
+        super.attachBaseContext(base.createConfigurationContext(c))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ayar = Ayarlar(this)
@@ -8077,6 +8085,27 @@ class MainActivity : Activity(), SensorEventListener {
             tk.addView(s)
         }
         k.addView(tk)
+
+        // Yazı boyutu
+        val yb = kart()
+        yb.addView(etiket("Yazı boyutu"))
+        val olcekler = listOf(0.9f, 1f, 1.12f, 1.25f)
+        val secili = olcekler.indexOfFirst { kotlin.math.abs(it - ayar.yaziOlcek) < 0.01f }.let { if (it < 0) 1 else it }
+        val ysat = LinearLayout(this).apply { gravity = Gravity.BOTTOM; setPadding(0, dp(10), 0, 0) }
+        listOf(15f, 19f, 24f, 29f).forEachIndexed { i, boy ->
+            val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM; setPadding(dp(4), 0, dp(4), 0) }
+            s.addView(TextView(this).apply {
+                text = "A"; typeface = yaziKalin; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, boy)
+                setTextColor(if (i == secili) YAZI else YAZI2); gravity = Gravity.CENTER; includeFontPadding = false
+            })
+            s.addView(View(this).apply { background = yuvarlak(if (i == secili) VURGU else Color.TRANSPARENT, dpf(2)) }, LinearLayout.LayoutParams(dp(22), dp(3)).apply { topMargin = dp(6) })
+            s.setOnClickListener { if (i != secili) { ayar.yaziOlcek = olcekler[i]; recreate() } }
+            ysat.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        yb.addView(ysat)
+        yb.addView(yazi("Rahman ve Rahim olan Allah'ın adıyla.", 16f, YAZI2), lp(ust = 12))
+        yb.addView(yazi("Küçük · Normal · Büyük · Çok büyük", 11.5f, YAZI2), lp(ust = 4))
+        k.addView(yb)
 
         // Bildirim çubuğu
         val bc = kart()
