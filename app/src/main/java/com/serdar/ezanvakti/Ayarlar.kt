@@ -93,6 +93,11 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putString("tema", v).apply()
 
     /** Bildirim çubuğu: 0 Sayaç+Tablo, 1 Sayaç, 2 Tablo, 3 Kapalı */
+    /** Vakitler kilit ekranında da görünsün */
+    var kilitEkrani: Boolean
+        get() = sp.getBoolean("kilitEkrani", true)
+        set(v) = sp.edit().putBoolean("kilitEkrani", v).apply()
+
     var durumModu: Int
         get() = sp.getInt("durumModu", 0)
         set(v) = sp.edit().putInt("durumModu", v).apply()

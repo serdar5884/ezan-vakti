@@ -7360,6 +7360,9 @@ class MainActivity : Activity(), SensorEventListener {
         bc.addView(anahtar("Son 1 saatte kalan dakika", "Durum çubuğundaki simge yerine kalan dakikayı gösterir", ayar.sonSaatDakika) {
             ayar.sonSaatDakika = it; degisti()
         }, lp(ust = 6))
+        bc.addView(anahtar("Kilit ekranında göster", "Sıradaki vakit, kalan süre ve günün vakitleri kilit ekranında da görünür (sessiz)", ayar.kilitEkrani) {
+            ayar.kilitEkrani = it; degisti()
+        }, lp(ust = 6))
         k.addView(bc)
 
         // Sessize alma

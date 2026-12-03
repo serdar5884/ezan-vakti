@@ -234,6 +234,7 @@ object WidgetGuncelle {
 /** Bildirim çubuğunda sürekli duran sayaç ve vakit tablosu. */
 object DurumBildirimi {
     const val KANAL = "durum_cubugu"
+    const val KANAL_KILIT = "durum_kilit"
     private const val ID = 7
 
     fun kanal(ctx: Context) {
@@ -244,6 +245,14 @@ object DurumBildirimi {
             k.setShowBadge(false)
             k.setSound(null, null)
             k.enableVibration(false)
+            nm.createNotificationChannel(k)
+        }
+        if (nm.getNotificationChannel(KANAL_KILIT) == null) {
+            // Sessiz ama kilit ekranında görünen kanal (önem: varsayılan, ses/titreşim yok)
+            val k = NotificationChannel(KANAL_KILIT, "Kilit ekranında vakitler", NotificationManager.IMPORTANCE_DEFAULT)
+            k.description = "Sıradaki vakit ve günün vakitleri kilit ekranında görünür"
+            k.setShowBadge(false); k.setSound(null, null); k.enableVibration(false)
+            k.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             nm.createNotificationChannel(k)
         }
     }
@@ -293,19 +302,22 @@ object DurumBildirimi {
         else Icon.createWithResource(ctx, R.drawable.ic_bildirim)
         val ac = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, KANAL)
+        val kilit = ayar.kilitEkrani
+        val n = Notification.Builder(ctx, if (kilit) KANAL_KILIT else KANAL)
             .setSmallIcon(ikon)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setColor(t.vurgu)
             .setContentTitle(baslik)
-            .setCustomContentView(gorunum(R.layout.notif_kucuk, false))
+            .setCustomContentView(gorunum(R.layout.notif_kucuk, kilit))
             .setCustomBigContentView(gorunum(R.layout.notif_buyuk, true))
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setContentIntent(ac)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_STATUS)
             .build()
+        // kanal değişince eski kanaldaki bildirimi kaldırmak gerekmez: aynı ID ile yenisi gelir
         try { nm.notify(ID, n) } catch (_: SecurityException) { }
     }
 }
