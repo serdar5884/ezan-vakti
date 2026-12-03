@@ -1154,10 +1154,15 @@ class MainActivity : Activity(), SensorEventListener {
         Takvim.diniGunler(bugun, ayar.hicriFark).firstOrNull()?.let { dg ->
             val kalan = ChronoUnit.DAYS.between(bugun, dg.tarih)
             val kk = kart().apply { setOnClickListener { altSayfa(Sayfa.DINI) } }
-            kk.addView(etiket("Yaklaşan dini gün"))
-            kk.addView(yazi(dg.ad, 18f, YAZI, true), lp(ust = 6))
+            val sira = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            sira.addView(bolumGorsel(R.drawable.bolum_takvim), LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(14) })
+            val sut = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sut.addView(etiket("Yaklaşan özel gün"))
+            sut.addView(yazi(dg.ad, 18f, YAZI, true), lp(ust = 4))
             val ne = if (kalan == 0L) "Bugün" else "$kalan gün sonra"
-            kk.addView(yazi("${Takvim.uzunTarih(dg.tarih)}${if (dg.gece) " akşamı" else ""} • $ne", 13f, YAZI2), lp(ust = 4))
+            sut.addView(yazi("${Takvim.uzunTarih(dg.tarih)}${if (dg.gece) " akşamı" else ""} • $ne", 13f, YAZI2), lp(ust = 3))
+            sira.addView(sut, LinearLayout.LayoutParams(0, -2, 1f))
+            kk.addView(sira)
             k.addView(kk)
         }
 
