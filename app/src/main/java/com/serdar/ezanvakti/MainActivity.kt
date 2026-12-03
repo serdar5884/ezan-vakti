@@ -3898,6 +3898,22 @@ class MainActivity : Activity(), SensorEventListener {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
         super.onActivityResult(kod, sonuc, veri)
+        if (kod == 401 && sonuc == RESULT_OK) {
+            val uri = veri?.data ?: return
+            runCatching { Yedek.disaAktar(this, uri) }.onSuccess { toast("Yedek kaydedildi ✓") }.onFailure { toast("Yedeklenemedi") }
+            return
+        }
+        if (kod == 402 && sonuc == RESULT_OK) {
+            val uri = veri?.data ?: return
+            AlertDialog.Builder(this, diyalogTema()).setTitle("Yedek geri yüklensin mi?")
+                .setMessage("Bu telefondaki puan, seri, takip ve ayarlar yedektekilerle değiştirilecek.")
+                .setPositiveButton("Geri yükle") { _, _ ->
+                    runCatching { Yedek.iceAktar(this, uri) }
+                        .onSuccess { runCatching { Alarmlar.planla(this) }; runCatching { WidgetGuncelle.hepsi(this) }; toast("Yedek geri yüklendi ✓"); recreate() }
+                        .onFailure { toast(it.message?.takeIf { m -> m.contains("yedeği") } ?: "Geri yüklenemedi: dosya okunamadı") }
+                }.setNegativeButton("Vazgeç", null).show()
+            return
+        }
         if (kod in 300..304 && sonuc == RESULT_OK) {
             val uri = veri?.data ?: return
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -8106,6 +8122,27 @@ class MainActivity : Activity(), SensorEventListener {
         yb.addView(yazi("Rahman ve Rahim olan Allah'ın adıyla.", 16f, YAZI2), lp(ust = 12))
         yb.addView(yazi("Küçük · Normal · Büyük · Çok büyük", 11.5f, YAZI2), lp(ust = 4))
         k.addView(yb)
+
+        // Yedekle / Geri yükle
+        val yd = kart()
+        yd.addView(etiket("Yedekle ve geri yükle"))
+        yd.addView(yazi("Puan, seri, rozetler, hatim, okuma planı, namaz takibi ve ayarların tek dosyada. Drive'a ya da telefona kaydet; yeni telefonda geri yükle.", 12.5f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 4, alt = 12))
+        val ydb = LinearLayout(this)
+        ydb.addView(anaButon("⇪  Yedekle") {
+            runCatching {
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "EzanVaktim-yedek-${LocalDate.now()}.json")
+                }, 401)
+            }.onFailure { toast("Dosya seçici açılamadı") }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        ydb.addView(ikinciButon("⇩  Geri yükle") {
+            runCatching {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 402)
+            }.onFailure { toast("Dosya seçici açılamadı") }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        yd.addView(ydb)
+        k.addView(yd)
 
         // Bildirim çubuğu
         val bc = kart()
