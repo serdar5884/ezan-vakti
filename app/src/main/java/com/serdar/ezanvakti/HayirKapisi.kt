@@ -119,17 +119,24 @@ object HayirKapisi {
     private fun sp(c: Context) = c.getSharedPreferences("hayir_kapisi", Context.MODE_PRIVATE)
     fun puan(c: Context) = sp(c).getInt("puan", 0)
     fun bugunTamam(c: Context) = sp(c).getLong("sonGun", -1) == LocalDate.now().toEpochDay()
-    /** Güncel seri: dün ya da bugün tamamlandıysa sürer, yoksa 0. */
+    /** Güncel seri: dün ya da bugün tamamlandıysa sürer. Haftada bir gün atlanabilir (telafi hakkı). */
     fun seri(c: Context): Int {
         val son = sp(c).getLong("sonGun", -1); val bugun = LocalDate.now().toEpochDay()
-        return if (son == bugun || son == bugun - 1) sp(c).getInt("seri", 0) else 0
+        return when {
+            son == bugun || son == bugun - 1 -> sp(c).getInt("seri", 0)
+            son == bugun - 2 && telafiVar(c) -> sp(c).getInt("seri", 0)
+            else -> 0
+        }
     }
+    private fun hafta() = LocalDate.now().toEpochDay() / 7
+    fun telafiVar(c: Context) = sp(c).getLong("telafiHafta", -1) != hafta()
     fun enUzunSeri(c: Context) = sp(c).getInt("enUzun", 0)
 
     /** Bir Nefes tamamlandı: puan ve seri güncellenir; kazanılan puanı döndürür. */
     fun tamamla(c: Context, soruDogru: Boolean): Int {
         if (bugunTamam(c)) return 0
         val bugun = LocalDate.now().toEpochDay()
+        if (sp(c).getLong("sonGun", -1) == bugun - 2 && telafiVar(c)) sp(c).edit().putLong("telafiHafta", hafta()).apply()
         val yeniSeri = seri(c) + 1
         var kazanc = 50 + (if (soruDogru) 10 else 0)
         if (bugunOzel()) kazanc *= 2
@@ -139,6 +146,44 @@ object HayirKapisi {
         return kazanc
     }
     fun bugunKazanc(c: Context) = if (bugunTamam(c)) sp(c).getInt("bugunKazanc", 0) else 0
+
+    // ---------------------------------------------------------------- günlük görevler
+    data class Gorev(val id: String, val ikon: String, val ad: String, val puan: Int)
+    val GOREVLER = listOf(
+        Gorev("kuran", "📖", "Kur'an'dan bir sûre oku", 20),
+        Gorev("zikir", "📿", "33 zikir çek", 20),
+        Gorev("ders", "ا", "Ezber ya da Elif-Bâ çalış", 15),
+        Gorev("dua", "🤲", "Günün duasını oku", 5),
+        Gorev("paylas", "↗", "Bir güzelliği paylaş", 5)
+    )
+    private fun gKey(id: String) = "g_${LocalDate.now().toEpochDay()}_$id"
+    fun gorevYapildi(c: Context, id: String) = sp(c).getBoolean(gKey(id), false)
+    /** Görev tamamlandı: puan bir kez eklenir. */
+    fun gorev(c: Context, id: String): Boolean {
+        if (gorevYapildi(c, id)) return false
+        val g = GOREVLER.firstOrNull { it.id == id } ?: return false
+        val p = if (bugunOzel()) g.puan * 2 else g.puan
+        sp(c).edit().putBoolean(gKey(id), true).putInt("puan", puan(c) + p).apply()
+        return true
+    }
+    fun zikirSay(c: Context) {
+        val k = "z_${LocalDate.now().toEpochDay()}"; val n = sp(c).getInt(k, 0) + 1
+        sp(c).edit().putInt(k, n).apply()
+        if (n >= 33) gorev(c, "zikir")
+    }
+    /** Kılınan namazlara göre puan: her vakit 10, beşi tamamsa +20 (işaret kaldırılırsa geri alınır). */
+    fun namazPuani(c: Context): Int {
+        val g = Takip.gun(c, LocalDate.now()); val n = g.count { it == 1 }
+        var p = n * 10 + if (n == 5) 20 else 0
+        if (bugunOzel()) p *= 2
+        val k = "np_${LocalDate.now().toEpochDay()}"; val eski = sp(c).getInt(k, 0)
+        if (p != eski) sp(c).edit().putInt(k, p).putInt("puan", (puan(c) + p - eski).coerceAtLeast(0)).apply()
+        return n
+    }
+    fun bugunToplam(c: Context): Int {
+        val gun = LocalDate.now().toEpochDay(); val ozel = if (bugunOzel()) 2 else 1
+        return bugunKazanc(c) + sp(c).getInt("np_$gun", 0) + GOREVLER.filter { gorevYapildi(c, it.id) }.sumOf { it.puan * ozel }
+    }
 
     /** Cuma ve kandil/bayram günleri çift puan */
     fun bugunOzel(): Boolean = LocalDate.now().dayOfWeek == java.time.DayOfWeek.FRIDAY

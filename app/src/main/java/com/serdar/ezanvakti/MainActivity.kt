@@ -702,6 +702,12 @@ class MainActivity : Activity(), SensorEventListener {
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
         sayfa = s
+        when (s) {
+            Sayfa.SURE -> HayirKapisi.gorev(this, "kuran")
+            Sayfa.EZBER_CALIS, Sayfa.DERS -> HayirKapisi.gorev(this, "ders")
+            Sayfa.DUALAR -> HayirKapisi.gorev(this, "dua")
+            else -> {}
+        }
         sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null; zikirKutu = null
         icerik.removeAllViews()
         val v = when (s) {
@@ -796,6 +802,7 @@ class MainActivity : Activity(), SensorEventListener {
     private val IKONLAR = arrayOf("☾︎", "◒︎", "☀︎", "◔︎", "◓︎", "☽︎")
 
     private fun paylas() {
+        HayirKapisi.gorev(this, "paylas")
         val v = Vakit.bugunIcin(this, seciliGun)
         val m = buildString {
             append("📍 ${ayar.konumAdi} • ${Takvim.uzunTarih(seciliGun)}\n")
@@ -1519,6 +1526,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Bir görünümü başlıklı, tema zeminli resim olarak paylaşır */
     private fun gorunumPaylas(v: View, ustBaslik: String, metin: String) {
+        HayirKapisi.gorev(this, "paylas")
         if (v.width <= 0) return
         if (Build.VERSION.SDK_INT < 29) {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, metin) }, "Paylaş")); return
@@ -1548,6 +1556,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun hikayePaylas(kartAlan: View, metin: String) {
+        HayirKapisi.gorev(this, "paylas")
         val yaziMetni = "$metin\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}"
         try {
             if (Build.VERSION.SDK_INT >= 29 && kartAlan.width > 0) {
@@ -2212,6 +2221,7 @@ class MainActivity : Activity(), SensorEventListener {
         kutu.setOnClickListener {
             ayar.setZikirSayisi(secili, ayar.zikirSayisi(secili) + 1)
             ayar.zikirToplam = ayar.zikirToplam + 1
+            HayirKapisi.zikirSay(this)
             yaz()
             kutu.animate().scaleX(0.97f).scaleY(0.97f).setDuration(60).withEndAction {
                 kutu.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
@@ -4664,12 +4674,13 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ Hayır Kapısı · Bir Nefes
     private fun hayirKapisiKarti(): View {
+        HayirKapisi.namazPuani(this)
         val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p); val seri = HayirKapisi.seri(this)
         val tamam = HayirKapisi.bugunTamam(this)
         val c = kart().apply { setOnClickListener { birNefes() } }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(etiket("Hayır Kapısı"), LinearLayout.LayoutParams(0, -2, 1f))
-        ust.addView(yazi("🔥 $seri gün  ·  ${km.ikon} ${km.ad}", 12.5f, VURGU, true))
+        ust.addView(yazi("📿 $seri gün  ·  ${km.ikon} ${km.ad}", 12.5f, VURGU, true))
         c.addView(ust)
         val sira = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         sira.addView(yazi(if (tamam) "✓" else "🌿", 26f, if (tamam) VURGU_YAZI else VURGU, true).apply {
@@ -4684,6 +4695,35 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak(VURGU, dpf(18)); setPadding(dp(14), dp(9), dp(14), dp(9))
         })
         c.addView(sira, lp(ust = 10))
+        // günlük görevler
+        val namaz = HayirKapisi.namazPuani(this)
+        val p2 = HayirKapisi.puan(this)
+        c.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1).apply { topMargin = dp(14); bottomMargin = dp(10) })
+        val gb = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val yapilan = HayirKapisi.GOREVLER.count { HayirKapisi.gorevYapildi(this, it.id) } + (if (namaz == 5) 1 else 0) + (if (tamam) 1 else 0)
+        gb.addView(yazi("Bugünün görevleri", 14.5f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        gb.addView(yazi("$yapilan/${HayirKapisi.GOREVLER.size + 2} · +${HayirKapisi.bugunToplam(this)}", 12.5f, VURGU, true))
+        c.addView(gb, lp(alt = 6))
+        fun gorevSatiri(ikon: String, ad: String, puan: String, bitti: Boolean, git: () -> Unit) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6))
+            addView(yazi(if (bitti) "✓" else ikon, 13f, if (bitti) VURGU_YAZI else VURGU, true).apply {
+                gravity = Gravity.CENTER; background = if (bitti) yuvarlak(VURGU, dpf(12)) else yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(12))
+            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(10) })
+            addView(yazi(ad, 13.5f, if (bitti) YAZI2 else YAZI).apply { if (bitti) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi(puan, 12f, YAZI2, true))
+            setOnClickListener { git() }
+        }
+        val x2 = if (HayirKapisi.bugunOzel()) 2 else 1
+        c.addView(gorevSatiri("🌿", "Bir Nefes al", "+${60 * x2}", tamam) { birNefes() })
+        c.addView(gorevSatiri("🕌\uFE0E", "Namazlarını işaretle ($namaz/5)", "+${70 * x2}", namaz == 5) { goster(Sayfa.TAKIP) })
+        for (g in HayirKapisi.GOREVLER) c.addView(gorevSatiri(g.ikon, g.ad, "+${g.puan * x2}", HayirKapisi.gorevYapildi(this, g.id)) {
+            when (g.id) {
+                "kuran" -> goster(Sayfa.KURAN); "zikir" -> goster(Sayfa.ZIKIR); "ders" -> altSayfa(Sayfa.OGREN)
+                "dua" -> altSayfa(Sayfa.DUALAR); else -> paylas()
+            }
+        })
+        if (HayirKapisi.seri(this) > 0 && !tamam && HayirKapisi.telafiVar(this))
+            c.addView(yazi("Bu hafta bir gün atlama hakkın var; seri bozulmaz.", 11.5f, YAZI2), lp(ust = 4))
         // kademe ilerleme
         HayirKapisi.sonrakiKademe(p)?.let { s ->
             val oran = (p - km.esik).toFloat() / (s.esik - km.esik)
@@ -4721,7 +4761,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (dinle != null) addView(yazi("▶  Dinle", 13.5f, VURGU, true).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); setOnClickListener { dinle() } })
             addView(yazi("↗  Paylaş", 13.5f, VURGU, true).apply {
                 setPadding(dp(14), dp(8), dp(14), dp(8))
-                setOnClickListener { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
+                setOnClickListener { HayirKapisi.gorev(this@MainActivity, "paylas"); startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, "$paylasMetin\n\n— Ezan Vaktim · Instagram @kabulkapisi") }, "Paylaş")) }
             })
         }
@@ -4742,7 +4782,7 @@ class MainActivity : Activity(), SensorEventListener {
             val tablo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI) }
             tablo.addView(satir("Kazanılan puan", if (tekrar) "Bugün alındı" else "+$kazanc"))
             tablo.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1))
-            tablo.addView(satir("Gün serisi", "🔥 ${HayirKapisi.seri(this)}"))
+            tablo.addView(satir("Gün serisi", "📿 ${HayirKapisi.seri(this)} gün"))
             tablo.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1))
             tablo.addView(satir("Kademe", "${km.ikon} ${km.ad} · $p"))
             ic.addView(tablo)
