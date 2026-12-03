@@ -110,7 +110,7 @@ class Ayarlar(ctx: Context) {
 
     // Sessize alma
     var cumaSessiz: Boolean
-        get() = sp.getBoolean("cumaSessiz", true)
+        get() = sp.getBoolean("cumaSessiz", false)
         set(v) = sp.edit().putBoolean("cumaSessiz", v).apply()
     var cumaSessizDk: Int
         get() = sp.getInt("cumaSessizDk", 60)
@@ -119,7 +119,7 @@ class Ayarlar(ctx: Context) {
         get() = sp.getBoolean("vakitSessiz", false)
         set(v) = sp.edit().putBoolean("vakitSessiz", v).apply()
     /** Vakit bazında sessize alma (0 sabah, 2 öğle, 3 ikindi, 4 akşam, 5 yatsı) */
-    fun vakitSessizAcik(i: Int) = sp.getBoolean("vakitSessiz_$i", true)
+    fun vakitSessizAcik(i: Int) = sp.getBoolean("vakitSessiz_$i", false)
     fun vakitSessizAyarla(i: Int, acik: Boolean) = sp.edit().putBoolean("vakitSessiz_$i", acik).apply()
     var vakitSessizDk: Int
         get() = sp.getInt("vakitSessizDk", 20)
