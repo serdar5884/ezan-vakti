@@ -9,6 +9,7 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_serit"
+    android:previewImage="@drawable/widget_onizleme_serit"
     android:previewLayout="@layout/widget_serit"
     android:description="@string/app_name"
     android:widgetCategory="home_screen" />
