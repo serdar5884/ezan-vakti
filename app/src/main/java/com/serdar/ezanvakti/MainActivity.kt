@@ -903,27 +903,27 @@ class MainActivity : Activity(), SensorEventListener {
         // Geri sayım halkası
         val halkaKutu = FrameLayout(this)
         halka = HalkaView(this, tema)
-        halkaKutu.addView(halka, FrameLayout.LayoutParams(dp(192), dp(192), Gravity.CENTER))
+        halkaKutu.addView(halka, FrameLayout.LayoutParams(dp(228), dp(228), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        sayacEtiket = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER }
+        sayacEtiket = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
         sayacYazi = yazi("", 50f, YAZI, true).apply {
             gravity = Gravity.CENTER; maxLines = 1
-            setAutoSizeTextTypeUniformWithConfiguration(24, 42, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            setAutoSizeTextTypeUniformWithConfiguration(24, 46, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             typeface = yaziCokKalin
             fontFeatureSettings = "tnum"
         }
         sayacAlt = yazi("", 13f, VURGU, true).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER; maxLines = 1
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12))
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
-        ic.addView(sayacEtiket)
-        ic.addView(sayacYazi, LinearLayout.LayoutParams(dp(160), dp(54)).apply { topMargin = dp(2) })
+        ic.addView(sayacEtiket, LinearLayout.LayoutParams(dp(170), dp(20)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        ic.addView(sayacYazi, LinearLayout.LayoutParams(dp(180), dp(58)).apply { topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
         ic.addView(sayacAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         // Sağa kaydırınca: günün zamanları (İşrak, Kuşluk, Evvâbîn, gece bölümleri, Seher)
         val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f, degisken = true)
-        ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(198), Gravity.CENTER)) })
+        ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(234), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
         k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
         // Sekmeler: iki sayfa olduğunu açıkça gösterir, dokununca geçer
