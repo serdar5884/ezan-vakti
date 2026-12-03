@@ -37,6 +37,7 @@ object Temalar {
         koyuTema("Gül Kurusu", "#2A0F17", "#572331", "#94495D", "#F6C1CC", "#E7B9C3", "#220B12"),
         koyuTema("Ramazan Feneri", "#1C0606", "#4A1010", "#8A281C", "#FFC145", "#F1C2A8", "#160404"),
         koyuTema("Medine Yeşili", "#05190F", "#0D4429", "#1B7345", "#F2D16B", "#B4DCC3", "#04140C"),
+        koyuTema("Ravza Yeşili", "#11402B", "#1D6B47", "#2F9563", "#F7DC7E", "#D4F0DF", "#0E3523"),
         Tema("Gündüz", c("#BFDDF7"), c("#D9EBFB"), c("#EEF6FE"), false,
             c("#1E6FD9"), Color.WHITE, c("#0E2238"), c("#4A6382"),
             c("#E6FFFFFF"), c("#C9DDF0"), c("#FFFFFF")),
@@ -47,6 +48,6 @@ object Temalar {
 
     fun secili(ctx: Context): Tema {
         val ad = Ayarlar(ctx).tema
-        return liste.firstOrNull { it.ad == ad } ?: liste.first { it.ad == "Medine Yeşili" }
+        return liste.firstOrNull { it.ad == ad } ?: liste.first { it.ad == "Kabul Kapısı" }
     }
 }

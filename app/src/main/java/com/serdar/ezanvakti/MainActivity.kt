@@ -302,7 +302,7 @@ class MainActivity : Activity(), SensorEventListener {
         text = metin; setTextColor(renk)
         val baslikMi = kalin && sp >= 19f && metin.isNotBlank() && metin.none { it.isDigit() }
         if (baslikMi) { typeface = yaziBaslik; textSize = sp * 1.08f }
-        else { typeface = if (kalin) yaziKalin else yaziNormal; textSize = sp * 0.86f }
+        else { typeface = if (kalin) yaziKalin else yaziNormal; textSize = sp * 0.93f }
         includeFontPadding = false
     }
 
@@ -4702,9 +4702,19 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1).apply { topMargin = dp(14); bottomMargin = dp(10) })
         val gb = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val yapilan = HayirKapisi.GOREVLER.count { HayirKapisi.gorevYapildi(this, it.id) } + (if (namaz == 5) 1 else 0) + (if (tamam) 1 else 0)
-        gb.addView(yazi("Bugünün görevleri", 14.5f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
-        gb.addView(yazi("$yapilan/${HayirKapisi.GOREVLER.size + 2} · +${HayirKapisi.bugunToplam(this)}", 12.5f, VURGU, true))
+        val acik = getSharedPreferences("hayir_kapisi", MODE_PRIVATE).getBoolean("gorevAcik", false)
+        gb.addView(yazi("Bugünün görevleri", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        gb.addView(yazi("$yapilan/${HayirKapisi.GOREVLER.size + 2} · +${HayirKapisi.bugunToplam(this)}  ${if (acik) "▴" else "▾"}", 13.5f, VURGU, true))
+        gb.setPadding(0, dp(4), 0, dp(4))
+        gb.setOnClickListener { getSharedPreferences("hayir_kapisi", MODE_PRIVATE).edit().putBoolean("gorevAcik", !acik).apply(); goster(Sayfa.VAKIT) }
         c.addView(gb, lp(alt = 6))
+        // kapalıyken ilerleme noktaları
+        if (!acik) c.addView(LinearLayout(this).apply {
+            val bitti = listOf(tamam, namaz == 5) + HayirKapisi.GOREVLER.map { HayirKapisi.gorevYapildi(this@MainActivity, it.id) }
+            for (b in bitti) addView(View(this@MainActivity).apply { background = yuvarlak(if (b) VURGU else CIZGI, dpf(3)) },
+                LinearLayout.LayoutParams(0, dp(6), 1f).apply { marginEnd = dp(4) })
+            setOnClickListener { gb.performClick() }
+        }, lp(ust = 2, alt = 4))
         fun gorevSatiri(ikon: String, ad: String, puan: String, bitti: Boolean, git: () -> Unit) = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6))
             addView(yazi(if (bitti) "✓" else ikon, 13f, if (bitti) VURGU_YAZI else VURGU, true).apply {
@@ -4715,6 +4725,7 @@ class MainActivity : Activity(), SensorEventListener {
             setOnClickListener { git() }
         }
         val x2 = if (HayirKapisi.bugunOzel()) 2 else 1
+        if (acik) {
         c.addView(gorevSatiri("🌿", "Bir Nefes al", "+${60 * x2}", tamam) { birNefes() })
         c.addView(gorevSatiri("🕌\uFE0E", "Namazlarını işaretle ($namaz/5)", "+${70 * x2}", namaz == 5) { goster(Sayfa.TAKIP) })
         for (g in HayirKapisi.GOREVLER) c.addView(gorevSatiri(g.ikon, g.ad, "+${g.puan * x2}", HayirKapisi.gorevYapildi(this, g.id)) {
@@ -4723,6 +4734,7 @@ class MainActivity : Activity(), SensorEventListener {
                 "dua" -> altSayfa(Sayfa.DUALAR); else -> paylas()
             }
         })
+        }
         val kz = HayirKapisi.ROZETLER.count { HayirKapisi.kazanildi(this, it) }
         c.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(2))
