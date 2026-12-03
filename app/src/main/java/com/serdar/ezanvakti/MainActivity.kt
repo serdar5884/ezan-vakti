@@ -842,6 +842,111 @@ class MainActivity : Activity(), SensorEventListener {
         else -> if (m.startsWith("👁")) "Metni göster veya gizle" else if (m.startsWith("🎙")) "Mikrofon" else null
     }
 
+    /** Sağdan açılan ana menü: tüm bölümler ızgara halinde */
+    private fun anaMenu() {
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        val g = resources.displayMetrics.widthPixels
+        val kokM = FrameLayout(this).apply { setBackgroundColor(0x66000000) }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; isClickable = true
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.alt)).apply {
+                cornerRadii = floatArrayOf(dpf(26), dpf(26), 0f, 0f, 0f, 0f, dpf(26), dpf(26)) }
+        }
+        fun kapat() { panel.animate().translationX(g.toFloat()).setDuration(200).withEndAction { d.dismiss() }.start(); kokM.animate().alpha(0f).setDuration(200).start() }
+        fun git(f: () -> Unit) { d.dismiss(); f() }
+        kokM.setOnClickListener { kapat() }
+        // Başlık
+        val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(40), dp(12), dp(12)) }
+        bas.addView(ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true; background = yuvarlak(KART, dpf(14)) },
+            LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+        val bs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bs.addView(yazi("Ezan Vaktim", 21f, YAZI, true))
+        bs.addView(yazi("${kisaKonum()} · ${Takvim.hicri(LocalDate.now(), ayar.hicriFark)}", 12.5f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
+        bas.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
+        bas.addView(yazi("✕", 17f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(19), dp(1), CIZGI); setOnClickListener { kapat() } },
+            LinearLayout.LayoutParams(dp(38), dp(38)))
+        panel.addView(bas)
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(18)) }
+        data class O(val ikon: String, val ad: String, val f: () -> Unit)
+        fun bolum(baslik: String, ogeler: List<O>) {
+            ic.addView(etiket(baslik), lp(ust = 14, alt = 8))
+            ogeler.chunked(3).forEach { sira ->
+                val r = LinearLayout(this)
+                for (o in sira) {
+                    val h = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                        background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(4), dp(10), dp(4), dp(10))
+                        setOnClickListener { git(o.f) }
+                    }
+                    val res = bolumResmi(o.ad)
+                    if (res != null) h.addView(bolumGorsel(res), LinearLayout.LayoutParams(dp(40), dp(40)))
+                    else h.addView(yazi(o.ikon, 18f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12)) },
+                        LinearLayout.LayoutParams(dp(40), dp(40)))
+                    h.addView(yazi(o.ad, 12f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 6))
+                    r.addView(h, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                }
+                repeat(3 - sira.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
+                ic.addView(r)
+            }
+        }
+        bolum("Kur'an", listOf(
+            O("📖\uFE0E", "Kur'an-ı Kerîm") { goster(Sayfa.KURAN) },
+            O("✓", "Okuma planı") { goster(Sayfa.KURAN); okumaPlaniPenceresi() },
+            O("🕋", "Hatme katıl") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) },
+            O("ا", "Kur'an Öğreniyorum") { altSayfa(Sayfa.OGREN) },
+            O("🎙\uFE0E", "Ezber") { altSayfa(Sayfa.EZBER) },
+            O("☾", "Uyumadan önce") { uyumadanOnce() }))
+        bolum("Namaz", listOf(
+            O("🧎\uFE0E", "Namaz Rehberi") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) },
+            O("✓", "Namaz Takibi") { goster(Sayfa.TAKIP) },
+            O("➤", "Kıble") { goster(Sayfa.KIBLE) },
+            O("▦", "İmsakiye") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) },
+            O("⏰", "Ezan alarmları") { altSayfa(Sayfa.EZAN) },
+            O("◷", "Vakit bildirimleri") { altSayfa(Sayfa.BILDIRIM) }))
+        bolum("Günler", listOf(
+            O("▦", "Takvim") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) },
+            O("☾", "Dini Günler") { altSayfa(Sayfa.DINI) },
+            O("⇄", "Tarih çevirici") { tarihCevirici() },
+            O("✉", "Tebrik kartları") { altSayfa(Sayfa.TEBRIK) },
+            O("🕌\uFE0E", "Cuma hutbesi") { altSayfa(Sayfa.HUTBE) },
+            O("📣\uFE0E", "Duyurular") { altSayfa(Sayfa.DUYURULAR) }))
+        bolum("Daha fazla", listOf(
+            O("❁", "Dualar") { altSayfa(Sayfa.DUALAR) },
+            O("☙", "Hadisler") { hadisKonu = null; altSayfa(Sayfa.HADISLER) },
+            O("☪", "Esmâ-ül Hüsnâ") { altSayfa(Sayfa.ESMA) },
+            O("◎", "Zikirmatik") { goster(Sayfa.ZIKIR) },
+            O("🌧\uFE0E", "Hâlime göre") { halimeGore() },
+            O("⚖", "Zekât ve fitre") { altSayfa(Sayfa.ZEKAT) },
+            O("🕋", "Kutsal Mekânlar") { altSayfa(Sayfa.MEKANLAR) },
+            O("✒\uFE0E", "Fıkıh & İlmihal") { fikihAc() },
+            O("🏅", "Rozetlerim") { rozetlerSayfasi() }))
+        // Alt satır: küçük ayar simgeleri
+        val alt = LinearLayout(this).apply { setPadding(0, dp(18), 0, 0) }
+        fun kucuk(ikon: String, ad: String, f: () -> Unit) = alt.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(6), 0, dp(6))
+            addView(yazi(ikon, 18f, VURGU).apply { gravity = Gravity.CENTER })
+            addView(yazi(ad, 10.5f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 3))
+            setOnClickListener { git(f) }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        kucuk("⌖", "Konum") { konumSec() }
+        kucuk("♪", "Hafız") { hafizSec { goster(Sayfa.VAKIT) } }
+        kucuk("✓", "İzinler") { altSayfa(Sayfa.IZIN) }
+        kucuk("⚙", "Ayarlar") { goster(Sayfa.AYAR) }
+        kucuk("↗", "Paylaş") { paylas() }
+        ic.addView(alt)
+        ic.addView(yazi("Ezan Vaktim · ${surumBilgisi()}", 11.5f, YAZI2).apply { gravity = Gravity.CENTER; alpha = 0.8f }, lp(ust = 10))
+        Ceviri.uygula(this, ic)
+        panel.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(ic) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        kokM.addView(panel, FrameLayout.LayoutParams((g * 0.88f).toInt(), -1, Gravity.END))
+        d.setContentView(kokM)
+        d.window?.setLayout(-1, -1)
+        panel.translationX = g.toFloat(); kokM.alpha = 0f
+        d.show()
+        panel.animate().translationX(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+        kokM.animate().alpha(1f).setDuration(200).start()
+    }
+
     private fun yuvarlakIkon(m: String, tikla: () -> Unit) = yazi(m, 18f, YAZI, true).apply {
         gravity = Gravity.CENTER
         background = yuvarlak(KART, dpf(22), dp(1), CIZGI)
@@ -872,25 +977,25 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
 
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        // Kıble (ok + yazı) ve Alarm düğmeleri: temanın vurgu renginde ince çerçeve, hafif dolgu
+        // Alarm, dil ve menü düğmeleri: temanın vurgu renginde ince çerçeve, hafif dolgu
         val ustZemin = (VURGU and 0x00FFFFFF) or 0x1F000000
-        ust.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = yuvarlak(ustZemin, dpf(18), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_ok); setColorFilter(VURGU) }, LinearLayout.LayoutParams(dp(17), dp(17)))
-            addView(yazi("Kıble", 9.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false }, lp(ust = 2))
-            contentDescription = "Kıble pusulası"
-            setOnClickListener { goster(Sayfa.KIBLE) }
-        }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { marginEnd = dp(6); marginStart = dp(4) })
+        val ustCerceve = (VURGU and 0x00FFFFFF) or 0xCC000000.toInt()
         ust.addView(FrameLayout(this).apply {
-            background = yuvarlak(ustZemin, dpf(20), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
+            background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_alarm); setColorFilter(VURGU) },
                 FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(4) })
         ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
-        ust.addView(yuvarlakIkon("⇪") { paylas() }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        ust.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
+            for (i in 0 until 3) addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(1.5f)) },
+                LinearLayout.LayoutParams(dp(if (i == 1) 14 else 18), dp(2)).apply { topMargin = if (i > 0) dp(4) else 0; gravity = Gravity.CENTER_HORIZONTAL })
+            contentDescription = "Menü"
+            setOnClickListener { anaMenu() }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
         k.addView(ust)
         k.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
             maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -940,6 +1045,15 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(sayacYazi, LinearLayout.LayoutParams(dp(180), dp(58)).apply { topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
         ic.addView(sayacAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); gravity = Gravity.CENTER_HORIZONTAL })
         halkaKutu.addView(ic, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        // Kıble düğmesi: halkanın sağ üstünde
+        halkaKutu.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1F000000, dpf(18), dp(1), (VURGU and 0x00FFFFFF) or 0xCC000000.toInt())
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_ok); setColorFilter(VURGU) }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            addView(yazi("Kıble", 9.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false }, lp(ust = 2))
+            contentDescription = "Kıble pusulası"
+            setOnClickListener { goster(Sayfa.KIBLE) }
+        }, FrameLayout.LayoutParams(dp(48), dp(44), Gravity.TOP or Gravity.END).apply { topMargin = dp(10); marginEnd = dp(2) })
         // Sağa kaydırınca: günün zamanları (İşrak, Kuşluk, Evvâbîn, gece bölümleri, Seher)
         val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f, degisken = true)
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(234), Gravity.CENTER)) })
