@@ -5052,13 +5052,43 @@ class MainActivity : Activity(), SensorEventListener {
             addView(yazi(baslik.uppercase(java.util.Locale("tr")), 11f, VURGU, true).apply { letterSpacing = 0.12f })
             addView(yazi(t, 14f, YAZI2).apply { setLineSpacing(0f, 1.18f) }, lp(ust = 6))
         }
-        fun eylemler(paylasMetin: String, dinle: (() -> Unit)?) = LinearLayout(this).apply {
+        fun resimPaylas(metin: String, doldur: (LinearLayout) -> Unit) {
+            try {
+                val w = resources.displayMetrics.widthPixels
+                val kap = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
+                    setPadding(dp(24), dp(40), dp(24), dp(30)); minimumHeight = w * 5 / 4
+                }
+                doldur(kap)
+                kap.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(dp(60), dp(1)).apply { topMargin = dp(28); gravity = Gravity.CENTER_HORIZONTAL })
+                kap.addView(yazi("Ezan Vaktim · Google Play'de\nInstagram · @kabulkapisi", 12f, YAZI2, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.04f }, lp(ust = 12))
+                Ceviri.uygula(this, kap)
+                kap.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                kap.layout(0, 0, w, kap.measuredHeight)
+                val bmp = android.graphics.Bitmap.createBitmap(w, kap.measuredHeight, android.graphics.Bitmap.Config.ARGB_8888)
+                kap.draw(android.graphics.Canvas(bmp))
+                val cv = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "birnefes_${System.currentTimeMillis()}.png")
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EzanVaktim")
+                }
+                val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return toast("Resim kaydedilemedi")
+                contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                HayirKapisi.gorev(this, "paylas")
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, "$metin\n\n— Ezan Vaktim · Instagram @kabulkapisi")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }, "Paylaş"))
+            } catch (e: Exception) { toast("Paylaşılamadı") }
+        }
+        fun eylemler(paylasMetin: String, dinle: (() -> Unit)?, doldur: (LinearLayout) -> Unit) = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             if (dinle != null) addView(yazi("▶  Dinle", 13.5f, VURGU, true).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); setOnClickListener { dinle() } })
             addView(yazi("↗  Paylaş", 13.5f, VURGU, true).apply {
                 setPadding(dp(14), dp(8), dp(14), dp(8))
-                setOnClickListener { HayirKapisi.gorev(this@MainActivity, "paylas"); startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "$paylasMetin\n\n— Ezan Vaktim · Instagram @kabulkapisi") }, "Paylaş")) }
+                setOnClickListener { resimPaylas(paylasMetin, doldur) }
             })
         }
         fun bitis() {
@@ -5104,14 +5134,17 @@ class MainActivity : Activity(), SensorEventListener {
                     icerik.addView(arapca(k.a.arapca), lp(ust = 18))
                     icerik.addView(anaMetin(k.a.meal), lp(ust = 18))
                     icerik.addView(kaynak("${k.a.sure} Sûresi ${k.a.s}:${k.a.ayetler.joinToString("-")}"), lp(ust = 12))
-                    icerik.addView(eylemler("${k.a.meal}\n(${k.a.sure}, ${k.a.ayetler.joinToString("-")})") { hafizSirali(k.a.ayetler.map { k.a.s to it }) }, lp(ust = 6, alt = 14))
+                    icerik.addView(eylemler("${k.a.meal}\n(${k.a.sure}, ${k.a.ayetler.joinToString("-")})", { hafizSirali(k.a.ayetler.map { k.a.s to it }) }) { v ->
+                        v.addView(bolumBasi("Kur'an Ayeti")); v.addView(arapca(k.a.arapca), lp(ust = 18)); v.addView(anaMetin(k.a.meal), lp(ust = 18))
+                        v.addView(kaynak("${k.a.sure} Sûresi ${k.a.s}:${k.a.ayetler.joinToString("-")}"), lp(ust = 12)) }, lp(ust = 6, alt = 14))
                     icerik.addView(onem("Bu ayetin önemi", k.a.not))
                 }
                 is HayirKapisi.Kart.HadisK -> {
                     icerik.addView(bolumBasi("Hadis-i Şerif"))
                     icerik.addView(anaMetin(k.h.metin), lp(ust = 22))
                     icerik.addView(kaynak(k.h.kaynak), lp(ust = 12))
-                    icerik.addView(eylemler("${k.h.metin}\n(${k.h.kaynak})", null), lp(ust = 6, alt = 14))
+                    icerik.addView(eylemler("${k.h.metin}\n(${k.h.kaynak})", null) { v ->
+                        v.addView(bolumBasi("Hadis-i Şerif")); v.addView(anaMetin(k.h.metin), lp(ust = 22)); v.addView(kaynak(k.h.kaynak), lp(ust = 12)) }, lp(ust = 6, alt = 14))
                     icerik.addView(onem("Konu", k.h.konu))
                 }
                 is HayirKapisi.Kart.EsmaK -> {
@@ -5119,7 +5152,10 @@ class MainActivity : Activity(), SensorEventListener {
                     icerik.addView(arapca(k.e.arapca).apply { textSize = 40f }, lp(ust = 18))
                     icerik.addView(anaMetin(k.e.ad).apply { textSize = 30f }, lp(ust = 10))
                     icerik.addView(yazi(k.e.anlam, 16f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10))
-                    icerik.addView(eylemler("${k.e.ad}: ${k.e.anlam}", null), lp(ust = 6, alt = 14))
+                    icerik.addView(eylemler("${k.e.ad}: ${k.e.anlam}", null) { v ->
+                        v.addView(bolumBasi("Esmâ-ül Hüsnâ")); v.addView(arapca(k.e.arapca).apply { textSize = 40f }, lp(ust = 18))
+                        v.addView(anaMetin(k.e.ad).apply { textSize = 30f }, lp(ust = 10))
+                        v.addView(yazi(k.e.anlam, 16f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10)) }, lp(ust = 6, alt = 14))
                     icerik.addView(onem("Bugün", "Gün içinde \"Yâ ${k.e.ad.removePrefix("El-").removePrefix("Er-").removePrefix("Es-").removePrefix("Eş-").removePrefix("Ez-").removePrefix("Et-").removePrefix("Ed-").removePrefix("En-")}\" diyerek bu isimle dua edebilirsin."))
                 }
                 is HayirKapisi.Kart.DuaK -> {
@@ -5129,7 +5165,12 @@ class MainActivity : Activity(), SensorEventListener {
                     icerik.addView(yazi(k.d.okunus, 15f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 12))
                     icerik.addView(yazi(k.d.anlam, 14.5f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10))
                     icerik.addView(kaynak(k.d.kaynak), lp(ust = 12))
-                    icerik.addView(eylemler("${k.d.baslik}\n${k.d.okunus}\n${k.d.anlam}", null), lp(ust = 6))
+                    icerik.addView(eylemler("${k.d.baslik}\n${k.d.okunus}\n${k.d.anlam}", null) { v ->
+                        v.addView(bolumBasi("Günün Duası")); v.addView(anaMetin(k.d.baslik).apply { textSize = 24f }, lp(ust = 14))
+                        if (k.d.arapca.isNotBlank()) v.addView(arapca(k.d.arapca).apply { textSize = 24f }, lp(ust = 14))
+                        v.addView(yazi(k.d.okunus, 15f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 12))
+                        v.addView(yazi(k.d.anlam, 14.5f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10))
+                        v.addView(kaynak(k.d.kaynak), lp(ust = 12)) }, lp(ust = 6))
                 }
                 is HayirKapisi.Kart.Soru -> {
                     icerik.addView(bolumBasi("Günün Sorusu"))
