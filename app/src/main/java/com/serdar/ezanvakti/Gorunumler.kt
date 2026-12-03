@@ -322,17 +322,67 @@ class AyetSpan(private val no: Int, private val renk: Int) : android.text.style.
 class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.widget.FrameLayout(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private var x0 = 0f; private var y0 = 0f; private var t0 = 0L
+    private var surukle = false; private var karar = false
+    /** Parmakla birlikte kayan görünüm (sayfa içeriği). Yoksa eski davranış: sadece kaydırma yönü. */
+    var hedef: View? = null
+    /** Bu yönde sayfa var mı (yoksa lastik etkisi) */
+    var izin: (Int) -> Boolean = { true }
+    private var hiz = android.view.VelocityTracker.obtain()
+
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        val h = hedef
         when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; t0 = e.eventTime }
-            android.view.MotionEvent.ACTION_UP -> {
-                val dx = e.x - x0; val dy = e.y - y0
-                val hiz = kotlin.math.abs(dx) / ((e.eventTime - t0).coerceAtLeast(1))
-                if (kotlin.math.abs(dx) > 80 * d && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f && (kotlin.math.abs(dx) > 140 * d || hiz > 0.5f)) {
-                    kaydir(if (dx > 0) 1 else -1)
-                    val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
-                    super.dispatchTouchEvent(iptal); iptal.recycle()
+            android.view.MotionEvent.ACTION_DOWN -> {
+                x0 = e.rawX; y0 = e.rawY; t0 = e.eventTime; surukle = false; karar = false
+                hiz.clear(); hiz.addMovement(e)
+                h?.animate()?.cancel()
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                hiz.addMovement(e)
+                val dx = e.rawX - x0; val dy = e.rawY - y0
+                if (h != null && !karar && (kotlin.math.abs(dx) > 14 * d || kotlin.math.abs(dy) > 14 * d)) {
+                    karar = true
+                    surukle = kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.3f
+                    if (surukle) {
+                        val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                        super.dispatchTouchEvent(iptal); iptal.recycle()
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                }
+                if (surukle && h != null) {
+                    val yon = if (dx > 0) 1 else -1
+                    h.translationX = if (izin(yon)) dx else dx * 0.25f
                     return true
+                }
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                hiz.addMovement(e)
+                if (surukle && h != null) {
+                    surukle = false
+                    hiz.computeCurrentVelocity(1000)
+                    val vx = hiz.xVelocity; val dx = e.rawX - x0; val w = width.toFloat()
+                    val yon = if (dx > 0) 1 else -1
+                    val gec = e.actionMasked == android.view.MotionEvent.ACTION_UP && izin(yon) &&
+                        (kotlin.math.abs(dx) > w * 0.22f || (kotlin.math.abs(vx) > 700 * d && vx * dx > 0))
+                    if (gec) {
+                        h.animate().translationX(yon * w).setDuration(170)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
+                            .withEndAction { kaydir(yon) }.start()
+                    } else {
+                        h.animate().translationX(0f).setDuration(220)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                    }
+                    return true
+                }
+                if (h == null && e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    val v = kotlin.math.abs(dx) / ((e.eventTime - t0).coerceAtLeast(1))
+                    if (kotlin.math.abs(dx) > 80 * d && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f && (kotlin.math.abs(dx) > 140 * d || v > 0.5f)) {
+                        kaydir(if (dx > 0) 1 else -1)
+                        val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                        super.dispatchTouchEvent(iptal); iptal.recycle()
+                        return true
+                    }
                 }
             }
         }

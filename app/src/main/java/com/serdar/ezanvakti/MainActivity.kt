@@ -3711,10 +3711,12 @@ class MainActivity : Activity(), SensorEventListener {
         ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa"
         barGuncelle()
 
+        kok.hedef = sv
+        kok.izin = { yon -> if (yon > 0) okunanSayfa < Mushaf.SAYFA_SAYISI else okunanSayfa > 1 }
         if (girisYonu != 0) {
             val gy = girisYonu
-            sv.translationX = gy * resources.displayMetrics.widthPixels * 0.5f; sv.alpha = 0.3f
-            sv.animate().translationX(0f).alpha(1f).setDuration(260).start()
+            sv.translationX = gy * resources.displayMetrics.widthPixels.toFloat()
+            sv.animate().translationX(0f).setDuration(230).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
             girisYonu = 0
         }
         val no = okunanSayfa
