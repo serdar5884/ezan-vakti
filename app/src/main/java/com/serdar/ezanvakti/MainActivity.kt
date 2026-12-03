@@ -465,14 +465,22 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak(if (tema.koyu) Color.parseColor("#14FFFFFF") else Color.parseColor("#0F000000"), dpf(14))
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
+        val ogeler = mutableListOf<TextView>()
+        fun boya(sec: Int) = ogeler.forEachIndexed { i, t ->
+            t.setTextColor(if (i == sec) VURGU_YAZI else YAZI)
+            t.typeface = if (i == sec) yaziKalin else yaziNormal
+            t.background = if (i == sec) yuvarlak(VURGU, dpf(11)) else null
+        }
         secenekler.forEachIndexed { i, m ->
-            s.addView(yazi(m, 13f, if (i == secili) VURGU_YAZI else YAZI, i == secili).apply {
+            val t = yazi(m, 13f, YAZI).apply {
                 gravity = Gravity.CENTER; maxLines = 1
                 setPadding(dp(2), dp(10), dp(2), dp(10))
-                if (i == secili) background = yuvarlak(VURGU, dpf(11))
-                setOnClickListener { sec(i) }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+                setOnClickListener { boya(i); sec(i) }
+            }
+            ogeler += t
+            s.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        boya(secili)
         return s
     }
 
