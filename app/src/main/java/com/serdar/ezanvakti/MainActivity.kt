@@ -353,6 +353,7 @@ class MainActivity : Activity(), SensorEventListener {
         val b = baslik.lowercase(java.util.Locale("tr"))
         return when {
             "uyumadan" in b -> R.drawable.bolum_uyku
+            "tarih çevir" in b -> R.drawable.bolum_tarih
             "hâlime" in b || "halime" in b -> R.drawable.bolum_halim
             "namaz rehber" in b -> R.drawable.bolum_namaz
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
