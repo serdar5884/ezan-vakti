@@ -19,10 +19,11 @@ import java.io.File
 /** Uygulama içi çeviri: Google ML Kit (telefonda), dini terimler için sözlük ve önbellek */
 object Ceviri {
     val DILLER = listOf("tr" to "Türkçe", "en" to "English", "de" to "Deutsch", "fr" to "Français",
-        "nl" to "Nederlands", "ru" to "Русский", "ar" to "العربية")
+        "nl" to "Nederlands", "ru" to "Русский", "ar" to "العربية", "id" to "Bahasa Indonesia", "ur" to "اردو", "fa" to "فارسی")
 
     private val KOD = mapOf("en" to TranslateLanguage.ENGLISH, "de" to TranslateLanguage.GERMAN, "fr" to TranslateLanguage.FRENCH,
-        "nl" to TranslateLanguage.DUTCH, "ru" to TranslateLanguage.RUSSIAN, "ar" to TranslateLanguage.ARABIC)
+        "nl" to TranslateLanguage.DUTCH, "ru" to TranslateLanguage.RUSSIAN, "ar" to TranslateLanguage.ARABIC,
+        "id" to TranslateLanguage.INDONESIAN, "ur" to TranslateLanguage.URDU, "fa" to TranslateLanguage.PERSIAN)
 
     /** Dini terimler: çeviriden önce hedef dildeki doğru karşılığıyla değiştirilir. Sıra: en, ru, ar (diğer Latin dilleri en'i kullanır) */
     private val TERIM: List<Triple<String, String, Pair<String, String>>> = listOf(
@@ -95,7 +96,7 @@ object Ceviri {
     private fun terimle(s: String, dil: String): String {
         var r = s
         TERIM.forEachIndexed { i, (_, en, ruar) ->
-            val k = when (dil) { "ru" -> ruar.first; "ar" -> ruar.second; else -> en }
+            val k = when (dil) { "ru" -> ruar.first; "ar", "ur", "fa" -> ruar.second; else -> en }
             r = desen[i].replace(r) { k }
         }
         return r
@@ -140,7 +141,7 @@ object Ceviri {
 
     private const val ON = "ceviri"
     fun dil(c: Context): String = c.getSharedPreferences(ON, Context.MODE_PRIVATE).getString("dil", "tr") ?: "tr"
-    val BAYRAK = mapOf("tr" to "🇹🇷", "en" to "🇬🇧", "de" to "🇩🇪", "fr" to "🇫🇷", "nl" to "🇳🇱", "ru" to "🇷🇺", "ar" to "🇸🇦")
+    val BAYRAK = mapOf("tr" to "🇹🇷", "en" to "🇬🇧", "de" to "🇩🇪", "fr" to "🇫🇷", "nl" to "🇳🇱", "ru" to "🇷🇺", "ar" to "🇸🇦", "id" to "🇮🇩", "ur" to "🇵🇰", "fa" to "🇮🇷")
     fun bayrak(c: Context) = BAYRAK[dil(c)] ?: "🇹🇷"
     fun dilAdi(c: Context) = DILLER.firstOrNull { it.first == dil(c) }?.second ?: "Türkçe"
     fun acik(c: Context) = dil(c) != "tr"
@@ -206,7 +207,7 @@ object Ceviri {
         kalip(s.trim(), d)?.let { return it }
         onbellek[s]?.let { return it }
         // Tamamı sözlükteki bir terimse doğrudan
-        TERIM.firstOrNull { it.first == s.trim() }?.let { (_, en, ruar) -> return when (d) { "ru" -> ruar.first; "ar" -> ruar.second; else -> en } }
+        TERIM.firstOrNull { it.first == s.trim() }?.let { (_, en, ruar) -> return when (d) { "ru" -> ruar.first; "ar", "ur", "fa" -> ruar.second; else -> en } }
         val tr = cevirmen(c) ?: return s
         val liste = bekleyen[s]
         if (liste != null) { sonra?.let { liste.add(it) }; return s }

@@ -1219,13 +1219,16 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("✒\uFE0E", "Fıkıh & İlmihal", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() })
         k.addView(menuSatiri("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
         k.addView(menuSatiri("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.VAKIT) } })
+        k.addView(menuSatiri("🌧\uFE0E", "Hâlime göre", "Üzgün, endişeli, şükreden… hâline uygun ayet ve dualar") { halimeGore() })
         k.addView(menuSatiri("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
         k.addView(menuSatiri("ا", "Kur'an Öğreniyorum", "Elif-Bâ: harfler, harekeler, mahreçler") { altSayfa(Sayfa.OGREN) })
         k.addView(menuSatiri("🕋", "Kutsal Mekânlar", "Kâbe, Medine, Kudüs ve İstanbul'u 360° gezin") { altSayfa(Sayfa.MEKANLAR) })
         k.addView(menuSatiri("🧎\uFE0E", "Namaz Rehberi", "Beş vakit namaz, abdest ve namaz duaları adım adım") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) })
         k.addView(menuSatiri("▦", "Takvim", "Miladi ve hicri takvim, dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) })
+        k.addView(menuSatiri("⇄", "Tarih çevirici", "Miladi ↔ Hicri") { tarihCevirici() })
         k.addView(menuSatiri("✉", "Tebrik kartları", "Cuma, kandil ve bayram kartları") { altSayfa(Sayfa.TEBRIK) })
+        k.addView(menuSatiri("☾", "Uyumadan önce", "Âyetü'l-Kürsî, Mülk ve son üç sûre · Gâmidî") { uyumadanOnce() })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(yazi("Ezan Vaktim · ${surumBilgisi()}", 12f, YAZI2).apply { gravity = Gravity.CENTER; alpha = 0.8f }, lp(ust = 10))
@@ -4786,6 +4789,132 @@ class MainActivity : Activity(), SensorEventListener {
         return c
     }
 
+    // ------------------------------------------------------------------ Hâlime göre · Uyumadan önce · Tarih çevirici
+    private fun tamEkran(baslik: String, alt: String, govde: (LinearLayout, android.app.Dialog) -> Unit) {
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(22), dp(18), dp(28)) }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val bs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bs.addView(yazi(baslik, 26f, YAZI, true)); bs.addView(yazi(alt, 13f, YAZI2), lp(ust = 2))
+        ust.addView(bs, LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("✕", 18f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setOnClickListener { d.dismiss() } },
+            LinearLayout.LayoutParams(dp(40), dp(40)))
+        k.addView(ust, lp(alt = 14))
+        govde(k, d)
+        Ceviri.uygula(this, k)
+        d.setContentView(FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
+            addView(ScrollView(this@MainActivity).apply { addView(k) })
+        })
+        d.setOnDismissListener { medyaDurdur() }
+        d.show()
+    }
+
+    private fun halimeGore(secili: Int = -1) {
+        tamEkran("Hâlime Göre", "Nasıl hissediyorsun? Sana uygun ayet ve dualar") { k, d ->
+            val ak = KelimeAkis(this, dp(8), true)
+            Huzur.HALLER.forEachIndexed { i, h ->
+                ak.addView(yazi("${h.ikon}  ${h.ad}", 14f, if (i == secili) VURGU_YAZI else YAZI, i == secili).apply {
+                    background = if (i == secili) yuvarlak(VURGU, dpf(18)) else yuvarlak(KART, dpf(18), dp(1), CIZGI)
+                    setPadding(dp(14), dp(9), dp(14), dp(9))
+                    setOnClickListener { d.dismiss(); halimeGore(i) }
+                })
+            }
+            k.addView(ak, lp(alt = 14))
+            if (secili < 0) { k.addView(yazi("Bir hâl seç; Kur'an'dan ve Peygamberimizin dualarından sana uygun olanlar gelsin.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 20)); return@tamEkran }
+            for (o in Huzur.HALLER[secili].oge) {
+                val c = kart(16)
+                c.addView(yazi(o.baslik, 17f, YAZI, true))
+                c.addView(yazi("“${o.metin}”", 15.5f, YAZI).apply { setLineSpacing(0f, 1.18f) }, lp(ust = 8))
+                if (o.okunus.isNotBlank()) c.addView(yazi(o.okunus, 14f, VURGU).apply { setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
+                val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                alt.addView(yazi(o.kaynak, 12f, YAZI2, true), LinearLayout.LayoutParams(0, -2, 1f))
+                if (o.ayetler.isNotEmpty()) alt.addView(yazi("▶ Dinle", 12.5f, VURGU_YAZI, true).apply {
+                    background = yuvarlak(VURGU, dpf(12)); setPadding(dp(10), dp(6), dp(12), dp(6)); setOnClickListener { hafizSirali(o.ayetler.map { o.sure to it }) }
+                })
+                alt.addView(yazi("↗", 16f, VURGU, true).apply { setPadding(dp(12), dp(4), dp(4), dp(4)); setOnClickListener {
+                    HayirKapisi.gorev(this@MainActivity, "paylas")
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "${o.metin}\n(${o.kaynak})\n\n— Ezan Vaktim · Instagram @kabulkapisi") }, "Paylaş")) } })
+                c.addView(alt, lp(ust = 10))
+                k.addView(c, lp(alt = 10))
+            }
+        }
+    }
+
+    private fun uyumadanOnce() {
+        tamEkran("Uyumadan Önce", "Peygamberimizin yatarken okuduğu sûre ve ayetler") { k, _ ->
+            k.addView(anaButon("▶  Tümünü dinle · Saad el-Gâmidî") {
+                hafizSirali(Huzur.UYKU.take(5).flatMap { u -> u.ayetler.map { u.sure to it } })
+                toast("Âyetü'l-Kürsî, Bakara son iki ayet, İhlâs, Felak, Nâs")
+            }, lp(alt = 14))
+            for (u in Huzur.UYKU) {
+                val c = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(12), dp(12))
+                }
+                c.addView(yazi("☾", 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+                    LinearLayout.LayoutParams(dp(44), dp(44)))
+                val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
+                s.addView(yazi(u.ad, 15.5f, YAZI, true))
+                s.addView(yazi((if (u.aciklama.isNotBlank()) u.aciklama + " · " else "") + "${u.ayetler.size} ayet", 12.5f, YAZI2), lp(ust = 2))
+                c.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+                c.addView(yazi("▶", 16f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20)) }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                c.setOnClickListener { hafizSirali(u.ayetler.map { u.sure to it }); toast("${u.ad} · Saad el-Gâmidî") }
+                k.addView(c, lp(alt = 8))
+            }
+            k.addView(yazi("Ekranı kapatabilirsin; okuma devam eder.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        }
+    }
+
+    private fun tarihCevirici() {
+        tamEkran("Tarih Çevirici", "Miladi ↔ Hicri (Diyanet takvimi)") { k, _ ->
+            val fark = ayar.hicriFark
+            // Miladi → Hicri
+            val m = kart(16)
+            m.addView(etiket("Miladi tarihten hicriye"))
+            val mSonuc = yazi("", 20f, YAZI, true).apply { gravity = Gravity.CENTER }
+            var secTarih = LocalDate.now()
+            fun mYaz() { val h = Takvim.hicri(secTarih, fark); mSonuc.text = "${Takvim.uzunTarih(secTarih)}\n= ${h.gun} ${h.ayAdi} ${h.yil}" }
+            mYaz()
+            m.addView(mSonuc, lp(ust = 12))
+            m.addView(anaButon("📅  Tarih seç") {
+                android.app.DatePickerDialog(this, { _, y, a, g -> secTarih = LocalDate.of(y, a + 1, g); mYaz() }, secTarih.year, secTarih.monthValue - 1, secTarih.dayOfMonth).show()
+            }, lp(ust = 12))
+            k.addView(m, lp(alt = 12))
+            // Hicri → Miladi
+            val hk = kart(16)
+            hk.addView(etiket("Hicri tarihten miladiye"))
+            val bugunH = Takvim.hicri(LocalDate.now(), fark)
+            var hGun = bugunH.gun; var hAy = bugunH.ay; var hYil = bugunH.yil
+            val hSonuc = yazi("", 20f, YAZI, true).apply { gravity = Gravity.CENTER }
+            fun hYaz() {
+                var d = LocalDate.of(2020, 1, 1); var bulundu: LocalDate? = null
+                val bas = LocalDate.now().minusYears(60); d = bas
+                // yaklaşık yerden başla: 1 hicri yıl ≈ 354.37 gün
+                val tahmin = LocalDate.now().plusDays(((hYil - bugunH.yil) * 354.37 + (hAy - bugunH.ay) * 29.53 + (hGun - bugunH.gun)).toLong())
+                for (o in -6..6) { val x = tahmin.plusDays(o.toLong()); val h = Takvim.hicri(x, fark); if (h.gun == hGun && h.ay == hAy && h.yil == hYil) { bulundu = x; break } }
+                hSonuc.text = bulundu?.let { "$hGun ${Takvim.HICRI_AYLAR[hAy]} $hYil\n= ${Takvim.uzunTarih(it)}" } ?: "Bu ayda $hGun. gün yok"
+            }
+            hYaz()
+            hk.addView(hSonuc, lp(ust = 12))
+            val sec = LinearLayout(this)
+            fun secici(etk: String, f: () -> Unit) = ikinciButon(etk) { f() }
+            sec.addView(secici("Gün") {
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Gün").setItems((1..30).map { "$it" }.toTypedArray()) { _, w -> hGun = w + 1; hYaz() }.show()
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            sec.addView(secici("Ay") {
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Hicri ay").setItems(Takvim.HICRI_AYLAR) { _, w -> hAy = w; hYaz() }.show()
+            }, LinearLayout.LayoutParams(0, -2, 1.3f).apply { marginEnd = dp(6) })
+            sec.addView(secici("Yıl") {
+                val yillar = (bugunH.yil - 50..bugunH.yil + 20).toList()
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Hicri yıl").setItems(yillar.map { "$it" }.toTypedArray()) { _, w -> hYil = yillar[w]; hYaz() }.show()
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            hk.addView(sec, lp(ust = 12))
+            k.addView(hk)
+            k.addView(yazi("2026–2028 arası Diyanet takvimine göre, diğer yıllarda Ümmü'l-Kurâ hesabıyla çevrilir; bir gün fark olabilir.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        }
+    }
+
     /** Yeni rozet ya da kademe varsa kutlama penceresi gösterir. */
     private var kutlamaAcik = false
     private fun kutlamaKontrol() {
@@ -7821,6 +7950,9 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+        k.addView(menuSatiri("🌧\uFE0E", "Hâlime göre", "Üzgün, endişeli, şükreden… hâline uygun ayet ve dualar") { halimeGore() })
+        k.addView(menuSatiri("☾", "Uyumadan önce", "Âyetü'l-Kürsî, Mülk ve son üç sûre · Gâmidî") { uyumadanOnce() })
+        k.addView(menuSatiri("⇄", "Tarih çevirici", "Miladi ↔ Hicri") { tarihCevirici() })
         k.addView(menuSatiri("📣\uFE0E", "Duyurular", duyuruAlt()) { altSayfa(Sayfa.DUYURULAR) })
         k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })
