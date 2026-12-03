@@ -1017,6 +1017,9 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(hk)
         }
 
+        // Hayır Kapısı · Bir Nefes
+        if (bugunMu) k.addView(hayirKapisiKarti(), lp(ust = 4, alt = 12))
+
         // Bugünün namazları (takip)
         if (bugunMu) k.addView(bugunNamazlari(durum, vakitler), lp(ust = 4, alt = 12))
 
@@ -4657,6 +4660,172 @@ class MainActivity : Activity(), SensorEventListener {
             })
         }
         return ak
+    }
+
+    // ------------------------------------------------------------------ Hayır Kapısı · Bir Nefes
+    private fun hayirKapisiKarti(): View {
+        val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p); val seri = HayirKapisi.seri(this)
+        val tamam = HayirKapisi.bugunTamam(this)
+        val c = kart().apply { setOnClickListener { birNefes() } }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(etiket("Hayır Kapısı"), LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("🔥 $seri gün  ·  ${km.ikon} ${km.ad}", 12.5f, VURGU, true))
+        c.addView(ust)
+        val sira = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        sira.addView(yazi(if (tamam) "✓" else "🌿", 26f, if (tamam) VURGU_YAZI else VURGU, true).apply {
+            gravity = Gravity.CENTER; background = if (tamam) yuvarlak(VURGU, dpf(20)) else yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(20))
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(14) })
+        val sut = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sut.addView(yazi("Bir Nefes", 22f, YAZI, true))
+        sut.addView(yazi(if (tamam) "Bugünkü nefesini aldın · +${HayirKapisi.bugunKazanc(this)} puan"
+            else "Bugünün nefesi seni bekliyor · 2 dk" + if (HayirKapisi.bugunOzel()) " · Cuma: 2 kat puan" else "", 13f, YAZI2), lp(ust = 2))
+        sira.addView(sut, LinearLayout.LayoutParams(0, -2, 1f))
+        if (!tamam) sira.addView(yazi("Başla ›", 14f, VURGU_YAZI, true).apply {
+            background = yuvarlak(VURGU, dpf(18)); setPadding(dp(14), dp(9), dp(14), dp(9))
+        })
+        c.addView(sira, lp(ust = 10))
+        // kademe ilerleme
+        HayirKapisi.sonrakiKademe(p)?.let { s ->
+            val oran = (p - km.esik).toFloat() / (s.esik - km.esik)
+            c.addView(FrameLayout(this).apply {
+                background = yuvarlak(CIZGI, dpf(3))
+                addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(3)) }, FrameLayout.LayoutParams(0, -1).also { lpx ->
+                    post { lpx.width = (width * oran).toInt().coerceAtLeast(dp(4)); getChildAt(0).layoutParams = lpx } })
+            }, LinearLayout.LayoutParams(-1, dp(5)).apply { topMargin = dp(12) })
+            c.addView(yazi("$p puan · ${s.ikon} ${s.ad} kademesine ${s.esik - p} puan", 11.5f, YAZI2), lp(ust = 5))
+        }
+        return c
+    }
+
+    /** Günlük 7 kartlık "Bir Nefes" yolculuğu (tam ekran). */
+    private fun birNefes() {
+        val kartlar = HayirKapisi.gununKartlari()
+        val tekrar = HayirKapisi.bugunTamam(this)
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val kok = FrameLayout(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta)) }
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(26), dp(22), dp(18)) }
+        kok.addView(ic, FrameLayout.LayoutParams(-1, -1))
+        var i = 0; var soruCevap = -1
+        lateinit var ciz: () -> Unit
+        fun bolumBasi(t: String) = yazi(t.uppercase(java.util.Locale("tr")), 12f, VURGU, true).apply { letterSpacing = 0.16f; gravity = Gravity.CENTER }
+        fun arapca(t: String) = yazi(t, 28f, YAZI).apply { typeface = mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1.05f) }
+        fun anaMetin(t: String) = yazi(t, 21f, YAZI, true).apply { typeface = yaziBaslik; textSize = 23f; gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1.1f) }
+        fun kaynak(t: String) = yazi(t.uppercase(java.util.Locale("tr")), 11.5f, YAZI2, true).apply { letterSpacing = 0.08f; gravity = Gravity.CENTER }
+        fun onem(baslik: String, t: String) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI); setPadding(dp(16), dp(14), dp(16), dp(14))
+            addView(yazi(baslik.uppercase(java.util.Locale("tr")), 11f, VURGU, true).apply { letterSpacing = 0.12f })
+            addView(yazi(t, 14f, YAZI2).apply { setLineSpacing(0f, 1.18f) }, lp(ust = 6))
+        }
+        fun eylemler(paylasMetin: String, dinle: (() -> Unit)?) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            if (dinle != null) addView(yazi("▶  Dinle", 13.5f, VURGU, true).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); setOnClickListener { dinle() } })
+            addView(yazi("↗  Paylaş", 13.5f, VURGU, true).apply {
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "$paylasMetin\n\n— Ezan Vaktim · Instagram @kabulkapisi") }, "Paylaş")) }
+            })
+        }
+        fun bitis() {
+            medyaDurdur(); ic.removeAllViews()
+            val kazanc = if (tekrar) 0 else HayirKapisi.tamamla(this, soruCevap == (kartlar.last() as HayirKapisi.Kart.Soru).dogru)
+            val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p)
+            ic.gravity = Gravity.CENTER_HORIZONTAL
+            ic.addView(View(this), LinearLayout.LayoutParams(-1, 0, 0.6f))
+            ic.addView(yazi("✓", 34f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak(0, dpf(40), dp(2), VURGU) }, LinearLayout.LayoutParams(dp(80), dp(80)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            ic.addView(bolumBasi("Hayır Kapısı"), lp(ust = 18))
+            ic.addView(anaMetin("Bir nefes aldın.\nHayır kapın bugün de açık.").apply { textSize = 26f }, lp(ust = 10))
+            ic.addView(yazi("Yedi kartın hepsi okundu. Yarın yeni bir nefes seni bekliyor.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10, alt = 22))
+            fun satir(a: String, b: String) = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
+                addView(yazi(a, 14.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f)); addView(yazi(b, 20f, YAZI, true))
+            }
+            val tablo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = yuvarlak(KART, dpf(18), dp(1), CIZGI) }
+            tablo.addView(satir("Kazanılan puan", if (tekrar) "Bugün alındı" else "+$kazanc"))
+            tablo.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1))
+            tablo.addView(satir("Gün serisi", "🔥 ${HayirKapisi.seri(this)}"))
+            tablo.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, 1))
+            tablo.addView(satir("Kademe", "${km.ikon} ${km.ad} · $p"))
+            ic.addView(tablo)
+            ic.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+            ic.addView(anaButon("Ana sayfaya dön") { d.dismiss() })
+            Ceviri.uygula(this, ic)
+        }
+        ciz = {
+            medyaDurdur(); ic.removeAllViews(); ic.gravity = Gravity.NO_GRAVITY
+            // üst: geri, ilerleme
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(yazi("✕", 18f, YAZI, true).apply { gravity = Gravity.CENTER; setOnClickListener { d.dismiss() } }, LinearLayout.LayoutParams(dp(36), dp(36)))
+            val cubuk = LinearLayout(this)
+            for (j in kartlar.indices) cubuk.addView(View(this).apply { background = yuvarlak(if (j <= i) VURGU else CIZGI, dpf(2)) },
+                LinearLayout.LayoutParams(0, dp(4), 1f).apply { marginStart = dp(3) })
+            ust.addView(cubuk, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+            ic.addView(ust, lp(alt = 10))
+            val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(24), 0, dp(10)) }
+            when (val k = kartlar[i]) {
+                is HayirKapisi.Kart.AyetK -> {
+                    icerik.addView(bolumBasi("Kur'an Ayeti"))
+                    icerik.addView(arapca(k.a.arapca), lp(ust = 18))
+                    icerik.addView(anaMetin(k.a.meal), lp(ust = 18))
+                    icerik.addView(kaynak("${k.a.sure} Sûresi ${k.a.s}:${k.a.ayetler.joinToString("-")}"), lp(ust = 12))
+                    icerik.addView(eylemler("${k.a.meal}\n(${k.a.sure}, ${k.a.ayetler.joinToString("-")})") { hafizSirali(k.a.ayetler.map { k.a.s to it }) }, lp(ust = 6, alt = 14))
+                    icerik.addView(onem("Bu ayetin önemi", k.a.not))
+                }
+                is HayirKapisi.Kart.HadisK -> {
+                    icerik.addView(bolumBasi("Hadis-i Şerif"))
+                    icerik.addView(anaMetin(k.h.metin), lp(ust = 22))
+                    icerik.addView(kaynak(k.h.kaynak), lp(ust = 12))
+                    icerik.addView(eylemler("${k.h.metin}\n(${k.h.kaynak})", null), lp(ust = 6, alt = 14))
+                    icerik.addView(onem("Konu", k.h.konu))
+                }
+                is HayirKapisi.Kart.EsmaK -> {
+                    icerik.addView(bolumBasi("Esmâ-ül Hüsnâ"))
+                    icerik.addView(arapca(k.e.arapca).apply { textSize = 40f }, lp(ust = 18))
+                    icerik.addView(anaMetin(k.e.ad).apply { textSize = 30f }, lp(ust = 10))
+                    icerik.addView(yazi(k.e.anlam, 16f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10))
+                    icerik.addView(eylemler("${k.e.ad}: ${k.e.anlam}", null), lp(ust = 6, alt = 14))
+                    icerik.addView(onem("Bugün", "Gün içinde \"Yâ ${k.e.ad.removePrefix("El-").removePrefix("Er-").removePrefix("Es-").removePrefix("Eş-").removePrefix("Ez-").removePrefix("Et-").removePrefix("Ed-").removePrefix("En-")}\" diyerek bu isimle dua edebilirsin."))
+                }
+                is HayirKapisi.Kart.DuaK -> {
+                    icerik.addView(bolumBasi("Günün Duası"))
+                    icerik.addView(anaMetin(k.d.baslik).apply { textSize = 24f }, lp(ust = 14))
+                    if (k.d.arapca.isNotBlank()) icerik.addView(arapca(k.d.arapca).apply { textSize = 24f }, lp(ust = 14))
+                    icerik.addView(yazi(k.d.okunus, 15f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 12))
+                    icerik.addView(yazi(k.d.anlam, 14.5f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 10))
+                    icerik.addView(kaynak(k.d.kaynak), lp(ust = 12))
+                    icerik.addView(eylemler("${k.d.baslik}\n${k.d.okunus}\n${k.d.anlam}", null), lp(ust = 6))
+                }
+                is HayirKapisi.Kart.Soru -> {
+                    icerik.addView(bolumBasi("Günün Sorusu"))
+                    icerik.addView(anaMetin("\"${k.e.ad}\" isminin anlamı nedir?"), lp(ust = 22, alt = 18))
+                    k.secenekler.forEachIndexed { j, s ->
+                        val renk = when {
+                            soruCevap == -1 -> KART
+                            j == k.dogru -> Color.parseColor("#2E7D4F")
+                            j == soruCevap -> Color.parseColor("#8B3A3A")
+                            else -> KART
+                        }
+                        icerik.addView(yazi(s, 14.5f, YAZI).apply {
+                            background = yuvarlak(renk, dpf(16), dp(1), CIZGI); setPadding(dp(16), dp(14), dp(16), dp(14))
+                            setOnClickListener { if (soruCevap == -1) { soruCevap = j; ciz() } }
+                        }, lp(alt = 8))
+                    }
+                    if (soruCevap != -1) icerik.addView(yazi(if (soruCevap == k.dogru) "Doğru! +10 puan" else "Doğru cevap yeşille işaretli.", 14f, VURGU, true).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+                }
+            }
+            ic.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }, LinearLayout.LayoutParams(-1, 0, 1f))
+            val alt = LinearLayout(this).apply { gravity = Gravity.CENTER }
+            if (i > 0) alt.addView(yazi("‹", 22f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(26), dp(1), CIZGI); setOnClickListener { i--; ciz() } },
+                LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+            val soruBekliyor = kartlar[i] is HayirKapisi.Kart.Soru && soruCevap == -1
+            alt.addView(anaButon(if (i == kartlar.size - 1) "Tamamla" else "Devam") { if (!soruBekliyor) { if (i < kartlar.size - 1) { i++; ciz() } else bitis() } }.apply { alpha = if (soruBekliyor) 0.4f else 1f },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            ic.addView(alt, lp(ust = 8))
+            Ceviri.uygula(this, ic)
+            ic.alpha = 0f; ic.animate().alpha(1f).setDuration(250).start()
+        }
+        d.setContentView(kok)
+        d.setOnDismissListener { medyaDurdur(); if (sayfa == Sayfa.VAKIT) goster(Sayfa.VAKIT) }
+        d.show(); ciz()
     }
 
     /** Namazı adım adım tam ekranda oynatır; açıklamaları Türkçe ses okur, bitince sonraki adıma geçer. */
