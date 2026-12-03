@@ -3985,28 +3985,24 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun esmaKarti(e: Esma): View {
         val c = kart(16)
-        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        sol.addView(yazi("Günlük esma", 19f, YAZI, true))
-        sol.addView(yazi("${e.ad} · ${e.no}. Esma", 13.5f, YAZI2), lp(ust = 3))
-        ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        ust.addView(yazi("Esmâü'l-Hüsnâ ›", 13f, VURGU, true).apply {
-            background = yuvarlak(Color.TRANSPARENT, dpf(16), dp(1), VURGU); setPadding(dp(12), dp(7), dp(12), dp(7))
-            setOnClickListener { altSayfa(Sayfa.ESMA) }
-        })
-        c.addView(ust)
+        c.addView(yazi("GÜNÜN İSMİ · ${e.no} / 99", 12f, YAZI2, true).apply { letterSpacing = 0.14f; gravity = Gravity.CENTER })
         c.addView(TextView(this).apply {
-            text = e.arapca; typeface = mushafYazi; textSize = 28f; setTextColor(YAZI)
-            gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
-        }, lp(ust = 14))
-        c.addView(yazi(e.anlam, 16f, YAZI).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
+            text = e.arapca; typeface = mushafYazi; textSize = 46f; setTextColor(VURGU)
+            gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; includeFontPadding = true
+        }, lp(ust = 6))
+        c.addView(yazi(e.ad, 28f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        c.addView(yazi(e.anlam, 16.5f, YAZI2).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
+        c.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, 1, ust = 14))
         val b = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        b.addView(anaButon("Resim paylaş") {
+        b.addView(anaButon("↗ Resim") {
             hikayeGoster("ESMÂÜ'L-HÜSNÂ", e.anlam, e.arapca, e.ad, "${e.no}. Esma")
-        }, LinearLayout.LayoutParams(0, -2, 1.3f).apply { marginEnd = dp(8) })
-        b.addView(ikinciButon("Yazı paylaş") { esmaYaziPaylas(e) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        b.addView(ikinciButon("Yazı") { esmaYaziPaylas(e) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         b.addView(yuvarlakIkon("↻") { esmaKaydir++; goster(Sayfa.VAKIT) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        c.addView(b, lp(ust = 14))
+        c.addView(b, lp(ust = 12))
+        c.addView(yazi("99 ismin hepsi ›", 14.5f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2)); setOnClickListener { altSayfa(Sayfa.ESMA) }
+        })
         return c
     }
 
