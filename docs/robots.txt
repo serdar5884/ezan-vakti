@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://serdar5884.github.io/ezan-vakti/sitemap.xml
