@@ -923,14 +923,38 @@ class MainActivity : Activity(), SensorEventListener {
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(228), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
         k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
-        val ustNoktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        fun ustNoktaCiz(s: Int) {
-            ustNoktalar.removeAllViews()
-            for (i in 0 until 2) ustNoktalar.addView(View(this).apply { background = yuvarlak(if (i == s) VURGU else CIZGI, dpf(3)) },
-                LinearLayout.LayoutParams(if (i == s) dp(18) else dp(6), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        // Sekmeler: iki sayfa olduğunu açıkça gösterir, dokununca geçer
+        val sekmeler = LinearLayout(this).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        fun sekmeCiz(s: Int) {
+            sekmeler.removeAllViews()
+            listOf("⏱  Vakit sayacı", "☾  Günün zamanları").forEachIndexed { i, ad ->
+                sekmeler.addView(yazi(ad, 13f, if (i == s) VURGU_YAZI else YAZI2, i == s).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+                    background = if (i == s) yuvarlak(VURGU, dpf(16)) else null
+                    setOnClickListener { ustKaydir.git(i); sekmeCiz(i) }
+                })
+            }
         }
-        ustNoktaCiz(0); ustKaydir.sayfaDegisti = { ustNoktaCiz(it) }
-        k.addView(ustNoktalar, lp(ust = 2, alt = 8))
+        sekmeCiz(0); ustKaydir.sayfaDegisti = { sekmeCiz(it) }
+        k.addView(sekmeler, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4); bottomMargin = dp(10) })
+        // İlk 3 açılışta: çember hafifçe kayıp ikinci sayfayı gösterir, bir ipucu belirir
+        if (bugunMu) {
+            val ip = getSharedPreferences("ipuclari", MODE_PRIVATE); val n = ip.getInt("gunZamani", 0)
+            if (n < 3 && !ipucuGosterildi) {
+                ipucuGosterildi = true; ip.edit().putInt("gunZamani", n + 1).apply()
+                val balon = yazi("Kaydır →  İşrak, Kuşluk, Teheccüd ve Seher vakitleri", 12.5f, VURGU_YAZI, true).apply {
+                    gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14)); setPadding(dp(14), dp(8), dp(14), dp(8)); alpha = 0f
+                }
+                k.addView(balon, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
+                handler.postDelayed({
+                    if (!ustKaydir.isAttachedToWindow || ustKaydir.sayfa != 0) return@postDelayed
+                    balon.animate().alpha(1f).setDuration(300).start()
+                    ustKaydir.smoothScrollTo((ustKaydir.width * 0.32f).toInt(), 0)
+                    handler.postDelayed({ if (ustKaydir.sayfa == 0) ustKaydir.smoothScrollTo(0, 0) }, 900)
+                    handler.postDelayed({ balon.animate().alpha(0f).setDuration(400).withEndAction { balon.visibility = View.GONE }.start() }, 5000)
+                }, 1200)
+            }
+        }
 
         // Kerahat vakti uyarısı
         if (bugunMu) {
@@ -1317,8 +1341,11 @@ class MainActivity : Activity(), SensorEventListener {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(2), dp(6), dp(2), dp(6))
                     background = yuvarlak(if (sec) (VURGU and 0x00FFFFFF) or 0x2E000000 else KART, dpf(12), dp(1), if (sec) VURGU else CIZGI)
                     addView(yazi(ad, 11.5f, if (sec) VURGU else YAZI2, sec).apply { gravity = Gravity.CENTER; maxLines = 1 })
-                    addView(yazi(if (ad == "Teheccüd") "${Alarmlar.saat(z)}–${Alarmlar.saat(yarin)}" else Alarmlar.saat(z),
-                        if (ad == "Teheccüd") 13f else 16.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum" })
+                    if (ad == "Teheccüd") addView(yazi("${Alarmlar.saat(z)}–${Alarmlar.saat(yarin)}", 13f, YAZI, true).apply {
+                        gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum"
+                        setAutoSizeTextTypeUniformWithConfiguration(8, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                    }, LinearLayout.LayoutParams(-1, dp(24)))
+                    else addView(yazi(Alarmlar.saat(z), 16.5f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum" })
                     setOnClickListener { bilgi(ad) }
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
             }
@@ -4675,6 +4702,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ Hayır Kapısı · Bir Nefes
     private var gorevlerAcik = false   // her açılışta kapalı başlar
+    private var ipucuGosterildi = false
     private fun hayirKapisiKarti(): View {
         HayirKapisi.namazPuani(this)
         val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p); val seri = HayirKapisi.seri(this)
