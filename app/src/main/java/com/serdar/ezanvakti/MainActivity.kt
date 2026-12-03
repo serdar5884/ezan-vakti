@@ -1026,6 +1026,7 @@ class MainActivity : Activity(), SensorEventListener {
 
         // Hayır Kapısı · Bir Nefes
         if (bugunMu) k.addView(hayirKapisiKarti(), lp(ust = 4, alt = 12))
+        if (bugunMu) handler.post { kutlamaKontrol() }
 
         // Bugünün namazları (takip)
         if (bugunMu) k.addView(bugunNamazlari(durum, vakitler), lp(ust = 4, alt = 12))
@@ -4722,6 +4723,13 @@ class MainActivity : Activity(), SensorEventListener {
                 "dua" -> altSayfa(Sayfa.DUALAR); else -> paylas()
             }
         })
+        val kz = HayirKapisi.ROZETLER.count { HayirKapisi.kazanildi(this, it) }
+        c.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(2))
+            addView(yazi("🏅  Rozetlerim", 13.5f, VURGU, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("$kz/${HayirKapisi.ROZETLER.size}  ›", 13f, VURGU, true))
+            setOnClickListener { rozetlerSayfasi() }
+        })
         if (HayirKapisi.seri(this) > 0 && !tamam && HayirKapisi.telafiVar(this))
             c.addView(yazi("Bu hafta bir gün atlama hakkın var; seri bozulmaz.", 11.5f, YAZI2), lp(ust = 4))
         // kademe ilerleme
@@ -4735,6 +4743,128 @@ class MainActivity : Activity(), SensorEventListener {
             c.addView(yazi("$p puan · ${s.ikon} ${s.ad} kademesine ${s.esik - p} puan", 11.5f, YAZI2), lp(ust = 5))
         }
         return c
+    }
+
+    /** Yeni rozet ya da kademe varsa kutlama penceresi gösterir. */
+    private var kutlamaAcik = false
+    private fun kutlamaKontrol() {
+        if (kutlamaAcik) return
+        val k = HayirKapisi.kademeKontrol(this)
+        val yeni = HayirKapisi.rozetKontrol(this)
+        val liste = (if (k != null) listOf(Triple(k.ikon, "${k.ad} kademesi", "Hayır Kapısı'nda yeni bir kademeye ulaştın.")) else emptyList()) +
+            yeni.map { Triple(it.ikon, it.ad, it.aciklama) }
+        fun goster(i: Int) {
+            if (i >= liste.size) { kutlamaAcik = false; return }
+            val (ikon, ad, alt) = liste[i]; kutlamaAcik = true
+            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(20), dp(18), dp(20), dp(6)) }
+            c.addView(madalya(ikon, true, 96))
+            c.addView(yazi("Tebrikler!", 13f, VURGU, true).apply { letterSpacing = 0.14f; gravity = Gravity.CENTER }, lp(ust = 14))
+            c.addView(yazi(ad, 26f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+            c.addView(yazi(alt, 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+            AlertDialog.Builder(this, diyalogTema()).setView(c)
+                .setPositiveButton("Devam") { _, _ -> }
+                .setNeutralButton("↗ Paylaş") { _, _ -> rozetPaylas(ikon, ad, alt) }
+                .setOnDismissListener { goster(i + 1) }.show()
+        }
+        goster(0)
+    }
+
+    /** Yuvarlak madalya görünümü */
+    private fun madalya(ikon: String, kazanildi: Boolean, boyutDp: Int): View = yazi(ikon, boyutDp * 0.36f, if (kazanildi) YAZI else YAZI2, true).apply {
+        gravity = Gravity.CENTER
+        background = if (kazanildi) GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf((VURGU and 0x00FFFFFF) or 0x66000000, (VURGU and 0x00FFFFFF) or 0x22000000)).apply {
+            shape = GradientDrawable.OVAL; setStroke(dp(3), VURGU) } else GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(KART); setStroke(dp(2), CIZGI) }
+        if (!kazanildi) alpha = 0.5f
+        layoutParams = LinearLayout.LayoutParams(dp(boyutDp), dp(boyutDp))
+    }
+
+    private fun rozetlerSayfasi() {
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(22), dp(18), dp(24)) }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi("Rozetlerim", 26f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("✕", 18f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setOnClickListener { d.dismiss() } },
+            LinearLayout.LayoutParams(dp(40), dp(40)))
+        k.addView(ust)
+        val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p)
+        k.addView(yazi("${km.ikon} ${km.ad} · $p puan · 📿 ${HayirKapisi.seri(this)} gün seri (en uzun ${HayirKapisi.enUzunSeri(this)})", 13f, YAZI2), lp(ust = 6, alt = 14))
+        // kademeler şeridi
+        val ks = LinearLayout(this)
+        for (x in HayirKapisi.KADEMELER) ks.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(madalya(x.ikon, p >= x.esik, 44))
+            addView(yazi(x.ad, 10.5f, if (p >= x.esik) VURGU else YAZI2, true).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            addView(yazi("${x.esik}", 9.5f, YAZI2).apply { gravity = Gravity.CENTER })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(kart(12).apply { addView(etiket("Kademeler")); addView(ks, lp(ust = 10)) }, lp(alt = 14))
+        // rozet ızgarası
+        var satir: LinearLayout? = null
+        HayirKapisi.ROZETLER.forEachIndexed { i, r ->
+            if (i % 3 == 0) { satir = LinearLayout(this); k.addView(satir, lp(alt = 10)) }
+            val var_ = HayirKapisi.kazanildi(this, r)
+            val il = r.ilerleme(this).coerceAtMost(r.hedef)
+            satir!!.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                background = yuvarlak(KART, dpf(18), dp(1), if (var_) VURGU else CIZGI); setPadding(dp(6), dp(14), dp(6), dp(12))
+                addView(madalya(r.ikon, var_, 58))
+                addView(yazi(r.ad, 13f, if (var_) YAZI else YAZI2, true).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 8))
+                addView(yazi(if (var_) "✓ ${HayirKapisi.kazanmaTarihi(this@MainActivity, r)?.let { Takvim.uzunTarih(it).substringBeforeLast(" ") } ?: ""}"
+                    else "$il / ${r.hedef}", 11f, if (var_) VURGU else YAZI2, var_).apply { gravity = Gravity.CENTER }, lp(ust = 3))
+                setOnClickListener {
+                    val b = AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("${r.ikon}  ${r.ad}").setMessage(r.aciklama + if (!var_) "\n\nİlerleme: $il / ${r.hedef}" else "")
+                        .setPositiveButton("Tamam", null)
+                    if (var_) b.setNeutralButton("↗ Paylaş") { _, _ -> rozetPaylas(r.ikon, r.ad, r.aciklama) }
+                    b.show()
+                }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i % 3 != 2) marginEnd = dp(8) })
+        }
+        k.addView(yazi("Puanlar ve rozetler sadece sana özeldir; düzen kurmana yardımcı olmak içindir, sevabın ölçüsü değildir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        Ceviri.uygula(this, k)
+        d.setContentView(FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
+            addView(ScrollView(this@MainActivity).apply { addView(k) })
+        })
+        d.show()
+    }
+
+    /** Rozet / kademe paylaşım görseli */
+    private fun rozetPaylas(ikon: String, ad: String, alt: String) {
+        HayirKapisi.gorev(this, "paylas")
+        val w = 1080; val h = 1350
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val zemin = android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), tema.ust, tema.orta, android.graphics.Shader.TileMode.CLAMP) }
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), zemin)
+        val cer = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 5f; color = VURGU }
+        c.drawRoundRect(40f, 40f, w - 40f, h - 40f, 60f, 60f, cer)
+        val m = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = (VURGU and 0x00FFFFFF) or 0x44000000 }
+        c.drawCircle(w / 2f, 470f, 210f, m); cer.strokeWidth = 9f; c.drawCircle(w / 2f, 470f, 210f, cer)
+        val t = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER; color = Color.WHITE }
+        t.textSize = 190f; c.drawText(ikon, w / 2f, 470f - (t.descent() + t.ascent()) / 2, t)
+        t.typeface = yaziKalin; t.textSize = 40f; t.color = VURGU; t.letterSpacing = 0.15f
+        c.drawText("HAYIR KAPISI", w / 2f, 790f, t)
+        t.typeface = yaziBaslik; t.textSize = 104f; t.color = YAZI; t.letterSpacing = 0f
+        c.drawText(ad, w / 2f, 910f, t)
+        val al = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 42f; color = YAZI2; typeface = yaziNormal }
+        val sl = android.text.StaticLayout.Builder.obtain(alt, 0, alt.length, al, w - 240).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build()
+        c.save(); c.translate(120f, 960f); sl.draw(c); c.restore()
+        t.typeface = yaziNormal; t.textSize = 34f; t.color = VURGU
+        c.drawText("Ezan Vaktim · Google Play'de", w / 2f, h - 140f, t)
+        c.drawText("Instagram · @kabulkapisi", w / 2f, h - 90f, t)
+        try {
+            val cv = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "rozet_${System.currentTimeMillis()}.png")
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EzanVaktim")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return toast("Resim kaydedilemedi")
+            contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "Hayır Kapısı'nda \"$ad\" rozetini kazandım. — Ezan Vaktim · Instagram @kabulkapisi")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "Paylaş"))
+        } catch (e: Exception) { toast("Paylaşılamadı") }
     }
 
     /** Günlük 7 kartlık "Bir Nefes" yolculuğu (tam ekran). */
@@ -4789,6 +4919,7 @@ class MainActivity : Activity(), SensorEventListener {
             ic.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
             ic.addView(anaButon("Ana sayfaya dön") { d.dismiss() })
             Ceviri.uygula(this, ic)
+            handler.postDelayed({ kutlamaKontrol() }, 600)
         }
         ciz = {
             medyaDurdur(); ic.removeAllViews(); ic.gravity = Gravity.NO_GRAVITY

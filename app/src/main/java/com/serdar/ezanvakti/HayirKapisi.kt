@@ -140,6 +140,8 @@ object HayirKapisi {
         val yeniSeri = seri(c) + 1
         var kazanc = 50 + (if (soruDogru) 10 else 0)
         if (bugunOzel()) kazanc *= 2
+        artir(c, "say_nefes"); if (soruDogru) artir(c, "say_dogru")
+        if (LocalDate.now().dayOfWeek == java.time.DayOfWeek.FRIDAY) artir(c, "say_cuma")
         sp(c).edit().putLong("sonGun", bugun).putInt("seri", yeniSeri)
             .putInt("enUzun", maxOf(enUzunSeri(c), yeniSeri)).putInt("puan", puan(c) + kazanc)
             .putInt("bugunKazanc", kazanc).apply()
@@ -164,6 +166,7 @@ object HayirKapisi {
         val g = GOREVLER.firstOrNull { it.id == id } ?: return false
         val p = if (bugunOzel()) g.puan * 2 else g.puan
         sp(c).edit().putBoolean(gKey(id), true).putInt("puan", puan(c) + p).apply()
+        artir(c, "say_$id")
         return true
     }
     fun zikirSay(c: Context) {
@@ -194,4 +197,46 @@ object HayirKapisi {
         Kademe("☾", "Hilal", 2500), Kademe("◐", "Bedir", 5000), Kademe("☀", "Nur", 10000))
     fun kademe(p: Int) = KADEMELER.last { p >= it.esik }
     fun sonrakiKademe(p: Int) = KADEMELER.firstOrNull { it.esik > p }
+
+    // ---------------------------------------------------------------- rozetler
+    private fun artir(c: Context, k: String) = sp(c).edit().putInt(k, sp(c).getInt(k, 0) + 1).apply()
+    fun sayac(c: Context, k: String) = sp(c).getInt(k, 0)
+
+    data class Rozet(val id: String, val ikon: String, val ad: String, val aciklama: String, val hedef: Int, val ilerleme: (Context) -> Int)
+
+    private fun sabahSayisi(c: Context): Int { var n = 0; var d = LocalDate.now(); repeat(400) { if (Takip.gun(c, d)[0] == 1) n++; d = d.minusDays(1) }; return n }
+    private fun besVakitSerisi(c: Context): Int {
+        var d = LocalDate.now(); if (Takip.gun(c, d).count { it == 1 } < 5) d = d.minusDays(1)
+        var n = 0; while (n < 60 && Takip.gun(c, d).all { it == 1 }) { n++; d = d.minusDays(1) }; return n
+    }
+
+    val ROZETLER = listOf(
+        Rozet("ilk", "🌱", "İlk Adım", "İlk Bir Nefes'ini tamamla", 1) { sayac(it, "say_nefes") },
+        Rozet("hafta", "🌿", "Haftanın Dostu", "7 gün üst üste Bir Nefes", 7) { maxOf(seri(it), enUzunSeri(it)) },
+        Rozet("erbain", "🌳", "Erbaîn", "40 gün üst üste Bir Nefes", 40) { maxOf(seri(it), enUzunSeri(it)) },
+        Rozet("sabah", "🌅", "Sabah Yıldızı", "30 sabah namazını işaretle", 30) { sabahSayisi(it) },
+        Rozet("besvakit", "🕌\uFE0E", "Beş Vakit", "7 gün üst üste 5 vakit", 7) { besVakitSerisi(it) },
+        Rozet("zakir", "📿", "Zâkir", "30 gün zikir görevini yap", 30) { sayac(it, "say_zikir") },
+        Rozet("kuran", "📖", "Kur'an Dostu", "30 gün Kur'an'dan oku", 30) { sayac(it, "say_kuran") },
+        Rozet("talebe", "✒\uFE0E", "Talebe", "20 gün ezber ya da ders çalış", 20) { sayac(it, "say_ders") },
+        Rozet("bilgin", "💡", "Meraklı Talebe", "Günün sorusunu 30 kez doğru bil", 30) { sayac(it, "say_dogru") },
+        Rozet("elci", "↗", "Hayır Elçisi", "10 gün bir güzelliği paylaş", 10) { sayac(it, "say_paylas") },
+        Rozet("cuma", "🕋", "Cuma Bereketi", "4 cuma günü Bir Nefes al", 4) { sayac(it, "say_cuma") },
+        Rozet("nur", "☀", "Nur", "Nur kademesine ulaş", 10000) { puan(it) }
+    )
+    fun kazanildi(c: Context, r: Rozet) = sp(c).getLong("rozet_${r.id}", -1) >= 0
+    fun kazanmaTarihi(c: Context, r: Rozet): LocalDate? = sp(c).getLong("rozet_${r.id}", -1).takeIf { it >= 0 }?.let { LocalDate.ofEpochDay(it) }
+    /** Yeni kazanılan rozetleri kaydedip döndürür. */
+    fun rozetKontrol(c: Context): List<Rozet> {
+        val yeni = ROZETLER.filter { !kazanildi(c, it) && it.ilerleme(c) >= it.hedef }
+        if (yeni.isNotEmpty()) sp(c).edit().apply { yeni.forEach { putLong("rozet_${it.id}", LocalDate.now().toEpochDay()) } }.apply()
+        return yeni
+    }
+    /** Kademe yükseldiyse yeni kademeyi döndürür (bir kez). */
+    fun kademeKontrol(c: Context): Kademe? {
+        val k = kademe(puan(c)); val eski = sp(c).getString("sonKademe", null)
+        if (eski == k.ad) return null
+        sp(c).edit().putString("sonKademe", k.ad).apply()
+        return if (eski == null) null else k
+    }
 }
