@@ -5714,6 +5714,11 @@ class MainActivity : Activity(), SensorEventListener {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("Açılamadı") }
     }
 
+    private fun haritadaAc(m: Mekan) {
+        val g = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${m.enlem},${m.boylam}?q=" + Uri.encode(m.ara)))
+        if (runCatching { startActivity(g) }.isFailure) webAc("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(m.ara))
+    }
+
     private fun gez360(m: Mekan) {
         val sv = Intent(Intent.ACTION_VIEW, Uri.parse("google.streetview:cbll=${m.enlem},${m.boylam}&cbp=0,0,0,0,0")).setPackage("com.google.android.apps.maps")
         if (runCatching { startActivity(sv) }.isSuccess) return
@@ -5741,18 +5746,21 @@ class MainActivity : Activity(), SensorEventListener {
             c.addView(ust)
             c.addView(yazi(m.bilgi, 14f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 8))
             val bt = LinearLayout(this)
-            bt.addView(anaButon(if (m.tur != null) "◎ ${m.turAd}" else "◎ 360° Gez") { if (m.tur != null) webAc(m.tur) else gez360(m) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            bt.addView(anaButon("◎ 360° Gez") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(m.ara + " 360 VR")) },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             bt.addView(ikinciButon(if (m.canli != null) "● Canlı izle" else "⌖ Haritada") {
-                if (m.canli != null) webAc(m.canli)
-                else webAc("geo:${m.enlem},${m.boylam}?q=${m.enlem},${m.boylam}(${Uri.encode(m.ad)})")
+                if (m.canli != null) webAc(m.canli) else haritadaAc(m)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             c.addView(bt, lp(ust = 12))
-            if (m.tur != null) c.addView(yazi("Google 360° görünüm ›", 13f, VURGU, true).apply {
-                setPadding(0, dp(10), 0, 0); setOnClickListener { gez360(m) }
-            })
+            val linkler = KelimeAkis(this, dp(14), true)
+            fun link(m2: String, f: () -> Unit) = linkler.addView(yazi(m2, 13f, VURGU, true).apply { setPadding(0, dp(4), 0, dp(4)); setOnClickListener { f() } })
+            if (m.canli != null) link("⌖ Haritada ›") { haritadaAc(m) }
+            link("Google fotoğrafları ›") { webAc("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(m.ara)) }
+            if (m.tur != null) link("${m.turAd} ›") { webAc(m.tur) }
+            c.addView(linkler, lp(ust = 10))
             k.addView(c)
         }
-        k.addView(yazi("360° görüntüler Google Haritalar'dan; Mescid-i Nebevî turu Kral Fahd Kur'an Basım Kompleksi'nden, Mescid-i Aksâ turu Al Jazeera'dan açılır. İnternet gerekir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        k.addView(yazi("360° Gez, YouTube'daki 360° videoları açar; telefonu çevirerek ya da sürükleyerek etrafa bakabilirsiniz. Fotoğraflar ve 360° kareler Google Haritalar'dan açılır. İnternet gerekir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         k.addView(reklamAlani("mekanlar"))
         return k
     }
