@@ -153,6 +153,7 @@ object HayirKapisi {
     data class Gorev(val id: String, val ikon: String, val ad: String, val puan: Int)
     val GOREVLER = listOf(
         Gorev("kuran", "📖", "Kur'an'dan bir sûre oku", 20),
+        Gorev("okuma", "📗", "Günlük okuma planını tamamla", 25),
         Gorev("zikir", "📿", "33 zikir çek", 20),
         Gorev("ders", "ا", "Ezber ya da Elif-Bâ çalış", 15),
         Gorev("dua", "🤲", "Günün duasını oku", 5),
@@ -218,6 +219,8 @@ object HayirKapisi {
         Rozet("besvakit", "🕌\uFE0E", "Beş Vakit", "7 gün üst üste 5 vakit", 7) { besVakitSerisi(it) },
         Rozet("zakir", "📿", "Zâkir", "30 gün zikir görevini yap", 30) { sayac(it, "say_zikir") },
         Rozet("kuran", "📖", "Kur'an Dostu", "30 gün Kur'an'dan oku", 30) { sayac(it, "say_kuran") },
+        Rozet("okumaseri", "📗", "Düzenli Okuyucu", "Okuma planını 7 gün üst üste tamamla", 7) { OkumaPlani.enUzunSeri(it) },
+        Rozet("hatimehli", "📜", "Hatim Ehli", "Kur'an'ı baştan sona bir kez hatmet", 1) { Hatim.tamamlanan(it) },
         Rozet("talebe", "✒\uFE0E", "Talebe", "20 gün ezber ya da ders çalış", 20) { sayac(it, "say_ders") },
         Rozet("bilgin", "💡", "Meraklı Talebe", "Günün sorusunu 30 kez doğru bil", 30) { sayac(it, "say_dogru") },
         Rozet("elci", "↗", "Hayır Elçisi", "10 gün bir güzelliği paylaş", 10) { sayac(it, "say_paylas") },

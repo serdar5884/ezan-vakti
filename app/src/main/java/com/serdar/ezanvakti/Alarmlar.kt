@@ -19,6 +19,7 @@ object Alarmlar {
     private const val REQ_GECE = 102
     private const val REQ_DUYURU = 104
     private const val REQ_KERAHAT = 105
+    private const val REQ_OKUMA = 106
 
     fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
 
@@ -145,6 +146,12 @@ object Alarmlar {
             }
         }
 
+        // 3b) Okuma planı hatırlatması: yatsıdan 1 saat sonra (bugün okunmadıysa bildirir)
+        if (OkumaPlani.aktif(ctx) && OkumaPlani.bildirim(ctx)) {
+            val t = vakitler.map { it[5] + 60 * 60_000L }.firstOrNull { it > simdi + 1000 }
+            if (t != null) kur(ctx, REQ_OKUMA, t, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "OKUMA" }, false)
+        }
+
         // 4) Cuma / vakit sessizliği
         Sessiz.planla(ctx)
 
@@ -153,9 +160,9 @@ object Alarmlar {
         kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" })
     }
 
-    fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null) {
+    fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null, acilis: String? = null) {
         kanalOlustur(ctx); DurumBildirimi.kanal(ctx)
-        val ac = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
+        val ac = PendingIntent.getActivity(ctx, if (acilis != null) id else 0, Intent(ctx, MainActivity::class.java).apply { if (acilis != null) putExtra("ac", acilis) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, if (sessiz) DurumBildirimi.KANAL else KANAL)
             .setSmallIcon(R.drawable.ic_bildirim)
@@ -226,6 +233,12 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 else Alarmlar.bildir(ctx, 20, m, "Namaza hazırlanma vakti")
             }
             "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
+            "OKUMA" -> if (OkumaPlani.aktif(ctx) && OkumaPlani.bildirim(ctx) && !OkumaPlani.bugunTamam(ctx)) {
+                val k = OkumaPlani.kalan(ctx)
+                val m = if (OkumaPlani.bugun(ctx) == 0) "Bugün ${OkumaPlani.basSayfa(ctx)}. sayfadan ${OkumaPlani.bitisSayfa(ctx)}. sayfaya okuyacaktın. Birkaç dakikan var mı?"
+                        else "Bugünkü okumandan $k sayfa kaldı. Hedefi tamamla, serin bozulmasın."
+                Alarmlar.bildir(ctx, 40, "Bugünkü Kur'an okuman bekliyor 📖", m, uzun = m + "\n\nTamamlayınca +25 puan · Hayır Kapısı", acilis = "okuma")
+            }
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
     }

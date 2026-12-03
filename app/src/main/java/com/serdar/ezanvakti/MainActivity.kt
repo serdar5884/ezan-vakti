@@ -119,7 +119,7 @@ class MainActivity : Activity(), SensorEventListener {
             karsilamaGoster()
         } else if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
         Duyurular.kanal(this); Duyurular.abone(this)
-        if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent) }, 500)
+        if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent); okumaIsle(intent) }, 500)
     }
 
     override fun onNewIntent(yeni: Intent) {
@@ -127,6 +127,14 @@ class MainActivity : Activity(), SensorEventListener {
         setIntent(yeni)
         davetIsle(yeni)
         duyuruIsle(yeni)
+        okumaIsle(yeni)
+    }
+
+    /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
+    private fun okumaIsle(i: Intent?) {
+        if (i?.getStringExtra("ac") != "okuma") return
+        i.removeExtra("ac")
+        okuAc(Hatim.ilkOkunmamis(this))
     }
 
     /** ezanvakti://hatim?kod=XXXXXX[&cuz=N][&uye=ID] — davet sayfasındaki kabul düğmesi */
@@ -1048,7 +1056,11 @@ class MainActivity : Activity(), SensorEventListener {
         kdu.addView(bolumGorsel(R.drawable.bolum_kuran), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
         val kdk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val ks = ayar.kaldigiSayfa
-        kdk.addView(yazi(if (ks > 0) "Kaldığınız yerden devam edin" else "Kur'ân okumaya başlayın", 13f, VURGU, true))
+        kdk.addView(yazi(when {
+            OkumaPlani.bugunTamam(this) -> "✓ Bugünkü okuman tamam"
+            OkumaPlani.aktif(this) -> "Okuma planı · Bugün ${OkumaPlani.bugun(this)}/${OkumaPlani.hedef(this)} sayfa"
+            ks > 0 -> "Kaldığınız yerden devam edin"
+            else -> "Kur'ân okumaya başlayın" }, 13f, VURGU, true))
         kdk.addView(yazi("${Kuran.sureler[Mushaf.sureOf(maxOf(ks, 1)) - 1].ad} Sûresi", 20f, YAZI, true), lp(ust = 3))
         kdk.addView(yazi("Cüz ${Mushaf.cuzOf(maxOf(ks, 1))} · Sayfa ${maxOf(ks, 1)}", 13f, YAZI2), lp(ust = 2))
         kdu.addView(kdk, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2537,7 +2549,11 @@ class MainActivity : Activity(), SensorEventListener {
     private var donguBas = -1
     private var tekrarSayac = 0
     private val hatimSayac = Runnable {
-        if (sayfa == Sayfa.SURE && okunanSayfa == hatimSayfa && Hatim.okundu(this, hatimSayfa)) hatimBitti()
+        if (sayfa == Sayfa.SURE && okunanSayfa == hatimSayfa) {
+            val bitti = Hatim.okundu(this, hatimSayfa)
+            if (OkumaPlani.kontrol(this)) { toast("✓ Bugünkü okuman tamam · +25 puan"); handler.postDelayed({ kutlamaKontrol() }, 800) }
+            if (bitti) hatimBitti()
+        }
     }
 
     private fun hatimBitti() {
@@ -2609,13 +2625,133 @@ class MainActivity : Activity(), SensorEventListener {
         }.start()
     }
 
+    /** Okuma planı kartı (Kur'an sekmesinin başında) */
+    private fun okumaPlaniKarti(): View {
+        val c = kart(16)
+        if (!OkumaPlani.aktif(this)) {
+            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            r.addView(bolumGorsel(R.drawable.bolum_kuran), LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(12) })
+            val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            s.addView(yazi("Bir okuma planı kur", 17f, YAZI, true))
+            s.addView(yazi("Her gün biraz oku, hedefini tamamla, puan kazan. Okumadığın gün hatırlatalım.", 12.5f, YAZI2), lp(ust = 2))
+            r.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(r)
+            c.addView(anaButon("📖  Plan oluştur") { okumaPlaniPenceresi() }, lp(ust = 12))
+            return c
+        }
+        val tamam = OkumaPlani.bugunTamam(this)
+        val hedef = OkumaPlani.hedef(this); val bugun = OkumaPlani.bugun(this)
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(etiket("Okuma planım"), LinearLayout.LayoutParams(0, -2, 1f))
+        val seri = OkumaPlani.seri(this)
+        if (seri > 0) ust.addView(yazi("📿 $seri gün", 13f, VURGU, true).apply { setPadding(0, 0, dp(12), 0) })
+        ust.addView(yazi("Düzenle", 13f, VURGU, true).apply { setOnClickListener { okumaPlaniPenceresi() } })
+        c.addView(ust)
+        val bas = OkumaPlani.basSayfa(this); val bit = OkumaPlani.bitisSayfa(this)
+        c.addView(yazi(if (tamam) "✓ Bugünkü okuman tamam" else if (OkumaPlani.tur(this) == 1) "Bugün: ${bas}. sayfadan başla"
+            else "Bugün: ${bas}. sayfadan ${bit}. sayfaya", 21f, if (tamam) VURGU else YAZI, true).apply { typeface = yaziBaslik; textSize = 23f }, lp(ust = 8))
+        c.addView(yazi(OkumaPlani.ozet(this), 13f, YAZI2), lp(ust = 2))
+        val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(4)) }
+        val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(4)) }
+        bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
+        c.addView(bar, lp(-1, dp(8), ust = 12))
+        val oran = if (hedef > 0) minOf(bugun, hedef).toFloat() / hedef else 0f
+        bar.post { dolu.layoutParams.width = (bar.width * oran).toInt(); dolu.requestLayout() }
+        val alt = LinearLayout(this)
+        alt.addView(yazi("Bugün $bugun / $hedef sayfa", 12.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
+        alt.addView(yazi("Hatme ${Mushaf.SAYFA_SAYISI - Hatim.okunanSayi(this)} sayfa", 12.5f, YAZI2))
+        c.addView(alt, lp(ust = 6))
+        c.addView(anaButon(if (tamam) "📖  Okumaya devam et" else "📖  Bugünkü okumaya başla") { okuAc(Hatim.ilkOkunmamis(this)) }, lp(ust = 12))
+        return c
+    }
+
+    /** Okuma planı seçimi (alttan açılan pencere) */
+    private fun okumaPlaniPenceresi() {
+        val d = android.app.Dialog(this)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.BOTTOM)
+        }
+        var tur = OkumaPlani.tur(this).takeIf { it != 0 } ?: 2
+        var miktar = OkumaPlani.miktar(this)
+        var bitis = OkumaPlani.bitis(this).takeIf { it.isAfter(LocalDate.now()) } ?: LocalDate.now().plusDays(60)
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(KART); cornerRadii = floatArrayOf(dpf(28), dpf(28), dpf(28), dpf(28), 0f, 0f, 0f, 0f) }
+            setPadding(dp(22), dp(12), dp(22), dp(24))
+        }
+        k.addView(View(this).apply { background = yuvarlak(CIZGI, dpf(3)) }, LinearLayout.LayoutParams(dp(44), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(16) })
+        k.addView(yazi("Bir okuma planı", 26f, YAZI, true).apply { typeface = yaziBaslik; textSize = 28f })
+        k.addView(yazi("Kaldığın yerden devam eder. Bir sayfada 15 saniye kalınca okunmuş sayılır.", 13.5f, YAZI2), lp(ust = 4, alt = 10))
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(liste)
+        lateinit var ciz: () -> Unit
+        fun satir(no: Int, baslik: String, alt: String, sag: View? = null) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14))
+            val s = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            s.addView(yazi(baslik, 16f, YAZI, true)); s.addView(yazi(alt, 13f, YAZI2), lp(ust = 3))
+            addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+            if (sag != null && tur == no) addView(sag)
+            else addView(View(this@MainActivity).apply {
+                background = if (tur == no) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU); setStroke(dp(6), KART) }.let {
+                    android.graphics.drawable.LayerDrawable(arrayOf(GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), VURGU) }, it)) }
+                    else GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), YAZI2) }
+            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginStart = dp(10) })
+            setOnClickListener { tur = no; ciz() }
+        }
+        fun cizgi() = View(this).apply { setBackgroundColor(CIZGI) }
+        ciz = {
+            liste.removeAllViews()
+            liste.addView(cizgi(), LinearLayout.LayoutParams(-1, 1))
+            liste.addView(satir(1, "Her gün biraz oku", "Miktar yok, her gün en az bir sayfa"))
+            liste.addView(cizgi(), LinearLayout.LayoutParams(-1, 1))
+            val sayac = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                fun yuv(t: String, f: () -> Unit) = yazi(t, 20f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(0, dpf(22), dp(1), CIZGI); setOnClickListener { f(); ciz() } }
+                addView(yuv("−") { miktar = (miktar - 1).coerceAtLeast(1) }, LinearLayout.LayoutParams(dp(44), dp(44)))
+                addView(yazi("$miktar", 22f, YAZI, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(44), -2))
+                addView(yuv("+") { miktar = (miktar + 1).coerceAtMost(40) }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            }
+            liste.addView(satir(2, "Kendi günlük miktarım", "Günde kaç sayfa", sayac))
+            liste.addView(cizgi(), LinearLayout.LayoutParams(-1, 1))
+            liste.addView(satir(3, "Kur'an'ı bir tarihe kadar bitir",
+                "Günde yaklaşık ${OkumaPlani.tarihHedefi(this, bitis)} sayfa, ${Takvim.uzunTarih(bitis)} tarihine kadar" + if (tur == 3) "\nTarihi değiştirmek için tekrar dokun" else "").apply {
+                setOnClickListener {
+                    if (tur != 3) { tur = 3; ciz() }
+                    else android.app.DatePickerDialog(this@MainActivity, { _, y, a, g -> bitis = LocalDate.of(y, a + 1, g).let { if (it.isAfter(LocalDate.now())) it else LocalDate.now().plusDays(1) }; ciz() },
+                        bitis.year, bitis.monthValue - 1, bitis.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() + 86_400_000L }.show()
+                }
+            })
+            liste.addView(cizgi(), LinearLayout.LayoutParams(-1, 1))
+            liste.addView(satir(4, "Ramazan hatmi", "Günde 1 cüz (20 sayfa), 30 günde hatim"))
+            liste.addView(cizgi(), LinearLayout.LayoutParams(-1, 1))
+        }
+        ciz()
+        k.addView(anahtar("Okumadığım gün hatırlat", "Yatsıdan 1 saat sonra, hedef tamamlanmadıysa bildirim", OkumaPlani.bildirim(this)) { OkumaPlani.setBildirim(this, it) }, lp(ust = 10))
+        k.addView(yazi("Hedefi tamamladığın her gün Hayır Kapısı'nda +25 puan kazanırsın.", 12.5f, YAZI2), lp(ust = 8))
+        k.addView(anaButon("Kaydet") {
+            OkumaPlani.kaydet(this, tur, miktar, if (tur == 4) LocalDate.now().plusDays(29) else bitis)
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77)
+            d.dismiss(); toast("Okuma planı kaydedildi"); goster(Sayfa.KURAN)
+        }, lp(ust = 16))
+        if (OkumaPlani.aktif(this)) k.addView(yazi("Planı kaldır", 15f, YAZI2, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(4))
+            setOnClickListener { OkumaPlani.kaldir(this@MainActivity); d.dismiss(); goster(Sayfa.KURAN) }
+        })
+        Ceviri.uygula(this, k)
+        d.setContentView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(k) })
+        d.window?.setLayout(-1, -2)
+        d.show()
+    }
+
     private fun hatimKarti(): View {
         val c = kart(14)
         val okunan = Hatim.okunanSayi(this); val tam = Hatim.tamamlanan(this)
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sol.addView(yazi("Hatim takibi" + if (tam > 0) "  ·  $tam hatim" else "", 16f, YAZI, true))
-        sol.addView(yazi("$okunan / ${Mushaf.SAYFA_SAYISI} sayfa  (%${okunan * 100 / Mushaf.SAYFA_SAYISI})  ·  Bugün ${Hatim.bugun(this)} / ${Hatim.hedef(this)} sayfa", 12.5f, YAZI2), lp(ust = 2))
+        sol.addView(yazi("$okunan / ${Mushaf.SAYFA_SAYISI} sayfa  (%${okunan * 100 / Mushaf.SAYFA_SAYISI})  ·  Bugün ${Hatim.bugun(this)} / ${if (OkumaPlani.aktif(this)) OkumaPlani.hedef(this) else Hatim.hedef(this)} sayfa", 12.5f, YAZI2), lp(ust = 2))
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
         ust.addView(yazi("Devam ›", 14f, VURGU, true).apply { setOnClickListener { okuAc(Hatim.ilkOkunmamis(this@MainActivity)) } })
         c.addView(ust)
@@ -2624,11 +2760,13 @@ class MainActivity : Activity(), SensorEventListener {
         bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
         c.addView(bar, lp(-1, dp(8), ust = 10))
         bar.post { dolu.layoutParams.width = bar.width * okunan / Mushaf.SAYFA_SAYISI; dolu.requestLayout() }
+        if (!OkumaPlani.aktif(this)) {
         val alt = LinearLayout(this)
         alt.addView(yazi("Günlük hedef", 13f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
         val hs = listOf(1, 2, 5, 10, 20)
         alt.addView(secimSeridi(hs.map { "$it" }, hs.indexOf(Hatim.hedef(this))) { Hatim.setHedef(this, hs[it]); goster(Sayfa.KURAN) }, LinearLayout.LayoutParams(dp(210), -2))
         c.addView(alt, lp(ust = 10))
+        }
         c.addView(yazi("Bir sayfada 15 saniye kalınca okunmuş sayılır.", 11f, YAZI2), lp(ust = 6))
         if (okunan > 0) c.addView(yazi("Yeni hatme başla", 12.5f, VURGU).apply {
             setOnClickListener {
@@ -2643,6 +2781,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun kuranListe(): View {
         val k = kolon()
         k.addView(baslik("Kur'ân-ı Kerîm", "Mushaf · 604 sayfa · Diyanet meali"))
+        k.addView(okumaPlaniKarti())
         k.addView(hatimKarti())
         k.addView(menuSatiri("🕋", "Hatme Katıl & Başlat", "Halka kur, açık hatimlere katıl, cüzlerini takip et") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) })
         if (ayar.kaldigiSayfa > 0) {
@@ -4751,7 +4890,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(gorevSatiri("🕌\uFE0E", "Namazlarını işaretle ($namaz/5)", "+${70 * x2}", namaz == 5) { goster(Sayfa.TAKIP) })
         for (g in HayirKapisi.GOREVLER) c.addView(gorevSatiri(g.ikon, g.ad, "+${g.puan * x2}", HayirKapisi.gorevYapildi(this, g.id)) {
             when (g.id) {
-                "kuran" -> goster(Sayfa.KURAN); "zikir" -> goster(Sayfa.ZIKIR); "ders" -> altSayfa(Sayfa.OGREN)
+                "kuran", "okuma" -> goster(Sayfa.KURAN); "zikir" -> goster(Sayfa.ZIKIR); "ders" -> altSayfa(Sayfa.OGREN)
                 "dua" -> altSayfa(Sayfa.DUALAR); else -> paylas()
             }
         })
