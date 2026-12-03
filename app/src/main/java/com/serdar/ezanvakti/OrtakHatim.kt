@@ -118,7 +118,7 @@ object OrtakHatim {
         }
         uyeler.sortBy { it.cuzler.firstOrNull() ?: 99 }
         return Halka(kod, o.optString("ad", "Hatim halkası"), o.optInt("hatim"), cz,
-            o.optString("tur", ACIK).ifEmpty { ACIK }, o.optString("yonetici"), o.optInt("kisiBasi", KISI_BASI_EN_FAZLA).coerceIn(1, EN_FAZLA),
+            o.optString("tur", ACIK).ifEmpty { ACIK }, o.optString("yonetici"), o.optInt("kisiBasi", KISI_BASI_EN_FAZLA).coerceIn(1, KISI_BASI_EN_FAZLA),
             o.optBoolean("serbest", true), uyeler)
     }
 
