@@ -4631,6 +4631,19 @@ class MainActivity : Activity(), SensorEventListener {
         }.show()
     }
 
+    /** Hafız sesiyle dinlenebilen sûreler için "▶ … dinle" düğmeleri */
+    private fun dinleSirasi(anahtarlar: List<String>, once: () -> Unit = {}): View {
+        val ak = KelimeAkis(this, dp(6), true)
+        for (key in anahtarlar) {
+            val ad = NamazRehberi.DUALAR[key]?.ad ?: continue
+            ak.addView(yazi("▶  $ad dinle", 12.5f, VURGU_YAZI, true).apply {
+                background = yuvarlak(VURGU, dpf(12)); setPadding(dp(10), dp(6), dp(12), dp(6))
+                setOnClickListener { once(); hafizSirali(NamazRehberi.AYETLER[key]!!); toast("Saad el-Gâmidî · $ad") }
+            })
+        }
+        return ak
+    }
+
     /** Namazı adım adım tam ekranda oynatır; açıklamaları Türkçe ses okur, bitince sonraki adıma geçer. */
     private fun namazOynat(n: NamazRehberi.Namaz, b: NamazRehberi.Bolum, kadin: Boolean) {
         trHazirla()
@@ -4649,7 +4662,7 @@ class MainActivity : Activity(), SensorEventListener {
         fun sonraki() { if (bitti) return; if (i < adimlar.size - 1) { i++; goster() } else { durdur() } }
         trBitti = { id -> if (id == "oynat" && !duraklat && d.isShowing) { handler.removeCallbacks(zamanlayici); zamanlayici = Runnable { sonraki() }; handler.postDelayed(zamanlayici, 900) } }
         goster = {
-            durdur()
+            durdur(); medyaDurdur()
             val (rekat, a) = adimlar[i]
             ic.removeAllViews()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -4670,7 +4683,7 @@ class MainActivity : Activity(), SensorEventListener {
             ic.addView(yazi(a.baslik, 28f, YAZI, true).apply { gravity = Gravity.CENTER; typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD) }, lp(alt = 14))
             val boy = (resources.displayMetrics.widthPixels * 0.78f).toInt().coerceAtMost(dp(360))
             val res = durusResmi(a.durus, kadin)
-            ic.addView(if (res != null) durusResimKutusu(res) else DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
+            ic.addView(if (res != null) durusResimKutusu(res, tekSefer = true) else DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
                 background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(22))
             }, LinearLayout.LayoutParams(boy, boy).apply { bottomMargin = dp(16) })
             ic.addView(yazi(a.aciklama, 16f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.18f) }, lp(alt = 10))
@@ -4683,6 +4696,8 @@ class MainActivity : Activity(), SensorEventListener {
                     })
                 }
                 ic.addView(ak, lp(alt = 6))
+                val sesli = a.dualar.filter { NamazRehberi.AYETLER.containsKey(it) }
+                if (sesli.isNotEmpty()) ic.addView(dinleSirasi(sesli) { duraklat = true; durdur() }, lp(alt = 6))
             }
             ic.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
             // kontroller
@@ -4725,12 +4740,12 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
-    private fun durusResimKutusu(resimler: List<Int>): View = ImageView(this).apply {
+    private fun durusResimKutusu(resimler: List<Int>, tekSefer: Boolean = false): View = ImageView(this).apply {
         setImageResource(resimler[0]); scaleType = ImageView.ScaleType.CENTER_CROP
         background = yuvarlak(Color.parseColor("#F3EEDF"), dpf(16)); clipToOutline = true
         if (resimler.size > 1) {   // selâm: sağa – sola sırayla
             var i = 0
-            val r = object : Runnable { override fun run() { if (!isAttachedToWindow) return; i = (i + 1) % resimler.size; setImageResource(resimler[i]); postDelayed(this, 1400) } }
+            val r = object : Runnable { override fun run() { if (!isAttachedToWindow) return; i = (i + 1) % resimler.size; setImageResource(resimler[i]); if (!(tekSefer && i == resimler.size - 1)) postDelayed(this, 1400) } }
             postDelayed(r, 1400)
         }
         setOnClickListener {
@@ -4803,6 +4818,8 @@ class MainActivity : Activity(), SensorEventListener {
                         }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
                     }
                     sag.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) }, lp(ust = 8))
+                    val sesli = a.dualar.filter { NamazRehberi.AYETLER.containsKey(it) }
+                    if (sesli.isNotEmpty()) sag.addView(dinleSirasi(sesli), lp(ust = 6))
                 }
                 c.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
                 k.addView(c, lp(alt = 8))
