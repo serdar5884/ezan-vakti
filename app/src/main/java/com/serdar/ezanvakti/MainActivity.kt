@@ -3776,7 +3776,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (kelime > 0) ses.addView(anaButon("▶  Kelimeyi dinle") { kelimeDinle(sure, ayet, kelime) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             ses.addView(ikinciButon("▶  Ayeti dinle") { hafizSirali(listOf(sure to ayet)) }, LinearLayout.LayoutParams(0, -2, 1f))
             k.addView(ses, lp(ust = 18))
-            k.addView(yazi("Kelime: kelime kelime okuma kaydı · Ayet: seçili hafız", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+            k.addView(yazi("Kelime: kelime kelime okuma kaydı · Ayet: Saad el-Ghamdi", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         }
         d.setOnDismissListener { medyaDurdur() }
         val b = LinearLayout(this)
