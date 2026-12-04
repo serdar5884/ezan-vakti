@@ -1142,3 +1142,51 @@ class GunSeridi(ctx: Context, private val v: LongArray, private val yarinImsak: 
         }
     }
 }
+
+/** Ramazan köşesi başlığı: saate göre renk değiştiren gök, hilal, yıldızlar, asılı fenerler ve kavisli alt kenar. */
+class RamazanGok(ctx: Context) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val yol = Path()
+    private fun renkler(): IntArray {
+        val s = java.time.LocalTime.now().hour
+        return when (s) {
+            in 5..7 -> intArrayOf(Color.parseColor("#3E5C8A"), Color.parseColor("#E39A62"))
+            in 8..15 -> intArrayOf(Color.parseColor("#2E7FA8"), Color.parseColor("#9CCBDE"))
+            in 16..19 -> intArrayOf(Color.parseColor("#B4561E"), Color.parseColor("#E08A3C"))
+            else -> intArrayOf(Color.parseColor("#0E1B3A"), Color.parseColor("#2A2F5E"))
+        }
+    }
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val r = renkler()
+        val kavis = 34 * d
+        yol.reset(); yol.moveTo(0f, 0f); yol.lineTo(w, 0f); yol.lineTo(w, h - kavis)
+        yol.quadTo(w / 2, h + kavis * 0.6f, 0f, h - kavis); yol.close()
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, 0f, 0f, h, r[0], r[1], Shader.TileMode.CLAMP)
+        c.drawPath(yol, p); p.shader = null
+        // yıldızlar
+        p.color = Color.argb(150, 255, 236, 190)
+        val rnd = java.util.Random(7)
+        repeat(22) { c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.55f, (0.8f + rnd.nextFloat() * 1.4f) * d, p) }
+        // hilal
+        p.color = Color.argb(235, 255, 226, 150)
+        val hx = w * 0.82f; val hy = h * 0.2f; val hr = 16 * d
+        c.drawCircle(hx, hy, hr, p)
+        p.color = r[0]; c.drawCircle(hx + hr * 0.45f, hy - hr * 0.2f, hr * 0.85f, p)
+        // asılı fenerler
+        fun fener(x: Float, ip: Float, boy: Float) {
+            p.color = Color.argb(160, 255, 214, 140); p.strokeWidth = 1.4f * d; p.style = Paint.Style.STROKE
+            c.drawLine(x, 0f, x, ip, p)
+            p.style = Paint.Style.FILL; p.color = Color.argb(225, 233, 180, 90)
+            val g = boy * 0.42f
+            yol.reset(); yol.moveTo(x - g * 0.5f, ip); yol.lineTo(x + g * 0.5f, ip); yol.lineTo(x + g, ip + boy * 0.3f)
+            yol.lineTo(x + g * 0.8f, ip + boy); yol.lineTo(x - g * 0.8f, ip + boy); yol.lineTo(x - g, ip + boy * 0.3f); yol.close()
+            c.drawPath(yol, p)
+            p.color = Color.argb(200, 255, 240, 200); c.drawCircle(x, ip + boy * 0.6f, g * 0.38f, p)
+        }
+        fener(w * 0.1f, h * 0.38f, 34 * d); fener(w * 0.22f, h * 0.22f, 26 * d); fener(w * 0.9f, h * 0.45f, 32 * d)
+        p.style = Paint.Style.FILL
+    }
+}

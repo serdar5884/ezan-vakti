@@ -170,6 +170,13 @@ object HayirKapisi {
         artir(c, "say_$id")
         return true
     }
+    /** Görev listesinde olmayan bir iş için bir kerelik puan (anahtar başına bir kez) */
+    fun ekPuan(c: Context, anahtar: String, miktar: Int) {
+        val k = "ek_$anahtar"
+        if (sp(c).getBoolean(k, false)) return
+        val p = if (bugunOzel()) miktar * 2 else miktar
+        sp(c).edit().putBoolean(k, true).putInt("puan", puan(c) + p).apply()
+    }
     fun zikirSay(c: Context) {
         val k = "z_${LocalDate.now().toEpochDay()}"; val n = sp(c).getInt(k, 0) + 1
         sp(c).edit().putInt(k, n).apply()
@@ -219,6 +226,8 @@ object HayirKapisi {
         Rozet("besvakit", "🕌\uFE0E", "Beş Vakit", "7 gün üst üste 5 vakit", 7) { besVakitSerisi(it) },
         Rozet("zakir", "📿", "Zâkir", "30 gün zikir görevini yap", 30) { sayac(it, "say_zikir") },
         Rozet("kuran", "📖", "Kur'an Dostu", "30 gün Kur'an'dan oku", 30) { sayac(it, "say_kuran") },
+        Rozet("ramazan", "🌙", "Ramazan Orucu", "Bir Ramazan'ın tamamını oruçlu geçir", 29) { Oruc.ramazanOrucSayisi(it) },
+        Rozet("teravih", "🕌", "Teravih Ehli", "20 gece teravih kıl", 20) { Oruc.toplamTeravih(it) },
         Rozet("okumaseri", "📗", "Düzenli Okuyucu", "Okuma planını 7 gün üst üste tamamla", 7) { OkumaPlani.enUzunSeri(it) },
         Rozet("hatimehli", "📜", "Hatim Ehli", "Kur'an'ı baştan sona bir kez hatmet", 1) { Hatim.tamamlanan(it) },
         Rozet("talebe", "✒\uFE0E", "Talebe", "20 gün ezber ya da ders çalış", 20) { sayac(it, "say_ders") },

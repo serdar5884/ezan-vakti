@@ -20,6 +20,9 @@ object Alarmlar {
     private const val REQ_DUYURU = 104
     private const val REQ_KERAHAT = 105
     private const val REQ_OKUMA = 106
+    private const val REQ_SAHUR = 107
+    private const val REQ_IFTAR = 108
+    private const val REQ_TERAVIH = 109
 
     fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
 
@@ -152,6 +155,21 @@ object Alarmlar {
             if (t != null) kur(ctx, REQ_OKUMA, t, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "OKUMA" }, false)
         }
 
+        // 3c) Ramazan: sahur, iftar ve teravih hatırlatmaları (yalnız Ramazan günlerinde)
+        for ((req, ac) in listOf(REQ_SAHUR to "SAHUR", REQ_IFTAR to "IFTAR", REQ_TERAVIH to "TERAVIH"))
+            ctx.getSystemService(AlarmManager::class.java).cancel(PendingIntent.getBroadcast(ctx, req, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = ac },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        if (Oruc.hatirlatmaAcik(ctx)) {
+            fun ilk(sec: (Int) -> Long?): Long? = gunler.indices.mapNotNull { gi -> if (Oruc.ramazanMi(ctx, gunler[gi])) sec(gi) else null }.firstOrNull { it > simdi + 1000 }
+            val sd = Oruc.sahurDk(ctx); val idk = Oruc.iftarDk(ctx)
+            if (sd > 0) ilk { vakitler[it][0] - sd * 60_000L }?.let { t ->
+                kur(ctx, REQ_SAHUR, t, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "SAHUR"; putExtra("t", t); putExtra("dk", sd) }, true) }
+            if (idk > 0) ilk { vakitler[it][4] - idk * 60_000L }?.let { t ->
+                kur(ctx, REQ_IFTAR, t, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "IFTAR"; putExtra("t", t); putExtra("dk", idk) }, false) }
+            if (Oruc.teravihHatirlat(ctx)) ilk { vakitler[it][5] + 10 * 60_000L }?.let { t ->
+                kur(ctx, REQ_TERAVIH, t, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "TERAVIH"; putExtra("t", t) }, false) }
+        }
+
         // 4) Cuma / vakit sessizliği
         Sessiz.planla(ctx)
 
@@ -166,6 +184,8 @@ object Alarmlar {
         return when (id) {
             in 10..15, 51 -> 90 * 60_000L     // vakit girdi: sonraki vakitten önce kalkar
             20 -> 30 * 60_000L                // hatırlatma: vakit girince anlamı kalmaz
+            43, 44 -> 60 * 60_000L            // sahur, iftar
+            45 -> 3 * 3600_000L               // teravih
             21 -> 50 * 60_000L                // kerahat
             30, 42 -> gunSonu.coerceAtLeast(60 * 60_000L) // dini gün, okuma planı: gün bitince
             99 -> 10 * 60_000L                // deneme bildirimi
@@ -266,6 +286,16 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                         else "Bugünkü okumandan $k sayfa kaldı. Hedefi tamamla, serin bozulmasın."
                 Alarmlar.bildir(ctx, 42, "Bugünkü Kur'an okuman bekliyor 📖", m, uzun = m + "\n\nTamamlayınca +25 puan · Hayır Kapısı", acilis = "okuma")
             }
+            "SAHUR" -> if (zamanindaMi(intent, 20 * 60_000L)) {
+                val dk = intent.getIntExtra("dk", 45)
+                Alarmlar.bildir(ctx, 43, "Sahur vakti 🌙", "İmsaka $dk dakika kaldı. Sahurunuz bereketli olsun.", acilis = "ramazan")
+            }
+            "IFTAR" -> if (zamanindaMi(intent, 15 * 60_000L)) {
+                val dk = intent.getIntExtra("dk", 15)
+                Alarmlar.bildir(ctx, 44, "İftara $dk dakika kaldı", "Allah'ım! Senin rızan için oruç tuttum… İftar duası uygulamada.", acilis = "ramazan")
+            }
+            "TERAVIH" -> if (zamanindaMi(intent, 30 * 60_000L) && !Oruc.teravih(ctx, java.time.LocalDate.now()))
+                Alarmlar.bildir(ctx, 45, "Teravih vakti", "Yatsı ile birlikte teravih namazını kılmayı unutma.", acilis = "ramazan")
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
     }
