@@ -3135,10 +3135,10 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Mushaf teması"), lp(alt = 8))
         k.addView(secimSeridi(KURAN_TEMALAR.map { it[0] }, ayar.kuranTema) { ayar.kuranTema = it; yenile() }, lp(alt = 14))
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
-        k.addView(secimSeridi(listOf("Medine Mushafı", "Bilgisayar", "Bilgisayar (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
+        k.addView(secimSeridi(listOf("Medine Hattı", "Türkiye Hattı", "Türkiye (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
         k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
-            else if (ayar.tecvidRenk) "Bilgisayar yazısı. Tecvid renkleri açıkken metin Osmanî (Medine) imlasıyla gösterilir."
-            else "Sade imla (tam elifli, vasl işaretsiz), bilgisayar yazısı.",
+            else if (ayar.tecvidRenk) "Türkiye hattı. Tecvid renkleri açıkken metin Osmanî (Medine) imlasıyla gösterilir."
+            else "Türkiye hattı: sade imla (tam elifli, vasl işaretsiz).",
             12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
