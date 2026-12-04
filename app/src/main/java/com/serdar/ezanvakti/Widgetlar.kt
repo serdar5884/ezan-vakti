@@ -476,7 +476,7 @@ object DurumBildirimi {
         }
 
         val ikon = if (ayar.sonSaatDakika && kalanDk in 1..60) dakikaIkonu(kalanDk)
-        else Icon.createWithResource(ctx, R.drawable.ic_bildirim)
+        else Icon.createWithResource(ctx, R.drawable.ic_bos)
         val ac = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val kilit = ayar.kilitEkrani
