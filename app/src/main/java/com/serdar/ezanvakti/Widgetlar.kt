@@ -33,6 +33,16 @@ class WidgetKucuk : AppWidgetProvider() {
     override fun onEnabled(ctx: Context) { Alarmlar.planla(ctx) }
 }
 
+/** Halka sayaç: solda dolan halka içinde kalan süre, sağda kutular içinde 6 vakit. */
+class WidgetHalka : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, m: AppWidgetManager, ids: IntArray) {
+        WidgetGuncelle.hepsi(ctx); Alarmlar.planla(ctx)
+    }
+    override fun onAppWidgetOptionsChanged(ctx: Context, m: AppWidgetManager, id: Int, o: Bundle) {
+        WidgetGuncelle.hepsi(ctx)
+    }
+}
+
 /** Zaman çizgisi: günün vakitleri bir çizgi üzerinde, geçen kısım dolu. */
 class WidgetCizgi : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, m: AppWidgetManager, ids: IntArray) {
@@ -293,8 +303,56 @@ object WidgetGuncelle {
             }
         }
 
+        // Halka sayaç
+        val halkaIds = m.getAppWidgetIds(ComponentName(ctx, WidgetHalka::class.java))
+        if (halkaIds.isNotEmpty()) {
+            val simdi = System.currentTimeMillis()
+            val zemin = if (t.koyu) karistir(t.orta, t.alt, 0.7f) else if (t.ad == "Kabul Kapısı") koyulas(t.vurgu, 0.8f) else karistir(t.vurgu, Color.WHITE, 0.18f)
+            val vurgu = if (t.koyu) t.vurgu else Color.parseColor("#FFE08A")
+            // Halka: önceki vakitten sıradakine geçen sürenin oranı
+            val onceki = if (d.sonrakiIndex > 0 && d.sonrakiZaman == d.bugun[d.sonrakiIndex]) d.bugun[d.sonrakiIndex - 1]
+                else if (d.sonrakiIndex == 0 && d.sonrakiZaman > d.bugun[5]) d.bugun[5] else d.sonrakiZaman - 6 * 3600_000L
+            val oran = ((simdi - onceki).toFloat() / (d.sonrakiZaman - onceki).coerceAtLeast(1)).coerceIn(0f, 1f)
+            val yo = ctx.resources.displayMetrics.density
+            val boy = (104 * yo).toInt().coerceAtMost(360)
+            val bmp = Bitmap.createBitmap(boy, boy, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val kal = 8 * yo
+            val r = RectF(kal / 2 + 2, kal / 2 + 2, boy - kal / 2 - 2, boy - kal / 2 - 2)
+            val boya = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = kal; strokeCap = Paint.Cap.ROUND }
+            boya.color = Color.argb(45, 255, 255, 255); cv.drawArc(r, 0f, 360f, false, boya)
+            boya.color = if (uyari) Color.parseColor("#FFD866") else vurgu
+            if (oran > 0.005f) cv.drawArc(r, -90f, 360f * oran, false, boya)
+            val ID_HL = intArrayOf(R.id.h_hl0, R.id.h_hl1, R.id.h_hl2, R.id.h_hl3, R.id.h_hl4, R.id.h_hl5)
+            val ID_AD = intArrayOf(R.id.h_ad0, R.id.h_ad1, R.id.h_ad2, R.id.h_ad3, R.id.h_ad4, R.id.h_ad5)
+            val ID_SAAT = intArrayOf(R.id.h_saat0, R.id.h_saat1, R.id.h_saat2, R.id.h_saat3, R.id.h_saat4, R.id.h_saat5)
+            val koyuYazi = koyulas(zemin, 0.4f)
+            for (id in halkaIds) {
+                val rv = RemoteViews(ctx.packageName, R.layout.widget_halka)
+                rv.setInt(R.id.h_zemin, "setColorFilter", zemin)
+                rv.setInt(R.id.h_zemin, "setImageAlpha", 242)
+                rv.setImageViewBitmap(R.id.h_halka, bmp)
+                rv.setTextViewText(R.id.h_kalan, kalan)
+                rv.setTextColor(R.id.h_kalan, if (uyari) Color.parseColor("#FFD866") else Color.WHITE)
+                rv.setTextViewText(R.id.h_hedef, VakitHesap.YONELME[d.sonrakiIndex])
+                rv.setTextColor(R.id.h_hedef, vurgu)
+                rv.setTextViewText(R.id.h_alt, konum.substringAfterLast(", ").ifBlank { konum } + " · " + Takvim.hicri(java.time.LocalDate.now(), p.hicriFark))
+                rv.setTextColor(R.id.h_alt, Color.parseColor("#B3FFFFFF"))
+                for (i in 0 until 6) {
+                    val aktif = i == d.sonrakiIndex
+                    rv.setInt(ID_HL[i], "setColorFilter", if (aktif) vurgu else Color.WHITE)
+                    rv.setInt(ID_HL[i], "setImageAlpha", if (aktif) 240 else 30)
+                    rv.setTextViewText(ID_SAAT[i], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[i]))
+                    rv.setTextColor(ID_AD[i], if (aktif) koyuYazi else Color.parseColor("#C8FFFFFF"))
+                    rv.setTextColor(ID_SAAT[i], if (aktif) koyuYazi else Color.WHITE)
+                }
+                rv.setOnClickPendingIntent(R.id.h_kok, acPi(ctx))
+                m.updateAppWidget(id, rv)
+            }
+        }
+
         DurumBildirimi.guncelle(ctx, d)
-        dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || seritIds.isNotEmpty() || cizgiIds.isNotEmpty() || p.durumModu != 3)
+        dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || seritIds.isNotEmpty() || cizgiIds.isNotEmpty() || halkaIds.isNotEmpty() || p.durumModu != 3)
     }
 
     /** Ekran açıkken her dakika başında yenile (uyandırmayan alarm, pil harcamaz). */
