@@ -3899,7 +3899,26 @@ class MainActivity : Activity(), SensorEventListener {
             val sade = a.arapca.split(" ")
             if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
         }
+        if (!renkli && ayar.kuranYazi != 0) ham = turkiyeImla(ham)
         return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
+    }
+
+    /** Türkiye mushafı imlası: dik üstünün (ٰ) önündeki fazladan üstün kalkar; ayet başındaki harekesiz vasl elifine hareke konur
+     *  (اَلْحَمْدُ, اَلرَّحْمٰنِ, اِهْدِنَا, اُدْعُوا). */
+    private fun turkiyeImla(m: String): String {
+        var t = m.replace("\u064E\u0670", "\u0670").replace("\u0670\u064E", "\u0670")
+        fun hareke(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+        if (t.length > 2 && t[0] == '\u0627' && !hareke(t[1])) {
+            val ek = if (t[1] == '\u0644') '\u064E' else {
+                // vasl elifinden sonraki sakin harfi atla, üçüncü harfin harekesine bak: ötre ise ötre, değilse esre
+                var i = 2
+                while (i < t.length && hareke(t[i])) i++
+                val ucuncuHareke = if (i + 1 < t.length) t[i + 1] else ' '
+                if (ucuncuHareke == '\u064F') '\u064F' else '\u0650'
+            }
+            t = t.substring(0, 1) + ek + t.substring(1)
+        }
+        return t
     }
 
     /** Ayetteki tek bir kelimenin okunuşu (Quran.com kelime kelime ses kaydı) */
