@@ -2493,7 +2493,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Ana sayfadaki namaz kartı: işaretleyince sayfa yeniden çizilmez, yalnız kart yerinde güncellenir */
     private fun bugunNamazlari(durum: Durum, vakitler: LongArray): View {
-        val kap = FrameLayout(this)
+        val kap = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         lateinit var ciz: (Int) -> Unit
         ciz = { efekt -> kap.removeAllViews(); kap.addView(namazKarti(durum, vakitler, efekt) { ciz(it) }) }
         ciz(-1)
