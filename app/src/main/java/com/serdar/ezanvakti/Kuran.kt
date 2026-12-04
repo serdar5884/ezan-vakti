@@ -199,7 +199,7 @@ object Mushaf {
         'o' to "madda_obligatory", 'm' to "madda_necessary", 'q' to "qalaqah", 'c' to "ikhafa_shafawi", 'f' to "ikhafa", 'w' to "idgham_shafawi",
         'i' to "iqlab", 'a' to "idgham_ghunnah", 'u' to "idgham_wo_ghunnah", 'd' to "idgham_mutajanisayn", 'b' to "idgham_mutaqaribayn", 'g' to "ghunnah")
 
-    fun tecvidMetni(ham: String, koyu: Boolean, dokun: ((Char, Int, String) -> Unit)? = null): CharSequence {
+    fun tecvidMetni(ham: String, koyu: Boolean, dokun: ((Char, Int, String, Int) -> Unit)? = null): CharSequence {
         val ssb = android.text.SpannableStringBuilder()
         var son = 0
         for (m in TECVID_RE.findAll(ham)) {
@@ -211,8 +211,12 @@ object Mushaf {
             ssb.setSpan(android.text.style.ForegroundColorSpan(renk), bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (dokun != null) {
                 val kod = m.groupValues[1][0]; val r = renk; val parca = m.groupValues[2]
+                // Ayetteki kelime sırası (1'den): harf içeren parçalar sayılır, durak işaretleri sayılmaz
+                val once = TECVID_RE.replace(ham.substring(0, m.range.first)) { it.groupValues[2] }
+                val kelime = once.split(' ').count { t -> t.any { it in '\u0621'..'\u064A' || it == '\u0671' } } +
+                    (if (once.isEmpty() || once.endsWith(' ')) 1 else 0)
                 ssb.setSpan(object : android.text.style.ClickableSpan() {
-                    override fun onClick(w: android.view.View) = dokun(kod, r, parca)
+                    override fun onClick(w: android.view.View) = dokun(kod, r, parca, kelime)
                     override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = false; ds.color = r }
                 }, bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
