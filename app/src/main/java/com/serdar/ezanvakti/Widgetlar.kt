@@ -135,7 +135,30 @@ object WidgetGuncelle {
         }
     }
 
+    /** Ekran açılınca sayaç ve widget'lar hemen yenilensin. Ekran kapalıyken telefon dakikalık alarmları
+     *  geciktirebildiği (Doze) için ekran açıldığında eski süre görünüyordu. Bu alıcı manifestte tanımlanamaz;
+     *  uygulama süreci ayaktayken (her güncellemede) bir kez kaydedilir. */
+    @Volatile private var ekranAlici: android.content.BroadcastReceiver? = null
+    private fun ekranDinle(ctx: Context) {
+        if (ekranAlici != null) return
+        val app = ctx.applicationContext
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                runCatching { hepsi(c.applicationContext) }
+                runCatching { Alarmlar.planla(c.applicationContext) }
+            }
+        }
+        val f = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(r, f)
+            ekranAlici = r
+        }
+    }
+
     fun hepsi(ctx: Context) {
+        ekranDinle(ctx)
         val m = AppWidgetManager.getInstance(ctx)
         val d = Vakit.durum(ctx)
         val p = Ayarlar(ctx)
