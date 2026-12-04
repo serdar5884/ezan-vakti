@@ -1995,23 +1995,23 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun gpsBul() {
-        val izin = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        // Sadece yaklaşık konum: vakit ve kıble için şehir/ilçe düzeyi yeterli (Play "minimum konum" politikası)
+        val izin = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!izin) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 2)
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 2)
             return
         }
         val lm = getSystemService(LocationManager::class.java)
         try {
-            val son = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+            val son = (if (Build.VERSION.SDK_INT >= 31) listOf(LocationManager.FUSED_PROVIDER) else emptyList()).plus(listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER))
                 .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
                 .maxByOrNull { it.time }
             if (son != null && System.currentTimeMillis() - son.time < 60 * 60_000L) {
                 konumUygula(son); return
             }
             val saglayici = when {
+                Build.VERSION.SDK_INT >= 31 && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
                 lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
                 else -> null
             }
             if (saglayici == null) {
@@ -7913,7 +7913,7 @@ class MainActivity : Activity(), SensorEventListener {
         izinKarti("⌖", "Konum izni",
             "Bulunduğunuz yerin vakitlerini en doğru şekilde hesaplamak içindir. Vermezseniz şehri listeden seçebilirsiniz.",
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 3)
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 3)
         }
         izinKarti("☾", "Rahatsız Etmeyin erişimi",
             "Cuma namazında ve vakitlerde telefonu tam sessize alabilmek içindir. Vermezseniz telefon titreşime alınır.",
