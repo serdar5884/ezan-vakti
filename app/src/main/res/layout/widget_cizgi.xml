@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/c_kok" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+    <ImageView android:id="@+id/c_zemin" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil" android:scaleType="fitXY" />
+    <ImageView android:id="@+id/c_cami" android:layout_width="150dp" android:layout_height="match_parent" android:layout_gravity="end|bottom" android:layout_marginEnd="18dp" android:layout_marginBottom="4dp" android:src="@drawable/cami_silueti" android:scaleType="fitEnd" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/c_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SIRADAKİ · İKİNDİ 14:53" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_kalan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="1 sa 34 dk" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+            </LinearLayout>
+            <TextView android:id="@+id/c_konum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sivas" android:textSize="11sp" android:maxLines="1" android:maxWidth="130dp" android:ellipsize="end" android:includeFontPadding="false" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol0" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="invisible" />
+                    <ImageView android:id="@+id/c_nokta0" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag0" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="İmsak" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol1" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                    <ImageView android:id="@+id/c_nokta1" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag1" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="Güneş" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol2" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                    <ImageView android:id="@+id/c_nokta2" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag2" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="Öğle" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol3" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                    <ImageView android:id="@+id/c_nokta3" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag3" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="İkindi" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol4" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                    <ImageView android:id="@+id/c_nokta4" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag4" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad4" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="Akşam" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat4" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ProgressBar android:id="@+id/c_sol5" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="visible" />
+                    <ImageView android:id="@+id/c_nokta5" android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/w_nokta" />
+                    <ProgressBar android:id="@+id/c_sag5" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:max="100" android:progress="0" android:progressDrawable="@drawable/w_cizgi_ilerleme" android:visibility="invisible" />
+                </LinearLayout>
+                <TextView android:id="@+id/c_ad5" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center" android:text="Yatsı" android:textSize="10.5sp" android:maxLines="1" android:includeFontPadding="false" />
+                <TextView android:id="@+id/c_saat5" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:text="00:00" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

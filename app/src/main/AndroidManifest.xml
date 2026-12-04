@@ -87,6 +87,18 @@
         </receiver>
 
         <receiver
+            android:name=".WidgetCizgi"
+            android:label="Ezan Vaktim (Zaman çizgisi)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cizgi_info" />
+        </receiver>
+
+        <receiver
             android:name=".WidgetSerit"
             android:label="Ezan Vaktim (Vakit şeridi)"
             android:exported="true">
