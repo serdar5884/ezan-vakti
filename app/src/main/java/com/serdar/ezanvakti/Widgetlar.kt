@@ -314,10 +314,10 @@ object WidgetGuncelle {
                 else if (d.sonrakiIndex == 0 && d.sonrakiZaman > d.bugun[5]) d.bugun[5] else d.sonrakiZaman - 6 * 3600_000L
             val oran = ((simdi - onceki).toFloat() / (d.sonrakiZaman - onceki).coerceAtLeast(1)).coerceIn(0f, 1f)
             val yo = ctx.resources.displayMetrics.density
-            val boy = (104 * yo).toInt().coerceAtMost(360)
+            val boy = (92 * yo).toInt().coerceAtMost(360)
             val bmp = Bitmap.createBitmap(boy, boy, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
-            val kal = 8 * yo
+            val kal = 7 * yo
             val r = RectF(kal / 2 + 2, kal / 2 + 2, boy - kal / 2 - 2, boy - kal / 2 - 2)
             val boya = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = kal; strokeCap = Paint.Cap.ROUND }
             boya.color = Color.argb(45, 255, 255, 255); cv.drawArc(r, 0f, 360f, false, boya)
