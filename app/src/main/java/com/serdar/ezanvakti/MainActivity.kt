@@ -2986,8 +2986,8 @@ class MainActivity : Activity(), SensorEventListener {
                     for (su in Kuran.sureler) {
                         if (q.isNotEmpty() && !su.ad.lowercase(java.util.Locale("tr")).contains(q) && su.no.toString() != q) continue
                         val sp = Mushaf.SURE_SAYFA[su.no - 1]
-                        liste.addView(satir(su.no.toString(), "${su.ad} Sûresi", "${su.ayetSayisi} ayet · Cüz ${Mushaf.cuzOf(sp)} · Sayfa $sp",
-                            { okuAc(sp, su.no, 1) }))
+                        liste.addView(satir(su.no.toString(), "${su.ad} Sûresi", "${su.ayetSayisi} ayet · ${if (SureBilgi.medineMi(su.no)) "Medine" else "Mekke"} · Cüz ${Mushaf.cuzOf(sp)} · Sayfa $sp",
+                            { okuAc(sp, su.no, 1) }).apply { setOnLongClickListener { sureBilgiKarti(su.no); true } })
                     }
                 }
                 doldur()
@@ -3739,6 +3739,40 @@ class MainActivity : Activity(), SensorEventListener {
         }.onFailure { medyaDurdur(); toast("Kelime sesi açılamadı") }
     }
 
+    /** Sûre hakkında kartı: ad, iniş yeri ve sırası, ayet sayısı, kısa tanıtım, Diyanet bağlantısı */
+    private fun sureBilgiKarti(no: Int) {
+        val su = Kuran.sureler[no - 1]
+        val d = android.app.Dialog(this)
+        d.window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = yuvarlak(KART, dpf(28)); setPadding(dp(24), dp(14), dp(24), dp(22))
+        }
+        k.addView(yazi("✕", 20f, YAZI2).apply { gravity = Gravity.END; setPadding(dp(8), dp(4), 0, dp(4)); setOnClickListener { d.dismiss() } })
+        val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bas.addView(View(this).apply { setBackgroundColor(VURGU); alpha = 0.5f }, LinearLayout.LayoutParams(0, dp(1), 1f))
+        bas.addView(TextView(this).apply {
+            text = SureBilgi.ARAPCA[no - 1]; typeface = mushafYazi; textSize = 36f; setTextColor(VURGU); setPadding(dp(14), 0, dp(14), 0)
+        })
+        bas.addView(View(this).apply { setBackgroundColor(VURGU); alpha = 0.5f }, LinearLayout.LayoutParams(0, dp(1), 1f))
+        k.addView(bas)
+        k.addView(yazi("${su.ad} Sûresi", 22f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        k.addView(yazi("${if (SureBilgi.medineMi(no)) "Medine" else "Mekke"} dönemi · ${su.ayetSayisi} ayet · ${SureBilgi.INIS[no - 1]}. sırada indi", 13.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        val sp = Mushaf.SURE_SAYFA[no - 1]
+        k.addView(yazi("Mushafta $no. sûre · Cüz ${Mushaf.cuzOf(sp)} · Sayfa $sp", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        k.addView(yazi(SureBilgi.OZET[no - 1], 16f, YAZI).apply { setLineSpacing(dpf(4), 1f) }, lp(ust = 18))
+        val b = LinearLayout(this)
+        b.addView(ikinciButon("Diyanet'te oku ↗") {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(SureBilgi.diyanetAdresi(no)))) }.onFailure { toast("Tarayıcı açılamadı") }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        b.addView(anaButon("Sûreyi oku") { d.dismiss(); okuAc(sp, no, 1) }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(b, lp(ust = 18))
+        k.addView(yazi("Ayrıntılı tanıtım ve meal: Diyanet İşleri Başkanlığı Kur'an-ı Kerim sitesi", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+        Ceviri.uygula(this, k)
+        d.setContentView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(k) })
+        d.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+        d.show()
+    }
+
     private var tecvidSon = 0L
     /** Renkli harfe dokununca: hangi tecvid kuralı olduğunu ve açıklamasını gösteren alttan kart */
     private fun tecvidKarti(kod: Char, renk: Int, parca: String, sure: Int = 0, ayet: Int = 0, kelime: Int = 0) {
@@ -3853,7 +3887,10 @@ class MainActivity : Activity(), SensorEventListener {
             elevation = dpf(10)
         }
         val solK = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { sayfayaGit() } }
-        val barUst = yazi("", 17f, Color.WHITE, true).apply { maxLines = 1 }
+        val barUst = yazi("", 17f, Color.WHITE, true).apply {
+            maxLines = 1; contentDescription = "Sûre hakkında"
+            setOnClickListener { sureBilgiKarti(Mushaf.sureOf(okunanSayfa)) }
+        }
         barAlt = yazi("", 12.5f, Color.parseColor("#D9FFFFFF")).apply { maxLines = 1 }
         solK.addView(barUst); solK.addView(barAlt, lp(ust = 2))
         bar.addView(solK, LinearLayout.LayoutParams(0, -2, 1f))
