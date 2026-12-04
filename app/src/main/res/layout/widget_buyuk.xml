@@ -68,6 +68,8 @@
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>
+        <TextView android:id="@+id/w_sonraki_ad" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+        <TextView android:id="@+id/w_sonraki_saat" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
         <LinearLayout android:id="@+id/w_soz_kutu" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="7dp">
             <ImageView android:id="@+id/w_soz_cizgi" android:layout_width="match_parent" android:layout_height="1dp" android:src="@drawable/w_sekil_tablo" android:scaleType="fitXY" />
             <TextView android:id="@+id/w_soz" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Kolaylaştırınız, zorlaştırmayınız." android:textSize="11.5sp" android:textStyle="italic" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:lineSpacingExtra="2dp" />
