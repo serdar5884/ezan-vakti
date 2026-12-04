@@ -956,7 +956,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Sağdan açılan ana menü: tüm bölümler ızgara halinde */
-    private fun anaMenu() {
+    private fun anaMenu(arama: Boolean = false) {
         val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
         val g = resources.displayMetrics.widthPixels
         val kokM = FrameLayout(this).apply { setBackgroundColor(0x66000000) }
@@ -982,8 +982,43 @@ class MainActivity : Activity(), SensorEventListener {
         panel.addView(bas)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(18)) }
         data class O(val ikon: String, val ad: String, val f: () -> Unit)
+        val tumO = mutableListOf<O>()
+        // Arama kutusu + sonuç listesi (yazılınca bölümlerin yerini alır)
+        fun sade(x: String) = x.lowercase(java.util.Locale("tr")).map { c ->
+            when (c) { 'â' -> 'a'; 'î', 'ı' -> 'i'; 'û' -> 'u'; 'ş' -> 's'; 'ç' -> 'c'; 'ğ' -> 'g'; 'ö' -> 'o'; 'ü' -> 'u'; else -> c } }.joinToString("")
+        val normal = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val sonuc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val aramaKutu = android.widget.EditText(this).apply {
+            hint = "Ara: Kıble, zikir, imsakiye…"; setHintTextColor(YAZI2); setTextColor(YAZI); textSize = 15f
+            setSingleLine(true); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(14), dp(10), dp(14), dp(10))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable?) {
+                    val q = sade(e?.toString().orEmpty().trim())
+                    sonuc.removeAllViews()
+                    if (q.isEmpty()) { sonuc.visibility = View.GONE; normal.visibility = View.VISIBLE; return }
+                    normal.visibility = View.GONE; sonuc.visibility = View.VISIBLE
+                    val bulunan = tumO.filter { q in sade(it.ad) }
+                    if (bulunan.isEmpty()) sonuc.addView(yazi("Sonuç bulunamadı", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 20))
+                    for (o in bulunan) sonuc.addView(LinearLayout(this@MainActivity).apply {
+                        gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(12), dp(10), dp(12), dp(10))
+                        val res = bolumResmi(o.ad)
+                        if (res != null) addView(bolumGorsel(res), LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+                        else addView(yazi(o.ikon, 18f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12)) },
+                            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+                        addView(yazi(o.ad, 15f, YAZI, true))
+                        setOnClickListener { git(o.f) }
+                    }, lp(ust = 6))
+                }
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            })
+        }
+        ic.addView(aramaKutu, lp(ust = 6))
+        ic.addView(normal); ic.addView(sonuc)
         fun bolum(baslik: String, ogeler: List<O>) {
-            ic.addView(etiket(baslik), lp(ust = 14, alt = 8))
+            tumO.addAll(ogeler)
+            normal.addView(etiket(baslik), lp(ust = 14, alt = 8))
             ogeler.chunked(3).forEach { sira ->
                 val r = LinearLayout(this)
                 for (o in sira) {
@@ -1000,7 +1035,7 @@ class MainActivity : Activity(), SensorEventListener {
                     r.addView(h, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
                 }
                 repeat(3 - sira.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
-                ic.addView(r)
+                normal.addView(r)
             }
         }
         bolum("Kur'an", listOf(
@@ -1037,12 +1072,12 @@ class MainActivity : Activity(), SensorEventListener {
             O("🏅", "Rozetlerim") { rozetlerSayfasi() }))
         // Alt satır: küçük ayar simgeleri
         val alt = LinearLayout(this).apply { setPadding(0, dp(18), 0, 0) }
-        fun kucuk(ikon: String, ad: String, f: () -> Unit) = alt.addView(LinearLayout(this).apply {
+        fun kucuk(ikon: String, ad: String, f: () -> Unit) { tumO.add(O(ikon, ad, f)); alt.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(6), 0, dp(6))
             addView(yazi(ikon, 18f, VURGU).apply { gravity = Gravity.CENTER })
             addView(yazi(ad, 10.5f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 3))
             setOnClickListener { git(f) }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(0, -2, 1f)) }
         kucuk("⌖", "Konum") { konumSec() }
         kucuk("♪", "Hafız") { hafizSec { goster(Sayfa.VAKIT) } }
         kucuk("✓", "İzinler") { altSayfa(Sayfa.IZIN) }
@@ -1055,8 +1090,13 @@ class MainActivity : Activity(), SensorEventListener {
         kokM.addView(panel, FrameLayout.LayoutParams((g * 0.88f).toInt(), -1, Gravity.END))
         d.setContentView(kokM)
         d.window?.setLayout(-1, -1)
+        d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         panel.translationX = g.toFloat(); kokM.alpha = 0f
         d.show()
+        if (arama) aramaKutu.postDelayed({
+            aramaKutu.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(aramaKutu, 0)
+        }, 300)
         panel.animate().translationX(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
         kokM.animate().alpha(1f).setDuration(200).start()
     }
@@ -1095,13 +1135,15 @@ class MainActivity : Activity(), SensorEventListener {
         // Alarm, dil ve menü düğmeleri: temanın vurgu renginde ince çerçeve, hafif dolgu
         val ustZemin = (VURGU and 0x00FFFFFF) or 0x1F000000
         val ustCerceve = (VURGU and 0x00FFFFFF) or 0xCC000000.toInt()
+        ust.addView(yuvarlakIkon("🔍\uFE0E") { anaMenu(true) }.apply { contentDescription = "Ara"; textSize = 16f },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(4) })
         ust.addView(FrameLayout(this).apply {
             background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_alarm); setColorFilter(VURGU) },
                 FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
             contentDescription = "Ezan ve vakit alarmları"
             setOnClickListener { altSayfa(Sayfa.EZAN) }
-        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(4) })
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
         ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -8859,12 +8901,51 @@ class MainActivity : Activity(), SensorEventListener {
         val tk = kart()
         tk.addView(etiket("Tema"))
         tk.addView(yazi("${Temalar.liste.size} tema • widget ve bildirim de temaya uyar", 12.5f, YAZI2), lp(ust = 4, alt = 10))
-        Temalar.liste.chunked(3).forEach { grup ->
+        val izgara = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val satirlar = Temalar.liste.chunked(3)
+        satirlar.forEach { grup ->
             val s = LinearLayout(this)
             for (t in grup) s.addView(temaOnizleme(t, t.ad == tema.ad), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
             repeat(3 - grup.size) { s.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
-            tk.addView(s)
+            izgara.addView(s)
         }
+        // İlk iki satır görünür, ikinci satırın alt kısmı solar; "Tümünü göster" ile açılır
+        var acik = false
+        val sarici = FrameLayout(this)
+        sarici.addView(izgara)
+        val sol = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, KART))
+            isClickable = false
+        }
+        val solukBoy = dp(70)
+        sarici.addView(sol, FrameLayout.LayoutParams(-1, solukBoy, Gravity.BOTTOM))
+        val dugme = yazi("Tüm temaları göster ⌄", 13.5f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4))
+        }
+        fun duzenle() {
+            sol.visibility = View.GONE
+            if (satirlar.size > 2) izgara.getChildAt(1).alpha = if (acik) 1f else 0.38f
+            dugme.text = if (acik) "Daralt ⌃" else "Tüm temaları göster ⌄"
+        }
+        // Görünür yükseklik: iki satır (ölçülünce ayarlanır)
+        izgara.post {
+            if (satirlar.size > 2 && izgara.childCount >= 2) {
+                val iki = izgara.getChildAt(1).bottom
+                if (!acik) sarici.layoutParams = sarici.layoutParams.apply { height = iki }
+            }
+        }
+        if (satirlar.size > 2) {
+            dugme.setOnClickListener {
+                acik = !acik; duzenle()
+                val hedef = if (acik) -2 else izgara.getChildAt(1).bottom
+                sarici.layoutParams = sarici.layoutParams.apply { height = hedef }
+                sarici.requestLayout()
+            }
+            sarici.clipChildren = true; sarici.clipToPadding = true
+        } else { sol.visibility = View.GONE }
+        tk.addView(sarici, LinearLayout.LayoutParams(-1, -2))
+        if (satirlar.size > 2) tk.addView(dugme, LinearLayout.LayoutParams(-1, -2))
+        duzenle()
         k.addView(tk)
 
         // Yazı boyutu
