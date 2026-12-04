@@ -160,6 +160,19 @@ object Alarmlar {
         kur(ctx, REQ_GECE, geceYarisi, Intent(ctx, VakitAlarmReceiver::class.java).apply { action = "GECE" })
     }
 
+    /** Okunmayan bildirim ne kadar sonra kendiliğinden kalkar (null: kalmaya devam eder). */
+    private fun zamanAsimi(id: Int): Long? {
+        val gunSonu = java.time.LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - System.currentTimeMillis()
+        return when (id) {
+            in 10..15, 51 -> 90 * 60_000L     // vakit girdi: sonraki vakitten önce kalkar
+            20 -> 30 * 60_000L                // hatırlatma: vakit girince anlamı kalmaz
+            21 -> 50 * 60_000L                // kerahat
+            30, 42 -> gunSonu.coerceAtLeast(60 * 60_000L) // dini gün, okuma planı: gün bitince
+            99 -> 10 * 60_000L                // deneme bildirimi
+            else -> null                      // sessiz mod, indirme: kalır
+        }
+    }
+
     fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null, acilis: String? = null) {
         kanalOlustur(ctx); DurumBildirimi.kanal(ctx)
         val ac = PendingIntent.getActivity(ctx, if (acilis != null) id else 0, Intent(ctx, MainActivity::class.java).apply { if (acilis != null) putExtra("ac", acilis) },
@@ -173,6 +186,7 @@ object Alarmlar {
             .setAutoCancel(true)
             .setContentIntent(ac)
             .setCategory(Notification.CATEGORY_REMINDER)
+            .apply { zamanAsimi(id)?.let { setTimeoutAfter(it) } }
             .build()
         try {
             ctx.getSystemService(NotificationManager::class.java).notify(id, n)
@@ -250,7 +264,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 val k = OkumaPlani.kalan(ctx)
                 val m = if (OkumaPlani.bugun(ctx) == 0) "Bugün ${OkumaPlani.basSayfa(ctx)}. sayfadan ${OkumaPlani.bitisSayfa(ctx)}. sayfaya okuyacaktın. Birkaç dakikan var mı?"
                         else "Bugünkü okumandan $k sayfa kaldı. Hedefi tamamla, serin bozulmasın."
-                Alarmlar.bildir(ctx, 40, "Bugünkü Kur'an okuman bekliyor 📖", m, uzun = m + "\n\nTamamlayınca +25 puan · Hayır Kapısı", acilis = "okuma")
+                Alarmlar.bildir(ctx, 42, "Bugünkü Kur'an okuman bekliyor 📖", m, uzun = m + "\n\nTamamlayınca +25 puan · Hayır Kapısı", acilis = "okuma")
             }
             "DUYURU" -> if (p.duyuru) Alarmlar.bildir(ctx, 30, intent.getStringExtra("baslik") ?: "Dini gün", intent.getStringExtra("metin") ?: "")
         }
