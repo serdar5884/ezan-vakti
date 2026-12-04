@@ -258,6 +258,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (tanitimOrtu != null) { tanitimKapat(); return }
         if (karsilamaOrtu != null) { if (karsilamaAdim > 0) { karsilamaAdim--; karsilamaCiz() } else finish(); return }
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
@@ -694,6 +695,90 @@ class MainActivity : Activity(), SensorEventListener {
         o.animate().alpha(0f).setDuration(450).withEndAction { kok.removeView(o) }.start()
     }
 
+    // ------------------------------------------------------------------ ilk açılış tanıtım balonları
+    private val tanitimHedef = mutableMapOf<String, View>()
+    private var tanitimOrtu: FrameLayout? = null
+    private fun tanitimGoruldu(ad: String) = getSharedPreferences("tanitim", MODE_PRIVATE).getBoolean(ad, false)
+    private fun tanitimSifirla() = getSharedPreferences("tanitim", MODE_PRIVATE).edit().clear().apply()
+    private fun tanitimKapat() {
+        val o = tanitimOrtu ?: return
+        tanitimOrtu = null
+        o.animate().alpha(0f).setDuration(220).withEndAction { kok.removeView(o) }.start()
+    }
+
+    /** Karartılmış ekranda hedefi aydınlık bırakıp yanında balon gösterir. adimlar: (hedef anahtarı, başlık, açıklama) */
+    private fun tanitimBaslat(ad: String, adimlar: List<Triple<String, String, String>>) {
+        val liste = adimlar.filter { tanitimHedef[it.first]?.isAttachedToWindow == true }
+        if (liste.isEmpty()) return
+        getSharedPreferences("tanitim", MODE_PRIVATE).edit().putBoolean(ad, true).apply()
+        val ortu = FrameLayout(this).apply { isClickable = true; alpha = 0f }
+        val delik = RectF()
+        val karartma = object : View(this) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val yol = Path()
+            override fun onDraw(c: Canvas) {
+                yol.reset(); yol.fillType = Path.FillType.EVEN_ODD
+                yol.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+                if (!delik.isEmpty) yol.addRoundRect(delik, dpf(16), dpf(16), Path.Direction.CW)
+                p.style = Paint.Style.FILL; p.color = Color.argb(165, 8, 16, 12); c.drawPath(yol, p)
+                if (!delik.isEmpty) { p.style = Paint.Style.STROKE; p.strokeWidth = dpf(3); p.color = Color.parseColor("#E9C977"); c.drawRoundRect(delik, dpf(16), dpf(16), p) }
+            }
+        }
+        ortu.addView(karartma, FrameLayout.LayoutParams(-1, -1))
+        val balon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = yuvarlak(KART, dpf(20)); setPadding(dp(18), dp(14), dp(18), dp(12)); elevation = dpf(8)
+        }
+        val sayi = yazi("", 11.5f, Color.parseColor("#B8862F"), true).apply { letterSpacing = 0.1f }
+        val bas = yazi("", 17f, YAZI, true)
+        val aciklama = yazi("", 14.5f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }
+        balon.addView(sayi); balon.addView(bas, lp(ust = 2)); balon.addView(aciklama, lp(ust = 4))
+        val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val gec = yazi("Geç", 14.5f, YAZI2, true).apply { setPadding(0, dp(8), dp(16), dp(8)) }
+        val ileri = anaButon("İleri") {}
+        alt.addView(gec); alt.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); alt.addView(ileri, LinearLayout.LayoutParams(-2, -2))
+        balon.addView(alt, lp(ust = 10))
+        ortu.addView(balon, FrameLayout.LayoutParams(-1, -2).apply { leftMargin = dp(20); rightMargin = dp(20) })
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        tanitimOrtu = ortu
+        Ceviri.uygula(this, balon)
+        var i = 0
+        fun yerlestir() {
+            val v = tanitimHedef[liste[i].first] ?: return
+            val kokKonum = IntArray(2); kok.getLocationInWindow(kokKonum)
+            val konum = IntArray(2); v.getLocationInWindow(konum)
+            val pay = dpf(6)
+            delik.set(konum[0] - kokKonum[0] - pay, konum[1] - kokKonum[1] - pay, konum[0] - kokKonum[0] + v.width + pay, konum[1] - kokKonum[1] + v.height + pay)
+            karartma.invalidate()
+            balon.measure(View.MeasureSpec.makeMeasureSpec(kok.width - dp(40), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val bh = balon.measuredHeight
+            val y = if (delik.bottom + dp(14) + bh < kok.height - dp(16)) delik.bottom + dp(14) else (delik.top - dp(14) - bh).coerceAtLeast(dpf(24))
+            balon.animate().translationY(y).setDuration(if (balon.translationY == 0f) 0 else 240).start()
+        }
+        fun goster() {
+            val (anahtar, b, a) = liste[i]
+            sayi.text = "${i + 1} / ${liste.size}"; bas.text = b; aciklama.text = a
+            ileri.text = if (i == liste.lastIndex) "Başla" else "İleri"
+            Ceviri.uygula(this, balon)
+            val v = tanitimHedef[anahtar] ?: return
+            // Hedef görünmüyorsa kaydırma alanında ortalanır
+            var ata = v.parent
+            while (ata != null && ata !is ScrollView) ata = ata.parent
+            val sv = ata as? ScrollView
+            if (sv != null) {
+                var ust = 0; var x: View = v
+                while (x !== sv) { ust += x.top; x = x.parent as? View ?: break }
+                val hedefY = (ust - sv.height / 3).coerceAtLeast(0)
+                sv.smoothScrollTo(0, hedefY)
+                handler.postDelayed({ yerlestir() }, 320)
+            } else yerlestir()
+        }
+        fun sonraki() { if (i < liste.lastIndex) { i++; goster() } else tanitimKapat() }
+        ileri.setOnClickListener { sonraki() }
+        karartma.setOnClickListener { sonraki() }
+        gec.setOnClickListener { tanitimKapat() }
+        ortu.post { goster(); ortu.animate().alpha(1f).setDuration(250).start() }
+    }
+
     private var acilisOrtu: View? = null
     private var acilisBitis = 0L
 
@@ -790,6 +875,12 @@ class MainActivity : Activity(), SensorEventListener {
             }
         } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(180).start() }
         menuCiz()
+        if (s == Sayfa.SURE && !tanitimGoruldu("kuran")) handler.postDelayed({
+            if (sayfa == Sayfa.SURE && tanitimOrtu == null) tanitimBaslat("kuran", listOfNotNull(
+                if (ayar.tecvidRenk && ayar.kuranYazi == 0) Triple("metin", "Tecvid renkleri", "Renkli bir harfe dokun: hangi tecvid kuralı olduğunu, açıklamasını ve okunuşunu gösterir.")
+                else Triple("metin", "Ayet menüsü", "Bir ayete dokun: dinle, meal, kaydet ve paylaş seçenekleri çıkar."),
+                Triple("sureAdi", "Sûre hakkında", "Sûre adına dokun: iniş yeri, ayet sayısı ve kısa tanıtım kartı açılır.")))
+        }, 1500)
     }
 
     private fun altSayfa(s: Sayfa) { geriSayfa = sayfa; goster(s) }
@@ -827,6 +918,7 @@ class MainActivity : Activity(), SensorEventListener {
                 }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(54), dp(36)))
             oge.addView(yazi(ad, 10.5f, if (secili) YAZI else YAZI2, secili).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            if (hedef == Sayfa.KURAN) tanitimHedef["kuran"] = oge
             altMenu.addView(oge, LinearLayout.LayoutParams(0, -2, 1f))
         }
         if (Ceviri.acik(this)) Ceviri.uygula(this, altMenu)
@@ -985,6 +1077,7 @@ class MainActivity : Activity(), SensorEventListener {
         val selam = when (saat) { in 4..10 -> "Hayırlı sabahlar"; in 11..15 -> "Hayırlı günler"; in 16..19 -> "Hayırlı akşamlar"; else -> "Hayırlı geceler" }
         val ust = LinearLayout(this).apply { gravity = Gravity.TOP }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { konumSec() } }
+        tanitimHedef.clear(); tanitimHedef["konum"] = sol
         sol.addView(yazi(selam, 15f, VURGU, true))
         sol.addView(yazi(kisaKonum() + " ⌄", 24f, YAZI, true).apply {
             setTag(R.id.ceviri_son, text.toString())
@@ -1012,6 +1105,7 @@ class MainActivity : Activity(), SensorEventListener {
                 LinearLayout.LayoutParams(dp(if (i == 1) 14 else 18), dp(2)).apply { topMargin = if (i > 0) dp(4) else 0; gravity = Gravity.CENTER_HORIZONTAL })
             contentDescription = "Menü"
             setOnClickListener { anaMenu() }
+            tanitimHedef["menu"] = this
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
         k.addView(ust)
         k.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
@@ -1073,6 +1167,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, FrameLayout.LayoutParams(dp(48), dp(44), Gravity.TOP or Gravity.END).apply { topMargin = dp(10); marginEnd = dp(2) })
         // Sağa kaydırınca: günün zamanları (İşrak, Kuşluk, Evvâbîn, gece bölümleri, Seher)
         val ustKaydir = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f, degisken = true)
+        tanitimHedef["sayac"] = ustKaydir
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(234), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
         k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
@@ -1093,7 +1188,7 @@ class MainActivity : Activity(), SensorEventListener {
         // İlk 3 açılışta: çember hafifçe kayıp ikinci sayfayı gösterir, bir ipucu belirir
         if (bugunMu) {
             val ip = getSharedPreferences("ipuclari", MODE_PRIVATE); val n = ip.getInt("gunZamani", 0)
-            if (n < 3 && !ipucuGosterildi) {
+            if (n < 3 && !ipucuGosterildi && tanitimGoruldu("ana")) {
                 ipucuGosterildi = true; ip.edit().putInt("gunZamani", n + 1).apply()
                 val balon = yazi("Kaydır →  İşrak, Kuşluk, Teheccüd ve Seher vakitleri", 12.5f, VURGU_YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14)); setPadding(dp(14), dp(8), dp(14), dp(8)); alpha = 0f
@@ -1188,7 +1283,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         // Bugünün namazları (takip)
-        if (bugunMu) k.addView(bugunNamazlari(durum, vakitler), lp(ust = 4, alt = 12))
+        if (bugunMu) k.addView(bugunNamazlari(durum, vakitler).also { tanitimHedef["namaz"] = it }, lp(ust = 4, alt = 12))
 
         // Namaz vakitlerinde hatırlatma daveti
         val bildirimIzni = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -1209,7 +1304,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         // Hayır Kapısı · Bir Nefes
-        if (bugunMu) k.addView(hayirKapisiKarti(), lp(ust = 4, alt = 12))
+        if (bugunMu) k.addView(hayirKapisiKarti().also { tanitimHedef["hayir"] = it }, lp(ust = 4, alt = 12))
+        if (bugunMu && !tanitimGoruldu("ana") && karsilamaOrtu == null) handler.postDelayed({
+            if (sayfa == Sayfa.VAKIT && tanitimOrtu == null && karsilamaOrtu == null) tanitimBaslat("ana", listOf(
+                Triple("konum", "Konumun", "Konumunu buradan değiştir; ilçeni de seçebilirsin."),
+                Triple("sayac", "Sıradaki vakit", "Sıradaki vakte kalan süre. Alttaki sekmeden ya da yana kaydırarak günün diğer zamanlarına bakabilirsin."),
+                Triple("namaz", "Namazlarını işaretle", "Kıldığın vakte dokun. Basılı tutarsan kaza veya cemaatle seçeneği çıkar."),
+                Triple("hayir", "Hayır Kapısı", "Her gün küçük iyiliklerle puan topla, seriyi sürdür, rozet kazan."),
+                Triple("menu", "Menü", "Tüm bölümler burada: Ramazan, Namaz Rehberi, Kıble, Takvim ve diğerleri."),
+                Triple("kuran", "Kur'an", "Kur'an oku, hafızdan dinle, okuma planı kur.")))
+        }, 1200)
         if (bugunMu) handler.post { kutlamaKontrol() }
 
         // Kur'an: kaldığınız yerden devam
@@ -3958,6 +4062,7 @@ class MainActivity : Activity(), SensorEventListener {
         val barUst = yazi("", 17f, Color.WHITE, true).apply {
             maxLines = 1; contentDescription = "Sûre hakkında"
             setOnClickListener { sureBilgiKarti(Mushaf.sureOf(okunanSayfa)) }
+            tanitimHedef["sureAdi"] = this
         }
         barAlt = yazi("", 12.5f, Color.parseColor("#D9FFFFFF")).apply { maxLines = 1 }
         solK.addView(barUst); solK.addView(barAlt, lp(ust = 2))
@@ -4047,6 +4152,7 @@ class MainActivity : Activity(), SensorEventListener {
                         }
                         fun arapcaTv() = TextView(this).apply {
                             typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
+                            if (tanitimHedef["metin"]?.isAttachedToWindow != true) tanitimHedef["metin"] = this
                             // Büyük yazıda harflerin kuyrukları satır dışına taşmasın: yazı boyuyla orantılı yan boşluk
                             val tasma = (ayar.arapcaPunto * resources.displayMetrics.scaledDensity * 0.22f).toInt()
                             setPadding(tasma, 0, tasma, 0)
@@ -8857,6 +8963,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("⚖", "Zekât ve fitre hesapla", "Nisap, zekât miktarı ve fitre") { altSayfa(Sayfa.ZEKAT) })
         k.addView(menuSatiri("◷", "Vakit bildirimleri", "Ezan bildirimi, 5 dk – 2 saat önce hatırlatma") { altSayfa(Sayfa.BILDIRIM) })
         k.addView(menuSatiri("✓", "İzinler", "Bildirim, tam zamanlı alarm, pil, konum") { altSayfa(Sayfa.IZIN) })
+        k.addView(menuSatiri("💡", "Tanıtımı yeniden göster", "Önemli bölümleri gösteren kısa tur") { tanitimSifirla(); seciliGun = LocalDate.now(); goster(Sayfa.VAKIT) })
         k.addView(menuSatiri("🌧\uFE0E", "Hâlime göre", "Üzgün, endişeli, şükreden… hâline uygun ayet ve dualar") { halimeGore() })
         k.addView(menuSatiri("☾", "Uyumadan önce", "Âyetü'l-Kürsî, Mülk ve son üç sûre · Gâmidî") { uyumadanOnce() })
         k.addView(menuSatiri("⇄", "Tarih çevirici", "Miladi ↔ Hicri") { tarihCevirici() })
