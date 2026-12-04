@@ -3123,7 +3123,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
         k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
-        if (ayar.tecvidRenk && ayar.kuranYazi == 0) {
+        if (ayar.tecvidRenk) {
             val lej = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
             Mushaf.TECVID.values.distinctBy { it.first }.chunked(2).forEach { cift ->
                 val r = LinearLayout(this)
