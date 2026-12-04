@@ -728,7 +728,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
-        val eskiKaydirma = if (s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
+        val ayniSayfa = s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS
+        val eskiKaydirma = if (ayniSayfa) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
         sayfa = s
         when (s) {
             Sayfa.SURE -> HayirKapisi.gorev(this, "kuran")
@@ -778,9 +779,15 @@ class MainActivity : Activity(), SensorEventListener {
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
         if (Build.VERSION.SDK_INT >= 35) boslukUygula()
         if (s != Sayfa.SURE) window.decorView.keepScreenOn = false
-        if (eskiKaydirma > 0) {
-            // Yenilemede sayfa titremeden aynı yerde kalsın
-            ilkKaydirma(v)?.let { sv -> sv.post { sv.scrollTo(0, eskiKaydirma) } }
+        if (ayniSayfa) {
+            // Aynı sayfa yenileniyor (ör. işaretleme): solma efekti yok, kaydırma yeri ilk çizimden önce ayarlanır
+            if (eskiKaydirma > 0) ilkKaydirma(v)?.let { sv ->
+                sv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        sv.viewTreeObserver.removeOnPreDrawListener(this); sv.scrollTo(0, eskiKaydirma); return true
+                    }
+                })
+            }
         } else { v.alpha = 0f; v.animate().alpha(1f).setDuration(180).start() }
         menuCiz()
     }
@@ -3786,6 +3793,8 @@ class MainActivity : Activity(), SensorEventListener {
             val sade = a.arapca.split(" ")
             if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
         }
+        // Türkiye hattında tecvidli metin: Medine imlasına özgü vasl elifi (ٱ) düz elif, okunmayan harf işareti (۟ ۠) kaldırılır
+        if (renkli && ayar.kuranYazi != 0) ham = ham.replace('\u0671', '\u0627').replace("\u06DF", "").replace("\u06E0", "")
         return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
     }
 
@@ -4042,6 +4051,9 @@ class MainActivity : Activity(), SensorEventListener {
                         }
                         fun arapcaTv() = TextView(this).apply {
                             typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
+                            // Büyük yazıda harflerin kuyrukları satır dışına taşmasın: yazı boyuyla orantılı yan boşluk
+                            val tasma = (ayar.arapcaPunto * resources.displayMetrics.scaledDensity * 0.22f).toInt()
+                            setPadding(tasma, 0, tasma, 0)
                             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
                             setLineSpacing(dpf(12), 1f)
                             if (Build.VERSION.SDK_INT >= 26) justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
