@@ -2491,7 +2491,36 @@ class MainActivity : Activity(), SensorEventListener {
         layoutParams = LinearLayout.LayoutParams(dp(boyut), dp(boyut))
     }
 
+    /** Ana sayfadaki namaz kartı: işaretleyince sayfa yeniden çizilmez, yalnız kart yerinde güncellenir */
     private fun bugunNamazlari(durum: Durum, vakitler: LongArray): View {
+        val kap = FrameLayout(this)
+        lateinit var ciz: (Int) -> Unit
+        ciz = { efekt -> kap.removeAllViews(); kap.addView(namazKarti(durum, vakitler, efekt) { ciz(it) }) }
+        ciz(-1)
+        return kap
+    }
+
+    /** Dokunulan dairede küçük bir "pıt" efekti: dalga halkası ve yaylanma */
+    private fun dokunmaEfekti(hedef: View, renk: Int) {
+        hedef.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        hedef.scaleX = 0.7f; hedef.scaleY = 0.7f
+        hedef.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
+        val ebeveyn = hedef.parent as? FrameLayout ?: return
+        val halka = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), renk) } }
+        ebeveyn.addView(halka, FrameLayout.LayoutParams(hedef.layoutParams.width, hedef.layoutParams.height, Gravity.CENTER))
+        halka.alpha = 0.8f
+        halka.animate().scaleX(1.7f).scaleY(1.7f).alpha(0f).setDuration(520).withEndAction { ebeveyn.removeView(halka) }.start()
+        // yayılan küçük parıltılar
+        for (j in 0 until 6) {
+            val nokta = View(this).apply { background = yuvarlak(renk, dpf(3)) }
+            ebeveyn.addView(nokta, FrameLayout.LayoutParams(dp(5), dp(5), Gravity.CENTER))
+            val aci = Math.toRadians(j * 60.0 + 30)
+            nokta.animate().translationX((Math.cos(aci) * dp(30)).toFloat()).translationY((Math.sin(aci) * dp(30)).toFloat())
+                .alpha(0f).setDuration(480).withEndAction { ebeveyn.removeView(nokta) }.start()
+        }
+    }
+
+    private fun namazKarti(durum: Durum, vakitler: LongArray, efekt: Int, yenile: (Int) -> Unit): View {
         val bugun = LocalDate.now()
         val g = Takip.gun(this, bugun)
         val c = kart(14)
@@ -2504,18 +2533,23 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(yazi("${g.count { it == 1 }}/5", 16f, VURGU, true))
         c.addView(ust)
         val simdi = System.currentTimeMillis()
-        val sira = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        c.clipChildren = false; c.clipToPadding = false
+        val sira = LinearLayout(this).apply { gravity = Gravity.CENTER; clipChildren = false; clipToPadding = false }
         for (i in 0 until 5) {
             val girdi = vakitler[Takip.VAKIT_INDEX[i]] <= simdi
             val k = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false
                 setOnClickListener {
                     if (!girdi) { toast("${Takip.VAKITLER[i]} vakti henüz girmedi"); return@setOnClickListener }
-                    Takip.ayarla(this@MainActivity, bugun, i, if (g[i] == 1) 0 else 1); goster(Sayfa.VAKIT)
+                    Takip.ayarla(this@MainActivity, bugun, i, if (g[i] == 1) 0 else 1); yenile(i)
                 }
-                setOnLongClickListener { takipSecenek(bugun, i) { goster(Sayfa.VAKIT) }; true }
+                setOnLongClickListener { takipSecenek(bugun, i) { yenile(i) }; true }
             }
-            k.addView(takipDaire(g[i], girdi, 42))
+            val daireKap = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
+            val daire = takipDaire(g[i], girdi, 42)
+            daireKap.addView(daire, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
+            k.addView(daireKap, LinearLayout.LayoutParams(dp(42), dp(42)))
+            if (efekt == i) daire.post { dokunmaEfekti(daire, VURGU) }
             k.addView(yazi(Takip.VAKITLER[i], 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 5))
             sira.addView(k, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -2532,7 +2566,7 @@ class MainActivity : Activity(), SensorEventListener {
             hk.addView(yazi("${VakitHesap.ADLAR[durum.simdikiIndex]} vakti girdi", 14f, YAZI, true))
             hk.addView(yazi("Kıldıysanız işaretleyin", 12f, YAZI2), lp(ust = 2))
             h.addView(hk, LinearLayout.LayoutParams(0, -2, 1f))
-            h.addView(anaButon("✓ Kıldım") { Takip.ayarla(this, bugun, ti, 1); goster(Sayfa.VAKIT) }.apply {
+            h.addView(anaButon("✓ Kıldım") { Takip.ayarla(this, bugun, ti, 1); yenile(ti) }.apply {
                 setPadding(dp(16), dp(9), dp(16), dp(9))
             })
             c.addView(h, lp(ust = 12))
