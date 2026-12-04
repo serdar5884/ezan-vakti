@@ -3908,6 +3908,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun turkiyeImla(m: String): String {
         var t = m.replace("\u064E\u0670", "\u0670").replace("\u0670\u064E", "\u0670")
         fun hareke(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+        // Kelime başındaki hemzeli elif + hareke: Türkiye mushafında hemze işareti yazılmaz
+        t = Regex("(^|\\s)[\u0623\u0625](?=[\u064B-\u0652])").replace(t) { it.groupValues[1] + "\u0627" }
         if (t.length > 2 && t[0] == '\u0627' && !hareke(t[1])) {
             val ek = if (t[1] == '\u0644') '\u064E' else {
                 // vasl elifinden sonraki sakin harfi atla, üçüncü harfin harekesine bak: ötre ise ötre, değilse esre
