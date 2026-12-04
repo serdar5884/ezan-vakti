@@ -372,6 +372,8 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     var hedef: View? = null
     /** Bu yönde sayfa var mı (yoksa lastik etkisi) */
     var izin: (Int) -> Boolean = { true }
+    /** true: sayfa kaymaz, hafifçe yana giderek solar (yumuşak geçiş) */
+    var yumusak = false
     private var hiz = android.view.VelocityTracker.obtain()
 
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
@@ -396,7 +398,10 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                 }
                 if (surukle && h != null) {
                     val yon = if (dx > 0) 1 else -1
-                    h.translationX = if (izin(yon)) dx else dx * 0.25f
+                    if (yumusak) {
+                        h.translationX = dx * (if (izin(yon)) 0.3f else 0.1f)
+                        h.alpha = (1f - kotlin.math.abs(dx) / width.coerceAtLeast(1) * 1.8f).coerceIn(0.25f, 1f)
+                    } else h.translationX = if (izin(yon)) dx else dx * 0.25f
                     return true
                 }
             }
@@ -409,12 +414,16 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                     val yon = if (dx > 0) 1 else -1
                     val gec = e.actionMasked == android.view.MotionEvent.ACTION_UP && izin(yon) &&
                         (kotlin.math.abs(dx) > w * 0.22f || (kotlin.math.abs(vx) > 700 * d && vx * dx > 0))
-                    if (gec) {
+                    if (gec && yumusak) {
+                        h.animate().alpha(0f).translationX(yon * 40 * d).setDuration(150)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator())
+                            .withEndAction { kaydir(yon) }.start()
+                    } else if (gec) {
                         h.animate().translationX(yon * w).setDuration(170)
                             .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
                             .withEndAction { kaydir(yon) }.start()
                     } else {
-                        h.animate().translationX(0f).setDuration(220)
+                        h.animate().translationX(0f).alpha(1f).setDuration(220)
                             .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
                     }
                     return true

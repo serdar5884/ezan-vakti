@@ -214,6 +214,15 @@ class Ayarlar(ctx: Context) {
         get() = sp.getBoolean("okunusGoster", false)
         set(v) = sp.edit().putBoolean("okunusGoster", v).apply()
 
+    /** Kur'an sayfa geçişi: 0 kayan, 1 yumuşak (solarak) */
+    var sayfaGecis: Int
+        get() = sp.getInt("sayfaGecis", 1)
+        set(v) = sp.edit().putInt("sayfaGecis", v).apply()
+    /** Arapça satır aralığı (dp, ek boşluk) */
+    var arapcaSatir: Int
+        get() = sp.getInt("arapcaSatir", 12)
+        set(v) = sp.edit().putInt("arapcaSatir", v).apply()
+
     var okunusPunto: Int
         get() = sp.getInt("okunusPunto", 15)
         set(v) = sp.edit().putInt("okunusPunto", v).apply()

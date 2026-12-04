@@ -3296,6 +3296,9 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(adimlayici("Okunuş yazı boyutu", ayar.okunusPunto, "", 11, 26) { ayar.okunusPunto = it; goster(Sayfa.SURE) }, lp(alt = 10))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
+        k.addView(adimlayici("Satır yüksekliği", ayar.arapcaSatir, "", 0, 30) { ayar.arapcaSatir = it; goster(Sayfa.SURE) })
+        k.addView(etiket("Sayfa geçişi"), lp(ust = 6, alt = 6))
+        k.addView(secimSeridi(listOf("Kayarak", "Yumuşak geçiş"), ayar.sayfaGecis) { ayar.sayfaGecis = it; yenile() }, lp(alt = 8))
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
         if (ayar.kuranYazi == 0) k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
         if (ayar.tecvidRenk && ayar.kuranYazi == 0) {
@@ -4130,11 +4133,17 @@ class MainActivity : Activity(), SensorEventListener {
         barGuncelle()
 
         kok.hedef = sv
+        kok.yumusak = ayar.sayfaGecis == 1
         kok.izin = { yon -> if (yon > 0) okunanSayfa < Mushaf.SAYFA_SAYISI else okunanSayfa > 1 }
         if (girisYonu != 0) {
             val gy = girisYonu
-            sv.translationX = gy * resources.displayMetrics.widthPixels.toFloat()
-            sv.animate().translationX(0f).setDuration(230).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+            if (ayar.sayfaGecis == 1) {
+                sv.alpha = 0f; sv.translationX = gy * dpf(40)
+                sv.animate().alpha(1f).translationX(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+            } else {
+                sv.translationX = gy * resources.displayMetrics.widthPixels.toFloat()
+                sv.animate().translationX(0f).setDuration(230).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+            }
             girisYonu = 0
         }
         val no = okunanSayfa
@@ -4182,7 +4191,7 @@ class MainActivity : Activity(), SensorEventListener {
                             val tasma = (ayar.arapcaPunto * resources.displayMetrics.scaledDensity * 0.22f).toInt()
                             setPadding(tasma, 0, tasma, 0)
                             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
-                            setLineSpacing(dpf(12), 1f)
+                            setLineSpacing(dpf(ayar.arapcaSatir), 1f)
                             if (Build.VERSION.SDK_INT >= 26) justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
                             movementMethod = android.text.method.LinkMovementMethod.getInstance()
                             highlightColor = Color.TRANSPARENT
