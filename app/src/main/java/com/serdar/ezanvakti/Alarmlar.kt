@@ -113,7 +113,7 @@ object Alarmlar {
         }
         if (enYakin != Long.MAX_VALUE) {
             val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
-                action = "HATIRLAT"; putExtra("metin", metin)
+                action = "HATIRLAT"; putExtra("metin", metin); putExtra("t", enYakin)
             }
             kur(ctx, REQ_HATIRLAT, enYakin, ni)
         }
@@ -128,7 +128,7 @@ object Alarmlar {
                 for ((t, m) in adaylar) if (t > simdi + 1000 && t < kt) { kt = t; km = m }
             }
             if (kt != Long.MAX_VALUE) kur(ctx, REQ_KERAHAT, kt, Intent(ctx, VakitAlarmReceiver::class.java).apply {
-                action = "KERAHAT"; putExtra("metin", km)
+                action = "KERAHAT"; putExtra("metin", km); putExtra("t", kt)
             })
         }
 
@@ -192,9 +192,20 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             "SESSIZ_BITIR" -> { Sessiz.geriAl(ctx); Sessiz.planla(ctx); return }
         }
         val p = Ayarlar(ctx)
+        // Önce bu alarmın işi (planla aynı PendingIntent'in içeriğini bir sonraki hatırlatmayla değiştirir)
+        runCatching { islem(ctx, intent, p) }
         runCatching { Alarmlar.planla(ctx) }
         runCatching { WidgetGuncelle.hepsi(ctx) }
-        runCatching { islem(ctx, intent, p) }
+    }
+
+    /** Alarm kendi zamanında mı tetiklendi? Bazı telefonlarda geciken alarm, sonradan güncellenmiş
+     *  (bir sonraki hatırlatmanın) içeriğiyle gelebiliyor: ör. perşembe akşamı "Cuma'ya 45 dk kaldı".
+     *  Hedef zamandan en fazla 2 dk önce, en fazla [gec] sonra ise geçerli sayılır. */
+    private fun zamanindaMi(intent: Intent, gec: Long): Boolean {
+        val t = intent.getLongExtra("t", 0L)
+        if (t <= 0L) return false
+        val fark = System.currentTimeMillis() - t
+        return fark > -2 * 60_000L && fark < gec
     }
 
     private fun islem(ctx: Context, intent: Intent, p: Ayarlar) {
@@ -203,7 +214,8 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 val i = intent.getIntExtra("i", 0)
                 val t = intent.getLongExtra("t", 0)
                 // Geç tetiklenmişse (10 dk'dan fazla) bildirim gösterme
-                if (p.bildirim(i) && System.currentTimeMillis() - t < 10 * 60_000L) {
+                if (!zamanindaMi(intent, 10 * 60_000L)) return
+                if (p.bildirim(i)) {
                     val cuma = intent.getBooleanExtra("cuma", false) && i == 2
                     val baslik = when {
                         cuma -> "Cuma vakti"
@@ -225,14 +237,15 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                     // Ezan okunacaksa bildirim sessiz gelsin (iki ses üst üste binmesin)
                     Alarmlar.bildir(ctx, 10 + i, bas, kisa, sessiz = EzanServisi.okunacak(ctx, i), uzun = ek.toString())
                 }
-                if (System.currentTimeMillis() - t < 10 * 60_000L) EzanServisi.vakitGirdi(ctx, i)
+                EzanServisi.vakitGirdi(ctx, i)
             }
             "HATIRLAT" -> {
+                if (!zamanindaMi(intent, 15 * 60_000L)) return
                 val m = intent.getStringExtra("metin") ?: ""
                 if (p.sozSiklik == 3) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
                 else Alarmlar.bildir(ctx, 20, m, "Namaza hazırlanma vakti")
             }
-            "KERAHAT" -> if (p.kerahatBildirim) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
+            "KERAHAT" -> if (p.kerahatBildirim && zamanindaMi(intent, 15 * 60_000L)) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "OKUMA" -> if (OkumaPlani.aktif(ctx) && OkumaPlani.bildirim(ctx) && !OkumaPlani.bugunTamam(ctx)) {
                 val k = OkumaPlani.kalan(ctx)
                 val m = if (OkumaPlani.bugun(ctx) == 0) "Bugün ${OkumaPlani.basSayfa(ctx)}. sayfadan ${OkumaPlani.bitisSayfa(ctx)}. sayfaya okuyacaktın. Birkaç dakikan var mı?"
