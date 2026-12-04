@@ -474,6 +474,14 @@ object DurumBildirimi {
             .setCategory(Notification.CATEGORY_STATUS)
             .build()
         // kanal değişince eski kanaldaki bildirimi kaldırmak gerekmez: aynı ID ile yenisi gelir
-        try { nm.notify(ID, n) } catch (_: SecurityException) { }
+        // Bazı telefonlar (HiOS, MIUI vb.) aynı bildirim güncellenince durum çubuğundaki simgeyi yenilemiyor,
+        // ancak bildirim paneli açılınca yeniliyor. Dakika değiştiyse bildirimi kaldırıp yeniden göstererek simgeyi zorla yeniliyoruz.
+        val simgeAnahtar = if (sonSaat) kalanDk.toInt() else -1
+        try {
+            if (simgeAnahtar != sonSimge && (simgeAnahtar != -1 || sonSimge != -1) && sonSimge != Int.MIN_VALUE) nm.cancel(ID)
+            nm.notify(ID, n)
+            sonSimge = simgeAnahtar
+        } catch (_: SecurityException) { }
     }
+    @Volatile private var sonSimge = Int.MIN_VALUE
 }
