@@ -3723,7 +3723,47 @@ class MainActivity : Activity(), SensorEventListener {
             val sade = a.arapca.split(" ")
             if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
         }
-        return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) else ham
+        return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca -> tecvidKarti(kod, renk, parca) } else ham
+    }
+
+    private var tecvidSon = 0L
+    /** Renkli harfe dokununca: hangi tecvid kuralı olduğunu ve açıklamasını gösteren alttan kart */
+    private fun tecvidKarti(kod: Char, renk: Int, parca: String) {
+        if (SystemClock.uptimeMillis() - tecvidSon < 400) return
+        tecvidSon = SystemClock.uptimeMillis()
+        val ad = Mushaf.TECVID[kod]?.first ?: return
+        val kural = Mushaf.TECVID_ANAHTAR[kod]?.let { Tecvid.KURALLAR[it] }
+        val d = android.app.Dialog(this)
+        d.window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); setGravity(Gravity.BOTTOM) }
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(KART); cornerRadii = floatArrayOf(dpf(26), dpf(26), dpf(26), dpf(26), 0f, 0f, 0f, 0f) }
+            setPadding(dp(22), dp(12), dp(22), dp(22))
+        }
+        k.addView(View(this).apply { background = yuvarlak(CIZGI, dpf(3)) }, LinearLayout.LayoutParams(dp(44), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(TextView(this).apply {
+            text = parca.ifBlank { "ـ" }; typeface = mushafYazi; textSize = 34f; setTextColor(renk); gravity = Gravity.CENTER
+            background = yuvarlak((renk and 0x00FFFFFF) or 0x1F000000, dpf(18)); includeFontPadding = true
+        }, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginEnd = dp(14) })
+        val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        s.addView(yazi("TECVİD KURALI", 11.5f, YAZI2, true).apply { letterSpacing = 0.14f })
+        s.addView(yazi(kural?.ad ?: ad, 22f, renk, true), lp(ust = 2))
+        s.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(View(this@MainActivity).apply { background = yuvarlak(renk, dpf(6)) }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(6) })
+            addView(yazi("Bu renkle gösterilir", 12.5f, YAZI2))
+        }, lp(ust = 4))
+        ust.addView(s, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(ust)
+        k.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, 1, ust = 16, alt = 14))
+        k.addView(yazi(kural?.aciklama ?: ad, 15.5f, YAZI).apply { setLineSpacing(dpf(3), 1f) })
+        val b = LinearLayout(this)
+        b.addView(ikinciButon("Tüm kurallar") { d.dismiss(); mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        b.addView(anaButon("Tamam") { d.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f))
+        k.addView(b, lp(ust = 18))
+        Ceviri.uygula(this, k)
+        d.setContentView(k); d.window?.setLayout(-1, -2); d.show()
     }
 
     private fun ayetEkle(ssb: android.text.SpannableStringBuilder, tv: TextView, j: Int, a: SayfaAyet, sus: Int) {

@@ -194,7 +194,12 @@ object Mushaf {
     private val TECVID_RE = Regex("\\[([a-z])(?::\\d+)?\\[([^\\]]*)\\]")
 
     /** "[q[ق]" biçimli tecvid işaretlerini renkli metne çevirir; koyu temada gri tonlar açılır. */
-    fun tecvidMetni(ham: String, koyu: Boolean): CharSequence {
+    /** Mushaf tecvid kodu → Tecvid.KURALLAR anahtarı (açıklama kartı için) */
+    val TECVID_ANAHTAR = mapOf('h' to "ham_wasl", 's' to "slnt", 'l' to "laam_shamsiyah", 'n' to "madda_normal", 'p' to "madda_permissible",
+        'o' to "madda_obligatory", 'm' to "madda_necessary", 'q' to "qalaqah", 'c' to "ikhafa_shafawi", 'f' to "ikhafa", 'w' to "idgham_shafawi",
+        'i' to "iqlab", 'a' to "idgham_ghunnah", 'u' to "idgham_wo_ghunnah", 'd' to "idgham_mutajanisayn", 'b' to "idgham_mutaqaribayn", 'g' to "ghunnah")
+
+    fun tecvidMetni(ham: String, koyu: Boolean, dokun: ((Char, Int, String) -> Unit)? = null): CharSequence {
         val ssb = android.text.SpannableStringBuilder()
         var son = 0
         for (m in TECVID_RE.findAll(ham)) {
@@ -204,6 +209,13 @@ object Mushaf {
             var renk = android.graphics.Color.parseColor(TECVID[m.groupValues[1][0]]?.second ?: "#000000")
             if (koyu && (renk == android.graphics.Color.parseColor("#000EBC"))) renk = android.graphics.Color.parseColor("#6C7BFF")
             ssb.setSpan(android.text.style.ForegroundColorSpan(renk), bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (dokun != null) {
+                val kod = m.groupValues[1][0]; val r = renk; val parca = m.groupValues[2]
+                ssb.setSpan(object : android.text.style.ClickableSpan() {
+                    override fun onClick(w: android.view.View) = dokun(kod, r, parca)
+                    override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = false; ds.color = r }
+                }, bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             son = m.range.last + 1
         }
         ssb.append(ham.substring(son))
