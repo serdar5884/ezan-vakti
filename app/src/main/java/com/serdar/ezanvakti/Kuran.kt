@@ -133,7 +133,7 @@ object Mushaf {
             JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()
-        val tj = if (!tecvidli || sade) null else runCatching {
+        val tj = if (!tecvidli) null else runCatching {
             JSONObject(onbellekli(ctx, "tj_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-tajweed"))
                 .getJSONObject("data").getJSONArray("ayahs")
         }.getOrNull()

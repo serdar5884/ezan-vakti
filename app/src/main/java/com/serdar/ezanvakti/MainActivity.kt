@@ -2739,7 +2739,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun tumunuIndir() {
         if (indiriliyor) { toast("İndirme zaten sürüyor"); return }
         indiriliyor = true
-        val uc = applicationContext; val meal = ayar.mealKaynak; val sade = ayar.kuranYazi != 0; val tj = ayar.tecvidRenk && !sade
+        val uc = applicationContext; val meal = ayar.mealKaynak; val sade = ayar.kuranYazi != 0; val tj = ayar.tecvidRenk
         toast("Kur'an indiriliyor… Bildirimden takip edebilirsiniz")
         Thread {
             var hata = 0
@@ -3110,7 +3110,8 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
         k.addView(secimSeridi(listOf("Medine Mushafı", "Bilgisayar", "Bilgisayar (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
         k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
-            else "Sade imla (tam elifli, vasl işaretsiz), bilgisayar yazısı. Tecvid renkleri yalnızca Medine mushafında gösterilir.",
+            else if (ayar.tecvidRenk) "Bilgisayar yazısı. Tecvid renkleri açıkken metin Osmanî (Medine) imlasıyla gösterilir."
+            else "Sade imla (tam elifli, vasl işaretsiz), bilgisayar yazısı.",
             12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
@@ -3121,7 +3122,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
-        if (ayar.kuranYazi == 0) k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
+        k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
         if (ayar.tecvidRenk && ayar.kuranYazi == 0) {
             val lej = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
             Mushaf.TECVID.values.distinctBy { it.first }.chunked(2).forEach { cift ->
@@ -3460,7 +3461,7 @@ class MainActivity : Activity(), SensorEventListener {
         // okunuş yoksa arka planda yükle
         if (sayfaAyetleri.all { it.okunus.isEmpty() }) {
             val no = okunanSayfa; val uc = applicationContext
-            val sade = ayar.kuranYazi != 0; val tj = ayar.tecvidRenk && !sade; val meal = ayar.mealKaynak
+            val sade = ayar.kuranYazi != 0; val tj = ayar.tecvidRenk; val meal = ayar.mealKaynak
             Thread {
                 val l = runCatching { Mushaf.yukle(uc, no, meal, tj, sade, true) }.getOrNull()
                 runOnUiThread { if (l != null && okunanSayfa == no && l.size == sayfaAyetleri.size) { sayfaAyetleri = l; yatayGuncelle() } }
@@ -3715,7 +3716,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
     private fun arapcaMetin(a: SayfaAyet): CharSequence {
-        val renkli = ayar.tecvidRenk && ayar.kuranYazi == 0 && a.tecvid.isNotEmpty()
+        // Bilgisayar yazısında da tecvid: renkli metin Osmanî imlalı tecvid metninden gelir, yazı tipi seçili kalır
+        val renkli = ayar.tecvidRenk && a.tecvid.isNotEmpty()
         // Hizb işareti (۞) ayet sonundaki durakla yan yana ikinci bir süs gibi görünüyordu: kaldırıldı
         var ham = (if (renkli) a.tecvid else a.arapca).replace("\u06DE", "").replace("  ", " ").trim()
         if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
@@ -3942,7 +3944,7 @@ class MainActivity : Activity(), SensorEventListener {
         val no = okunanSayfa
         val mod = ayar.okumaModu
         val sadeYazi = ayar.kuranYazi != 0
-        val tecvidAcik = ayar.tecvidRenk && !sadeYazi
+        val tecvidAcik = ayar.tecvidRenk
         Thread {
             val okunuslu = mod == 3 || ayar.okunusGoster || yatayOrtu != null
             val sonuc = runCatching { Mushaf.yukle(applicationContext, no, ayar.mealKaynak, tecvidAcik, sadeYazi, okunuslu) }
