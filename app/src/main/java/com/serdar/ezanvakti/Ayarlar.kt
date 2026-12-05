@@ -48,6 +48,11 @@ class Ayarlar(ctx: Context) {
     fun onceDk(i: Int) = sp.getInt("once$i", if (i >= 2) 15 else 0)
     fun setOnceDk(i: Int, v: Int) = sp.edit().putInt("once$i", v).apply()
 
+    /** Kadınlar için özel gün (hayız/nifas) modu: vakit bildirimi, ezan ve hatırlatmalar susar */
+    var ozelGun: Boolean
+        get() = sp.getBoolean("ozelGun", false)
+        set(v) = sp.edit().putBoolean("ozelGun", v).apply()
+
     var cumaHatirlat: Boolean
         get() = sp.getBoolean("cuma", true)
         set(v) = sp.edit().putBoolean("cuma", v).apply()
@@ -88,9 +93,9 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("pusDuz", 0)
         set(v) = sp.edit().putInt("pusDuz", v).apply()
 
-    /** 0 seçilmedi, 1 erkek, 2 kadın: varsayılan tema, tema sırası ve namaz rehberi resimleri buna göre */
+    /** 1 erkek (varsayılan), 2 kadın (0 = eski kayıt): varsayılan tema, tema sırası ve namaz rehberi resimleri buna göre */
     var cinsiyet: Int
-        get() = sp.getInt("cinsiyet", 0)
+        get() = sp.getInt("cinsiyet", 1)
         set(v) = sp.edit().putInt("cinsiyet", v).apply()
 
     var tema: String

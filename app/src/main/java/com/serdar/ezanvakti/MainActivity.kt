@@ -668,7 +668,7 @@ class MainActivity : Activity(), SensorEventListener {
             else -> {
                 icerik.addView(yazi("بِسْمِ اللّٰهِ", 36f, altin, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER })
                 icerik.addView(yazi("Hayırla Geldiniz", 30f, beyaz, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER }, lp(ust = 14))
-                icerik.addView(yazi("Rabbim vakitlerinizi bereketli, namazlarınızı makbul, gönlünüzü huzurlu eylesin.", 16f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }, lp(ust = 12))
+                icerik.addView(yazi(if (ayar.cinsiyet == 2) "Rabbim vakitlerinizi bereketli, ibadetlerinizi makbul, gönlünüzü huzurlu eylesin." else "Rabbim vakitlerinizi bereketli, namazlarınızı makbul, gönlünüzü huzurlu eylesin.", 16f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }, lp(ust = 12))
                 val alinti = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16))
                     background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
@@ -8736,6 +8736,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         val ck = kart()
+        if (ayar.cinsiyet == 2) ck.addView(anahtar("Özel gün modu", "Hayız/nifas süresince vakit bildirimi, ezan ve hatırlatmalar susar", ayar.ozelGun) { ayar.ozelGun = it; degisti() })
         ck.addView(anahtar("Cuma hatırlatması", "Cuma namazından 45 dakika önce", ayar.cumaHatirlat) { ayar.cumaHatirlat = it; degisti() })
         ck.addView(anahtar("Dini gün duyuruları", "Kandil, bayram ve önemli günlerde sabah 10:00'da", ayar.duyuru) { ayar.duyuru = it; degisti() })
         k.addView(ck)

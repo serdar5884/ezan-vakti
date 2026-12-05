@@ -249,6 +249,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 val t = intent.getLongExtra("t", 0)
                 // Geç tetiklenmişse (10 dk'dan fazla) bildirim gösterme
                 if (!zamanindaMi(intent, 10 * 60_000L)) return
+                if (p.ozelGun) return   // özel gün modu: bildirim ve ezan yok
                 if (p.bildirim(i)) {
                     val cuma = intent.getBooleanExtra("cuma", false) && i == 2
                     val baslik = when {
@@ -274,7 +275,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 EzanServisi.vakitGirdi(ctx, i)
             }
             "HATIRLAT" -> {
-                if (!zamanindaMi(intent, 15 * 60_000L)) return
+                if (!zamanindaMi(intent, 15 * 60_000L) || p.ozelGun) return
                 val m = intent.getStringExtra("metin") ?: ""
                 if (p.sozSiklik == 3) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
                 else Alarmlar.bildir(ctx, 20, m, "Namaza hazırlanma vakti")
