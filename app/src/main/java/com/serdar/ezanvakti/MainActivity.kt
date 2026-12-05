@@ -3405,7 +3405,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
         k.addView(secimSeridi(listOf("Medine Hattı", "Türkiye Hattı", "Türkiye (kalın)"), ayar.kuranYazi) { ayar.kuranYazi = it; yenile() }, lp(alt = 6))
         k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
-            else "Türkiye hattı: sade imla (tam elifli, vasl işaretsiz). Tecvid renkleri yalnızca Medine hattında gösterilir.",
+            else "Türkiye hattı: Diyanet İşleri Başkanlığı Kur'an-ı Kerim metni. Tecvid renkleri yalnızca Medine hattında gösterilir.",
             12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
@@ -4021,7 +4021,7 @@ class MainActivity : Activity(), SensorEventListener {
             val sade = a.arapca.split(" ")
             if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
         }
-        if (!renkli && ayar.kuranYazi != 0) ham = turkiyeImla(ham)
+        if (!renkli && ayar.kuranYazi != 0 && !Kuran.diyanetVar(applicationContext, a.sure, a.ayet)) ham = turkiyeImla(ham)
         return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
     }
 

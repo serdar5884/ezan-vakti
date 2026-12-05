@@ -11,6 +11,25 @@ data class Ayet(val no: Int, val arapca: String, val meal: String, val ses: Stri
 
 /** Kur'an-ı Kerîm: sure listesi, açık kaynaklı servisten (alquran.cloud) indirme ve önbellek. */
 object Kuran {
+    private var diyanetMetin: Map<Int, String>? = null
+
+    /** Türkiye hattı: Diyanet İşleri Başkanlığı Kur'an-ı Kerim metni (assets/diyanet_kuran.txt, satır: sure|ayet|metin). */
+    private fun diyanet(ctx: Context): Map<Int, String> = diyanetMetin ?: synchronized(this) {
+        diyanetMetin ?: runCatching {
+            val m = HashMap<Int, String>(8000)
+            ctx.assets.open("diyanet_kuran.txt").bufferedReader(Charsets.UTF_8).useLines { ls ->
+                for (l in ls) {
+                    val a = l.indexOf('|'); val b = l.indexOf('|', a + 1)
+                    if (a > 0 && b > a) m[l.substring(0, a).toInt() * 1000 + l.substring(a + 1, b).toInt()] = l.substring(b + 1)
+                }
+            }
+            m as Map<Int, String>
+        }.getOrDefault(emptyMap()).also { diyanetMetin = it }
+    }
+
+    /** Türkiye hattı için Diyanet metni var mı (varsa imla kuralı uygulanmaz) */
+    fun diyanetVar(ctx: Context, sure: Int, ayet: Int) = diyanet(ctx).containsKey(sure * 1000 + ayet)
+
     private val ADLAR = listOf(
         "Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf", "Enfâl", "Tevbe", "Yûnus",
         "Hûd", "Yûsuf", "Ra'd", "İbrâhîm", "Hicr", "Nahl", "İsrâ", "Kehf", "Meryem", "Tâhâ",
@@ -144,8 +163,9 @@ object Mushaf {
         return (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
             val su = a.getJSONObject("surah")
-            SayfaAyet(su.getInt("number"), su.optString("name"), a.getInt("numberInSurah"),
-                a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
+            val sn = su.getInt("number"); val an = a.getInt("numberInSurah")
+            SayfaAyet(sn, su.optString("name"), an,
+                (if (sade) diyanet(ctx)[sn * 1000 + an] else null) ?: a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
                 tj?.optJSONObject(i)?.optString("text") ?: "", ok?.optJSONObject(i)?.optString("text") ?: "")
         }
     }
