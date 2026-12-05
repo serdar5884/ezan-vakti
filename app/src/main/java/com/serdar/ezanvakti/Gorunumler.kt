@@ -109,30 +109,55 @@ class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
         }
     }
 
-    /** 1 · Tesbih: tane tane halka, altta püskül */
+    /** 1 · Tesbih: parlak taneli halka, yumuşak iç disk, altta altın başlıklı püskül */
     private fun tesbih(c: Canvas) {
-        val cx = width / 2f; val cy = height / 2f - 14 * d
-        val r = min(cx, cy + 14 * d) - 30 * d
+        val cx = width / 2f; val cy = height / 2f - 16 * d
+        val r = min(cx, cy + 16 * d) - 30 * d
         val n = tane.coerceIn(2, 99)
         val dolu = if (oran >= 1f) n else (oran * n).toInt()
-        val br = (Math.PI * r / n * 0.82).toFloat().coerceIn(3f * d, 9.5f * d)
+        val br = (Math.PI * r / n * 0.9).toFloat().coerceIn(3.5f * d, 10f * d)
+        val yesil = karis(t.vurgu, Color.parseColor("#0B3B2A"), 0.55f)
+        val altin = Color.parseColor("#C9A24B")
+        // yumuşak iç disk
+        ic.shader = RadialGradient(cx, cy, r - br, intArrayOf(
+            if (t.koyu) Color.parseColor("#26FFFFFF") else Color.WHITE,
+            if (t.koyu) Color.parseColor("#0AFFFFFF") else Color.parseColor("#F1EEE4")), floatArrayOf(0.4f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r - br * 0.6f, ic); ic.shader = null
         // ip
-        ip.color = (t.vurgu and 0x00FFFFFF) or 0x66000000
+        ip.color = karis(yesil, Color.BLACK, 0.2f); ip.strokeWidth = 1.4f * d
         c.drawCircle(cx, cy, r, ip)
-        val dolgu = karis(t.vurgu, Color.BLACK, if (t.koyu) 0.05f else 0.2f)
+        val golge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(if (t.koyu) 70 else 38, 0, 0, 0) }
         for (i in 0 until n) {
-            val a = Math.toRadians(90.0 + i * 360.0 / n)   // altta başla: püskülün olduğu yer
+            val a = Math.toRadians(90.0 + i * 360.0 / n)
             val x = cx + r * cos(a).toFloat(); val y = cy + r * sin(a).toFloat()
-            boncuk(c, x, y, br, if (i < dolu) dolgu else ahsap)
+            val ayrac = n >= 22 && i != 0 && i % 11 == 0     // 33'lük tesbihte her 11. tane ayraç
+            c.drawCircle(x + 1.2f * d, y + 1.8f * d, br, golge)
+            val simdiki = i == dolu && oran < 1f
+            boncuk(c, x, y, if (simdiki) br * 1.12f else br, if (ayrac) altin else if (i < dolu) yesil else ahsap)
+            if (simdiki) { halka.color = altin; halka.strokeWidth = 1.6f * d; c.drawCircle(x, y, br * 1.3f, halka) }
+            // parlama
+            taneP.color = Color.argb(150, 255, 255, 255)
+            c.drawCircle(x - br * 0.34f, y - br * 0.4f, br * 0.2f, taneP)
         }
-        // imame + püskül
-        val ty = cy + r
-        boncuk(c, cx, ty + br * 1.9f, br * 1.15f, dolgu)
-        ip.color = dolgu; ip.strokeWidth = 2f * d
-        for (k in -1..1) c.drawLine(cx, ty + br * 3f, cx + k * 3.2f * d, ty + br * 3f + 17 * d, ip)
+        halka.strokeWidth = 2.5f * d
+        // imame: iri tane + altın halka + püskül
+        val ty = cy + r + br * 0.4f
+        c.drawCircle(cx + 1.2f * d, ty + br * 1.9f + 1.8f * d, br * 1.25f, golge)
+        boncuk(c, cx, ty + br * 1.9f, br * 1.25f, yesil)
+        halka.color = altin; halka.strokeWidth = 2f * d
+        c.drawCircle(cx, ty + br * 1.9f, br * 0.55f, halka)
+        val bas = ty + br * 3.2f
+        taneP.color = altin
+        c.drawRoundRect(cx - 5.5f * d, bas, cx + 5.5f * d, bas + 4.5f * d, 2f * d, 2f * d, taneP)
+        taneP.color = yesil
+        c.drawRoundRect(cx - 7f * d, bas + 4f * d, cx + 7f * d, bas + 12f * d, 4f * d, 4f * d, taneP)
+        ip.color = yesil; ip.strokeWidth = 1.5f * d
+        for (k in -3..3) {
+            val yy = bas + 11f * d
+            val p = android.graphics.Path().apply { moveTo(cx + k * 1.8f * d, yy); quadTo(cx + k * 3.6f * d, yy + 9 * d, cx + k * 4.4f * d, yy + 21 * d) }
+            c.drawPath(p, ip)
+        }
         ip.strokeWidth = 1.6f * d
-        taneP.color = dolgu
-        c.drawRoundRect(cx - 4.5f * d, ty + br * 3f - 1.5f * d, cx + 4.5f * d, ty + br * 3f + 4f * d, 2f * d, 2f * d, taneP)
     }
 
     /** 2 · Yay: kalın ilerleme yayı ve parlayan uç */
