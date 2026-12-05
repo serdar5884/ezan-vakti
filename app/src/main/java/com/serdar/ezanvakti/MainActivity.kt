@@ -2651,8 +2651,11 @@ class MainActivity : Activity(), SensorEventListener {
         val hedef = ayar.zikirHedefi(secili)
         val kutu = FrameLayout(this)
         val zh = ZikirHalka(this, tema)
-        kutu.addView(zh, FrameLayout.LayoutParams(dp(230), dp(230), Gravity.CENTER))
+        zh.stil = ayar.zikirStil
+        kutu.addView(zh, if (ayar.zikirStil == 3) FrameLayout.LayoutParams(-1, dp(230), Gravity.CENTER) else FrameLayout.LayoutParams(dp(230), dp(if (ayar.zikirStil == 1) 262 else 230), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        if (ayar.zikirStil == 3) ic.translationY = -dp(34).toFloat()
+        if (ayar.zikirStil == 1) ic.translationY = -dp(16).toFloat()
         val sayi = yazi("", 54f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
         val hedefYazi = yazi("", 14f, YAZI2).apply { gravity = Gravity.CENTER }
         ic.addView(sayi, lp(ust = 4))
