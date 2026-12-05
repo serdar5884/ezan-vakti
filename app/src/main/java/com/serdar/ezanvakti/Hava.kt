@@ -9,9 +9,10 @@ import java.net.URL
 /** Meteoroloji Genel Müdürlüğü (MGM) verisiyle seçili ilin hava durumu. */
 object Hava {
     class Saat(val saat: String, val kod: String, val sicak: Int)
+    class Gun(val kod: String, val dusuk: Int?, val yuksek: Int?)
     class Veri(
         val yer: String, val sicak: Int, val hissedilen: Int?, val nem: Int?, val ruzgar: Int?, val kod: String,
-        val enDusuk: Int?, val enYuksek: Int?, val saatlik: List<Saat>, val zaman: Long
+        val enDusuk: Int?, val enYuksek: Int?, val saatlik: List<Saat>, val gunler: List<Gun>, val zaman: Long
     )
 
     private const val TEMEL = "https://servis.mgm.gov.tr/web/"
@@ -90,9 +91,11 @@ object Hava {
         val kod = sd.optString("hadiseKodu")
 
         var dusuk: Int? = null; var yuksek: Int? = null
+        val gunler = ArrayList<Gun>()
         if (gun != 0) runCatching {
             val g = JSONArray(al("tahminler/gunluk?istno=$gun")).getJSONObject(0)
             dusuk = tamsayi(g, "enDusukGun1"); yuksek = tamsayi(g, "enYuksekGun1")
+            for (i in 1..2) gunler.add(Gun(g.optString("hadiseGun$i"), tamsayi(g, "enDusukGun$i"), tamsayi(g, "enYuksekGun$i")))
         }
         val liste = ArrayList<Saat>()
         var kodSon = kod
@@ -111,7 +114,7 @@ object Hava {
             }
         }
         return Veri(yer, sicak, tamsayi(sd, "hissedilenSicaklik"), tamsayi(sd, "nem"), tamsayi(sd, "ruzgarHiz"), kodSon,
-            dusuk, yuksek, liste, System.currentTimeMillis())
+            dusuk, yuksek, liste, gunler, System.currentTimeMillis())
     }
 
     fun ad(kod: String) = when (kod.uppercase()) {

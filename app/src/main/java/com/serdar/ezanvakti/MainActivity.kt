@@ -1140,6 +1140,33 @@ class MainActivity : Activity(), SensorEventListener {
             }, LinearLayout.LayoutParams(0, -2, 1f))
             kart.addView(sat)
         }
+        if (v.gunler.size >= 2) {
+            kart.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(6) })
+            listOf("Bugün", "Yarın").forEachIndexed { i, ad ->
+                val g = v.gunler[i]
+                kart.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6))
+                    addView(yazi(ad, 14.5f, YAZI, true), LinearLayout.LayoutParams(dp(60), -2))
+                    addView(yazi(Hava.simge(g.kod), 20f, YAZI), LinearLayout.LayoutParams(dp(34), -2))
+                    addView(yazi(Hava.ad(g.kod), 13.5f, YAZI2).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi("${g.dusuk ?: "–"}° / ${g.yuksek ?: "–"}°", 14.5f, YAZI, true))
+                })
+            }
+        }
+        kart.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), CIZGI)
+            addView(yazi("◎", 22f, VURGU, true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+            val m = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            m.addView(yazi("Bugün hava nasıl?", 14.5f, YAZI, true))
+            m.addView(yazi("Günlük hava yorumları için Instagram sayfamız", 12f, YAZI2))
+            addView(m, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("›", 20f, YAZI2, true))
+            setOnClickListener {
+                val u = android.net.Uri.parse("https://www.instagram.com/bugun.hava.nasil")
+                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { toast("Bağlantı açılamadı") }
+            }
+        }, lp(ust = 12))
         kart.addView(yazi("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 12))
         kok.addView(kart, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply { setMargins(dp(18), 0, dp(18), 0) })
         d.setContentView(kok); d.window?.setLayout(-1, -1); d.show()
