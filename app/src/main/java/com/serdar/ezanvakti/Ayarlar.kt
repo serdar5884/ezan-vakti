@@ -168,6 +168,9 @@ class Ayarlar(ctx: Context) {
 
     // Zikir: her zikrin kendi sayısı ve hedefi
     /** Zikirmatik sayaç görünümü: 0 Halka, 1 Tesbih, 2 Yay, 3 Boncuk dizisi */
+    var ezberBilgiGor: Boolean
+        get() = sp.getBoolean("ezberBilgiGor", false)
+        set(v) = sp.edit().putBoolean("ezberBilgiGor", v).apply()
     var zikirStil: Int
         get() = sp.getInt("zikirStil", 1)
         set(v) = sp.edit().putInt("zikirStil", v).apply()

@@ -4801,7 +4801,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var ezberSure = 112
     private var ezberAyet = 0
-    private var ezberMod = 0
+    private var ezberMod = 2
     private var ezberAyetler: List<EzberAyet> = emptyList()
     private var tanima: android.speech.SpeechRecognizer? = null
     private var dinliyor = false
@@ -4883,7 +4883,7 @@ class MainActivity : Activity(), SensorEventListener {
                 addView(yazi("Tekrarla ›", 14f, VURGU, true))
                 setOnClickListener {
                     Ezber.setAralik(this@MainActivity, no, ayetler.first()..ayetler.last())
-                    ezberSure = no; ezberAyet = 0; ezberMod = 0; ezGizli = true; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
+                    ezberSure = no; ezberAyet = 0; ezberMod = 2; ezGizli = true; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                 }
             })
         }
@@ -4903,7 +4903,7 @@ class MainActivity : Activity(), SensorEventListener {
                 addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = bilgisayarYazi; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
                 setOnClickListener {
                     Ezber.setAralik(this@MainActivity, t.sure, t.ayet..t.ayet)
-                    ezberSure = t.sure; ezberAyet = 0; ezberMod = 0; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
+                    ezberSure = t.sure; ezberAyet = 0; ezberMod = 2; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                 }
             })
             hc.addView(yazi("Dokunarak o ayeti tekrar çalışabilirsiniz.", 11.5f, YAZI2), lp(ust = 6))
@@ -5072,11 +5072,21 @@ class MainActivity : Activity(), SensorEventListener {
         ezberMetinTv = null
         alan.removeAllViews()
         tanimaDurdur()
-        alan.addView(secimSeridi(listOf("Ezberden Oku", "Bakarak Oku", "Dinle & Tekrar"), if (ezberMod == 2) 2 else if (ezGizli) 0 else 1) {
+        alan.addView(secimSeridi(listOf("Dinle & Tekrar", "Bakarak Oku", "Ezberden Oku"), if (ezberMod == 2) 0 else if (ezGizli) 2 else 1) {
             medyaDurdur()
-            if (it == 2) ezberMod = 2 else { ezberMod = 0; ezGizli = it == 0 }
+            if (it == 0) ezberMod = 2 else { ezberMod = 0; ezGizli = it == 2 }
             ezberCiz(alan)
         }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
+        if (!ayar.ezberBilgiGor) {
+            val b = kart(14)
+            b.addView(yazi("💡 Ezber nasıl yapılır?", 15f, VURGU, true))
+            b.addView(yazi("1. Dinle & Tekrar: ayeti önce yeterince dinleyin ve birlikte tekrar edin (3–10 kez).\n2. Bakarak Oku: metne bakarak kendiniz okuyun.\n3. Ezberden Oku: metin gizlenir, ezberden okumayı deneyin.\n\nÖrnek: İhlâs 1. ayeti 10 kez dinleyip tekrar edin, sonra bakarak okuyun, en son ezberden okuyun. Ardından 2. ayete geçin; ezberlediklerinizi baştan birleştirin.", 13f, YAZI2), lp(ust = 6))
+            b.addView(yazi("Anladım", 14f, VURGU, true).apply {
+                gravity = Gravity.END; setPadding(0, dp(10), 0, 0)
+                setOnClickListener { ayar.ezberBilgiGor = true; ezberCiz(alan) }
+            })
+            alan.addView(b, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
+        }
         val toplamAyet = Kuran.sureler[ezberSure - 1].ayetSayisi
         val ar = Ezber.aralik(this, ezberSure)
         alan.addView(yazi((if (ar != null) "Ayet aralığı: ${ar.first}–${ar.last}" else "Ayet aralığı: tüm sure (1–$toplamAyet)") + "   ✎ Değiştir", 13f, VURGU, true).apply {
