@@ -4030,6 +4030,13 @@ class MainActivity : Activity(), SensorEventListener {
     private fun turkiyeImla(m: String): String {
         var t = m.replace("\u064E\u0670", "\u0670").replace("\u0670\u064E", "\u0670")
         fun hareke(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+        // Alef-meddeli: اٰمَنُوا, الْاٰخِرِ
+        t = t.replace("\u0622", "\u0627\u0670")
+        // Çift hemze: ءَاَنذَرْتَهُمْ
+        t = Regex("(^|\\s)\u0623\u064E\u0623\u064E").replace(t) { it.groupValues[1] + "\u0621\u064E\u0627\u064E" }
+        // Ön ek (و ف ب ك ل) ve "ال" / "لِلْ" sonrasındaki hemzeli elif: hemze işareti yazılmaz (وَاُتُوا, الْاَنْهَارُ, وَاِذَا)
+        t = Regex("(^|\\s)([\u0648\u0641\u0628\u0643\u0644][\u064E\u0650])[\u0623\u0625](?=[\u064E\u064F\u0650])").replace(t) { it.groupValues[1] + it.groupValues[2] + "\u0627" }
+        t = Regex("(^|\\s)((?:[\u0648\u0641\u0628\u0643\u0644][\u064E\u0650])?(?:\u0627\u0644|\u0644\u0650\u0644)\u0652)[\u0623\u0625](?=[\u064E\u064F\u0650])").replace(t) { it.groupValues[1] + it.groupValues[2] + "\u0627" }
         // Kelime başındaki hemzeli elif + hareke: Türkiye mushafında hemze işareti yazılmaz
         t = Regex("(^|\\s)[\u0623\u0625](?=[\u064B-\u0652])").replace(t) { it.groupValues[1] + "\u0627" }
         if (t.length > 2 && t[0] == '\u0627' && !hareke(t[1])) {
@@ -4042,7 +4049,25 @@ class MainActivity : Activity(), SensorEventListener {
             }
             t = t.substring(0, 1) + ek + t.substring(1)
         }
-        return t
+        // İdgam/ihfa yüzünden sade metinde işaretsiz kalan harflere cezm: مِنْ, هُمْ, يُنْفِقُونَ, قُلْ
+        return t.split(' ').joinToString(" ") { sukunEkle(it) }
+    }
+
+    private fun sukunEkle(w: String): String {
+        if (w.length < 3) return w
+        val harfler = "\u0628\u062A\u062B\u062C\u062D\u062E\u062F\u0630\u0631\u0632\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063A\u0641\u0642\u0643\u0644\u0645\u0646"
+        fun kisa(c: Char) = c == '\u064E' || c == '\u064F' || c == '\u0650'
+        fun isaret(c: Char) = c in '\u064B'..'\u065F' || c == '\u0670' || c in '\u06D6'..'\u06ED'
+        val sb = StringBuilder()
+        for (i in w.indices) {
+            val c = w[i]; sb.append(c)
+            if (c !in harfler || i == 0 || !kisa(w[i - 1])) continue
+            val son = i == w.length - 1
+            val sonraki = if (son) ' ' else w[i + 1]
+            if (!son && isaret(sonraki)) continue
+            if (son || ((c == '\u0646' || c == '\u0645') && sonraki in '\u0621'..'\u064A')) sb.append('\u0652')
+        }
+        return sb.toString()
     }
 
     /** Ayetteki tek bir kelimenin okunuşu (Quran.com kelime kelime ses kaydı) */
