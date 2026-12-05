@@ -4500,7 +4500,18 @@ class MainActivity : Activity(), SensorEventListener {
                                 setTextColor(yaziR); gravity = Gravity.CENTER
                             }, lp(alt = 6))
                         }
-                        fun arapcaTv() = TextView(this).apply {
+                        // Harflerin taşan kısımları (uzun kuyruk, üst işaret) metin kutusunun kenarında kesilmesin:
+                        // TextView'in içerik kırpmasını atlayıp satırları doğrudan çiziyoruz
+                        fun arapcaTv() = object : TextView(this@MainActivity) {
+                            override fun onDraw(canvas: android.graphics.Canvas) {
+                                val l = layout
+                                if (l == null) { super.onDraw(canvas); return }
+                                canvas.save()
+                                canvas.translate(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat())
+                                l.draw(canvas)
+                                canvas.restore()
+                            }
+                        }.apply {
                             typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
                             if (tanitimHedef["metin"]?.isAttachedToWindow != true) tanitimHedef["metin"] = this
                             // Büyük yazıda harflerin kuyrukları satır dışına taşmasın: yazı boyuyla orantılı yan boşluk
