@@ -3028,6 +3028,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var kuranSekme = 0
+    private var kuranSira = 0   // 0 Kur'an sırası, 1 nüzul, 2 harf
     private var girisYonu = 0
     private var okunanSayfa = 1
     private var hedefSure = 0
@@ -3236,7 +3237,19 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun kuranListe(): View {
         val k = kolon()
-        k.addView(baslik("Kur'ân-ı Kerîm", "Mushaf · 604 sayfa · Diyanet meali"))
+        // Üst başlık: gece camisi resmi, ortada başlık, solda ana sayfa düğmesi
+        val bnr = FrameLayout(this).apply { clipToOutline = true; background = yuvarlak(Color.BLACK, dpf(22)) }
+        bnr.addView(ImageView(this).apply { setImageResource(R.drawable.ramazan_sahur); scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
+        bnr.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(120, 0, 0, 0), Color.argb(30, 0, 0, 0), Color.argb(170, 0, 0, 0))) }, FrameLayout.LayoutParams(-1, -1))
+        val bt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        bt.addView(yazi("Kur'ân-ı Kerîm", 26f, Color.WHITE, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER })
+        bt.addView(yazi("Mushaf · 604 sayfa · Diyanet meali", 12.5f, Color.parseColor("#E6FFFFFF")).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        bnr.addView(bt, FrameLayout.LayoutParams(-1, -1))
+        bnr.addView(yazi("⌂", 24f, Color.parseColor("#F2CC6B"), true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.argb(150, 10, 20, 40), dpf(22), dp(2), Color.parseColor("#F2CC6B"))
+            setOnClickListener { seciliGun = LocalDate.now(); geriSayfa = Sayfa.VAKIT; goster(Sayfa.VAKIT) }
+        }, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(12) })
+        k.addView(bnr, lp(-1, dp(124), alt = 14))
         k.addView(okumaPlaniKarti())
         k.addView(hatimKarti())
         k.addView(menuSatiri("🕋", "Hatme Katıl & Başlat", "Halka kur, açık hatimlere katıl, cüzlerini takip et") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) })
@@ -3303,20 +3316,32 @@ class MainActivity : Activity(), SensorEventListener {
 
         when (kuranSekme) {
             0 -> {
-                val ara = girdiKutusu("Sure ara (ad veya numara)", false).apply { setText(kuranArama) }
-                k.addView(ara, lp(alt = 12))
+                val ara = girdiKutusu("Sure adı veya numarası", false).apply { setText(kuranArama) }
+                k.addView(ara, lp(alt = 10))
                 val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 fun doldur() {
                     liste.removeAllViews()
-                    val q = kuranArama.trim().lowercase(java.util.Locale("tr"))
-                    for (su in Kuran.sureler) {
-                        if (q.isNotEmpty() && !su.ad.lowercase(java.util.Locale("tr")).contains(q) && su.no.toString() != q) continue
+                    val tr = java.util.Locale("tr")
+                    val q = kuranArama.trim().lowercase(tr)
+                    val sirali = when (kuranSira) {
+                        1 -> Kuran.sureler.sortedBy { SureBilgi.INIS[it.no - 1] }
+                        2 -> Kuran.sureler.sortedWith { a, b -> java.text.Collator.getInstance(tr).compare(a.ad, b.ad) }
+                        else -> Kuran.sureler
+                    }
+                    for (su in sirali) {
+                        if (q.isNotEmpty() && !su.ad.lowercase(tr).contains(q) && su.no.toString() != q) continue
                         val sp = Mushaf.SURE_SAYFA[su.no - 1]
-                        liste.addView(satir(su.no.toString(), "${su.ad} Sûresi", "${su.ayetSayisi} ayet · ${if (SureBilgi.medineMi(su.no)) "Medine" else "Mekke"} · Cüz ${Mushaf.cuzOf(sp)} · Sayfa $sp",
-                            { okuAc(sp, su.no, 1) }).apply { setOnLongClickListener { sureBilgiKarti(su.no); true } })
+                        val yer = if (SureBilgi.medineMi(su.no)) "Medenî" else "Mekkî"
+                        val alt = "$yer · ${su.ayetSayisi} ayet" + if (kuranSira == 1) " · ${SureBilgi.INIS[su.no - 1]}. nüzul" else " · Sayfa $sp"
+                        val r = satir(su.no.toString(), su.ad, alt, { okuAc(sp, su.no, 1) })
+                        (r.getChildAt(0) as TextView).apply { setTextColor(VURGU_YAZI); background = yuvarlak(VURGU, dpf(12)) }
+                        r.addView(yazi("سُورَةُ " + SureBilgi.ARAPCA[su.no - 1], 21f, YAZI, true).apply { typeface = bilgisayarYazi ?: mushafYazi; setPadding(dp(8), 0, dp(4), 0) }, r.childCount - 1)
+                        r.setOnLongClickListener { sureBilgiKarti(su.no); true }
+                        liste.addView(r)
                     }
                 }
-                doldur()
+                k.addView(secimSeridi(listOf("Kur'an", "Nüzul", "Harf"), kuranSira) { kuranSira = it; doldur() }, lp(alt = 12))
+                                doldur()
                 ara.addTextChangedListener(object : android.text.TextWatcher {
                     override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
                     override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
