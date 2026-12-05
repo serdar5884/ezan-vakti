@@ -1108,6 +1108,43 @@ class MainActivity : Activity(), SensorEventListener {
         setOnClickListener { tikla() }
     }
 
+    /** Hava durumu ayrıntısı (MGM verisi) */
+    private fun havaPenceresi(v: Hava.Veri) {
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        val kok = FrameLayout(this).apply { setBackgroundColor(0x66000000); setOnClickListener { d.dismiss() } }
+        val kart = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; isClickable = true
+            background = yuvarlak(tema.ust, dpf(22), dp(1), CIZGI); setPadding(dp(18), dp(16), dp(18), dp(16))
+        }
+        kart.addView(yazi(v.yer, 14f, YAZI2, true))
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi(Hava.simge(v.kod), 40f, YAZI), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(12) })
+        val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        orta.addView(yazi("${v.sicak}°", 32f, YAZI, true))
+        orta.addView(yazi(Hava.ad(v.kod) + (v.hissedilen?.let { " · Hissedilen $it°" } ?: ""), 13.5f, YAZI2))
+        ust.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+        val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        if (v.enDusuk != null && v.enYuksek != null) sag.addView(yazi("${v.enDusuk}° / ${v.enYuksek}°", 13.5f, YAZI, true))
+        v.ruzgar?.let { sag.addView(yazi("Rüzgâr $it km/s", 12.5f, YAZI2)) }
+        v.nem?.let { sag.addView(yazi("Nem %$it", 12.5f, YAZI2)) }
+        ust.addView(sag)
+        kart.addView(ust, lp(ust = 6))
+        if (v.saatlik.isNotEmpty()) {
+            kart.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(12) })
+            val sat = LinearLayout(this)
+            for (h in v.saatlik) sat.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(yazi(h.saat, 11.5f, YAZI2).apply { gravity = Gravity.CENTER })
+                addView(yazi(Hava.simge(h.kod), 20f, YAZI).apply { gravity = Gravity.CENTER })
+                addView(yazi("${h.sicak}°", 14f, YAZI, true).apply { gravity = Gravity.CENTER })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            kart.addView(sat)
+        }
+        kart.addView(yazi("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 12))
+        kok.addView(kart, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply { setMargins(dp(18), 0, dp(18), 0) })
+        d.setContentView(kok); d.window?.setLayout(-1, -1); d.show()
+    }
+
     private fun anaSayfa(): View {
         val k = kolon()
         val bugun = LocalDate.now()
@@ -1155,9 +1192,21 @@ class MainActivity : Activity(), SensorEventListener {
             tanitimHedef["menu"] = this
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
         k.addView(ust)
-        k.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
+        val tarihSatiri = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        tarihSatiri.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
             maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        }, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(10) })
+        }, LinearLayout.LayoutParams(0, -1, 1f))
+        val havaYazi = yazi("", 13.5f, YAZI, true).apply { maxLines = 1; visibility = View.GONE; setPadding(dp(10), 0, 0, 0) }
+        tarihSatiri.addView(havaYazi, LinearLayout.LayoutParams(-2, -1))
+        fun havaGoster(v: Hava.Veri) {
+            havaYazi.text = "${Hava.simge(v.kod)} ${v.sicak}° · ${Hava.ad(v.kod)}"
+            havaYazi.visibility = View.VISIBLE
+            havaYazi.setOnClickListener { havaPenceresi(v) }
+        }
+        Hava.onbellek(this)?.let { havaGoster(it) } ?: Hava.yukle(this) { v ->
+            if (v != null) runOnUiThread { if (havaYazi.isAttachedToWindow) havaGoster(v) }
+        }
+        k.addView(tarihSatiri, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(10) })
 
         // 7 günlük şerit
         val serit = LinearLayout(this).apply {
