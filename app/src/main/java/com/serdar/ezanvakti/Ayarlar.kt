@@ -88,6 +88,11 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("pusDuz", 0)
         set(v) = sp.edit().putInt("pusDuz", v).apply()
 
+    /** 0 seçilmedi, 1 erkek, 2 kadın: varsayılan tema, tema sırası ve namaz rehberi resimleri buna göre */
+    var cinsiyet: Int
+        get() = sp.getInt("cinsiyet", 0)
+        set(v) = sp.edit().putInt("cinsiyet", v).apply()
+
     var tema: String
         get() = sp.getString("tema", "Kabul Kapısı")!!
         set(v) = sp.edit().putString("tema", v).apply()

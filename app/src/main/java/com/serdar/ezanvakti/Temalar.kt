@@ -34,6 +34,12 @@ object Temalar {
         Tema("Gül Bahçesi", c("#F1E1DC"), c("#F8EEE9"), c("#FCF7F3"), false,
             c("#9C4A5B"), Color.WHITE, c("#2B1E21"), c("#9C4A5B"),
             c("#FFFCFA"), c("#EAD5CF"), c("#FFFCFA")),
+        Tema("Lavanta Bahçesi", c("#E6DFF1"), c("#F1ECF8"), c("#FAF7FD"), false,
+            c("#6D4FA3"), Color.WHITE, c("#231B2E"), c("#6D4FA3"),
+            c("#FFFDFF"), c("#DDD2EC"), c("#FFFDFF")),
+        Tema("Şakayık", c("#F8DCE3"), c("#FDEBEF"), c("#FFF7F8"), false,
+            c("#C2456B"), Color.WHITE, c("#33191F"), c("#B05068"),
+            c("#FFFCFC"), c("#F0CBD5"), c("#FFFCFC")),
         koyuTema("Mavi Hilal", "#0A1230", "#18265A", "#3B3566", "#F2C94C", "#AFC0E8", "#0B1129"),
         koyuTema("Altın Hilal", "#140E05", "#33240E", "#5E421A", "#F5B942", "#E3CFA4", "#120C04"),
         koyuTema("Zümrüt Gece", "#04201A", "#0B3D31", "#13644F", "#E9C46A", "#A9D6C6", "#031A15"),
@@ -52,6 +58,18 @@ object Temalar {
             c("#A2560F"), Color.WHITE, c("#3A2414"), c("#7A5A40"),
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
+
+    private val ERKEK_ONCE = listOf("Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+
+    /** Cinsiyete göre varsayılan tema: erkek Kabul Kapısı, kadın Gül Bahçesi */
+    fun varsayilan(cinsiyet: Int) = if (cinsiyet == 2) "Gül Bahçesi" else "Kabul Kapısı"
+
+    /** Tema listesi: cinsiyete uygun temalar başta, kalanlar olduğu gibi */
+    fun sirali(cinsiyet: Int): List<Tema> {
+        val once = when (cinsiyet) { 1 -> ERKEK_ONCE; 2 -> KADIN_ONCE; else -> return liste }
+        return once.mapNotNull { ad -> liste.firstOrNull { it.ad == ad } } + liste.filter { it.ad !in once }
+    }
 
     fun secili(ctx: Context): Tema {
         val ad = Ayarlar(ctx).tema

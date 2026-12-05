@@ -568,7 +568,11 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(yazi("Esselâmu Aleyküm", 26f, beyaz, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER }, lp(ust = 6))
                 icerik.addView(yazi("Ezan Vaktim'e hoş geldiniz", 17f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 8))
                 icerik.addView(yazi("Namaz vakitleri, ezan ve hatırlatmalar, Kur'an, dualar, hadisler ve ortak hatim bir arada.", 14f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 14))
-                val ciftler = listOf(listOf("◷  Canlı vakit sayacı", "🔔︎  Ezan ve hatırlatma"), listOf("📖︎  Kur'an ve ezber", "🕋  Ortak hatim"))
+                val ciftler = listOf(
+                    listOf("◷  Canlı vakit sayacı", "🔔︎  Ezan ve hatırlatma"),
+                    listOf("📖︎  Diyanet Kur'an metni", "🕋  Ortak hatim"),
+                    listOf("◎  Zikirmatik, 4 görünüm", "☾  Ramazan & Oruç"),
+                    listOf("☀︎  Hava durumu", "🔍︎  Arama ve namaz rehberi"))
                 for (cift in ciftler) {
                     val s = LinearLayout(this).apply { gravity = Gravity.CENTER }
                     for (m in cift) s.addView(yazi(m, 12.5f, beyaz).apply {
@@ -608,6 +612,18 @@ class MainActivity : Activity(), SensorEventListener {
                     addView(yazi(Ceviri.dilAdi(this@MainActivity) + "  ›", 15f, altin, true))
                     setOnClickListener { dilSec() }
                 }
+                icerik.addView(yazi("Cinsiyet", 13f, soluk, true), lp(ust = 18, alt = 6))
+                val cins = LinearLayout(this)
+                listOf(1 to "♂  Erkek", 2 to "♀  Kadın").forEach { (kod, ad) ->
+                    val sec = ayar.cinsiyet == kod
+                    cins.addView(yazi(ad, 16f, if (sec) Color.parseColor("#1B2A22") else beyaz, true).apply {
+                        gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14))
+                        background = if (sec) yuvarlak(altin, dpf(20)) else yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                        setOnClickListener { cinsiyetSec(kod); karsilamaCiz() }
+                    }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(if (kod == 1) 0 else 5), 0, dp(if (kod == 1) 5 else 0), 0) })
+                }
+                icerik.addView(cins, LinearLayout.LayoutParams(-1, -2))
+                icerik.addView(yazi("Tema ve namaz rehberi buna göre ayarlanır. Sonradan Ayarlar'dan değiştirebilirsiniz.", 12f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 6))
                 icerik.addView(yazi("Dil", 13f, soluk, true), lp(ust = 18, alt = 6))
                 icerik.addView(dilSatir, LinearLayout.LayoutParams(-1, -2))
             }
@@ -690,6 +706,14 @@ class MainActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= 35) k.setPadding(k.paddingLeft, dp(40) + sistemUst, k.paddingRight, dp(24) + sistemAlt)
         icerik.alpha = 0f; icerik.translationX = dpf(30)
         icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
+    }
+
+    /** Cinsiyet seçilince: erkek → Kabul Kapısı, kadın → Gül Bahçesi varsayılan teması; namaz rehberi resimleri de buna göre */
+    private fun cinsiyetSec(kod: Int, temayiDegistir: Boolean = true) {
+        val eski = ayar.cinsiyet
+        ayar.cinsiyet = kod
+        namazKadin = kod == 2
+        if (temayiDegistir && (eski == 0 || ayar.tema == Temalar.varsayilan(eski))) { ayar.tema = Temalar.varsayilan(kod); temaUygula() }
     }
 
     private fun karsilamaBitir() {
@@ -5451,7 +5475,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var namazBolum = 0
     private val namazPref get() = getSharedPreferences("namaz_rehberi", MODE_PRIVATE)
     private var namazKadin: Boolean
-        get() = namazPref.getBoolean("kadin", false)
+        get() = namazPref.getBoolean("kadin", ayar.cinsiyet == 2)
         set(v) { namazPref.edit().putBoolean("kadin", v).apply() }
 
     private fun namazSayfasi(): View {
@@ -6521,7 +6545,19 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Duruş resimleri (yoksa null → çizim kullanılır). Selâm iki resimlidir: sağ, sol. */
     private fun durusResmi(d: NamazRehberi.Durus, kadin: Boolean): List<Int>? {
-        if (kadin) return null
+        if (kadin) {
+            // Kadın resimleri (namaz_k_*) eklenmişse kullanılır; yoksa çizim gösterilir
+            fun r(ad: String) = resources.getIdentifier(ad, "drawable", packageName)
+            val adlar = when (d) {
+                NamazRehberi.Durus.NIYET -> listOf("namaz_k_niyet"); NamazRehberi.Durus.TEKBIR -> listOf("namaz_k_tekbir")
+                NamazRehberi.Durus.KIYAM -> listOf("namaz_k_kiyam"); NamazRehberi.Durus.RUKU -> listOf("namaz_k_ruku")
+                NamazRehberi.Durus.KAVME -> listOf("namaz_k_kavme"); NamazRehberi.Durus.SECDE -> listOf("namaz_k_secde")
+                NamazRehberi.Durus.CELSE, NamazRehberi.Durus.KADE -> listOf("namaz_k_kade")
+                NamazRehberi.Durus.SELAM -> listOf("namaz_k_selam_sag", "namaz_k_selam_sol")
+            }
+            val ids = adlar.map { r(it) }
+            return if (ids.all { it != 0 }) ids else null
+        }
         return when (d) {
             NamazRehberi.Durus.NIYET -> listOf(R.drawable.namaz_e_niyet)
             NamazRehberi.Durus.TEKBIR -> listOf(R.drawable.namaz_e_tekbir)
@@ -9119,10 +9155,13 @@ class MainActivity : Activity(), SensorEventListener {
 
         // Tema
         val tk = kart()
+        tk.addView(etiket("Cinsiyet"))
+        tk.addView(secimSeridi(listOf("Erkek", "Kadın"), ayar.cinsiyet - 1) { cinsiyetSec(it + 1); yenile() }, lp(ust = 6, alt = 4))
+        tk.addView(yazi("Tema sırası ve namaz rehberi resimleri buna göre değişir.", 12f, YAZI2), lp(alt = 12))
         tk.addView(etiket("Tema"))
         tk.addView(yazi("${Temalar.liste.size} tema • widget ve bildirim de temaya uyar", 12.5f, YAZI2), lp(ust = 4, alt = 10))
         val izgara = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val satirlar = Temalar.liste.chunked(3)
+        val satirlar = Temalar.sirali(ayar.cinsiyet).chunked(3)
         satirlar.forEach { grup ->
             val s = LinearLayout(this)
             for (t in grup) s.addView(temaOnizleme(t, t.ad == tema.ad), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
