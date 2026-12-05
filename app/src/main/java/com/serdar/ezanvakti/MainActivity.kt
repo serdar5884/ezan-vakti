@@ -4057,7 +4057,43 @@ class MainActivity : Activity(), SensorEventListener {
         }
         t = kelimeler.joinToString(" ")
         // İdgam/ihfa yüzünden sade metinde işaretsiz kalan harflere cezm: مِنْ, هُمْ, يُنْفِقُونَ, قُلْ
-        return t.split(' ').joinToString(" ") { sukunEkle(it) }
+        return turkiyeSon(t.split(' ').joinToString(" ") { sukunEkle(it) })
+    }
+
+    // Diyanet yazımı: Allah lafzında hançer elif, "salât/zekât/hayât" gibi kelimelerde elif yerine vav+hançer elif,
+    // uzatmalı hâ zamiri ve uzun yâ için esre-yâ (ٖ), noktasız son yâ (ی), şey' kelimesinde tatvil.
+    private fun turkiyeSon(t: String): String {
+        val ws = t.split(' ').toMutableList()
+        for (i in ws.indices) {
+            var w = ws[i]
+            w = Regex("(\u0627\u0644|\u0644\u0650)\u0644[\u064E\u0651]{2}(?=\u0647)").replace(w) { it.groupValues[1] + "\u0644\u0651\u0670" }
+            w = w.replace("\u0645\u064E\u0627\u0648\u064E\u0627\u062A", "\u0645\u0670\u0648\u064E\u0627\u062A")
+            if ('\u0635' in w) w = w.replace("\u0644\u064E\u0627\u0629", "\u0644\u0670\u0648\u0629")
+            if ('\u0632' in w) w = w.replace("\u0643\u064E\u0627\u0629", "\u0643\u0670\u0648\u0629")
+            w = w.replace("\u062D\u064E\u064A\u064E\u0627\u0629", "\u062D\u064E\u064A\u0670\u0648\u0629")
+                .replace("\u063A\u064E\u062F\u064E\u0627\u0629", "\u063A\u064E\u062F\u0670\u0648\u0629")
+                .replace("\u0646\u064E\u062C\u064E\u0627\u0629", "\u0646\u064E\u062C\u0670\u0648\u0629")
+                .replace("\u0634\u0652\u0643\u064E\u0627\u0629", "\u0634\u0652\u0643\u0670\u0648\u0629")
+                .replace("\u0645\u064E\u0646\u064E\u0627\u0629", "\u0645\u064E\u0646\u0670\u0648\u0629")
+            w = w.replace("\u064A\u0652\u0626\u064B", "\u064A\u0652\u0640\u064B\u0654")
+            ws[i] = w
+        }
+        fun sonrakiVasl(i: Int): Boolean {
+            val n = if (i + 1 < ws.size) ws[i + 1] else return true   // ayet sonu
+            return n.isNotEmpty() && n[0] == '\u0627'   // vasl elifi: uzatma yapılmaz
+        }
+        for (i in ws.indices) {
+            var w = ws[i]
+            // Uzatmalı hâ zamiri: بِنَصْرِهٖ مَنْ
+            if (w.length >= 4 && w.endsWith("\u0647\u0650") && w[w.length - 3] == '\u0650' && !sonrakiVasl(i))
+                w = w.dropLast(1) + "\u0656"
+            // Uzun yâ: الَّذٖینَ فٖی ذٰلِكَ ; sonrası vasl elifi ise kısa: فِی الْاَرْضِ
+            w = Regex("\u0650\u064A(?![\u064B-\u065F\u0670])").replace(w) { m ->
+                if (m.range.last == w.length - 1 && i + 1 < ws.size && sonrakiVasl(i)) "\u0650\u06CC" else "\u0656\u06CC"
+            }
+            ws[i] = w.replace('\u064A', '\u06CC')
+        }
+        return ws.joinToString(" ")
     }
 
     private fun waslHareke(w: String): String {
@@ -4100,14 +4136,14 @@ class MainActivity : Activity(), SensorEventListener {
                         while (k < w.length && w[k] in '\u064B'..'\u065F') { if (w[k] == '\u0651' || w[k] == '\u0652') ok = true; k++ }
                     }
                 } else if (wi + 1 < ws.size && ws[wi + 1].isNotEmpty() && ws[wi + 1][0] in hemze) ok = true
-                if (ok) o.append('\u0653')
+                if (ok) o.insert(o.length - 1, '\u0653')
             }
             ws[wi] = o.toString()
         }
         for (wi in ws.indices) {
             val w = ws[wi]
             if (w.endsWith("\u064F\u0648\u0627") && wi + 1 < ws.size && ws[wi + 1].isNotEmpty() && ws[wi + 1][0] in hemze)
-                ws[wi] = w.dropLast(1) + "\u0653" + w.last()
+                ws[wi] = w.dropLast(2) + "\u0653" + w.takeLast(2)
         }
         return ws.joinToString(" ")
     }
