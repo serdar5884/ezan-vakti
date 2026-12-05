@@ -5718,10 +5718,10 @@ class MainActivity : Activity(), SensorEventListener {
                     else -> R.drawable.ramazan_sabah
                 }
             }
-            val ust = FrameLayout(this)
+            val ust = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
             var gorselId = gorselSec(System.currentTimeMillis())
             val gorsel = ImageView(this).apply { setImageResource(gorselId); adjustViewBounds = true; scaleType = ImageView.ScaleType.CENTER_CROP }
-            ust.addView(gorsel, FrameLayout.LayoutParams(-1, -2))
+            ust.addView(gorsel, FrameLayout.LayoutParams(-1, -2).apply { topMargin = dp(34) })
             ust.addView(View(this).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.argb(205, 0, 0, 0)))
@@ -5729,8 +5729,7 @@ class MainActivity : Activity(), SensorEventListener {
             val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(26), dp(16), dp(16)) }
             val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             bas.addView(yazi("←", 24f, Color.WHITE, true).apply { setPadding(dp(4), 0, dp(14), 0); setOnClickListener { d.dismiss() } })
-            bas.addView(bolumGorsel(R.drawable.bolum_ramazan), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(10) })
-            bas.addView(yazi("Ramazan & Oruç", 24f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+            bas.addView(View(this), LinearLayout.LayoutParams(0, dp(30), 1f))
             ui.addView(bas, lp(-1, -2))
             ui.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
             val etiket = yazi("", 13f, Color.parseColor("#FFE8C8"), true).apply { gravity = Gravity.CENTER; letterSpacing = 0.1f }
