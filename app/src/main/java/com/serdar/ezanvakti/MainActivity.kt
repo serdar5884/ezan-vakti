@@ -919,7 +919,6 @@ class MainActivity : Activity(), SensorEventListener {
         val ogeler = listOf(
             Triple("⌂", "Anasayfa", Sayfa.VAKIT),
             Triple("📖\uFE0E", "Kur'an", Sayfa.KURAN),
-            Triple("✓", "Takip", Sayfa.TAKIP),
             Triple("◎", "Zikir", Sayfa.ZIKIR),
             Triple("➤", "Kıble", Sayfa.KIBLE),
             Triple("⚙", "Ayarlar", Sayfa.AYAR)
@@ -1584,19 +1583,19 @@ class MainActivity : Activity(), SensorEventListener {
         }
         kesfetKart("📖\uFE0E", "Kur'an", "114 sure · Mushaf") { goster(Sayfa.KURAN) }
         kesfetKart("🕋", "Hatme Katıl & Başlat", "Halka kur, cüz al") { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
-        kesfetKart("ا", "Kur'an Öğreniyorum", "Elif-Bâ, harften ayete") { altSayfa(Sayfa.OGREN) }
-        kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
+        kesfetKart("☾", "Ramazan & Oruç", "İftar sayacı, oruç takibi") { ramazanKosesi() }
+        kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
         kesfetKart("🕋", "Kutsal Mekânlar", "360° gez, canlı izle") { altSayfa(Sayfa.MEKANLAR) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
         kesfetKart("📅\uFE0E", "Takvim", "Miladi, hicri ve dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
-        kesfetKart("❁", "Dualar", "Sabah-akşam, günlük") { altSayfa(Sayfa.DUALAR) }
+        kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
         kesfetKart("☙", "Hadisler", "${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
         kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
         kesfetKart("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) }
         kesfetKart("🧎\uFE0E", "Namaz Rehberi", "Adım adım kılınış") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) }
         kesfetKart("✓", "Namaz Takibi", "Kılınanlar ve kaza") { goster(Sayfa.TAKIP) }
         kesfetKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }
-        kesfetKart("☾", "Ramazan & Oruç", "İftar sayacı, oruç takibi") { ramazanKosesi() }
+        kesfetKart("ا", "Kur'an Öğreniyorum", "Elif-Bâ, harften ayete") { altSayfa(Sayfa.OGREN) }
         kesfetKart("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) }
         kesfetKart("☾", "Dini Günler", "Kandil ve bayramlar") { altSayfa(Sayfa.DINI) }
         kesfetKart("⚖", "Zekât", "Zekât ve fitre hesabı") { altSayfa(Sayfa.ZEKAT) }
