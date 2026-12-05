@@ -4088,6 +4088,16 @@ class MainActivity : Activity(), SensorEventListener {
             val sade = a.arapca.split(" ")
             if (p.size > 4 && sade.size > 4 && sade[0].startsWith("بِسْمِ")) ham = p.drop(4).joinToString(" ")
         }
+        // Eski Android sürümleri yeni Unicode işaretlerini (kasr, med, sakte gibi) tanımaz: yazı yönünü bozup harfleri yer değiştirir. Tanınmayanlar atlanır.
+        if (!renkli && ham.any { it.isSurrogate() || it.code in 0x8CF..0x8E1 }) {
+            val sb = StringBuilder(); var i = 0
+            while (i < ham.length) {
+                val cp = ham.codePointAt(i); val n = Character.charCount(cp)
+                if (!(cp > 0x8CE && Character.getDirectionality(cp) == Character.DIRECTIONALITY_UNDEFINED)) sb.appendCodePoint(cp)
+                i += n
+            }
+            ham = sb.toString()
+        }
         if (!renkli && ayar.kuranYazi != 0 && !Kuran.diyanetVar(applicationContext, a.sure, a.ayet)) ham = turkiyeImla(ham)
         return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
     }
