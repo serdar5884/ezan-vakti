@@ -2533,8 +2533,11 @@ class MainActivity : Activity(), SensorEventListener {
 
         val kutu = FrameLayout(this)
         val zh = ZikirHalka(this, tema)
-        kutu.addView(zh, FrameLayout.LayoutParams(dp(230), dp(230), Gravity.CENTER))
+        zh.stil = ayar.zikirStil
+        kutu.addView(zh, if (ayar.zikirStil == 3) FrameLayout.LayoutParams(-1, dp(230), Gravity.CENTER) else FrameLayout.LayoutParams(dp(230), dp(230), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        if (ayar.zikirStil == 3) ic.translationY = -dp(34).toFloat()
+        if (ayar.zikirStil == 1) ic.translationY = -dp(14).toFloat()
         val sayi = yazi("", 52f, YAZI, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
         ic.addView(sayi)
         ic.addView(yazi("/ ${adim.hedef}", 15f, YAZI2).apply { gravity = Gravity.CENTER })
@@ -2631,6 +2634,7 @@ class MainActivity : Activity(), SensorEventListener {
         val bilgi = yazi("", 13.5f, YAZI2).apply { gravity = Gravity.CENTER }
         fun yaz() {
             val s = ayar.zikirSayisi(secili)
+            zh.tane = if (hedef in 2..99) hedef else 33; zh.sayac = s
             if (hedef > 0) {
                 sayi.text = (if (s > 0 && s % hedef == 0) hedef else s % hedef).toString()
                 hedefYazi.text = "/ $hedef"
@@ -2654,7 +2658,11 @@ class MainActivity : Activity(), SensorEventListener {
             else titret(20)
         }
         k.addView(kutu, lp(-1, dp(240)))
-        k.addView(bilgi, lp(ust = 8, alt = 16))
+        val stilAdlari = listOf("Halka", "Tesbih", "Yay", "Boncuk dizisi")
+        k.addView(ikinciButon("🎨  Görünümü değiştir · ${stilAdlari[ayar.zikirStil.coerceIn(0, 3)]}") {
+            ayar.zikirStil = (ayar.zikirStil + 1) % 4; goster(Sayfa.ZIKIR)
+        }, lp(ust = 6))
+        k.addView(bilgi, lp(ust = 10, alt = 16))
 
         // Hedef
         k.addView(yazi("Hedef", 15.5f, YAZI, true), lp(alt = 8))
@@ -3411,7 +3419,7 @@ class MainActivity : Activity(), SensorEventListener {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
         }, lp(alt = 12))
         k.addView(etiket("Okunuş (Latin harfleriyle)"), lp(alt = 4))
-        k.addView(anahtar("Okunuşu göster", "Meali ve Karışık görünümde ayetlerin okunuşu da yazılır (Öğren sekmesinde hep açık)", ayar.okunusGoster) { ayar.okunusGoster = it; yenile() })
+        k.addView(anahtar("Okunuşu göster", "Meali ve Arapça ve Meali görünümünde ayetlerin okunuşu da yazılır (Öğren sekmesinde hep açık)", ayar.okunusGoster) { ayar.okunusGoster = it; yenile() })
         k.addView(adimlayici("Okunuş yazı boyutu", ayar.okunusPunto, "", 11, 26) { ayar.okunusPunto = it; goster(Sayfa.SURE) }, lp(alt = 10))
         k.addView(etiket("Arapça metin"), lp(alt = 4))
         k.addView(adimlayici("Yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
@@ -3460,7 +3468,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(ikinciButon("🗑 Sesleri sil") { SesOnbellek.temizle(this@MainActivity); toast("Kayıtlı sesler silindi"); yenile() }, LinearLayout.LayoutParams(0, -2, 1f))
         }, lp(alt = 14))
         k.addView(etiket("Meal ayarları"), lp(ust = 4, alt = 8))
-        k.addView(secimSeridi(listOf("Arapça", "Karışık", "Meali", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
+        k.addView(secimSeridi(listOf("Arapça", "Arapça ve Meali", "Meali", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; yenile() }, lp(alt = 8))
         k.addView(adimlayici("Meal yazı boyutu", ayar.mealPunto, "", 12, 26) { ayar.mealPunto = it; goster(Sayfa.SURE) })
         k.addView(yazi("Meal kaynağı", 15.5f, YAZI, true), lp(ust = 6, alt = 6))
         for ((ad, kimlik) in Mushaf.MEALLER) {
@@ -4298,7 +4306,7 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(20))
         }
         val sekmeModlari = intArrayOf(2, 0, 1, 3)
-        listOf("Meali", "Arapça", "Karışık", "Öğren").forEachIndexed { i, ad ->
+        listOf("Meali", "Arapça", "Arapça ve Meali", "Öğren").forEachIndexed { i, ad ->
             val sec = ayar.okumaModu == sekmeModlari[i]
             sekmeler.addView(yazi(ad, 13.5f, if (sec) Color.WHITE else yaziR, sec).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))

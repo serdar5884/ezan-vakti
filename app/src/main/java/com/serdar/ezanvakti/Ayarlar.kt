@@ -157,6 +157,11 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putBoolean("bildirimdeDua", v).apply()
 
     // Zikir: her zikrin kendi sayısı ve hedefi
+    /** Zikirmatik sayaç görünümü: 0 Halka, 1 Tesbih, 2 Yay, 3 Boncuk dizisi */
+    var zikirStil: Int
+        get() = sp.getInt("zikirStil", 1)
+        set(v) = sp.edit().putInt("zikirStil", v).apply()
+
     fun zikirSayisi(ad: String) = sp.getInt("zs_$ad", 0)
     fun setZikirSayisi(ad: String, v: Int) = sp.edit().putInt("zs_$ad", v).apply()
     fun zikirHedefi(ad: String) = sp.getInt("zh_$ad", if (ad == "İhlâs") 11 else 33)

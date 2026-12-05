@@ -74,17 +74,134 @@ class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
     }
 }
 
-/** Zikirmatik halkası: dışta ilerlemeyi gösteren çentikler, içte tesbih taneleri. */
+/** Zikirmatik sayacı: 4 görünüm (0 Halka, 1 Tesbih, 2 Yay, 3 Boncuk dizisi). */
 class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
     var oran = 0f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    var stil = 0
+        set(v) { field = v; invalidate() }
+    /** Tesbih/boncuk görünümlerindeki tane sayısı ve o ana kadar çekilen toplam */
+    var tane = 33
+    var sayac = 0
     private val d = ctx.resources.displayMetrics.density
     private val cizgi = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = 3.2f * d }
-    private val tane = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val taneP = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ic = Paint(Paint.ANTI_ALIAS_FLAG)
     private val halka = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * d }
+    private val ahsap = Color.parseColor("#D9C49B")
+    private val ip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * d; strokeCap = Paint.Cap.ROUND }
+
+    private fun karis(a: Int, b: Int, k: Float) = Color.rgb(
+        (Color.red(a) * (1 - k) + Color.red(b) * k).toInt(), (Color.green(a) * (1 - k) + Color.green(b) * k).toInt(), (Color.blue(a) * (1 - k) + Color.blue(b) * k).toInt())
+
+    private fun boncuk(c: Canvas, x: Float, y: Float, r: Float, renk: Int) {
+        taneP.shader = RadialGradient(x - r * 0.35f, y - r * 0.4f, r * 1.5f,
+            intArrayOf(karis(renk, Color.WHITE, 0.55f), renk, karis(renk, Color.BLACK, 0.38f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(x, y, r, taneP); taneP.shader = null
+    }
 
     override fun onDraw(c: Canvas) {
+        when (stil) {
+            1 -> tesbih(c)
+            2 -> yay(c)
+            3 -> dizi(c)
+            else -> eski(c)
+        }
+    }
+
+    /** 1 · Tesbih: tane tane halka, altta püskül */
+    private fun tesbih(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f - 14 * d
+        val r = min(cx, cy + 14 * d) - 30 * d
+        val n = tane.coerceIn(2, 99)
+        val dolu = if (oran >= 1f) n else (oran * n).toInt()
+        val br = (Math.PI * r / n * 0.82).toFloat().coerceIn(3f * d, 9.5f * d)
+        // ip
+        ip.color = (t.vurgu and 0x00FFFFFF) or 0x66000000
+        c.drawCircle(cx, cy, r, ip)
+        val dolgu = karis(t.vurgu, Color.BLACK, if (t.koyu) 0.05f else 0.2f)
+        for (i in 0 until n) {
+            val a = Math.toRadians(90.0 + i * 360.0 / n)   // altta başla: püskülün olduğu yer
+            val x = cx + r * cos(a).toFloat(); val y = cy + r * sin(a).toFloat()
+            boncuk(c, x, y, br, if (i < dolu) dolgu else ahsap)
+        }
+        // imame + püskül
+        val ty = cy + r
+        boncuk(c, cx, ty + br * 1.9f, br * 1.15f, dolgu)
+        ip.color = dolgu; ip.strokeWidth = 2f * d
+        for (k in -1..1) c.drawLine(cx, ty + br * 3f, cx + k * 3.2f * d, ty + br * 3f + 17 * d, ip)
+        ip.strokeWidth = 1.6f * d
+        taneP.color = dolgu
+        c.drawRoundRect(cx - 4.5f * d, ty + br * 3f - 1.5f * d, cx + 4.5f * d, ty + br * 3f + 4f * d, 2f * d, 2f * d, taneP)
+    }
+
+    /** 2 · Yay: kalın ilerleme yayı ve parlayan uç */
+    private fun yay(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f
+        val r = min(cx, cy) - 16 * d
+        val rect = android.graphics.RectF(cx - r, cy - r, cx + r, cy + r)
+        halka.strokeWidth = 14 * d; halka.strokeCap = Paint.Cap.ROUND
+        halka.color = if (t.koyu) Color.parseColor("#22FFFFFF") else Color.parseColor("#1A000000")
+        c.drawArc(rect, 135f, 270f, false, halka)
+        val sw = 270f * oran
+        if (sw > 0.5f) {
+            halka.color = t.vurgu
+            c.drawArc(rect, 135f, sw, false, halka)
+            val a = Math.toRadians(135.0 + sw)
+            val x = cx + r * cos(a).toFloat(); val y = cy + r * sin(a).toFloat()
+            taneP.shader = RadialGradient(x, y, 15 * d, intArrayOf((t.vurgu and 0x00FFFFFF) or 0x99000000.toInt(), 0), null, Shader.TileMode.CLAMP)
+            c.drawCircle(x, y, 15 * d, taneP); taneP.shader = null
+            taneP.color = Color.WHITE; c.drawCircle(x, y, 4 * d, taneP)
+        }
+        halka.strokeCap = Paint.Cap.BUTT; halka.strokeWidth = 2.5f * d
+        // iç yumuşak disk
+        val ir = r - 26 * d
+        ic.shader = RadialGradient(cx, cy, ir, intArrayOf(
+            if (t.koyu) Color.parseColor("#22FFFFFF") else Color.WHITE,
+            if (t.koyu) Color.parseColor("#08FFFFFF") else Color.parseColor("#F4F1E8")), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, ir, ic); ic.shader = null
+        // başlangıç/bitiş çentikleri
+        taneP.color = (t.vurgu and 0x00FFFFFF) or 0x88000000.toInt()
+        for (k in 0..10) {
+            val a = Math.toRadians(135.0 + k * 27.0)
+            c.drawCircle(cx + (ir - 6 * d) * cos(a).toFloat(), cy + (ir - 6 * d) * sin(a).toFloat(), 1.6f * d, taneP)
+        }
+    }
+
+    /** 3 · Boncuk dizisi: yatay ip üstünde kayan taneler (çekilen sol, kalan sağ) */
+    private fun dizi(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val y = h * 0.84f
+        val br = 11 * d; val ad = br * 2.35f
+        val dolgu = karis(t.vurgu, Color.BLACK, if (t.koyu) 0.05f else 0.2f)
+        // ip hafifçe sarkar
+        ip.color = (t.vurgu and 0x00FFFFFF) or 0x77000000
+        val yol = android.graphics.Path().apply { moveTo(0f, y - 6 * d); quadTo(w / 2, y + 10 * d, w, y - 6 * d) }
+        c.drawPath(yol, ip)
+        val n = tane.coerceIn(2, 99)
+        val gec = if (sayac > 0 && sayac % n == 0) n else sayac % n
+        val yarim = (w / 2 / ad).toInt() + 1
+        for (k in -yarim..yarim) {
+            val idx = gec + k            // k<=0: çekilmiş taneler
+            val x = w / 2 + k * ad
+            val egri = ((x - w / 2) / (w / 2)).let { it * it }
+            val yy = y + 10 * d * (1 - egri) - 6 * d * 0f - 2 * d
+            val kalan = idx > gec
+            val ge = idx < 0 || idx > n
+            if (ge) continue
+            val renk = if (!kalan) dolgu else ahsap
+            val olc = if (k == 0) br * 1.18f else br
+            boncuk(c, x, yy - (if (k == 0) 3 * d else 0f), olc, renk)
+        }
+        // seçili tane işaretçisi
+        taneP.color = t.vurgu
+        val px = w / 2
+        val path = android.graphics.Path().apply { moveTo(px - 6 * d, y + 30 * d); lineTo(px + 6 * d, y + 30 * d); lineTo(px, y + 22 * d); close() }
+        c.drawPath(path, taneP)
+    }
+
+    /** 0 · Halka (ilk tasarım): dışta çentikler, içte tesbih taneleri */
+    private fun eski(c: Canvas) {
         val cx = width / 2f; val cy = height / 2f
         val r = min(cx, cy) - 4 * d
         val n = 72
@@ -97,19 +214,17 @@ class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
             c.drawLine(cx + (r - uz) * cos(a).toFloat(), cy + (r - uz) * sin(a).toFloat(),
                 cx + r * cos(a).toFloat(), cy + r * sin(a).toFloat(), cizgi)
         }
-        // iç daire
         val ir = r - 26 * d
         ic.shader = RadialGradient(cx, cy, ir, intArrayOf(
             if (t.koyu) Color.parseColor("#26FFFFFF") else Color.WHITE,
             if (t.koyu) Color.parseColor("#0AFFFFFF") else Color.parseColor("#F4F1E8")), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, ir, ic)
-        // tesbih taneleri
+        c.drawCircle(cx, cy, ir, ic); ic.shader = null
         val tr = ir - 8 * d
         val tn = 33
         for (i in 0 until tn) {
             val a = Math.toRadians(-90.0 + i * 360.0 / tn)
-            tane.color = if (i < (oran * tn).toInt()) t.vurgu else (t.vurgu and 0x00FFFFFF) or 0x55000000
-            c.drawCircle(cx + tr * cos(a).toFloat(), cy + tr * sin(a).toFloat(), 3.4f * d, tane)
+            taneP.color = if (i < (oran * tn).toInt()) t.vurgu else (t.vurgu and 0x00FFFFFF) or 0x55000000
+            c.drawCircle(cx + tr * cos(a).toFloat(), cy + tr * sin(a).toFloat(), 3.4f * d, taneP)
         }
         halka.color = (t.vurgu and 0x00FFFFFF) or 0x99000000.toInt()
         c.drawCircle(cx, cy, tr - 9 * d, halka)
