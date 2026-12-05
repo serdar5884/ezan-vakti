@@ -29,6 +29,7 @@ object Kuran {
 
     /** Türkiye hattı için Diyanet metni var mı (varsa imla kuralı uygulanmaz) */
     fun diyanetVar(ctx: Context, sure: Int, ayet: Int) = diyanet(ctx).containsKey(sure * 1000 + ayet)
+    fun diyanetMetin(ctx: Context, sure: Int, ayet: Int): String? = diyanet(ctx)[sure * 1000 + ayet]
 
     private val ADLAR = listOf(
         "Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf", "Enfâl", "Tevbe", "Yûnus",
@@ -165,7 +166,7 @@ object Mushaf {
             val su = a.getJSONObject("surah")
             val sn = su.getInt("number"); val an = a.getInt("numberInSurah")
             SayfaAyet(sn, su.optString("name"), an,
-                (if (sade) diyanet(ctx)[sn * 1000 + an] else null) ?: a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
+                (if (sade) Kuran.diyanetMetin(ctx, sn, an) else null) ?: a.getString("text"), tr?.optJSONObject(i)?.optString("text") ?: "", a.optInt("juz", cuzOf(sayfa)),
                 tj?.optJSONObject(i)?.optString("text") ?: "", ok?.optJSONObject(i)?.optString("text") ?: "")
         }
     }
