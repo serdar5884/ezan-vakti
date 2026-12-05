@@ -9156,7 +9156,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Tema
         val tk = kart()
         tk.addView(etiket("Cinsiyet"))
-        tk.addView(secimSeridi(listOf("Erkek", "Kadın"), ayar.cinsiyet - 1) { cinsiyetSec(it + 1); yenile() }, lp(ust = 6, alt = 4))
+        tk.addView(secimSeridi(listOf("Erkek", "Kadın"), ayar.cinsiyet - 1) { cinsiyetSec(it + 1); degisti(); goster(Sayfa.AYAR) }, lp(ust = 6, alt = 4))
         tk.addView(yazi("Tema sırası ve namaz rehberi resimleri buna göre değişir.", 12f, YAZI2), lp(alt = 12))
         tk.addView(etiket("Tema"))
         tk.addView(yazi("${Temalar.liste.size} tema • widget ve bildirim de temaya uyar", 12.5f, YAZI2), lp(ust = 4, alt = 10))
