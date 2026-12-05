@@ -2259,14 +2259,18 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun ilceSec(il: Il) {
         val ilceler = Iller.ilceler(this, il.ad).filter { it != "Merkez" }
-        val secenekler = listOf("★ ${il.ad} (il merkezi)") + ilceler
+        // İl merkezi hem en üstte (★) hem de harf sırasında (örn. Sivas → S harfi) görünür
+        val merkezAd = "${il.ad} (il merkezi)"
+        val trKarsilastir = java.text.Collator.getInstance(java.util.Locale("tr", "TR"))
+        val harfli = (ilceler + merkezAd).sortedWith { x, y -> trKarsilastir.compare(x, y) }
+        val secenekler = listOf("★ $merkezAd") + harfli
         secimPenceresi(il.ad, "İlçenizi seçin", secenekler, ilceler.size > 8, { yeniKonumSec(false) }) { i ->
             ayar.il = il.ad
-            if (i == 0) {
+            if (i == 0 || secenekler[i] == merkezAd) {
                 ayar.konumAdi = il.ad; ayar.enlem = il.enlem; ayar.boylam = il.boylam
                 degisti(); goster(sayfa); return@secimPenceresi
             }
-            val ilce = ilceler[i - 1]
+            val ilce = secenekler[i]
             toast("$ilce konumu bulunuyor…")
             Thread {
                 val k = Iller.ilceKonum(applicationContext, il.ad, ilce)
@@ -4490,11 +4494,12 @@ class MainActivity : Activity(), SensorEventListener {
                             typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat(); setTextColor(yaziR)
                             if (tanitimHedef["metin"]?.isAttachedToWindow != true) tanitimHedef["metin"] = this
                             // Büyük yazıda harflerin kuyrukları satır dışına taşmasın: yazı boyuyla orantılı yan boşluk
-                            val tasma = (ayar.arapcaPunto * resources.displayMetrics.scaledDensity * 0.22f).toInt()
+                            val tasma = (ayar.arapcaPunto * resources.displayMetrics.scaledDensity * 0.3f).toInt()
                             setPadding(tasma, 0, tasma, 0)
                             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
                             setLineSpacing(dpf(ayar.arapcaSatir), 1f)
-                            if (Build.VERSION.SDK_INT >= 26) justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+                            // İki yana yaslama bazı satırların son kelimesini ekranın dışına taşırıyordu: kapalı, satır kırma sade
+                            if (Build.VERSION.SDK_INT >= 23) { breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE }
                             movementMethod = android.text.method.LinkMovementMethod.getInstance()
                             highlightColor = Color.TRANSPARENT
                         }
