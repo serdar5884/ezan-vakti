@@ -5684,22 +5684,36 @@ class MainActivity : Activity(), SensorEventListener {
             val ramazanda = Oruc.ramazanMi(this)
             val vBugun = Vakit.bugunIcin(this, bugun); val vYarin = Vakit.bugunIcin(this, bugun.plusDays(1))
 
-            // ---- Başlık: gök + sayaç
+            // ---- Başlık: vaktine göre Ramazan görseli + sayaç
+            // Gece / imsaktan önce: sahur görseli · akşama 90 dk kala yatsıya dek: iftar görseli · diğer saatler: sabah görseli
+            fun gorselSec(simdi: Long): Int {
+                val yatsi = if (vBugun.size > 5) vBugun[5] else vBugun[4] + 90 * 60_000L
+                return when {
+                    simdi < vBugun[0] || simdi >= yatsi -> R.drawable.ramazan_sahur
+                    simdi >= vBugun[4] - 90 * 60_000L -> R.drawable.ramazan_iftar
+                    else -> R.drawable.ramazan_sabah
+                }
+            }
             val ust = FrameLayout(this)
-            ust.addView(RamazanGok(this), FrameLayout.LayoutParams(-1, -1))
-            ust.addView(ImageView(this).apply { setImageResource(R.drawable.cami_silueti); setColorFilter(Color.argb(70, 40, 15, 5)); scaleType = ImageView.ScaleType.FIT_END },
-                FrameLayout.LayoutParams(dp(260), dp(120), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(26) })
-            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(26), dp(16), dp(52)) }
+            var gorselId = gorselSec(System.currentTimeMillis())
+            val gorsel = ImageView(this).apply { setImageResource(gorselId); adjustViewBounds = true; scaleType = ImageView.ScaleType.CENTER_CROP }
+            ust.addView(gorsel, FrameLayout.LayoutParams(-1, -2))
+            ust.addView(View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.argb(10, 0, 0, 0), Color.argb(205, 0, 0, 0)))
+            }, FrameLayout.LayoutParams(-1, -1))
+            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(26), dp(16), dp(16)) }
             val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             bas.addView(yazi("←", 24f, Color.WHITE, true).apply { setPadding(dp(4), 0, dp(14), 0); setOnClickListener { d.dismiss() } })
             bas.addView(bolumGorsel(R.drawable.bolum_ramazan), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(10) })
             bas.addView(yazi("Ramazan & Oruç", 24f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
             ui.addView(bas, lp(-1, -2))
+            ui.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
             val etiket = yazi("", 13f, Color.parseColor("#FFE8C8"), true).apply { gravity = Gravity.CENTER; letterSpacing = 0.1f }
             val hedefYazi = yazi("", 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
             val sayac = yazi("", 56f, Color.WHITE, true).apply { gravity = Gravity.CENTER; typeface = yaziCokKalin; includeFontPadding = false }
-            ui.addView(etiket, lp(ust = 22)); ui.addView(hedefYazi, lp(ust = 4)); ui.addView(sayac, lp(ust = 4))
-            ust.addView(ui)
+            ui.addView(etiket, lp(ust = 10)); ui.addView(hedefYazi, lp(ust = 2)); ui.addView(sayac, lp(ust = 2))
+            ust.addView(ui, FrameLayout.LayoutParams(-1, -1))
             k.addView(ust)
             sayacGuncelle = {
                 val simdi = System.currentTimeMillis()
@@ -5711,6 +5725,8 @@ class MainActivity : Activity(), SensorEventListener {
                     else -> Triple("İMSAKA KALAN", "İmsak", vYarin[0])
                 }
                 val kal = ((hedef - simdi) / 1000).coerceAtLeast(0)
+                val yg = gorselSec(simdi)
+                if (yg != gorselId) { gorselId = yg; gorsel.setImageResource(yg) }
                 etiket.text = et; hedefYazi.text = "$ad · ${Alarmlar.saat(hedef)}"
                 val ss = android.text.SpannableString("%02d:%02d:%02d".format(kal / 3600, kal % 3600 / 60, kal % 60))
                 ss.setSpan(android.text.style.RelativeSizeSpan(0.5f), 5, ss.length, 0)
