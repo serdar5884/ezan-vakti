@@ -4028,8 +4028,14 @@ class MainActivity : Activity(), SensorEventListener {
     /** Türkiye mushafı imlası: dik üstünün (ٰ) önündeki fazladan üstün kalkar; ayet başındaki harekesiz vasl elifine hareke konur
      *  (اَلْحَمْدُ, اَلرَّحْمٰنِ, اِهْدِنَا, اُدْعُوا). */
     private fun turkiyeImla(m: String): String {
-        var t = m.replace("\u064E\u0670", "\u0670").replace("\u0670\u064E", "\u0670")
         fun hareke(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+        // Uzatma (med) işareti: muttasıl, münfasıl ve lâzım med yerlerindeki elife ٓ konur (جَٓاءَ, مَٓا اُنْزِلَ, الضَّٓالِّينَ)
+        var t = maddIsaretle(m)
+        // عَلَىٰ → عَلٰى, اُخْرَىٰ → اُخْرٰى
+        t = t.replace("\u064E\u0649\u0670", "\u0670\u0649")
+        t = t.replace("\u064E\u0670", "\u0670").replace("\u0670\u064E", "\u0670")
+        // Dik elif + hemze: اُولٰٓئِكَ
+        t = Regex("\u0670([\u0621\u0623-\u0626])").replace(t) { "\u0670\u0653" + it.groupValues[1] }
         // Alef-meddeli: اٰمَنُوا, الْاٰخِرِ
         t = t.replace("\u0622", "\u0627\u0670")
         // Çift hemze: ءَاَنذَرْتَهُمْ
@@ -4039,18 +4045,71 @@ class MainActivity : Activity(), SensorEventListener {
         t = Regex("(^|\\s)((?:[\u0648\u0641\u0628\u0643\u0644][\u064E\u0650])?(?:\u0627\u0644|\u0644\u0650\u0644)\u0652)[\u0623\u0625](?=[\u064E\u064F\u0650])").replace(t) { it.groupValues[1] + it.groupValues[2] + "\u0627" }
         // Kelime başındaki hemzeli elif + hareke: Türkiye mushafında hemze işareti yazılmaz
         t = Regex("(^|\\s)[\u0623\u0625](?=[\u064B-\u0652])").replace(t) { it.groupValues[1] + "\u0627" }
-        if (t.length > 2 && t[0] == '\u0627' && !hareke(t[1])) {
-            val ek = if (t[1] == '\u0644') '\u064E' else {
-                // vasl elifinden sonraki sakin harfi atla, üçüncü harfin harekesine bak: ötre ise ötre, değilse esre
-                var i = 2
-                while (i < t.length && hareke(t[i])) i++
-                val ucuncuHareke = if (i + 1 < t.length) t[i + 1] else ' '
-                if (ucuncuHareke == '\u064F') '\u064F' else '\u0650'
-            }
-            t = t.substring(0, 1) + ek + t.substring(1)
+        // Cezimli hemze: كَدَاْبِ, رَاْيَ, يَاْتِي
+        t = Regex("(?<=\u064E)\u0623(?=\u0652)").replace(t, "\u0627")
+        // Kelime başındaki harfte idgam şeddesi yazılmaz: لِّلْمُتَّقِينَ → لِلْمُتَّقِينَ, مِّن رَّبِّهِمْ → مِنْ رَبِّهِمْ
+        t = t.split(' ').joinToString(" ") { ilkSeddeKaldir(it) }
+        // Ayet başında ve durak işaretinden sonra harekesiz vasl elifine hareke konur (اَلْحَمْدُ, اِهْدِنَا, اِتَّخَذَتْ)
+        val kelimeler = t.split(' ').toMutableList()
+        for (i in kelimeler.indices) {
+            val onceDurak = i == 0 || (kelimeler[i - 1].length == 1 && kelimeler[i - 1][0] in '\u06D6'..'\u06DC')
+            if (onceDurak) kelimeler[i] = waslHareke(kelimeler[i])
         }
+        t = kelimeler.joinToString(" ")
         // İdgam/ihfa yüzünden sade metinde işaretsiz kalan harflere cezm: مِنْ, هُمْ, يُنْفِقُونَ, قُلْ
         return t.split(' ').joinToString(" ") { sukunEkle(it) }
+    }
+
+    private fun waslHareke(w: String): String {
+        fun hareke(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+        if (w.length <= 2 || w[0] != '\u0627' || hareke(w[1])) return w
+        val ek = if (w[1] == '\u0644') '\u064E' else {
+            // vasl elifinden sonraki sakin harfi atla, üçüncü harfin harekesine bak: ötre ise ötre, değilse esre
+            var i = 2
+            while (i < w.length && hareke(w[i])) i++
+            val ucuncuHareke = if (i + 1 < w.length) w[i + 1] else ' '
+            if (ucuncuHareke == '\u064F') '\u064F' else '\u0650'
+        }
+        return w.substring(0, 1) + ek + w.substring(1)
+    }
+
+    private fun ilkSeddeKaldir(w: String): String {
+        if (w.length < 2) return w
+        var i = 1
+        while (i < w.length && (w[i] in '\u064B'..'\u065F' || w[i] == '\u0670')) i++
+        return w.substring(0, 1) + w.substring(1, i).replace("\u0651", "") + w.substring(i)
+    }
+
+    private fun maddIsaretle(t: String): String {
+        val hemze = "\u0621\u0623\u0624\u0626\u0625\u0622"
+        val onek = "\u0648\u0641\u0628\u0643\u0644\u062A"
+        val ws = t.split(' ').toMutableList()
+        for (wi in ws.indices) {
+            val w = ws[wi]; val o = StringBuilder()
+            for (j in w.indices) {
+                val c = w[j]; o.append(c)
+                if (c != '\u0627' || j < 1 || w[j - 1] != '\u064E') continue
+                val nx = if (j + 1 < w.length) w[j + 1] else ' '
+                if (nx == '\u0653' || nx == '\u0670') continue
+                if (j == 2 && w[0] in onek && w.length > 3) continue   // وَالَّذِينَ, فَاتَّقُوا: vasl elifi
+                var ok = false
+                if (j + 1 < w.length) {
+                    if (nx in hemze) ok = true
+                    else {
+                        var k = j + 2
+                        while (k < w.length && w[k] in '\u064B'..'\u065F') { if (w[k] == '\u0651' || w[k] == '\u0652') ok = true; k++ }
+                    }
+                } else if (wi + 1 < ws.size && ws[wi + 1].isNotEmpty() && ws[wi + 1][0] in hemze) ok = true
+                if (ok) o.append('\u0653')
+            }
+            ws[wi] = o.toString()
+        }
+        for (wi in ws.indices) {
+            val w = ws[wi]
+            if (w.endsWith("\u064F\u0648\u0627") && wi + 1 < ws.size && ws[wi + 1].isNotEmpty() && ws[wi + 1][0] in hemze)
+                ws[wi] = w.dropLast(1) + "\u0653" + w.last()
+        }
+        return ws.joinToString(" ")
     }
 
     private fun sukunEkle(w: String): String {
