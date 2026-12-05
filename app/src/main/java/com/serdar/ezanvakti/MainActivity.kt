@@ -1547,6 +1547,8 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(noktalar, lp(ust = 6, alt = 12))
 
         // Keşfet: diğer bölümlere kısayol kartları (yatay kaydırılır)
+        // Tebrik kartları kısayolu
+        k.addView(menuSatiri("✉", "Tebrik Kartları", "Cuma, kandil ve bayramlarda sevdiklerinize kart gönderin") { altSayfa(Sayfa.TEBRIK) }.apply { layoutParams = lp(ust = 2, alt = 10) })
         // Uyumadan önce kısayolu
         k.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
