@@ -1,8 +1,9 @@
 #!/bin/bash
 mkdir -p ekranlar
-adb install -r EzanVakti.apk
-adb shell pm grant com.serdar.ezanvakti android.permission.POST_NOTIFICATIONS || true
-adb shell monkey -p com.serdar.ezanvakti -c android.intent.category.LAUNCHER 1
-sleep 10
+P=com.serdar.ezanvakti
+{ adb install -r EzanVakti.apk; adb shell pm list packages | grep serdar; } > ekranlar/kurulum.txt 2>&1
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > ekranlar/baslat.txt 2>&1
+sleep 12
 adb exec-out screencap -p > ekranlar/1_acilis.png
-adb logcat -d -s AndroidRuntime:E > ekranlar/hatalar.txt
+adb logcat -d | grep -E "AndroidRuntime|ezanvakti|FATAL" | tail -60 > ekranlar/hatalar.txt
