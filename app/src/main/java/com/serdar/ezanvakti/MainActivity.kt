@@ -3440,12 +3440,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
         sutunlar.addView(sutun("Cüz", aramaKutusu("Cüz Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..30 }?.let { sayfadan(Mushaf.CUZ_SAYFA[it - 1]) } }, cuz),
             LinearLayout.LayoutParams(0, -2, 1f))
-        sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara") { t ->
+        val sureAraFn: (String) -> Unit = { t ->
             val q = t.lowercase(java.util.Locale("tr"))
             val n = t.toIntOrNull()?.takeIf { it in 1..114 } ?: Kuran.sureler.firstOrNull { it.ad.lowercase(java.util.Locale("tr")).startsWith(q) }?.no
                 ?: Kuran.sureler.firstOrNull { it.ad.lowercase(java.util.Locale("tr")).contains(q) }?.no
             n?.let { sayfadan(Mushaf.SURE_SAYFA[it - 1]); kilit = true; sure.value = it; kilit = false }
-        }, sure), LinearLayout.LayoutParams(0, -2, 1.3f))
+        }
+        // Üstte tek, büyük sûre arama kutusu (ad veya numara)
+        kok.addView(aramaKutusu("🔍  Sûre ara (ad veya numara)", sureAraFn).apply { textSize = 17f; setPadding(dp(10), dp(13), dp(10), dp(13)) },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
         sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
             LinearLayout.LayoutParams(0, -2, 1f))
         kok.addView(sutunlar)
@@ -3457,6 +3461,7 @@ class MainActivity : Activity(), SensorEventListener {
         dlg.setContentView(kok)
         dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         dlg.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
         dlg.show()
     }
 
@@ -4370,7 +4375,7 @@ class MainActivity : Activity(), SensorEventListener {
         }.apply { setBackgroundColor(zemin) }
         val icerik = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(96))
+            setPadding(dp(14), dp(68), dp(14), dp(96))
             clipToPadding = false; clipChildren = false
         }
         // Okuma sekmeleri: Çeviri · Arapça · Karışık · Öğren
@@ -4387,7 +4392,8 @@ class MainActivity : Activity(), SensorEventListener {
                 setOnClickListener { if (!sec) { ayar.okumaModu = sekmeModlari[i]; okuAc(okunanSayfa) } }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        icerik.addView(sekmeler, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(40), 0, dp(4), dp(10)) })
+        val ustCubuk = FrameLayout(this).apply { setBackgroundColor(zemin); elevation = dpf(2) }
+        ustCubuk.addView(sekmeler, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(52), dp(8), dp(52), dp(6)) })
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
@@ -4436,17 +4442,28 @@ class MainActivity : Activity(), SensorEventListener {
         bar.addView(bb("⚙") { kuranAyarlari() }, LinearLayout.LayoutParams(dp(46), dp(46)))
         kok.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         // geri
-        kok.addView(yazi("‹", 26f, yaziR).apply {
+        ustCubuk.addView(yazi("‹", 26f, yaziR).apply {
             gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4))
             background = yuvarlak((yaziR and 0x00FFFFFF) or 0x14000000, dpf(18))
             setOnClickListener { goster(Sayfa.KURAN) }
-        }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(8), 0, 0) })
+        }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), 0, 0) })
 
-        kok.addView(yazi("⛶", 20f, yaziR).apply {
+        ustCubuk.addView(yazi("⛶", 20f, yaziR).apply {
             gravity = Gravity.CENTER; contentDescription = "Yatay tam ekran"
             background = yuvarlak((yaziR and 0x00FFFFFF) or 0x14000000, dpf(18))
             setOnClickListener { yatayAc() }
-        }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(10), 0) })
+        }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(10), 0) })
+        kok.addView(ustCubuk, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        // aşağı kaydırınca gizle, yukarı kaydırınca göster
+        var ustGizli = false
+        sv.setOnScrollChangeListener { _, _, y, _, oy ->
+            val fark = y - oy
+            val gizle = if (y < dp(30)) false else if (fark > dp(3)) true else if (fark < -dp(3)) false else ustGizli
+            if (gizle != ustGizli) {
+                ustGizli = gizle
+                ustCubuk.animate().translationY(if (gizle) -(ustCubuk.height + dp(4)).toFloat() else 0f).setDuration(180).start()
+            }
+        }
         val sureAdi = Kuran.sureler[Mushaf.sureOf(okunanSayfa) - 1].ad
         barUst.text = "$sureAdi Sûresi"
         ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa"
@@ -4489,6 +4506,7 @@ class MainActivity : Activity(), SensorEventListener {
                         barUst.text = "$ad Sûresi"
                         ustYazi.text = "$ad • Cüz ${ilk.cuz} • Sayfa $no"
                     }
+                    if (ayetler.any { it.ayet == 1 }) ustYazi.visibility = View.GONE
                     // Sureye göre bölümlere ayır
                     var bolumBas = 0
                     while (bolumBas < ayetler.size) {
