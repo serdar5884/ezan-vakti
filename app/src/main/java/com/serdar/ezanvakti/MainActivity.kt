@@ -511,7 +511,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi("Ezan Vaktim", 32f, Color.WHITE, true).apply {
             typeface = yaziBaslik; gravity = Gravity.CENTER
         }, lp(ust = 20))
-        k.addView(yazi("Namaz vakitleri, imsakiye ve dualar", 14f, t.yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 22))
+        k.addView(yazi("Namaz vakitleri, imsakiye ve dualar", 14f, karsilamaTema().yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 22))
         val ciftler = listOf(listOf("◷  Canlı vakit sayacı", "🔔︎  Vakit hatırlatması"), listOf("▦  Aylık imsakiye", "❁  Dualar ve zikir"))
         for (cift in ciftler) {
             val s = LinearLayout(this).apply { gravity = Gravity.CENTER }
