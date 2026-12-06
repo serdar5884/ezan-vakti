@@ -8,11 +8,12 @@ import java.net.URL
 
 /** Meteoroloji Genel Müdürlüğü (MGM) verisiyle seçili ilin hava durumu. */
 object Hava {
-    class Saat(val saat: String, val kod: String, val sicak: Int)
+    class Saat(val saat: String, val kod: String, val sicak: Int, val gun: Int = 0)
     class Gun(val kod: String, val dusuk: Int?, val yuksek: Int?)
     class Veri(
         val yer: String, val sicak: Int, val hissedilen: Int?, val nem: Int?, val ruzgar: Int?, val kod: String,
-        val enDusuk: Int?, val enYuksek: Int?, val saatlik: List<Saat>, val gunler: List<Gun>, val zaman: Long
+        val enDusuk: Int?, val enYuksek: Int?, val saatlik: List<Saat>, val gunler: List<Gun>, val zaman: Long,
+        val saatTumu: List<Saat> = emptyList()
     )
 
     private const val TEMEL = "https://servis.mgm.gov.tr/web/"
@@ -40,6 +41,9 @@ object Hava {
         }
         return null
     }
+
+    /** Önbelleği boşaltır: bir sonraki yükleme sunucudan yeniden çeker. */
+    fun temizle() { son = null; sonAnahtar = "" }
 
     /** Önbellekteki (30 dk) veri; yoksa null. */
     fun onbellek(ctx: Context): Veri? {
@@ -95,9 +99,14 @@ object Hava {
         if (gun != 0) runCatching {
             val g = JSONArray(al("tahminler/gunluk?istno=$gun")).getJSONObject(0)
             dusuk = tamsayi(g, "enDusukGun1"); yuksek = tamsayi(g, "enYuksekGun1")
-            for (i in 1..2) gunler.add(Gun(g.optString("hadiseGun$i"), tamsayi(g, "enDusukGun$i"), tamsayi(g, "enYuksekGun$i")))
+            for (i in 1..5) {
+                val kodG = g.optString("hadiseGun$i")
+                if (kodG.isEmpty() && !g.has("enDusukGun$i")) break
+                gunler.add(Gun(kodG, tamsayi(g, "enDusukGun$i"), tamsayi(g, "enYuksekGun$i")))
+            }
         }
         val liste = ArrayList<Saat>()
+        val tumu = ArrayList<Saat>()
         var kodSon = kod
         if (saat != 0) runCatching {
             val t = JSONArray(al("tahminler/saatlik?istno=$saat")).getJSONObject(0).getJSONArray("tahmin")
@@ -109,12 +118,13 @@ object Hava {
                 }.getOrNull() ?: continue
                 if (z.isBefore(simdi.minusHours(1))) continue
                 val s = tamsayi(o, "sicaklik") ?: continue
-                liste.add(Saat("%02d:00".format(z.hour), o.optString("hadise"), s))
-                if (liste.size == 5) break
+                val gunFark = java.time.temporal.ChronoUnit.DAYS.between(simdi.toLocalDate(), z.toLocalDate()).toInt()
+                tumu.add(Saat("%02d:00".format(z.hour), o.optString("hadise"), s, gunFark))
+                if (liste.size < 5) liste.add(Saat("%02d:00".format(z.hour), o.optString("hadise"), s))
             }
         }
         return Veri(yer, sicak, tamsayi(sd, "hissedilenSicaklik"), tamsayi(sd, "nem"), tamsayi(sd, "ruzgarHiz"), kodSon,
-            dusuk, yuksek, liste, gunler, System.currentTimeMillis())
+            dusuk, yuksek, liste, gunler, System.currentTimeMillis(), tumu)
     }
 
     fun ad(kod: String) = when (kod.uppercase()) {
