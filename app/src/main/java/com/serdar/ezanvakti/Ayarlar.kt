@@ -45,7 +45,7 @@ class Ayarlar(ctx: Context) {
     fun setBildirim(i: Int, v: Boolean) = sp.edit().putBoolean("bil$i", v).apply()
 
     /** Vakitten önce hatırlatma (dk, 0 = kapalı) */
-    fun onceDk(i: Int) = sp.getInt("once$i", if (i >= 2) 15 else 0)
+    fun onceDk(i: Int) = sp.getInt("once$i", 0)
     fun setOnceDk(i: Int, v: Int) = sp.edit().putInt("once$i", v).apply()
 
     /** Kadınlar için özel gün (hayız/nifas) modu: vakit bildirimi, ezan ve hatırlatmalar susar */

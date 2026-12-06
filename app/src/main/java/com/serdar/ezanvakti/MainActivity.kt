@@ -618,11 +618,15 @@ class MainActivity : Activity(), SensorEventListener {
                 val cins = LinearLayout(this)
                 listOf(1 to "♂  Erkek", 2 to "♀  Kadın").forEach { (kod, ad) ->
                     val sec = ayar.cinsiyet == kod
-                    cins.addView(yazi(ad, 15f, if (sec) Color.parseColor("#1B2A22") else beyaz, true).apply {
-                        gravity = Gravity.CENTER; setPadding(dp(12), dp(11), dp(12), dp(11))
-                        background = if (sec) yuvarlak(altin, dpf(20)) else yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
+                    val kutu = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(8), dp(8), dp(8), dp(6))
+                        background = if (sec) yuvarlak(Color.parseColor("#33F2CC6B"), dpf(20), dp(2), altin) else yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
                         setOnClickListener { cinsiyetSec(kod); karsilamaCiz() }
-                    }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(if (kod == 1) 0 else 5), 0, dp(if (kod == 1) 5 else 0), 0) })
+                    }
+                    val rid = resources.getIdentifier(if (kod == 1) "cins_erkek" else "cins_kadin", "drawable", packageName)
+                    if (rid != 0) kutu.addView(ImageView(this).apply { setImageResource(rid); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(92)))
+                    kutu.addView(yazi(ad, 15f, if (sec) altin else beyaz, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(2)) })
+                    cins.addView(kutu, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(if (kod == 1) 0 else 5), 0, dp(if (kod == 1) 5 else 0), 0) })
                 }
                 icerik.addView(cins, LinearLayout.LayoutParams(-1, -2))
                 icerik.addView(yazi("Tema ve namaz rehberi buna göre ayarlanır.", 11.5f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 4))
