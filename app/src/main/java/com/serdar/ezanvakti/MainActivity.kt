@@ -1243,8 +1243,8 @@ class MainActivity : Activity(), SensorEventListener {
             val gunAdlari = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
             val gunKart = kart()
             gunKart.addView(metin("5 GÜNLÜK TAHMİN", 12f, beyaz2, true))
-            val beş = v.gunler.take(5)
-            beş.forEachIndexed { i, gn ->
+            val ilkBes = v.gunler.take(5)
+            ilkBes.forEachIndexed { i, gn ->
                 val tarih = LocalDate.now().plusDays(i.toLong())
                 val etiket = when (i) { 0 -> "Bugün"; 1 -> "Yarın"; else -> gunAdlari[tarih.dayOfWeek.value - 1] }
                 gunKart.addView(LinearLayout(this@MainActivity).apply {
@@ -1257,7 +1257,7 @@ class MainActivity : Activity(), SensorEventListener {
                     addView(metin(Hava.ad(gn.kod), 13.5f, beyaz2).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
                     addView(metin("${gn.dusuk ?: "–"}° / ${gn.yuksek ?: "–"}°", 15f, beyaz, true))
                 })
-                if (i < beş.size - 1) gunKart.addView(View(this@MainActivity).apply { setBackgroundColor(kartCizgi) }, LinearLayout.LayoutParams(-1, dp(1)))
+                if (i < ilkBes.size - 1) gunKart.addView(View(this@MainActivity).apply { setBackgroundColor(kartCizgi) }, LinearLayout.LayoutParams(-1, dp(1)))
             }
             icerik.addView(gunKart, lp(ust = 14))
         }
