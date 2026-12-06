@@ -3451,7 +3451,7 @@ class MainActivity : Activity(), SensorEventListener {
         kok.addView(ustAra, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         if (aramaOdak) ustAra.post {
             ustAra.requestFocus()
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(ustAra, 0)
+            (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(ustAra, 0)
         }
         sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
         sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
