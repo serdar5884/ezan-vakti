@@ -120,10 +120,10 @@ class Ayarlar(ctx: Context) {
 
     // Sessize alma
     var cumaSessiz: Boolean
-        get() = sp.getBoolean("cumaSessiz", false)
+        get() = sp.getBoolean("cumaSessiz", cinsiyet != 2)
         set(v) = sp.edit().putBoolean("cumaSessiz", v).apply()
     var cumaSessizDk: Int
-        get() = sp.getInt("cumaSessizDk", 60)
+        get() = sp.getInt("cumaSessizDk", 45)
         set(v) = sp.edit().putInt("cumaSessizDk", v).apply()
     var vakitSessiz: Boolean
         get() = sp.getBoolean("vakitSessiz", false)
@@ -153,7 +153,7 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("kerahatDk", 45)
         set(v) = sp.edit().putInt("kerahatDk", v).apply()
     var ezanDuasi: Boolean
-        get() = sp.getBoolean("ezanDuasi", true)
+        get() = sp.getBoolean("ezanDuasi", false)
         set(v) = sp.edit().putBoolean("ezanDuasi", v).apply()
     /** Bildirimlerde hadis/dua sıklığı: 0 kapalı, 1 günde 1 (öğle), 2 günde 2 (öğle+akşam), 3 her bildirimde */
     var sozSiklik: Int
@@ -171,6 +171,9 @@ class Ayarlar(ctx: Context) {
     var ezberBilgiGor: Boolean
         get() = sp.getBoolean("ezberBilgiGor", false)
         set(v) = sp.edit().putBoolean("ezberBilgiGor", v).apply()
+    var sonSaatSure: Int
+        get() = sp.getInt("sonSaatSure", 60)
+        set(v) = sp.edit().putInt("sonSaatSure", v).apply()
     var zikirStil: Int
         get() = sp.getInt("zikirStil", 1)
         set(v) = sp.edit().putInt("zikirStil", v).apply()

@@ -9323,9 +9323,16 @@ class MainActivity : Activity(), SensorEventListener {
         bc.addView(secimSeridi(listOf("Sayaç+Tablo", "Sayaç", "Tablo", "Kapalı"), ayar.durumModu) {
             ayar.durumModu = it; degisti(); goster(Sayfa.AYAR)
         })
-        bc.addView(anahtar("Son 1 saatte kalan dakika", "Durum çubuğundaki simge yerine kalan dakikayı gösterir", ayar.sonSaatDakika) {
+        bc.addView(anahtar("Vakte kalan dakika sayacı", "Durum çubuğundaki simge yerine kalan dakikayı gösterir", ayar.sonSaatDakika) {
             ayar.sonSaatDakika = it; degisti()
         }, lp(ust = 6))
+        if (ayar.sonSaatDakika) {
+            bc.addView(yazi("Sayaç kaç dakika kala başlasın?", 12.5f, YAZI2), lp(ust = 6, alt = 4))
+            val ss = listOf(15, 30, 45, 60, 90)
+            bc.addView(secimSeridi(ss.map { "$it dk" }, ss.indexOf(ayar.sonSaatSure).coerceAtLeast(0)) {
+                ayar.sonSaatSure = ss[it]; degisti(); goster(Sayfa.AYAR)
+            })
+        }
         bc.addView(anahtar("Kilit ekranında göster", "Vakitler kilit ekranında da görünür. Açıkken durum çubuğunda simge de görünür.", ayar.kilitEkrani) {
             ayar.kilitEkrani = it; degisti()
         }, lp(ust = 6))

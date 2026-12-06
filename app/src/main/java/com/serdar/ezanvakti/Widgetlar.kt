@@ -388,7 +388,7 @@ object WidgetGuncelle {
         if (!aktif) return
         val zaman = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
         // Vakte 1 saatten az kaldıysa durum çubuğundaki dakika her dakika kesin güncellensin (telefon uyusa da)
-        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= 61 * 60_000L }.getOrDefault(false)
+        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= (ayar.sonSaatSure + 1) * 60_000L }.getOrDefault(false)
         val tur = if (sonSaat) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
         try {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
@@ -475,12 +475,12 @@ object DurumBildirimi {
             return rv
         }
 
-        val ikon = if (ayar.sonSaatDakika && kalanDk in 1..60) dakikaIkonu(kalanDk)
+        val ikon = if (ayar.sonSaatDakika && kalanDk in 1..ayar.sonSaatSure.toLong()) dakikaIkonu(kalanDk)
         else Icon.createWithResource(ctx, R.drawable.ic_bos)
         val ac = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val kilit = ayar.kilitEkrani
-        val sonSaat = ayar.sonSaatDakika && kalanDk in 1..60
+        val sonSaat = ayar.sonSaatDakika && kalanDk in 1..ayar.sonSaatSure.toLong()
         // Kilit ekranı açıksa ya da son saatte dakika gösterilecekse simge görünür; aksi hâlde durum çubuğu boş kalır
         val n = Notification.Builder(ctx, when { kilit -> KANAL_KILIT; sonSaat -> KANAL; else -> KANAL_GIZLI })
             .setSmallIcon(ikon)
