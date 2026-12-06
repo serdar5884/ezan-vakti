@@ -4379,7 +4379,7 @@ class MainActivity : Activity(), SensorEventListener {
         }.apply { setBackgroundColor(zemin) }
         val icerik = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(110), dp(14), dp(96))
+            setPadding(dp(14), dp(68), dp(14), dp(96))
             clipToPadding = false; clipChildren = false
         }
         // Okuma sekmeleri: Çeviri · Arapça · Karışık · Öğren
@@ -4387,8 +4387,8 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER; setPadding(dp(4), dp(4), dp(4), dp(4))
             background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(20))
         }
-        val sekmeModlari = intArrayOf(2, 0, 1, 3)
-        listOf("Meali", "Arapça", "Arapça ve Meali", "Öğren").forEachIndexed { i, ad ->
+        val sekmeModlari = intArrayOf(2, 0, 1)
+        listOf("Meali", "Arapça", "Arapça ve Meali").forEachIndexed { i, ad ->
             val sec = ayar.okumaModu == sekmeModlari[i]
             sekmeler.addView(yazi(ad, 13.5f, if (sec) Color.WHITE else yaziR, sec).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
@@ -4396,13 +4396,12 @@ class MainActivity : Activity(), SensorEventListener {
                 setOnClickListener { if (!sec) { ayar.okumaModu = sekmeModlari[i]; okuAc(okunanSayfa) } }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        sekmeler.addView(yazi("🔍 Sûre ara", 13.5f, yaziR, false).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)); contentDescription = "Sûre ara"
+            setOnClickListener { sayfayaGit(true) }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         val ustCubuk = FrameLayout(this).apply { setBackgroundColor(zemin); elevation = dpf(2) }
         ustCubuk.addView(sekmeler, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(52), dp(8), dp(52), dp(6)) })
-        ustCubuk.addView(yazi("🔍  Sûre ara / sayfaya git", 14f, yazi2R).apply {
-            gravity = Gravity.CENTER; setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(16))
-            setOnClickListener { sayfayaGit(true) }
-        }, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(62), dp(14), dp(8)) })
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
