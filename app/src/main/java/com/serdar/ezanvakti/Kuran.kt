@@ -144,10 +144,73 @@ object Mushaf {
 
     /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
     /** sade = true: bilgisayar yazısı için sade imlalı metin (tam elifli, vasl işaretsiz) */
+    // ---- Cihaza gömülü veri (internetsiz okuma): sayfa haritası ve mealler
+    private var haritaOn: Array<MutableList<IntArray>>? = null
+    private fun harita(ctx: Context): Array<MutableList<IntArray>> = haritaOn ?: synchronized(this) {
+        haritaOn ?: run {
+            val h = Array(SAYFA_SAYISI + 1) { mutableListOf<IntArray>() }
+            runCatching {
+                ctx.assets.open("sayfa_harita.txt").bufferedReader(Charsets.UTF_8).useLines { ls ->
+                    for (l in ls) {
+                        val p = l.split('|')
+                        if (p.size == 4) h[p[2].toInt().coerceIn(1, SAYFA_SAYISI)].add(intArrayOf(p[0].toInt(), p[1].toInt(), p[3].toInt()))
+                    }
+                }
+            }
+            haritaOn = h; h
+        }
+    }
+
+    private val mealOn = HashMap<String, Map<Int, String>>()
+    private fun gomuluMeal(ctx: Context, kimlik: String): Map<Int, String> {
+        val dosya = when (kimlik) { "tr.diyanet" -> "meal_diyanet.txt"; "tr.yazir" -> "meal_yazir.txt"; "tr.bulac" -> "meal_bulac.txt"; else -> return emptyMap() }
+        return synchronized(mealOn) {
+            mealOn.getOrPut(kimlik) {
+                val m = HashMap<Int, String>(8000)
+                runCatching {
+                    ctx.assets.open(dosya).bufferedReader(Charsets.UTF_8).useLines { ls ->
+                        for (l in ls) {
+                            val a = l.indexOf('|'); val b = l.indexOf('|', a + 1)
+                            if (a > 0 && b > a) m[l.substring(0, a).toInt() * 1000 + l.substring(a + 1, b).toInt()] = l.substring(b + 1)
+                        }
+                    }
+                }
+                m
+            }
+        }
+    }
+
+    /** İnternetsiz sayfa: Diyanet Arapça metni + gömülü meal. Tecvid ve okunuş internet gerektirir. */
+    private fun gomuluSayfa(ctx: Context, sayfa: Int, meal: String): List<SayfaAyet>? {
+        val liste = harita(ctx)[sayfa.coerceIn(1, SAYFA_SAYISI)]
+        if (liste.isEmpty()) return null
+        val mealler = gomuluMeal(ctx, meal)
+        val ad = SureBilgi.ARAPCA
+        return liste.map { (sn, an, cuz) ->
+            SayfaAyet(sn, "سورة " + ad.getOrElse(sn - 1) { "" }, an, Kuran.diyanetMetin(ctx, sn, an) ?: "", mealler[sn * 1000 + an] ?: "", cuz)
+        }.takeIf { l -> l.all { it.arapca.isNotEmpty() } }
+    }
+
     fun yukle(ctx: Context, sayfa: Int, meal: String, tecvidli: Boolean = false, sade: Boolean = false, okunuslu: Boolean = false): List<SayfaAyet> {
-        val ar = JSONObject(
+        if (sade) gomuluSayfa(ctx, sayfa, meal)?.let { g ->
+            if (!okunuslu && meal != "tr.transliteration") return g
+            // okunuş (Latin harfleri) yalnızca internetten gelir; yoksa boş kalır
+            val ok = runCatching {
+                JSONObject(onbellekli(ctx, "okunus_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/tr.transliteration"))
+                    .getJSONObject("data").getJSONArray("ayahs")
+            }.getOrNull()
+            return g.mapIndexed { i, a ->
+                val t = ok?.optJSONObject(i)?.optString("text") ?: ""
+                a.copy(okunus = t, meal = if (meal == "tr.transliteration") t else a.meal)
+            }
+        }
+        val arJson = runCatching {
             if (sade) onbellekli(ctx, "sade_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-simple")
             else onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani")
+        }
+        if (arJson.isFailure) return gomuluSayfa(ctx, sayfa, meal) ?: throw arJson.exceptionOrNull()!!
+        val ar = JSONObject(
+            arJson.getOrThrow()
         ).getJSONObject("data").getJSONArray("ayahs")
         val tr = runCatching {
             JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
