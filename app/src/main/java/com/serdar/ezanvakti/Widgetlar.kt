@@ -388,7 +388,7 @@ object WidgetGuncelle {
         if (!aktif) return
         val zaman = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
         // Vakte 1 saatten az kaldıysa durum çubuğundaki dakika her dakika kesin güncellensin (telefon uyusa da)
-        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= (ayar.sonSaatSure + 1) * 60_000L }.getOrDefault(false)
+        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= (Ayarlar(ctx).sonSaatSure + 1) * 60_000L }.getOrDefault(false)
         val tur = if (sonSaat) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
         try {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
