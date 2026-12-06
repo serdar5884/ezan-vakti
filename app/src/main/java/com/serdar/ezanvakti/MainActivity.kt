@@ -4530,6 +4530,7 @@ class MainActivity : Activity(), SensorEventListener {
                                 if (l == null) { super.onDraw(canvas); return }
                                 canvas.save()
                                 canvas.translate(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat())
+                                paint.color = currentTextColor; paint.drawableState = drawableState   // tema rengi (gece modunda siyah kalmasın)
                                 l.draw(canvas)
                                 canvas.restore()
                             }
