@@ -4138,7 +4138,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // Diyanet yazımı: Allah lafzında hançer elif, "salât/zekât/hayât" gibi kelimelerde elif yerine vav+hançer elif,
-    // uzatmalı hâ zamiri ve uzun yâ için esre-yâ (ٖ), noktasız son yâ (ی), şey' kelimesinde tatvil.
+    // uzatmalı hâ zamiri ve uzun yâ için esre-yâ (ٖ), noktalı yâ (ي), şey' kelimesinde tatvil.
     private fun turkiyeSon(t: String): String {
         val ws = t.split(' ').toMutableList()
         for (i in ws.indices) {
@@ -4166,9 +4166,9 @@ class MainActivity : Activity(), SensorEventListener {
                 w = w.dropLast(1) + "\u0656"
             // Uzun yâ: الَّذٖینَ فٖی ذٰلِكَ ; sonrası vasl elifi ise kısa: فِی الْاَرْضِ
             w = Regex("\u0650\u064A(?![\u064B-\u065F\u0670])").replace(w) { m ->
-                if (m.range.last == w.length - 1 && i + 1 < ws.size && sonrakiVasl(i)) "\u0650\u06CC" else "\u0656\u06CC"
+                if (m.range.last == w.length - 1 && i + 1 < ws.size && sonrakiVasl(i)) "\u0650\u064A" else "\u0656\u064A"
             }
-            ws[i] = w.replace('\u064A', '\u06CC')
+            ws[i] = w
         }
         return ws.joinToString(" ")
     }
@@ -4389,6 +4389,11 @@ class MainActivity : Activity(), SensorEventListener {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val ustCubuk = FrameLayout(this).apply { setBackgroundColor(zemin); elevation = dpf(2) }
         ustCubuk.addView(sekmeler, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(52), dp(8), dp(52), dp(6)) })
+        // Üst çubuk iki satıra taşsa bile içerik altında kalmasın: yüksekliğe göre boşluk bırak
+        ustCubuk.addOnLayoutChangeListener { v, _, t, _, b, _, _, _, _ ->
+            val ust = (b - t) + dp(10)
+            if (icerik.paddingTop != ust) icerik.setPadding(dp(14), ust, dp(14), dp(96))
+        }
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
