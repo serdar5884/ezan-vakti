@@ -3324,14 +3324,14 @@ class MainActivity : Activity(), SensorEventListener {
                 fun doldur() {
                     liste.removeAllViews()
                     val tr = java.util.Locale("tr")
-                    val q = kuranArama.trim().lowercase(tr)
+                    val q = aramaSade(kuranArama.trim())
                     val sirali = when (kuranSira) {
                         1 -> Kuran.sureler.sortedBy { SureBilgi.INIS[it.no - 1] }
                         2 -> Kuran.sureler.sortedWith { a, b -> java.text.Collator.getInstance(tr).compare(a.ad, b.ad) }
                         else -> Kuran.sureler
                     }
                     for (su in sirali) {
-                        if (q.isNotEmpty() && !su.ad.lowercase(tr).contains(q) && su.no.toString() != q) continue
+                        if (q.isNotEmpty() && !aramaSade(su.ad).contains(q) && su.no.toString() != q) continue
                         val sp = Mushaf.SURE_SAYFA[su.no - 1]
                         val yer = if (SureBilgi.medineMi(su.no)) "Medenî" else "Mekkî"
                         val alt = "$yer · ${su.ayetSayisi} ayet" + if (kuranSira == 1) " · ${SureBilgi.INIS[su.no - 1]}. nüzul" else " · Sayfa $sp"
@@ -3428,9 +3428,9 @@ class MainActivity : Activity(), SensorEventListener {
         sutunlar.addView(sutun("Cüz", aramaKutusu("Cüz Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..30 }?.let { sayfadan(Mushaf.CUZ_SAYFA[it - 1]) } }, cuz),
             LinearLayout.LayoutParams(0, -2, 1f))
         val sureAraFn: (String) -> Unit = { t ->
-            val q = t.lowercase(java.util.Locale("tr"))
-            val n = t.toIntOrNull()?.takeIf { it in 1..114 } ?: Kuran.sureler.firstOrNull { it.ad.lowercase(java.util.Locale("tr")).startsWith(q) }?.no
-                ?: Kuran.sureler.firstOrNull { it.ad.lowercase(java.util.Locale("tr")).contains(q) }?.no
+            val q = aramaSade(t)
+            val n = t.toIntOrNull()?.takeIf { it in 1..114 } ?: Kuran.sureler.firstOrNull { aramaSade(it.ad).startsWith(q) }?.no
+                ?: Kuran.sureler.firstOrNull { aramaSade(it.ad).contains(q) }?.no
             n?.let { sayfadan(Mushaf.SURE_SAYFA[it - 1]); kilit = true; sure.value = it; kilit = false }
         }
         // Üstte tek, büyük sûre arama kutusu (ad veya numara)
@@ -3899,6 +3899,10 @@ class MainActivity : Activity(), SensorEventListener {
         yCal?.text = if (caliyor >= 0) "■  Durdur" else "▶  Dinle"
     }
 
+    /** Arama için: küçük harf, şapkalı harfleri (â î û) sade harfe çevirir; "enfal" ve "enfâl" aynı sonucu verir */
+    private fun aramaSade(x: String): String = x.lowercase(java.util.Locale("tr"))
+        .replace('â', 'a').replace('î', 'i').replace('û', 'u').replace('ô', 'o')
+        .replace('’', '\'').replace('ʼ', '\'').replace("'", "").replace(" ", "")
     private fun arapRakam(n: Int) = n.toString().map { (it - '0' + 0x0660).toChar() }.joinToString("")
 
     private fun yatayKapat(): Boolean {
