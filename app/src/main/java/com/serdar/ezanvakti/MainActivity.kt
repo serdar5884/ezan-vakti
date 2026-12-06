@@ -501,9 +501,8 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ açılış ekranı
 
     private fun acilisGoster() {
-        val t = if (tema.koyu) tema else Temalar.liste.first { it.ad == "Zümrüt Gece" }
         val ortu = FrameLayout(this).apply { isClickable = true }
-        ortu.addView(ArkaPlanView(this, t), FrameLayout.LayoutParams(-1, -1))
+        ortu.addView(ArkaPlanView(this, karsilamaTema()), FrameLayout.LayoutParams(-1, -1))
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         k.addView(ImageView(this).apply {
             setImageResource(R.drawable.logo)
@@ -539,10 +538,12 @@ class MainActivity : Activity(), SensorEventListener {
     private var karsilamaOrtu: FrameLayout? = null
     private var karsilamaAdim = 0
 
+    /** Karşılama ekranı rengi: erkek seçiliyken yeşil, kadın seçiliyken gül kurusu */
+    private fun karsilamaTema() = Temalar.liste.first { it.ad == if (ayar.cinsiyet == 2) "Gül Kurusu" else "Zümrüt Gece" }
+
     private fun karsilamaGoster() {
-        val t = if (tema.koyu) tema else Temalar.liste.first { it.ad == "Zümrüt Gece" }
         val ortu = FrameLayout(this).apply { isClickable = true }
-        ortu.addView(ArkaPlanView(this, t), FrameLayout.LayoutParams(-1, -1))
+        ortu.addView(ArkaPlanView(this, karsilamaTema()), FrameLayout.LayoutParams(-1, -1))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         karsilamaOrtu = ortu
         karsilamaAdim = 0
@@ -552,7 +553,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun karsilamaCiz() {
         val ortu = karsilamaOrtu ?: return
         while (ortu.childCount > 1) ortu.removeViewAt(1)
-        val altin = Color.parseColor("#F2CC6B"); val beyaz = Color.WHITE; val soluk = Color.parseColor("#CCFFFFFF")
+        val altin = Color.parseColor(if (ayar.cinsiyet == 2) "#F6C1CC" else "#F2CC6B"); val beyaz = Color.WHITE; val soluk = Color.parseColor("#CCFFFFFF")
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(26), dp(24), dp(26), dp(20)) }
         fun dugme(m: String, ana: Boolean = true, boy: Float = 17f, dik: Int = 15, f: () -> Unit) = yazi(m, boy, if (ana) Color.parseColor("#1B2A22") else beyaz, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(12), dp(dik), dp(12), dp(dik))
@@ -585,27 +586,9 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(yazi("📍", 30f, beyaz).apply { gravity = Gravity.CENTER })
                 icerik.addView(yazi("Konumunuz", 23f, beyaz, true).apply { gravity = Gravity.CENTER }, lp(ust = 2))
                 icerik.addView(yazi("Vakitlerin doğru hesaplanması için bulunduğunuz il ve ilçeyi seçin.", 13.5f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 10))
-                val kart = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12))
-                    background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
-                }
-                kart.addView(yazi(ayar.konumAdi.replace(" (Konumum)", ""), 20f, beyaz, true).apply { gravity = Gravity.CENTER })
-                val v = runCatching { Vakit.bugunIcin(this) }.getOrNull()
-                if (v != null) {
-                    val sat = LinearLayout(this).apply { gravity = Gravity.CENTER }
-                    for (i in 0 until 6) {
-                        val sut = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-                        sut.addView(yazi(VakitHesap.ADLAR[i], 10.5f, soluk).apply { gravity = Gravity.CENTER; maxLines = 1 })
-                        sut.addView(yazi(Alarmlar.saat(v[i]), 12.5f, altin, true).apply { gravity = Gravity.CENTER; maxLines = 1; isSingleLine = true })
-                        sat.addView(sut, LinearLayout.LayoutParams(0, -2, 1f))
-                    }
-                    kart.addView(sat, lp(ust = 8))
-                }
-                icerik.addView(kart, LinearLayout.LayoutParams(-1, -2))
-                val konumSatir = LinearLayout(this)
-                konumSatir.addView(dugme("⌖  GPS ile bul", false, 14.5f, 12) { gpsBul() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
-                konumSatir.addView(dugme("İl / ilçe seç", false, 14.5f, 12) { yeniKonumSec(true) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
-                icerik.addView(konumSatir, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                icerik.addView(dugme("📍  İl / ilçe seç", true, 20f, 20) { yeniKonumSec(true) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                icerik.addView(dugme("⌖  GPS ile bul", false, 15f, 13) { gpsBul() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                icerik.addView(yazi(ayar.konumAdi.replace(" (Konumum)", ""), 15f, altin, true).apply { gravity = Gravity.CENTER }, lp(ust = 10))
                 // Dil
                 val dilSatir = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -616,12 +599,16 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 icerik.addView(yazi("Cinsiyet", 12.5f, soluk, true), lp(ust = 12, alt = 4))
                 val cins = LinearLayout(this)
-                listOf(1 to "♂  Erkek", 2 to "♀  Kadın").forEach { (kod, ad) ->
+                listOf(1 to "Erkek", 2 to "Kadın").forEach { (kod, ad) ->
                     val sec = ayar.cinsiyet == kod
                     val kutu = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(8), dp(8), dp(8), dp(6))
                         background = if (sec) yuvarlak(Color.parseColor("#33F2CC6B"), dpf(20), dp(2), altin) else yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
-                        setOnClickListener { cinsiyetSec(kod); karsilamaCiz() }
+                        setOnClickListener {
+                            cinsiyetSec(kod)
+                            karsilamaOrtu?.let { o -> o.removeViewAt(0); o.addView(ArkaPlanView(this@MainActivity, karsilamaTema()), 0, FrameLayout.LayoutParams(-1, -1)) }
+                            karsilamaCiz()
+                        }
                     }
                     val rid = resources.getIdentifier(if (kod == 1) "cins_erkek" else "cins_kadin", "drawable", packageName)
                     if (rid != 0) kutu.addView(ImageView(this).apply { setImageResource(rid); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(92)))

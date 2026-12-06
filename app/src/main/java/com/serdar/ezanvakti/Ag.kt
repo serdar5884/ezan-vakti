@@ -32,8 +32,17 @@ object Ag {
             if (t != null && gecerli(t)) return t
             f.delete()
         }
-        val m = getir(adres)
-        if (!gecerli(m)) throw RuntimeException("Geçersiz veri")
+        // Anlık bağlantı/sunucu aksaklıklarında sayfa hata vermesin: 3 deneme
+        var m = ""; var hata: Exception? = null
+        for (d in 1..3) {
+            try {
+                m = getir(adres)
+                if (gecerli(m)) { hata = null; break }
+                hata = RuntimeException("Geçersiz veri")
+            } catch (e: Exception) { hata = e }
+            if (d < 3) { sonHata = 0L; Thread.sleep(600L * d) }
+        }
+        if (hata != null) throw hata
         synchronized(this) {
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(m)
