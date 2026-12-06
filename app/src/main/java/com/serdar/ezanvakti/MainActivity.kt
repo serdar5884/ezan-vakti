@@ -3386,7 +3386,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Sayfaya Git (Cüz / Sûre / Sayfa çarkları)
-    private fun sayfayaGit() {
+    private fun sayfayaGit(aramaOdak: Boolean = false) {
         val dlg = android.app.Dialog(this)
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val zemin = if (tema.koyu) tema.orta else VURGU
@@ -3447,8 +3447,12 @@ class MainActivity : Activity(), SensorEventListener {
             n?.let { sayfadan(Mushaf.SURE_SAYFA[it - 1]); kilit = true; sure.value = it; kilit = false }
         }
         // Üstte tek, büyük sûre arama kutusu (ad veya numara)
-        kok.addView(aramaKutusu("🔍  Sûre ara (ad veya numara)", sureAraFn).apply { textSize = 17f; setPadding(dp(10), dp(13), dp(10), dp(13)) },
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val ustAra = aramaKutusu("🔍  Sûre ara (ad veya numara)", sureAraFn).apply { textSize = 17f; setPadding(dp(10), dp(13), dp(10), dp(13)) }
+        kok.addView(ustAra, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        if (aramaOdak) ustAra.post {
+            ustAra.requestFocus()
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(ustAra, 0)
+        }
         sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
         sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
             LinearLayout.LayoutParams(0, -2, 1f))
@@ -4375,7 +4379,7 @@ class MainActivity : Activity(), SensorEventListener {
         }.apply { setBackgroundColor(zemin) }
         val icerik = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(68), dp(14), dp(96))
+            setPadding(dp(14), dp(110), dp(14), dp(96))
             clipToPadding = false; clipChildren = false
         }
         // Okuma sekmeleri: Çeviri · Arapça · Karışık · Öğren
@@ -4394,6 +4398,11 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val ustCubuk = FrameLayout(this).apply { setBackgroundColor(zemin); elevation = dpf(2) }
         ustCubuk.addView(sekmeler, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(52), dp(8), dp(52), dp(6)) })
+        ustCubuk.addView(yazi("🔍  Sûre ara / sayfaya git", 14f, yazi2R).apply {
+            gravity = Gravity.CENTER; setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = yuvarlak((yaziR and 0x00FFFFFF) or 0x12000000, dpf(16))
+            setOnClickListener { sayfayaGit(true) }
+        }, FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(62), dp(14), dp(8)) })
         val ustYazi = yazi("", 14f, yaziR, true).apply { gravity = Gravity.CENTER }
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
