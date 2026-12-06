@@ -1262,6 +1262,19 @@ class MainActivity : Activity(), SensorEventListener {
             icerik.addView(gunKart, lp(ust = 14))
         }
 
+        // Instagram: günlük hava yorumları (önceki sürümdeki bağlantı)
+        val insta = kart().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val instaKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        instaKol.addView(metin("Bugün hava nasıl?", 14.5f, beyaz, true))
+        instaKol.addView(metin("Daha fazlası için takip edin: @bugun.hava.nasil", 12.5f, beyaz2))
+        insta.addView(instaKol, LinearLayout.LayoutParams(0, -2, 1f))
+        insta.addView(metin("›", 22f, beyaz, true))
+        insta.setOnClickListener {
+            val u = android.net.Uri.parse("https://www.instagram.com/bugun.hava.nasil")
+            try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { toast("Bağlantı açılamadı") }
+        }
+        icerik.addView(insta, lp(ust = 14))
+
         icerik.addView(metin("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, beyaz2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
         d.setContentView(kok)
         d.window?.setLayout(-1, -1)
