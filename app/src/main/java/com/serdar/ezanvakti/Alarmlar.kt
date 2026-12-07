@@ -76,6 +76,7 @@ object Alarmlar {
     /** Bir sonraki vakit, hatırlatma ve gece yarısı yenilemesi için alarm kurar. */
     fun planla(ctx: Context) {
         yedekIsPlanla(ctx)
+        runCatching { KadinHatirlatici.planla(ctx) }
         val p = Ayarlar(ctx)
         val simdi = System.currentTimeMillis()
         val bugun = LocalDate.now()

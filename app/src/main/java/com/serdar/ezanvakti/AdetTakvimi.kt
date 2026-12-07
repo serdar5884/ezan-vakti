@@ -1,7 +1,14 @@
 package com.serdar.ezanvakti
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
@@ -14,6 +21,9 @@ object AdetTakvimi {
     const val HAYIZ_MAX = 10
     const val TEMIZ_MIN = 15
     const val TEMIZ_VARSAYILAN = 20
+    const val NIFAS_MAX = 40
+    private const val K_NIFAS = "nifasBas"
+    private const val K_SAYILAN = "ramSayilan"
 
     private fun sp(c: Context) = c.getSharedPreferences("adet_takvimi", Context.MODE_PRIVATE)
 
@@ -22,7 +32,10 @@ object AdetTakvimi {
     }
 
     /** Durum: evre "Hayız" / "Temiz", bugünkü gün, kalan gün ve tahmini sonraki başlangıç. */
-    class Durum(val evre: String, val gun: Int, val kalan: Int, val sonraki: LocalDate)
+    class Durum(val evre: String, val gun: Int, val kalan: Int, val sonraki: LocalDate) {
+        /** Bildirim günü: tahmini başlangıçtan 2 gün önce. */
+        fun takdir(): LocalDate? = if (evre == "Hayız") null else sonraki.minusDays(2)
+    }
 
     fun ayar(c: Context): Ayar {
         val p = sp(c)
@@ -41,6 +54,7 @@ object AdetTakvimi {
             .putBoolean("kuruldu", true)
             .putString("gecmis", gecmis.joinToString(",") { it.toEpochDay().toString() })
             .apply()
+        runCatching { KadinHatirlatici.planla(c) }
     }
 
     /** Yeni adet başladı: bugünü başlangıç olarak kaydeder. */
@@ -70,6 +84,91 @@ object AdetTakvimi {
                 val sonraki = s.plusDays((d * tur).toLong())
                 Durum("Tahmin", 0, ChronoUnit.DAYS.between(bugun, sonraki).toInt(), sonraki)
             }
+        }
+    }
+
+    /** Nifas (doğum sonrası) başlangıcı; başlarken özel gün modu açılır. */
+    fun nifasBas(c: Context): LocalDate? = sp(c).getLong(K_NIFAS, 0L).takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) }
+
+    fun nifasBaslat(c: Context, bugun: LocalDate = LocalDate.now()) {
+        sp(c).edit().putLong(K_NIFAS, bugun.toEpochDay()).apply()
+        Ayarlar(c).ozelGun = true
+        runCatching { KadinHatirlatici.planla(c) }
+    }
+
+    /** Nifas bitti: özel gün modu kapanır ve gusül hatırlatması hemen gösterilir. */
+    fun nifasBitir(c: Context) {
+        sp(c).edit().remove(K_NIFAS).apply()
+        Ayarlar(c).ozelGun = false
+        runCatching { Alarmlar.bildir(c, KadinHatirlatici.ID_GUSUL_HEMEN, "Gusül zamanı", "Nifas süreniz sona erdi; gusül alıp namaza dönebilirsiniz.") }
+        runCatching { KadinHatirlatici.planla(c) }
+    }
+
+    /**
+     * Son hayız ve nifas döneminde Ramazan'a denk gelen, henüz sayılmamış günleri kaza borcuna ekler.
+     * Her gün bir kez sayılır. Dönen değer eklenen gün sayısıdır.
+     */
+    fun ramazanKazaEkle(c: Context, bugun: LocalDate = LocalDate.now()): Int {
+        val p = sp(c)
+        val sayilan = (p.getStringSet(K_SAYILAN, emptySet()) ?: emptySet()).toMutableSet()
+        val a = ayar(c)
+        val donemler = mutableListOf<Pair<LocalDate, Int>>()
+        a.sonBaslangic?.let { donemler += it to a.hayizGun }
+        nifasBas(c)?.let { donemler += it to NIFAS_MAX }
+        var ek = 0
+        for ((bas, uzun) in donemler) for (i in 0 until uzun) {
+            val t = bas.plusDays(i.toLong())
+            if (t.isAfter(bugun)) break
+            val anahtar = t.toEpochDay().toString()
+            if (anahtar !in sayilan && Oruc.ramazanMi(c, t)) { sayilan += anahtar; ek++ }
+        }
+        if (ek > 0) Oruc.kazaBorcuAyarla(c, Oruc.kazaBorcu(c) + ek)
+        p.edit().putStringSet(K_SAYILAN, sayilan).apply()
+        return ek
+    }
+}
+
+/**
+ * Kadınlara özel bildirimler: âdet başlamadan 2 gün önce ve hayız bitince gusül hatırlatması.
+ * Yalnız kadın cinsiyeti, kurulmuş takvim ve özel gün modu kapalıyken planlanır.
+ */
+object KadinHatirlatici {
+    const val ID_YAKLASAN = 320
+    const val ID_GUSUL = 321
+    const val ID_GUSUL_HEMEN = 322
+    private const val REQ_YAKLASAN = 330
+    private const val REQ_GUSUL = 331
+    private const val ACTION = "KADIN_HATIRLAT"
+    private val SAAT = LocalTime.of(9, 0)
+
+    fun planla(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val p = Ayarlar(ctx)
+        val a = AdetTakvimi.ayar(ctx)
+        val acik = p.cinsiyet == 2 && a.kuruldu && !p.ozelGun
+        val simdi = LocalDateTime.now()
+        val d = AdetTakvimi.durum(ctx)
+        val yaklasan = d?.takdir()?.let { LocalDateTime.of(it, SAAT) }?.takeIf { acik && it.isAfter(simdi) }
+        val gusul = a.sonBaslangic?.let { LocalDateTime.of(it.plusDays(a.hayizGun.toLong()), SAAT) }?.takeIf { acik && it.isAfter(simdi) }
+        kur(ctx, am, REQ_YAKLASAN, yaklasan, "yaklasan")
+        kur(ctx, am, REQ_GUSUL, gusul, "gusul")
+    }
+
+    private fun kur(ctx: Context, am: AlarmManager, req: Int, zaman: LocalDateTime?, tip: String) {
+        val pi = PendingIntent.getBroadcast(ctx, req,
+            Intent(ctx, KadinAlarmReceiver::class.java).apply { action = ACTION; putExtra("tip", tip) },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (zaman == null) { am.cancel(pi); return }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pi)
+    }
+}
+
+class KadinAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (Ayarlar(ctx).ozelGun) return
+        when (intent.getStringExtra("tip")) {
+            "yaklasan" -> Alarmlar.bildir(ctx, KadinHatirlatici.ID_YAKLASAN, "Âdet yaklaşıyor", "Tahmini âdet başlangıcınıza 2 gün kaldı.")
+            "gusul" -> Alarmlar.bildir(ctx, KadinHatirlatici.ID_GUSUL, "Gusül zamanı", "Hayız süreniz tamamlandı; gusül alıp namaza dönebilirsiniz.")
         }
     }
 }

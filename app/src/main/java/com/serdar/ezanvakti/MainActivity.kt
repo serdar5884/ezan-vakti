@@ -5664,9 +5664,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var namazBolum = 0
     private var namazAdim = 0          // adım adım rehberde şu anki adım (0'dan başlar)
     private val namazPref get() = getSharedPreferences("namaz_rehberi", MODE_PRIVATE)
-    private var namazKadin: Boolean
-        get() = namazPref.getBoolean("kadin", ayar.cinsiyet == 2)
-        set(v) { namazPref.edit().putBoolean("kadin", v).apply() }
+    /** Namaz rehberi yalnız seçili cinsiyetin anlatımını gösterir. */
+    private val namazKadin: Boolean get() = ayar.cinsiyet == 2
 
     private fun namazSayfasi(): View {
         val k = kolon()
@@ -5771,6 +5770,32 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 10))
         k.addView(olcu, lp(alt = 12))
         k.addView(anaButon("Yeni âdet başladı") { AdetTakvimi.yeniAdet(this, bugun); goster(Sayfa.KADIN_TAKVIM) }, lp(alt = 10))
+
+        // Nifas (doğum sonrası)
+        val nifas = AdetTakvimi.nifasBas(this)
+        val nk = kart(14)
+        if (nifas != null) {
+            val gun = java.time.temporal.ChronoUnit.DAYS.between(nifas, bugun).toInt() + 1
+            nk.addView(yazi("Nifas · $gun. gün", 15f, YAZI, true))
+            nk.addView(yazi("En çok ${AdetTakvimi.NIFAS_MAX} gün sürer. Özel gün modu açık; bitince gusül hatırlatması gelir.", 13f, YAZI2), lp(ust = 6))
+            nk.addView(anaButon("Nifas bitti · gusül alındı") { AdetTakvimi.nifasBitir(this); toast("Özel gün modu kapatıldı"); goster(Sayfa.KADIN_TAKVIM) }, lp(ust = 10))
+        } else {
+            nk.addView(yazi("Doğum sonrası", 15f, YAZI, true))
+            nk.addView(yazi("Doğum yaptıysanız nifas dönemini başlatın; özel gün modu otomatik açılır.", 13f, YAZI2), lp(ust = 6))
+            nk.addView(anaButon("Nifas başladı") { AdetTakvimi.nifasBaslat(this, bugun); toast("Nifas başladı, özel gün modu açıldı"); goster(Sayfa.KADIN_TAKVIM) }, lp(ust = 10))
+        }
+        k.addView(nk, lp(alt = 12))
+
+        // Ramazan kaza takibi
+        val rk = kart(14)
+        rk.addView(yazi("Ramazan kaza takibi", 15f, YAZI, true))
+        rk.addView(yazi("Güncel kaza borcu: ${Oruc.kazaBorcu(this)} gün. Hayız ve nifas günlerinden Ramazan'a denk gelenleri borca ekler; her gün bir kez sayılır.", 13f, YAZI2), lp(ust = 6))
+        rk.addView(anaButon("Ramazan günlerini borca ekle") {
+            val n = AdetTakvimi.ramazanKazaEkle(this, bugun)
+            toast(if (n > 0) "$n gün kaza borcuna eklendi" else "Eklenecek Ramazan günü yok")
+            goster(Sayfa.KADIN_TAKVIM)
+        }, lp(ust = 10))
+        k.addView(rk, lp(alt = 12))
         k.addView(kart(14).apply {
             addView(anahtar("Özel gün modu", "Hayız/nifas süresince vakit bildirimi, ezan ve hatırlatmalar susar", ayar.ozelGun) { ayar.ozelGun = it; degisti() })
         })
@@ -6892,7 +6917,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun namazDetay(k: LinearLayout, n: NamazRehberi.Namaz) {
         k.addView(baslik(n.ad + " Namazı", "${n.toplam} rekât", geri = true))
-        k.addView(secimSeridi(listOf("Erkek", "Kadın"), if (namazKadin) 1 else 0) { namazKadin = it == 1; namazAdim = 0; goster(Sayfa.NAMAZ) }, lp(alt = 10))
         if (namazBolum >= n.bolumler.size) namazBolum = 0
         k.addView(secimSeridi(n.bolumler.map { "${it.ad.substringBefore(" (")} · ${it.rekat}" }, namazBolum) { namazBolum = it; namazAdim = 0; goster(Sayfa.NAMAZ) }, lp(alt = 12))
         val b = n.bolumler[namazBolum]

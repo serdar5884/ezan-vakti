@@ -54,6 +54,7 @@
         </activity>
 
         <receiver android:name=".VakitAlarmReceiver" android:exported="false" />
+        <receiver android:name=".KadinAlarmReceiver" android:exported="false" />
         <service android:name=".DuyuruServisi" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
