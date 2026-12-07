@@ -704,11 +704,11 @@ class MainActivity : Activity(), SensorEventListener {
         icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
     }
 
-    /** Cinsiyet seçilince: erkek → Kabul Kapısı, kadın → Gül Bahçesi varsayılan teması; namaz rehberi resimleri de buna göre */
+    /** Cinsiyet seçilince: erkek → Medine Şafağı, kadın → Papatya varsayılan teması; namaz rehberi resimleri de buna göre */
     private fun cinsiyetSec(kod: Int, temayiDegistir: Boolean = true) {
         val eski = ayar.cinsiyet
         ayar.cinsiyet = kod
-        if (temayiDegistir && (eski == 0 || ayar.tema == Temalar.varsayilan(eski))) { ayar.tema = Temalar.varsayilan(kod); temaUygula() }
+        if (temayiDegistir && (eski == 0 || ayar.tema == Temalar.varsayilan(eski) || Temalar.eskiVarsayilanMi(ayar.tema))) { ayar.tema = Temalar.varsayilan(kod); temaUygula() }
     }
 
     private fun karsilamaBitir() {

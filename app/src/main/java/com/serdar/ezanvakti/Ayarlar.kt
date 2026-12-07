@@ -99,7 +99,7 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putInt("cinsiyet", v).apply()
 
     var tema: String
-        get() = sp.getString("tema", "Kabul Kapısı")!!
+        get() = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
         set(v) = sp.edit().putString("tema", v).apply()
 
     /** Bildirim çubuğu: 0 Sayaç+Tablo, 1 Sayaç, 2 Tablo, 3 Kapalı */

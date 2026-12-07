@@ -107,8 +107,10 @@ object Temalar {
     private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
     private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
-    /** Cinsiyete göre varsayılan tema: erkek Kabul Kapısı, kadın Gül Bahçesi */
-    fun varsayilan(cinsiyet: Int) = if (cinsiyet == 2) "Gül Bahçesi" else "Kabul Kapısı"
+    /** Cinsiyete göre varsayılan tema: erkek Medine Şafağı, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
+    fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Medine Şafağı"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
+    /** Eski sürümlerin varsayılanları: bunlarda kalan kullanıcı cinsiyet değiştirince yeni varsayılana geçer */
+    fun eskiVarsayilanMi(ad: String) = ad == "Kabul Kapısı" || ad == "Gül Bahçesi"
 
     /** Tema listesi: cinsiyete uygun temalar başta, kalanlar olduğu gibi */
     fun sirali(cinsiyet: Int): List<Tema> {
@@ -122,6 +124,6 @@ object Temalar {
         val t = liste.firstOrNull { it.ad == ayar.tema }
         // Kadın temaları yalnız kadın, erkek temaları yalnız erkek cinsiyetinde kullanılır
         val uygun = t != null && (!t.kadinOzel || ayar.cinsiyet == 2) && (!t.erkekOzel || ayar.cinsiyet == 1)
-        return if (t == null || !uygun) liste.first { it.ad == "Kabul Kapısı" } else t
+        return if (t == null || !uygun) (liste.firstOrNull { it.ad == varsayilan(ayar.cinsiyet) } ?: liste.first { it.ad == "Kabul Kapısı" }) else t
     }
 }
