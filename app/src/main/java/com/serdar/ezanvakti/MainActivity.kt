@@ -705,7 +705,6 @@ class MainActivity : Activity(), SensorEventListener {
     private fun cinsiyetSec(kod: Int, temayiDegistir: Boolean = true) {
         val eski = ayar.cinsiyet
         ayar.cinsiyet = kod
-        namazKadin = kod == 2
         if (temayiDegistir && (eski == 0 || ayar.tema == Temalar.varsayilan(eski))) { ayar.tema = Temalar.varsayilan(kod); temaUygula() }
     }
 
