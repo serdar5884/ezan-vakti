@@ -125,10 +125,12 @@ object Alarmlar {
         // 2b) Kerahat vakti bildirimi (güneş doğarken ve batmadan önce)
         if (p.kerahatBildirim) {
             var kt = Long.MAX_VALUE; var km = ""
+            val u = p.kerahatUyariDk
             for (v in vakitler) {
+                // Kerahat: güneş doğunca ve akşamdan 45 dk önce başlar; uyarı u dk önce gelir
                 val adaylar = listOf(
-                    v[1] to "Güneş doğdu. ${p.kerahatDk} dakika kerahat vakti: bu sürede namaz kılınmaz.",
-                    (v[4] - p.kerahatDk * 60_000L) to "Akşama ${p.kerahatDk} dakika kaldı: kerahat vakti başladı. İkindi namazını kılmadıysanız geciktirmeyin.")
+                    (v[1] - u * 60_000L) to "Güneş doğmak üzere. ${u} dakika sonra ${p.kerahatDk} dakikalık kerahat vakti başlayacak: bu sürede namaz kılınmaz.",
+                    (v[4] - (p.kerahatDk + u) * 60_000L) to "${u} dakika sonra kerahat vakti başlayacak. İkindi namazını kılmadıysanız geciktirmeyin.")
                 for ((t, m) in adaylar) if (t > simdi + 1000 && t < kt) { kt = t; km = m }
             }
             if (kt != Long.MAX_VALUE) kur(ctx, REQ_KERAHAT, kt, Intent(ctx, VakitAlarmReceiver::class.java).apply {

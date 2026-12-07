@@ -149,9 +149,12 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putLong("sessizUyg", v).apply()
 
     // Diğer
-    var kerahatDk: Int
-        get() = sp.getInt("kerahatDk", 45)
-        set(v) = sp.edit().putInt("kerahatDk", v).apply()
+    /** Kerahat vakti süresi sabit: 45 dakika. */
+    val kerahatDk: Int get() = 45
+    /** Kerahat başlamadan kaç dakika önce uyarılacağı. */
+    var kerahatUyariDk: Int
+        get() = sp.getInt("kerahatUyariDk", 10)
+        set(v) = sp.edit().putInt("kerahatUyariDk", v).apply()
     var ezanDuasi: Boolean
         get() = sp.getBoolean("ezanDuasi", false)
         set(v) = sp.edit().putBoolean("ezanDuasi", v).apply()

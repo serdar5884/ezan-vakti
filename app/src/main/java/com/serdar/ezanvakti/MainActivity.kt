@@ -380,6 +380,7 @@ class MainActivity : Activity(), SensorEventListener {
             "hâlime" in b || "halime" in b -> R.drawable.bolum_halim
             "namaz rehber" in b -> R.drawable.bolum_namaz
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
+            "kadınlara" in b -> R.drawable.bolum_kadin
             "öğreniyorum" in b -> R.drawable.bolum_ogren
             b.startsWith("kur'an") || b.startsWith("kuran") -> R.drawable.bolum_kuran
             "tebrik" in b -> R.drawable.bolum_tebrik
@@ -1054,6 +1055,9 @@ class MainActivity : Activity(), SensorEventListener {
                 normal.addView(r)
             }
         }
+        if (ayar.cinsiyet == 2) bolum("Kadınlara Özel", listOf(
+            O("🌸", "Kadınlara Özel") { altSayfa(Sayfa.KADIN_TAKVIM) },
+        ))
         bolum("Kur'an", listOf(
             O("📖\uFE0E", "Kur'an-ı Kerîm") { goster(Sayfa.KURAN) },
             O("✓", "Okuma planı") { goster(Sayfa.KURAN); okumaPlaniPenceresi() },
@@ -1631,6 +1635,8 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(noktalar, lp(ust = 6, alt = 12))
 
         // Keşfet: diğer bölümlere kısayol kartları (yatay kaydırılır)
+        // Kadınlara özel kısayolu (yalnız kadın cinsiyeti)
+        if (ayar.cinsiyet == 2) k.addView(menuSatiri("🌸", "Kadınlara Özel", "Adet takvimi, nifas ve Ramazan kaza takibi") { altSayfa(Sayfa.KADIN_TAKVIM) }.apply { layoutParams = lp(ust = 2, alt = 10) })
         // Tebrik kartları kısayolu
         k.addView(menuSatiri("✉", "Tebrik Kartları", "Cuma, kandil ve bayramlarda sevdiklerinize kart gönderin") { altSayfa(Sayfa.TEBRIK) }.apply { layoutParams = lp(ust = 2, alt = 10) })
         // Uyumadan önce kısayolu
@@ -9658,13 +9664,13 @@ class MainActivity : Activity(), SensorEventListener {
         // Kerahat ve bildirim içeriği
         val ok = kart()
         ok.addView(etiket("Kerahat ve bildirim içeriği"))
-        ok.addView(yazi("Kerahat vakti süresi", 15.5f, YAZI, true), lp(ust = 10, alt = 4))
-        ok.addView(yazi("Güneş doğduktan sonra, öğleden önce ve akşamdan önce", 12.5f, YAZI2), lp(alt = 8))
-        val ks = listOf(30, 40, 45, 50)
-        ok.addView(secimSeridi(ks.map { "$it dk" }, ks.indexOf(ayar.kerahatDk).coerceAtLeast(0)) {
-            ayar.kerahatDk = ks[it]; goster(Sayfa.AYAR)
+        ok.addView(yazi("Kerahat uyarısı", 15.5f, YAZI, true), lp(ust = 10, alt = 4))
+        ok.addView(yazi("Kerahat vakti her zaman 45 dakikadır. Kerahat başlamadan kaç dakika önce uyarılmak istediğinizi seçin.", 12.5f, YAZI2), lp(alt = 8))
+        val us = listOf(5, 10, 15, 20, 30)
+        ok.addView(secimSeridi(us.map { "$it dk önce" }, us.indexOf(ayar.kerahatUyariDk).coerceAtLeast(0)) {
+            ayar.kerahatUyariDk = us[it]; goster(Sayfa.AYAR)
         })
-        ok.addView(anahtar("Kerahat bildirimi", "Güneş doğunca ve akşamdan önce kerahat vaktini bildir", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
+        ok.addView(anahtar("Kerahat bildirimi", "Kerahat vakti başlamadan seçilen süre kadar önce uyarır", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
         ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
         val sozAdlar = arrayOf("Kapalı", "Günde 1 kez (öğle)", "Günde 2 kez (öğle ve akşam)", "Her bildirimde")
         ok.addView(menuSatiri("☙", "Bildirimlerde hadis ve dua", sozAdlar[ayar.sozSiklik.coerceIn(0, 3)]) {
