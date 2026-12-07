@@ -381,6 +381,7 @@ class MainActivity : Activity(), SensorEventListener {
             "namaz rehber" in b -> R.drawable.bolum_namaz
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
             "kadınlara" in b -> R.drawable.bolum_kadin
+            "okuma planı" in b -> R.drawable.bolum_okuma
             "öğreniyorum" in b -> R.drawable.bolum_ogren
             b.startsWith("kur'an") || b.startsWith("kuran") -> R.drawable.bolum_kuran
             "tebrik" in b -> R.drawable.bolum_tebrik
@@ -1048,10 +1049,10 @@ class MainActivity : Activity(), SensorEventListener {
                     if (res != null) h.addView(bolumGorsel(res), LinearLayout.LayoutParams(dp(40), dp(40)))
                     else h.addView(yazi(o.ikon, 18f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12)) },
                         LinearLayout.LayoutParams(dp(40), dp(40)))
-                    h.addView(yazi(o.ad, 12f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 2 }, lp(ust = 6))
-                    r.addView(h, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                    h.addView(yazi(o.ad, 12f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2 }, lp(ust = 6))
+                    r.addView(h, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
                 }
-                repeat(3 - sira.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
+                repeat(3 - sira.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
                 normal.addView(r)
             }
         }
@@ -1143,9 +1144,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
         // Hava durumuna göre zemin rengi
         val renkler = when (v.kod.uppercase()) {
-            "K", "HK", "HKY", "YKY", "KKY", "KR", "DY" -> intArrayOf(0xFF6F8398.toInt(), 0xFF243444.toInt())
-            "HY", "Y", "KY", "HSY", "SY", "MSY", "KSY", "GSY", "KGY" -> intArrayOf(0xFF45566B.toInt(), 0xFF162030.toInt())
-            "A", "AB" -> intArrayOf(0xFF4F8FC4.toInt(), 0xFF1F4F7A.toInt())
+            "A", "GKR" -> intArrayOf(0xFF3E8FD0.toInt(), 0xFF1B4C7E.toInt())      // açık: gök mavisi
+            "AB" -> intArrayOf(0xFF5A9AC8.toInt(), 0xFF24547F.toInt())            // az bulutlu
+            "PB" -> intArrayOf(0xFF6F8FAE.toInt(), 0xFF2E4D6C.toInt())            // parçalı bulutlu
+            "CB" -> intArrayOf(0xFF6B7B8C.toInt(), 0xFF2E3B49.toInt())            // çok bulutlu: gri
+            "HY", "Y", "HSY", "SY", "MSY" -> intArrayOf(0xFF3D5A73.toInt(), 0xFF1A2A3A.toInt()) // yağmurlu
+            "KY", "KSY" -> intArrayOf(0xFF2A3D50.toInt(), 0xFF0E1822.toInt())    // kuvvetli yağmur/sağanak
+            "GSY", "KGY" -> intArrayOf(0xFF4B3F72.toInt(), 0xFF1C1733.toInt())    // gök gürültülü: mor-lacivert
+            "HK", "HKY", "K", "YKY", "KKY", "KR", "DY" -> intArrayOf(0xFF8FA9BF.toInt(), 0xFF3C5165.toInt()) // kar: buz mavisi
+            "S" -> intArrayOf(0xFF8C9AA5.toInt(), 0xFF4A5560.toInt())            // sisli
+            "R" -> intArrayOf(0xFF4F7A7A.toInt(), 0xFF1F3B3B.toInt())            // rüzgârlı: turkuaz
             else -> intArrayOf(0xFF6B7B8C.toInt(), 0xFF2E3B49.toInt())
         }
         val zemin = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, renkler)
