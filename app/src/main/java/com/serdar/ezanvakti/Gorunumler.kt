@@ -259,6 +259,7 @@ class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
 /** Tema arka planı: gradyan, yıldızlar, hilal ve cami silüeti. */
 class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
+    private var foto: Bitmap? = null
     private val rnd = java.util.Random(7)
     private val yildizlar = List(40) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.5f + rnd.nextFloat() * 1.0f, 0.2f + rnd.nextFloat() * 0.8f) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -315,8 +316,24 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
         p.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(t.ust, t.orta, t.alt), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, p)
         p.shader = null
+        t.resim?.let { rid ->
+            // Fotoğraf: ekranı dolduracak şekilde ortalanır, üstüne okunurluk için perde çekilir
+            val bmp = foto ?: BitmapFactory.decodeResource(resources, rid).also { foto = it }
+            val s = maxOf(w / bmp.width, h / bmp.height)
+            val m = Matrix().apply { setScale(s, s); postTranslate((w - bmp.width * s) / 2f, (h - bmp.height * s) / 2f) }
+            c.drawBitmap(bmp, m, bp)
+            val perde = if (t.koyu) Color.BLACK else Color.WHITE
+            p.shader = LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(Color.argb(if (t.koyu) 110 else 150, Color.red(perde), Color.green(perde), Color.blue(perde)),
+                    Color.argb(if (t.koyu) 30 else 40, Color.red(perde), Color.green(perde), Color.blue(perde)),
+                    Color.argb(if (t.koyu) 40 else 40, Color.red(perde), Color.green(perde), Color.blue(perde)),
+                    Color.argb(if (t.koyu) 150 else 170, Color.red(perde), Color.green(perde), Color.blue(perde))),
+                floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, p)
+            p.shader = null
+        }
         if (t.hareketli) { hareket(c, w, h); p.shader = null }
-        if (t.koyu) {
+        if (t.koyu && t.resim == null) {
             for (y in yildizlar) {
                 p.color = Color.argb((y[3] * 45).toInt(), 255, 255, 255)
                 c.drawCircle(y[0] * w, y[1] * h, y[2] * d, p)

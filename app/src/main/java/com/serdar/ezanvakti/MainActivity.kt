@@ -9470,6 +9470,12 @@ class MainActivity : Activity(), SensorEventListener {
             }
             clipToOutline = true
         }
+        t.resim?.let { rid ->
+            onizleme.addView(ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setImageBitmap(android.graphics.BitmapFactory.decodeResource(resources, rid, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
         onizleme.addView(View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(t.vurgu) }
         }, FrameLayout.LayoutParams(dp(10), dp(10), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(6), dp(6), 0) })
