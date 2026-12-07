@@ -16,7 +16,8 @@ data class Tema(
     val menu: Int,                               // alt menü / widget zemini
     val hareketli: Boolean = false,              // arka planda bulut ve nur hareketi
     val resim: Int? = null,                      // arka plan fotoğrafı (drawable)
-    val kadinOzel: Boolean = false               // yalnız kadın cinsiyetinde görünür
+    val kadinOzel: Boolean = false,              // yalnız kadın cinsiyetinde görünür
+    val erkekOzel: Boolean = false               // yalnız erkek cinsiyetinde görünür
 )
 
 object Temalar {
@@ -36,6 +37,23 @@ object Temalar {
         menu = if (koyu) c("#2A1A22") else c("#FFFCFC"), resim = res, kadinOzel = true
     )
 
+    /** Erkeklere özel fotoğraf temaları. */
+    private fun erkekFoto(ad: String, res: Int, koyu: Boolean, vurgu: String, yazi: String, yazi2: String) = Tema(
+        ad = ad,
+        ust = c(if (koyu) "#0A1230" else "#E9F4EE"), orta = c(if (koyu) "#18265A" else "#F2F8F5"), alt = c(if (koyu) "#0B1129" else "#FAFCFB"),
+        koyu = koyu, vurgu = c(vurgu), vurguYazi = if (koyu) c("#1A1A1A") else Color.WHITE,
+        yazi = if (koyu) Color.WHITE else c(yazi), yazi2 = if (koyu) c("#E0FFFFFF") else c(yazi2),
+        kart = if (koyu) c("#1CFFFFFF") else c("#F2FFFFFF"), kartCizgi = if (koyu) c("#2EFFFFFF") else c("#CFE3D8"),
+        menu = if (koyu) c("#0B1129") else c("#FFFFFF"), resim = res, erkekOzel = true
+    )
+
+    private val erkekFotolar = listOf(
+        erkekFoto("Medine Şafağı", R.drawable.erkek_tema_1, false, "#1B7345", "#1F2E26", "#4F6B5B"),
+        erkekFoto("Ramazan Hilali", R.drawable.erkek_tema_2, true, "#F5D27A", "", ""),
+        erkekFoto("Derin Mavi", R.drawable.erkek_tema_3, true, "#F2C94C", "", ""),
+        erkekFoto("Lacivert Doku", R.drawable.erkek_tema_4, true, "#F7DC7E", "", "")
+    )
+
     private val kadinFotolar = listOf(
         fotoTema("Bugenvil", R.drawable.kadin_tema_1, false, "#C2456B", "#33191F", "#B05068"),
         fotoTema("Papatya", R.drawable.kadin_tema_2, false, "#B5536E", "#2F1A21", "#9C4A5B"),
@@ -50,7 +68,7 @@ object Temalar {
         fotoTema("Pembe Çiçekler", R.drawable.kadin_tema_13, true, "#FFD1DC", "", "")
     )
 
-    val liste: List<Tema> = kadinFotolar + listOf(
+    val liste: List<Tema> = erkekFotolar + kadinFotolar + listOf(
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
@@ -85,7 +103,7 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
     private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
     /** Cinsiyete göre varsayılan tema: erkek Kabul Kapısı, kadın Gül Bahçesi */
@@ -95,13 +113,14 @@ object Temalar {
     fun sirali(cinsiyet: Int): List<Tema> {
         val once = when (cinsiyet) { 1 -> ERKEK_ONCE; 2 -> KADIN_ONCE; else -> return liste }
         return (once.mapNotNull { ad -> liste.firstOrNull { it.ad == ad } } + liste.filter { it.ad !in once })
-            .filter { !it.kadinOzel || cinsiyet == 2 }
+            .filter { (!it.kadinOzel || cinsiyet == 2) && (!it.erkekOzel || cinsiyet == 1) }
     }
 
     fun secili(ctx: Context): Tema {
         val ayar = Ayarlar(ctx)
         val t = liste.firstOrNull { it.ad == ayar.tema }
-        // Kadın temaları yalnız kadın cinsiyetinde kullanılır
-        return if (t == null || (t.kadinOzel && ayar.cinsiyet != 2)) liste.first { it.ad == "Kabul Kapısı" } else t
+        // Kadın temaları yalnız kadın, erkek temaları yalnız erkek cinsiyetinde kullanılır
+        val uygun = t != null && (!t.kadinOzel || ayar.cinsiyet == 2) && (!t.erkekOzel || ayar.cinsiyet == 1)
+        return if (t == null || !uygun) liste.first { it.ad == "Kabul Kapısı" } else t
     }
 }
