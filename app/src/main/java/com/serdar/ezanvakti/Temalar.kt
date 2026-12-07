@@ -28,30 +28,31 @@ object Temalar {
             c("#1CFFFFFF"), c("#2EFFFFFF"), c(menu))
 
     /** Kadınlara özel fotoğraf temaları. Yazı rengi görselin tonuna göre seçildi. */
-    private fun fotoTema(ad: String, res: Int, koyu: Boolean, vurgu: String, yazi: String, yazi2: String) = Tema(
+    private fun fotoTema(ad: String, res: Int, koyu: Boolean, vurgu: String, yazi: String, yazi2: String, zemin: String = "#3A2430") = Tema(
         ad = ad,
         ust = c(if (koyu) "#2A1B22" else "#F3E6EA"), orta = c(if (koyu) "#4A2D38" else "#F8EEF1"), alt = c(if (koyu) "#33202A" else "#FCF7F8"),
         koyu = koyu, vurgu = c(vurgu), vurguYazi = if (koyu) c("#1A1A1A") else Color.WHITE,
         yazi = if (koyu) Color.WHITE else c(yazi), yazi2 = if (koyu) c("#E0FFFFFF") else c(yazi2),
-        kart = if (koyu) c("#1CFFFFFF") else c("#F2FFFCFC"), kartCizgi = if (koyu) c("#2EFFFFFF") else c("#E8CDD5"),
+        // koyu fotoğraf temalarında kart zemini neredeyse opak: yazı fotoğraf üstünde okunur kalır
+        kart = if (koyu) c("#EB" + zemin.removePrefix("#")) else c("#F2FFFCFC"), kartCizgi = if (koyu) c("#40FFFFFF") else c("#E8CDD5"),
         menu = if (koyu) c("#2A1A22") else c("#FFFCFC"), resim = res, kadinOzel = true
     )
 
     /** Erkeklere özel fotoğraf temaları. */
-    private fun erkekFoto(ad: String, res: Int, koyu: Boolean, vurgu: String, yazi: String, yazi2: String) = Tema(
+    private fun erkekFoto(ad: String, res: Int, koyu: Boolean, vurgu: String, yazi: String, yazi2: String, zemin: String = "#13204A") = Tema(
         ad = ad,
         ust = c(if (koyu) "#0A1230" else "#E9F4EE"), orta = c(if (koyu) "#18265A" else "#F2F8F5"), alt = c(if (koyu) "#0B1129" else "#FAFCFB"),
         koyu = koyu, vurgu = c(vurgu), vurguYazi = if (koyu) c("#1A1A1A") else Color.WHITE,
         yazi = if (koyu) Color.WHITE else c(yazi), yazi2 = if (koyu) c("#E0FFFFFF") else c(yazi2),
-        kart = if (koyu) c("#1CFFFFFF") else c("#F2FFFFFF"), kartCizgi = if (koyu) c("#2EFFFFFF") else c("#CFE3D8"),
+        kart = if (koyu) c("#EB" + zemin.removePrefix("#")) else c("#F2FFFFFF"), kartCizgi = if (koyu) c("#40FFFFFF") else c("#CFE3D8"),
         menu = if (koyu) c("#0B1129") else c("#FFFFFF"), resim = res, erkekOzel = true
     )
 
     private val erkekFotolar = listOf(
         erkekFoto("Medine Şafağı", R.drawable.erkek_tema_1, false, "#1B7345", "#1F2E26", "#4F6B5B"),
-        erkekFoto("Ramazan Hilali", R.drawable.erkek_tema_2, true, "#F5D27A", "", ""),
-        erkekFoto("Derin Mavi", R.drawable.erkek_tema_3, true, "#F2C94C", "", ""),
-        erkekFoto("Lacivert Doku", R.drawable.erkek_tema_4, true, "#F7DC7E", "", "")
+        erkekFoto("Ramazan Hilali", R.drawable.erkek_tema_2, true, "#F5D27A", "", "", "#14223A"),
+        erkekFoto("Derin Mavi", R.drawable.erkek_tema_3, true, "#F2C94C", "", "", "#0A2E4A"),
+        erkekFoto("Lacivert Doku", R.drawable.erkek_tema_4, true, "#F7DC7E", "", "", "#0C1A36")
     )
 
     private val kadinFotolar = listOf(
@@ -61,11 +62,11 @@ object Temalar {
         fotoTema("Kırmızı Kalpler", R.drawable.kadin_tema_4, false, "#9B1B30", "#2E1417", "#7E2434"),
         fotoTema("Beyaz Güller", R.drawable.kadin_tema_5, false, "#B08A3E", "#3A2C1E", "#6E5A40"),
         fotoTema("Altın Gün Batımı", R.drawable.kadin_tema_6, false, "#C9873C", "#3A2A14", "#7A5A33"),
-        fotoTema("Altın Lale", R.drawable.kadin_tema_8, true, "#F2D49B", "", ""),
+        fotoTema("Altın Lale", R.drawable.kadin_tema_8, true, "#F2D49B", "", "", "#3B2A17"),
         fotoTema("Deniz Kabuğu", R.drawable.kadin_tema_9, false, "#C2456B", "#2B2226", "#6E5C63"),
-        fotoTema("Gümüş Çiçek", R.drawable.kadin_tema_11, true, "#F4B6C8", "", ""),
-        fotoTema("İpek Dalga", R.drawable.kadin_tema_12, true, "#F7D6E0", "", ""),
-        fotoTema("Pembe Çiçekler", R.drawable.kadin_tema_13, true, "#FFD1DC", "", "")
+        fotoTema("Gümüş Çiçek", R.drawable.kadin_tema_11, true, "#F4B6C8", "", "", "#3A2C32"),
+        fotoTema("İpek Dalga", R.drawable.kadin_tema_12, true, "#F7D6E0", "", "", "#2C3A42"),
+        fotoTema("Pembe Çiçekler", R.drawable.kadin_tema_13, true, "#FFD1DC", "", "", "#4A1F30")
     )
 
     val liste: List<Tema> = erkekFotolar + kadinFotolar + listOf(

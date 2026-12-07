@@ -471,7 +471,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun secimSeridi(secenekler: List<String>, secili: Int, sec: (Int) -> Unit): View {
         val s = LinearLayout(this).apply {
-            background = yuvarlak(if (tema.koyu) Color.parseColor("#14FFFFFF") else Color.parseColor("#0F000000"), dpf(14))
+            background = if (tema.resim != null) yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                else yuvarlak(if (tema.koyu) Color.parseColor("#14FFFFFF") else Color.parseColor("#0F000000"), dpf(14))
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val ogeler = mutableListOf<TextView>()
@@ -1382,6 +1383,10 @@ class MainActivity : Activity(), SensorEventListener {
         // Geri sayım halkası
         val halkaKutu = FrameLayout(this)
         halka = HalkaView(this, tema)
+        // Fotoğraflı temada sayaç yazısı fotoğrafın üstünde kalmasın: kart renginde dolu daire
+        if (tema.resim != null) halkaKutu.addView(View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(KART) }
+        }, FrameLayout.LayoutParams(dp(212), dp(212), Gravity.CENTER))
         halkaKutu.addView(halka, FrameLayout.LayoutParams(dp(228), dp(228), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         sayacEtiket = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
@@ -1498,13 +1503,14 @@ class MainActivity : Activity(), SensorEventListener {
                 val siradaki = bugunMu && durum.sonrakiIndex == i && !aktif
                 val hucre = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    background = if (aktif) yuvarlak((VURGU and 0x00FFFFFF) or 0x26000000, dpf(16), dp(2), VURGU)
+                    background = if (aktif && tema.resim != null) yuvarlak(KART, dpf(16), dp(2), VURGU)
+                    else if (aktif) yuvarlak((VURGU and 0x00FFFFFF) or 0x26000000, dpf(16), dp(2), VURGU)
                     else yuvarlak(KART, dpf(16), dp(1), CIZGI)
                     setPadding(dp(10), dp(12), dp(8), dp(12))
                     if (!tema.koyu && !aktif) elevation = dpf(2)
                 }
-                if (aktif) {
-                    // içinde bulunulan vakit yavaşça yanıp söner
+                if (aktif && tema.resim == null) {
+                    // içinde bulunulan vakit yavaşça yanıp söner (fotoğraflı temada zemin opak kalır)
                     val bg = hucre.background
                     val anim = android.animation.ValueAnimator.ofInt(255, 70).apply {
                         duration = 1300; repeatCount = android.animation.ValueAnimator.INFINITE; repeatMode = android.animation.ValueAnimator.REVERSE
