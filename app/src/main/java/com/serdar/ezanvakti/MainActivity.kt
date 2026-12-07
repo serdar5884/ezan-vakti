@@ -5264,6 +5264,14 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi(Kuran.sureler[ezberSure - 1].ad + " Sûresi", 15f, VURGU, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), VURGU); setPadding(dp(8), dp(6), dp(8), dp(6))
         }, lp(alt = 10))
+        // Fâtiha ve Tevbe dışında sure başına besmele (okunacak kelimelere sayılmaz, hep görünür)
+        if (ezberSure != 1 && ezberSure != 9 && ezberAyetler.firstOrNull()?.no == 1) {
+            c.addView(TextView(this).apply {
+                typeface = bilgisayarYazi ?: mushafYazi; textSize = 25f; setTextColor(VURGU)
+                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL
+                text = Ezber.BESMELE_METIN
+            }, lp(alt = 6))
+        }
         c.addView(tv)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(16)) }
         ic.addView(c)
@@ -5535,6 +5543,10 @@ class MainActivity : Activity(), SensorEventListener {
             putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000)
             putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000)
             putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)
+            // Tanıyıcıya okunacak ayetleri ipucu olarak ver (Android 13+); sure başında Eûzü ve besmele de
+            val sira = ezKelime.subList(ezImlec.coerceIn(0, ezKelime.size), minOf(ezKelime.size, ezImlec + 40))
+            val bas = if (ezImlec == 0) Ezber.kelimeler("أعوذ بالله من الشيطان الرجيم" + (if (ezberSure != 1 && ezberSure != 9) " " + Ezber.BESMELE_METIN else "")) else emptyList()
+            putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", Ezber.ipuclari(bas + sira))
         }
         runCatching { t.startListening(i) }.onFailure { toast("Ses tanıma başlatılamadı"); tanimaDurdur() }
     }

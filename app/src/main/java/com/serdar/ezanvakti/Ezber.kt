@@ -47,77 +47,111 @@ object Ezber {
         }
     }
 
-    // ---- Normalleştirme: harekeler, işaretler ve harf varyantları temizlenir
+    // ---- Normalleştirme: harekeler, işaretler, noktalama ve harf varyantları temizlenir
     fun normal(s: String): String {
         val sb = StringBuilder()
-        for (ch in s) {
+        for (ch in s.replace("\uFDF2", "الله")) {
             val c = ch.code
             if (c in 0x064B..0x065F || c == 0x0670 || c in 0x06D6..0x06ED || c == 0x0640 || c in 0x0610..0x061A || c in 0x08D3..0x08FF) continue
-            sb.append(when (ch) {
+            val h = when (ch) {
                 'أ', 'إ', 'آ', 'ٱ', 'ٲ', 'ٳ' -> 'ا'
-                'ى', 'ئ' -> 'ي'
+                'ى', 'ئ', 'ی', 'ې' -> 'ي'
                 'ؤ' -> 'و'
                 'ة' -> 'ه'
+                'ک' -> 'ك'
                 'ء' -> continue
                 else -> ch
-            })
+            }
+            // yalnız Arapça harfler kalır (noktalama, rakam, Latin harfleri atılır)
+            if (h in '\u0621'..'\u064A') sb.append(h)
         }
-        return sb.toString().trim()
+        return sb.toString()
     }
 
     private val ISTIAZE = listOf("اعوذ", "بالله", "من", "الشيطان", "الرجيم")
     private val BESMELE = listOf("بسم", "الله", "الرحمن", "الرحيم")
+    const val BESMELE_METIN = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
 
     /** Sure başında okunan Eûzü ve (Fâtiha dışında) besmeleyi tanınan metinden çıkarır. */
     fun basTemizle(metin: String, sure: Int): String {
         var k = kelimeler(metin)
-        fun bas(l: List<String>): Boolean {
-            if (k.size < l.size) return false
-            return l.indices.count { benzer(normal(k[it]), l[it]) } >= l.size - 1
+        fun bas(l: List<String>): Int {
+            // birleşik yazılmış olabilir ("بسم الله" → "بسمالله"): harf dizisi olarak karşılaştır
+            val hedef = l.joinToString("")
+            var birikim = ""
+            for (n in 1..minOf(k.size, l.size + 2)) {
+                birikim += normal(k[n - 1])
+                if (benzer(birikim, hedef)) return n
+            }
+            return 0
         }
-        if (bas(ISTIAZE)) k = k.drop(ISTIAZE.size)
-        if (sure != 1 && sure != 9 && bas(BESMELE)) k = k.drop(BESMELE.size)
+        bas(ISTIAZE).let { if (it > 0) k = k.drop(it) }
+        if (sure != 1 && sure != 9) bas(BESMELE).let { if (it > 0) k = k.drop(it) }
         return k.joinToString(" ")
     }
 
-    fun kelimeler(s: String) = s.split(Regex("\\s+")).filter { it.isNotBlank() }
+    fun kelimeler(s: String) = s.split(Regex("\\s+")).filter { it.isNotBlank() && normal(it).isNotEmpty() }
 
-    private fun mesafe(a: String, b: String): Int {
-        val d = IntArray(b.length + 1) { it }
+    /** Ses tanımanın sık karıştırdığı harf grupları: aralarındaki değişim yarım hata sayılır. */
+    private val GRUP: Map<Char, Int> = buildMap {
+        listOf("سصث", "تط", "دضظذ", "زذظ", "كق", "هح", "اعء", "يى", "غخ").forEachIndexed { g, h -> h.forEach { putIfAbsent(it, g) } }
+    }
+    private fun yakin(a: Char, b: Char) = GRUP[a] != null && GRUP[a] == GRUP[b]
+    private fun uzunSesli(c: Char) = c == 'ا' || c == 'و' || c == 'ي'
+
+    /** Ağırlıklı harf mesafesi: benzer sesler 0.4, uzun ünlü ekleme/silme 0.5, diğerleri 1. */
+    private fun mesafe(a: String, b: String): Float {
+        fun ek(c: Char) = if (uzunSesli(c)) 0.5f else 1f
+        val d = FloatArray(b.length + 1)
+        for (j in 1..b.length) d[j] = d[j - 1] + ek(b[j - 1])
         for (i in 1..a.length) {
-            var onceki = d[0]; d[0] = i
+            var onceki = d[0]; d[0] += ek(a[i - 1])
             for (j in 1..b.length) {
                 val t = d[j]
-                d[j] = minOf(d[j] + 1, d[j - 1] + 1, onceki + if (a[i - 1] == b[j - 1]) 0 else 1)
+                val deg = when { a[i - 1] == b[j - 1] -> 0f; yakin(a[i - 1], b[j - 1]) -> 0.4f; else -> 1f }
+                d[j] = minOf(d[j] + (if (uzunSesli(a[i - 1])) 0.5f else 1f), d[j - 1] + (if (uzunSesli(b[j - 1])) 0.5f else 1f), onceki + deg)
                 onceki = t
             }
         }
         return d[b.length]
     }
 
-    /** Kelimeler aynı sayılır mı (ses tanımanın küçük hatalarına tolerans). */
+    /** Kelimeler aynı sayılır mı (ses tanımanın küçük hatalarına tolerans, gerçek kelime hatasına değil). */
     fun benzer(a: String, b: String): Boolean {
         if (a == b) return true
+        if (a.isEmpty() || b.isEmpty()) return false
         val x = a.removePrefix("ال"); val y = b.removePrefix("ال")
         if (x == y && x.length > 1) return true
-        val m = maxOf(a.length, b.length)
-        return m >= 3 && mesafe(a, b).toFloat() / m <= 0.34f
+        // "ال" sayılmadan uzunluk: kısa kelimede yalnız benzer ses / uzun ünlü farkı affedilir,
+        // uzun kelimede (7+ harf) bir gerçek harf hatası da tanıma hatası sayılır
+        val m = maxOf(x.length, y.length)
+        val izin = when { m <= 2 -> 0.4f; m <= 6 -> 0.9f; else -> 1.4f }
+        return mesafe(a, b) <= izin
     }
 
     /**
-     * Beklenen kelimelerle okunanları hizalar.
+     * Beklenen kelimelerle okunanları hizalar. Ses tanımanın birleştirdiği ("ياايها")
+     * ya da böldüğü kelimeler de eşleşir.
      * bitti = false iken (canlı dinleme) okunanın sonrasındaki kelimeler "bekliyor" kalır.
      */
     fun karsilastir(beklenenMetin: String, okunanMetin: String, bitti: Boolean): Karsilastirma {
         val b = kelimeler(beklenenMetin); val bn = b.map { normal(it) }
         val o = kelimeler(okunanMetin); val on = o.map { normal(it) }
         val n = bn.size; val m = on.size
-        // Kelime düzeyinde düzenleme mesafesi (hizalama)
-        val dp = Array(n + 1) { IntArray(m + 1) }
-        for (i in 0..n) dp[i][0] = i
-        for (j in 0..m) dp[0][j] = j
-        for (i in 1..n) for (j in 1..m) {
-            dp[i][j] = minOf(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + if (benzer(bn[i - 1], on[j - 1])) 0 else 1)
+        val INF = 1_000_000
+        // hareket: 0 eşle/değiştir, 1 beklenen atlandı, 2 fazladan okunan, 3 iki okunan = bir beklenen, 4 bir okunan = iki beklenen
+        val dp = Array(n + 1) { IntArray(m + 1) { INF } }
+        val yol = Array(n + 1) { IntArray(m + 1) }
+        dp[0][0] = 0
+        for (i in 0..n) for (j in 0..m) {
+            if (i == 0 && j == 0) continue
+            var en = INF; var h = 0
+            if (i > 0 && j > 0) { val v = dp[i - 1][j - 1] + if (benzer(bn[i - 1], on[j - 1])) 0 else 2; if (v < en) { en = v; h = 0 } }
+            if (i > 0) { val v = dp[i - 1][j] + 2; if (v < en) { en = v; h = 1 } }
+            if (j > 0) { val v = dp[i][j - 1] + 2; if (v < en) { en = v; h = 2 } }
+            if (i > 0 && j > 1 && benzer(bn[i - 1], on[j - 2] + on[j - 1])) { val v = dp[i - 1][j - 2] + 1; if (v < en) { en = v; h = 3 } }
+            if (i > 1 && j > 0 && benzer(bn[i - 2] + bn[i - 1], on[j - 1])) { val v = dp[i - 2][j - 1] + 1; if (v < en) { en = v; h = 4 } }
+            dp[i][j] = en; yol[i][j] = h
         }
         // Canlı modda okunanın en iyi bittiği beklenen kelimeyi bul
         var son = n
@@ -126,16 +160,28 @@ object Ezber {
         val eslesen = arrayOfNulls<String>(n)
         var i = son; var j = m
         while (i > 0 || j > 0) {
-            if (i > 0 && j > 0 && dp[i][j] == dp[i - 1][j - 1] + if (benzer(bn[i - 1], on[j - 1])) 0 else 1) {
-                durum[i - 1] = if (benzer(bn[i - 1], on[j - 1])) 1 else 2; eslesen[i - 1] = o[j - 1]; i--; j--
-            } else if (i > 0 && dp[i][j] == dp[i - 1][j] + 1) { durum[i - 1] = 3; i-- }
-            else { j-- }
+            when (if (i == 0) 2 else if (j == 0) 1 else yol[i][j]) {
+                0 -> { durum[i - 1] = if (benzer(bn[i - 1], on[j - 1])) 1 else 2; eslesen[i - 1] = o[j - 1]; i--; j-- }
+                1 -> { durum[i - 1] = 3; i-- }
+                2 -> j--
+                3 -> { durum[i - 1] = 1; eslesen[i - 1] = o[j - 2] + " " + o[j - 1]; i--; j -= 2 }
+                4 -> { durum[i - 1] = 1; durum[i - 2] = 1; eslesen[i - 1] = o[j - 1]; eslesen[i - 2] = o[j - 1]; i -= 2; j-- }
+            }
         }
         if (bitti) for (k in son until n) durum[k] = 3
         val ilk = durum.indexOfFirst { it == 2 || it == 3 }
         val beklenenParca = if (ilk >= 0) b.subList(maxOf(0, ilk - 2), minOf(n, ilk + 1)).joinToString(" ") else ""
         val okunanParca = if (ilk >= 0) (maxOf(0, ilk - 2)..ilk).mapNotNull { k -> eslesen[k] ?: if (k == ilk) "—" else null }.joinToString(" ") else ""
         return Karsilastirma(durum, o, ilk, beklenenParca, okunanParca, son, eslesen)
+    }
+
+    /** Tanıyıcıya ipucu: sıradaki kelimeler ve ayet parçaları (harekesiz). */
+    fun ipuclari(kelimeler: List<String>): ArrayList<String> {
+        val l = LinkedHashSet<String>()
+        val nk = kelimeler.map { normal(it) }.filter { it.isNotEmpty() }
+        nk.chunked(4).take(10).forEach { l.add(it.joinToString(" ")) }
+        nk.take(40).forEach { l.add(it) }
+        return ArrayList(l.take(50))
     }
 
     // ---- Program ve ilerleme
