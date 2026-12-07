@@ -434,14 +434,26 @@ object DurumBildirimi {
         }
     }
 
+    /** Durum çubuğu simgesi: cami silüeti içinde kalan dakika (silüet beyaz, sayı şeffaf oyuk) */
     private fun dakikaIkonu(dk: Long): Icon {
         val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
-            textSize = if (dk >= 10) 70f else 84f
+        val dolgu = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        val cami = android.graphics.Path().apply {
+            addRect(android.graphics.RectF(6f, 86f, 90f, 94f), android.graphics.Path.Direction.CW)   // taban
+            addRect(android.graphics.RectF(14f, 46f, 82f, 86f), android.graphics.Path.Direction.CW)  // gövde
+            addArc(android.graphics.RectF(26f, 22f, 70f, 66f), 180f, 180f)                            // kubbe
+            addRect(android.graphics.RectF(45f, 8f, 51f, 24f), android.graphics.Path.Direction.CW)    // kubbe ucu
+            addRect(android.graphics.RectF(2f, 12f, 12f, 94f), android.graphics.Path.Direction.CW)    // sol minare
+            addRect(android.graphics.RectF(84f, 12f, 94f, 94f), android.graphics.Path.Direction.CW)   // sağ minare
         }
-        val y = 48f - (p.descent() + p.ascent()) / 2f
+        c.drawPath(cami, dolgu)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
+            textSize = if (dk >= 10) 34f else 42f
+        }
+        val y = 66f - (p.descent() + p.ascent()) / 2f
         c.drawText(dk.toString(), 48f, y, p)
         return Icon.createWithBitmap(b)
     }
