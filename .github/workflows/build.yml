@@ -38,21 +38,47 @@ jobs:
 
       - name: APK adını düzenle
         run: |
+          mkdir -p test-apk
+          cp app/build/outputs/apk/release/app-release.apk test-apk/EzanVakti.apk
           cp app/build/outputs/apk/release/app-release.apk EzanVakti.apk
           cp app/build/outputs/bundle/release/app-release.aab EzanVakti-PlayStore.aab
+
+      # Çeviri motorunun (ML Kit) 64 ve 32 bit kütüphaneleri ayrı APK'lara ayrılır: indirme boyutu ~6 MB küçülür.
+      # Aynı imza anahtarıyla yeniden imzalanır, güncellemeler sorunsuz kurulur.
+      - name: İşlemciye göre APK'lar (64 bit ve 32 bit)
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ ! -f app/release.jks ] || [ -z "$KEYSTORE_PASS" ]; then echo "İmza anahtarı yok, tek APK kalıyor"; exit 0; fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ayir() {
+            cp app/build/outputs/apk/release/app-release.apk ham.apk
+            zip -q -d ham.apk "lib/$1/*" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.EC" "META-INF/*.DSA" "META-INF/MANIFEST.MF" || true
+            "$BT/zipalign" -p -f 4 ham.apk hizali.apk
+            "$BT/apksigner" sign --ks app/release.jks --ks-pass env:KEYSTORE_PASS --ks-key-alias "${KEY_ALIAS:-ezanvakti}" --key-pass env:KEYSTORE_PASS --out "$2" hizali.apk
+            "$BT/apksigner" verify "$2"
+            rm -f ham.apk hizali.apk
+          }
+          ayir armeabi-v7a EzanVakti.apk.yeni
+          ayir arm64-v8a EzanVakti-32bit.apk
+          mv EzanVakti.apk.yeni EzanVakti.apk
+          ls -la EzanVakti.apk EzanVakti-32bit.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: EzanVakti-apk
-          path: EzanVakti.apk
+          path: test-apk/EzanVakti.apk
 
       - name: Sürüm yayınla (telefondan indirmek için)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Ezan Vakti 1.0.${{ github.run_number }}
-          body: "Telefonda bu sayfadan EzanVakti.apk dosyasını indirip kurun."
+          body: "Telefonda bu sayfadan EzanVakti.apk dosyasını indirip kurun. Çok eski (32 bit) bir telefonda \"uyumsuz\" hatası alırsanız EzanVakti-32bit.apk dosyasını kurun."
+          fail_on_unmatched_files: false
           files: |
             EzanVakti.apk
+            EzanVakti-32bit.apk
             EzanVakti-PlayStore.aab
             EzanVakti-PlayStore.aab
