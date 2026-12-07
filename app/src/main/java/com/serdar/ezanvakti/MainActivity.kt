@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -866,6 +866,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.EZBER_CALIS -> ezberCalis()
             Sayfa.MAHREC -> mahrecSayfasi()
             Sayfa.NAMAZ -> namazSayfasi()
+            Sayfa.KADIN_TAKVIM -> kadinTakvimSayfasi()
             Sayfa.OGREN -> ogrenSayfasi()
             Sayfa.DERS -> dersSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
@@ -1676,6 +1677,7 @@ class MainActivity : Activity(), SensorEventListener {
         kesfetKart("✉", "Tebrik Kartları", "Cuma, kandil, bayram") { altSayfa(Sayfa.TEBRIK) }
         kesfetKart("🕌\uFE0E", "Cuma Hutbesi", "Bu haftanın ve önceki hutbeler") { altSayfa(Sayfa.HUTBE) }
         kesfetKart("📅\uFE0E", "Takvim", "Miladi, hicri ve dini günler") { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
+        if (ayar.cinsiyet == 2) kesfetKart("🌸", "Kadınlara Özel", "Adet takvimi ve takip") { altSayfa(Sayfa.KADIN_TAKVIM) }
         kesfetKart("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) }
         kesfetKart("☙", "Hadisler", "${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
         kesfetKart("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) }
@@ -5660,6 +5662,7 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ namaz rehberi
     private var namazSecim = -1      // -1 menü, 0..5 namaz, 10 abdest, 11 esaslar, 12 sûreler
     private var namazBolum = 0
+    private var namazAdim = 0          // adım adım rehberde şu anki adım (0'dan başlar)
     private val namazPref get() = getSharedPreferences("namaz_rehberi", MODE_PRIVATE)
     private var namazKadin: Boolean
         get() = namazPref.getBoolean("kadin", ayar.cinsiyet == 2)
@@ -5675,6 +5678,103 @@ class MainActivity : Activity(), SensorEventListener {
             12 -> surelerSayfasi(k)
         }
         return kaydirma(k)
+    }
+
+    // ---- Kadınlara özel takvim (yalnız kadın cinsiyeti seçiliyse görünür) ----
+    private var takvimFormu = false
+    private var takvimHayiz = 7
+    private var takvimTemiz = AdetTakvimi.TEMIZ_VARSAYILAN
+    private var takvimBaslangic: LocalDate? = null
+
+    private fun kadinTakvimSayfasi(): View {
+        val k = kolon()
+        val a = AdetTakvimi.ayar(this)
+        val kurulum = !a.kuruldu || takvimFormu
+        k.addView(baslik("Kadınlara Özel Takvim", if (kurulum) "İlk kurulum" else "Adet takvimi", geri = true))
+        if (kurulum) kadinKurulum(k, a) else kadinDurum(k, a)
+        return kaydirma(k)
+    }
+
+    private fun kadinKurulum(k: LinearLayout, a: AdetTakvimi.Ayar) {
+        k.addView(kart(14).apply {
+            addView(yazi("Takvimi size göre ayarlayalım", 17f, YAZI, true))
+            addView(yazi("Hesap Hanefî ölçüleriyle yapılır: hayız en az 3, en çok 10 gün; iki hayız arasında en az 15 gün temizlik. Âdetiniz kayıtlarınızdan zamanla öğrenilir.", 13.5f, YAZI2).apply { setLineSpacing(0f, 1.2f) }, lp(ust = 6))
+            addView(yazi("Kayıtlarınız yalnız bu cihazda tutulur; hesabınıza, buluta ya da yedeğe gönderilmez.", 12.5f, YAZI2).apply { setLineSpacing(0f, 1.2f) }, lp(ust = 8))
+        }, lp(alt = 12))
+        k.addView(kadinAdim(1, "Son âdetiniz kaç gün sürdü?", "Gün", takvimHayiz, AdetTakvimi.HAYIZ_MIN, AdetTakvimi.HAYIZ_MAX) { takvimHayiz = it; goster(Sayfa.KADIN_TAKVIM) }, lp(alt = 10))
+        k.addView(kadinAdim(2, "İki âdet arasında kaç gün temiz kalıyorsunuz?", "Gün", takvimTemiz, AdetTakvimi.TEMIZ_MIN, 60) { takvimTemiz = it; goster(Sayfa.KADIN_TAKVIM) }, lp(alt = 10))
+        val tarih = takvimBaslangic
+        k.addView(kart(14).apply {
+            addView(yazi("3  Son âdetiniz ne zaman başladı?", 15f, YAZI, true))
+            addView(LinearLayout(this@MainActivity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(yazi(tarih?.let { "${it.dayOfMonth} ${Takvim.AYLAR[it.monthValue - 1]} ${it.year}" } ?: "İsteğe bağlı", 15f, if (tarih == null) YAZI2 else YAZI), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(yazi("Seç", 14f, VURGU_YAZI, true).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8)); background = yuvarlak(VURGU, dpf(14))
+                    setOnClickListener {
+                        val bugun = LocalDate.now(); val g = tarih ?: bugun
+                        android.app.DatePickerDialog(this@MainActivity, { _, y, m, d ->
+                            takvimBaslangic = LocalDate.of(y, m + 1, d); goster(Sayfa.KADIN_TAKVIM)
+                        }, g.year, g.monthValue - 1, g.dayOfMonth).show()
+                    }
+                })
+            }, lp(ust = 8))
+            addView(yazi("Bilmiyorsanız boş bırakın; ilk kaydınızla takvim kendiliğinden oturur.", 12.5f, YAZI2), lp(ust = 8))
+        }, lp(alt = 12))
+        k.addView(anaButon("Başla") {
+            AdetTakvimi.kaydet(this, takvimHayiz, takvimTemiz, takvimBaslangic)
+            takvimFormu = false; takvimBaslangic = null
+            goster(Sayfa.KADIN_TAKVIM)
+        }, lp(ust = 6))
+    }
+
+    private fun kadinAdim(no: Int, soru: String, birim: String, deger: Int, min: Int, max: Int, degis: (Int) -> Unit): View = kart(14).apply {
+        addView(yazi("$no  $soru", 15f, YAZI, true))
+        addView(LinearLayout(this@MainActivity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(yazi(birim, 15f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("−", 22f, VURGU_YAZI, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20)); setOnClickListener { if (deger > min) degis(deger - 1) }
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(yazi("$deger", 22f, YAZI, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(64), -2))
+            addView(yazi("+", 22f, VURGU_YAZI, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(20)); setOnClickListener { if (deger < max) degis(deger + 1) }
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        }, lp(ust = 8))
+    }
+
+    private fun kadinDurum(k: LinearLayout, a: AdetTakvimi.Ayar) {
+        val bugun = LocalDate.now()
+        val d = AdetTakvimi.durum(this, bugun)
+        if (d == null) {
+            k.addView(kart(16).apply {
+                addView(yazi("Henüz âdet kaydı yok. Âdetiniz başladığında aşağıdaki düğmeye dokunun; takvim kendiliğinden oturur.", 14f, YAZI2).apply { setLineSpacing(0f, 1.2f) })
+            }, lp(alt = 12))
+        } else {
+            val ust = kart(18)
+            ust.addView(yazi(if (d.evre == "Tahmin") "Tahmini sonraki âdet" else "Bugün · ${d.evre}", 13f, YAZI2, true))
+            ust.addView(yazi(if (d.evre == "Tahmin") "${d.kalan} gün sonra" else "${d.gun}. gün", 40f, YAZI, true), lp(ust = 4))
+            val metin = when (d.evre) {
+                "Hayız" -> "Hayız bitmesine ${d.kalan} gün var"
+                "Temiz" -> "Sonraki âdete ${d.kalan} gün var"
+                else -> "Beklenen tarih: ${d.sonraki.dayOfMonth} ${Takvim.AYLAR[d.sonraki.monthValue - 1]} ${d.sonraki.year}"
+            }
+            ust.addView(yazi(metin, 14f, YAZI2), lp(ust = 6))
+            k.addView(ust, lp(alt = 12))
+        }
+        val olcu = kart(14)
+        olcu.addView(yazi("Ölçüler", 15f, YAZI, true))
+        olcu.addView(yazi("Hayız ${a.hayizGun} gün · Temizlik ${a.temizGun} gün · Kayıt: ${a.gecmis.size}", 13.5f, YAZI2), lp(ust = 6))
+        olcu.addView(yazi("Ölçüleri değiştir", 14f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(10)); background = yuvarlak(VURGU, dpf(14))
+            setOnClickListener { takvimFormu = true; takvimHayiz = a.hayizGun; takvimTemiz = a.temizGun; takvimBaslangic = null; goster(Sayfa.KADIN_TAKVIM) }
+        }, lp(ust = 10))
+        k.addView(olcu, lp(alt = 12))
+        k.addView(anaButon("Yeni âdet başladı") { AdetTakvimi.yeniAdet(this, bugun); goster(Sayfa.KADIN_TAKVIM) }, lp(alt = 10))
+        k.addView(kart(14).apply {
+            addView(anahtar("Özel gün modu", "Hayız/nifas süresince vakit bildirimi, ezan ve hatırlatmalar susar", ayar.ozelGun) { ayar.ozelGun = it; degisti() })
+        })
+        k.addView(yazi("Kayıtlarınız yalnız bu cihazda tutulur. Tahminler ölçülerinize ve geçmiş kayıtlarınıza dayanır.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
     }
 
     private fun namazAc(i: Int) { namazSecim = i; namazBolum = 0; goster(Sayfa.NAMAZ) }
@@ -6792,55 +6892,82 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun namazDetay(k: LinearLayout, n: NamazRehberi.Namaz) {
         k.addView(baslik(n.ad + " Namazı", "${n.toplam} rekât", geri = true))
-        k.addView(secimSeridi(listOf("Erkek", "Kadın"), if (namazKadin) 1 else 0) { namazKadin = it == 1; goster(Sayfa.NAMAZ) }, lp(alt = 10))
+        k.addView(secimSeridi(listOf("Erkek", "Kadın"), if (namazKadin) 1 else 0) { namazKadin = it == 1; namazAdim = 0; goster(Sayfa.NAMAZ) }, lp(alt = 10))
         if (namazBolum >= n.bolumler.size) namazBolum = 0
-        k.addView(secimSeridi(n.bolumler.map { "${it.ad.substringBefore(" (")} · ${it.rekat}" }, namazBolum) { namazBolum = it; goster(Sayfa.NAMAZ) }, lp(alt = 12))
-        k.addView(kart(14).apply {
-            addView(yazi("ⓘ  " + n.not, 13f, YAZI2).apply { setLineSpacing(0f, 1.15f) })
-        })
+        k.addView(secimSeridi(n.bolumler.map { "${it.ad.substringBefore(" (")} · ${it.rekat}" }, namazBolum) { namazBolum = it; namazAdim = 0; goster(Sayfa.NAMAZ) }, lp(alt = 12))
         val b = n.bolumler[namazBolum]
         val kadin = namazKadin
-        k.addView(anaButon("▶  Sesli ve adım adım oynat") { namazOynat(n, b, kadin) }, lp(alt = 6))
-        var no = 0
-        for ((rekat, adimlar) in NamazRehberi.adimlar(n, b, kadin)) {
-            k.addView(etiket("${b.ad} · $rekat"), lp(ust = 10, alt = 8))
-            for (a in adimlar) {
-                no++
-                val c = LinearLayout(this).apply {
-                    gravity = Gravity.TOP
-                    background = yuvarlak(KART, dpf(18), dp(1), CIZGI)
-                    setPadding(dp(10), dp(10), dp(12), dp(12))
-                }
-                val resimler = durusResmi(a.durus, kadin)
-                if (resimler != null) c.addView(durusResimKutusu(resimler), LinearLayout.LayoutParams(dp(104), dp(104)))
-                else c.addView(DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
-                    background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(14))
-                }, LinearLayout.LayoutParams(dp(78), dp(78)))
-                val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(2), 0, 0) }
-                val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                bas.addView(yazi("$no", 11f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(10)) },
-                    LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
-                bas.addView(yazi(a.baslik, 15.5f, YAZI, true))
-                sag.addView(bas)
-                sag.addView(yazi(a.aciklama, 13.5f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
-                if (a.dualar.isNotEmpty()) {
-                    val sira = LinearLayout(this)
-                    for (key in a.dualar) {
-                        val ad = NamazRehberi.DUALAR[key]?.ad ?: continue
-                        sira.addView(yazi("♪ $ad", 12.5f, VURGU, true).apply {
-                            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(12), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
-                            setPadding(dp(10), dp(6), dp(10), dp(6))
-                            setOnClickListener { duaGoster(key) }
-                        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-                    }
-                    sag.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) }, lp(ust = 8))
-                    val sesli = a.dualar.filter { NamazRehberi.AYETLER.containsKey(it) }
-                    if (sesli.isNotEmpty()) sag.addView(dinleSirasi(sesli), lp(ust = 6))
-                }
-                c.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
-                k.addView(c, lp(alt = 8))
+        val adimlar = NamazRehberi.adimlar(n, b, kadin).flatMap { (rekat, liste) -> liste.map { rekat to it } }
+        if (adimlar.isEmpty()) return
+        if (namazAdim !in adimlar.indices) namazAdim = 0
+        val (rekat, a) = adimlar[namazAdim]
+        val son = namazAdim == adimlar.size - 1
+
+        // Üst bilgi: rekât, adım sayacı, ilerleme çubuğu
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi(rekat, 13f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6)); background = yuvarlak(VURGU, dpf(14))
+        })
+        ust.addView(yazi("Adım ${namazAdim + 1} / ${adimlar.size}", 15f, VURGU, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+        k.addView(ust, lp(alt = 6))
+        val cubuk = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = yuvarlak(KART, dpf(4)) }
+        cubuk.addView(View(this).apply { background = yuvarlak(VURGU, dpf(4)) }, LinearLayout.LayoutParams(0, dp(6), (namazAdim + 1).toFloat()))
+        cubuk.addView(View(this), LinearLayout.LayoutParams(0, dp(6), (adimlar.size - namazAdim - 1).toFloat().coerceAtLeast(0.001f)))
+        k.addView(cubuk, lp(alt = 12))
+
+        // Görsel
+        val resimler = durusResmi(a.durus, kadin)
+        val gorsel: View = if (resimler != null) durusResimKutusu(resimler)
+            else DurusCizim(this, a.durus, kadin, VURGU, (VURGU and 0x00FFFFFF) or 0x40000000).apply {
+                background = yuvarlak((VURGU and 0x00FFFFFF) or 0x12000000, dpf(14))
             }
+        k.addView(kart(10).apply { gravity = Gravity.CENTER; addView(gorsel, LinearLayout.LayoutParams(dp(230), dp(230))) }, lp(alt = 10))
+
+        // Başlık, hükümler, açıklama, dualar
+        val detay = kart(16)
+        detay.addView(yazi(a.baslik, 21f, YAZI, true))
+        for ((etiket, metin) in NamazRehberi.hukumlar(a)) {
+            val renk = when (etiket) { "Farz" -> "#2D6A4F"; "Vacip" -> "#3A5A7A"; "Sünnet" -> "#B08040"; else -> "#5C6B63" }
+            detay.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(yazi(etiket, 12.5f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(10), dp(5), dp(10), dp(5)); background = yuvarlak(Color.parseColor(renk), dpf(12))
+                }, LinearLayout.LayoutParams(dp(82), -2))
+                addView(yazi(metin, 15f, YAZI), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+            }, lp(ust = 10))
         }
+        detay.addView(yazi(a.aciklama, 14.5f, YAZI2).apply { setLineSpacing(0f, 1.2f) }, lp(ust = 12))
+        if (a.dualar.isNotEmpty()) {
+            val sira = LinearLayout(this)
+            for (key in a.dualar) {
+                val ad = NamazRehberi.DUALAR[key]?.ad ?: continue
+                sira.addView(yazi("♪ $ad", 12.5f, VURGU, true).apply {
+                    background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(12), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    setOnClickListener { duaGoster(key) }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            }
+            detay.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) }, lp(ust = 12))
+            val sesli = a.dualar.filter { NamazRehberi.AYETLER.containsKey(it) }
+            if (sesli.isNotEmpty()) detay.addView(dinleSirasi(sesli), lp(ust = 8))
+        }
+        k.addView(detay, lp(ust = 6))
+
+        // Alt gezinme: oynat, önceki, sonraki
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        nav.addView(yazi("▶", 18f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(26))
+            setOnClickListener { namazOynat(n, b, kadin) }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        nav.addView(yazi("Önceki", 15f, YAZI, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14)); background = yuvarlak(KART, dpf(16), dp(1), CIZGI)
+            setOnClickListener { if (namazAdim > 0) namazAdim--; goster(Sayfa.NAMAZ) }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        nav.addView(yazi(if (son) "Baştan başla" else "Sonraki", 15f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(14), dp(12), dp(14)); background = yuvarlak(VURGU, dpf(16))
+            setOnClickListener { namazAdim = if (son) 0 else namazAdim + 1; goster(Sayfa.NAMAZ) }
+        }, LinearLayout.LayoutParams(0, -2, 1.4f).apply { marginStart = dp(8) })
+        k.addView(nav, lp(ust = 14))
         k.addView(yazi("Duaların üzerine dokunarak Arapçasını, okunuşunu ve anlamını görebilirsiniz. Fâtiha ve sûreleri Saad el-Gâmidî'den dinleyebilirsiniz.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
     }
 

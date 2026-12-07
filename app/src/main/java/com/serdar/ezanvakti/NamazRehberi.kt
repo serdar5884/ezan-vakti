@@ -137,6 +137,31 @@ object NamazRehberi {
         else "Niyet ettim Allah rızası için bugünkü ${n.niyetVakti} namazının ${b.niyetAdi} kılmaya."
 
     /** Her rekâtın adımları: (rekât başlığı, adımlar) */
+    /** Adımın hükümleri (etiket, metin): adım türü ve metnine göre türetilir. Fıkhî sınıflandırma yaklaşık. */
+    fun hukumlar(a: Adim): List<Pair<String, String>> {
+        val l = ArrayList<Pair<String, String>>()
+        val m = a.baslik + " " + a.aciklama
+        when (a.durus) {
+            Durus.NIYET -> l.add("Farz" to "Niyet etmek")
+            Durus.TEKBIR -> l.add("Farz" to "Tekbîr-i tahrîme")
+            Durus.KIYAM -> {
+                l.add("Farz" to "Kıyam")
+                if (m.contains("Fâtiha") || m.contains("Kıraat") || m.contains("kıraat") || m.contains("sûre")) l.add("Farz" to "Kıraat")
+                if (m.contains("Fâtiha")) l.add("Vacip" to "Fâtiha okumak")
+                if (m.contains("sûre") || m.contains("Sûre")) l.add("Sünnet" to "Fâtiha'dan sonra sûre")
+                l.add("Edep" to "Gözleri secde yerine dikmek")
+            }
+            Durus.RUKU -> l.add("Farz" to "Rükû")
+            Durus.KAVME -> l.add("Farz" to "Rükûdan doğrulmak")
+            Durus.SECDE -> l.add("Farz" to "Secde")
+            Durus.CELSE -> l.add("Farz" to "Oturuş")
+            Durus.KADE -> l.add("Farz" to "Son oturuş (kade)")
+            Durus.SELAM -> l.add("Vacip" to "Selâm vermek")
+        }
+        if (m.contains("Besmele") || m.contains("Âmin") || m.contains("âmin")) l.add("Sünnet" to "Besmele ve gizlice «Âmin»")
+        return l
+    }
+
     fun adimlar(n: Namaz, b: Bolum, kadin: Boolean): List<Pair<String, List<Adim>>> {
         val sonuc = mutableListOf<Pair<String, List<Adim>>>()
         val tekbirAcik = if (kadin) "Eller omuz hizasına kaldırılır, parmak uçları omuz başına gelir; avuç içleri kıbleye bakar."
