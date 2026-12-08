@@ -347,6 +347,9 @@ class WidgetIsi : android.app.job.JobService() {
     override fun onStartJob(params: android.app.job.JobParameters?): Boolean {
         runCatching { WidgetGuncelle.hepsi(this) }
         runCatching { Alarmlar.planla(this) }
+        // Yeni sürüm kontrolü (6 saatte bir; ağ isteği ana iş parçacığında yapılmaz)
+        val uc = applicationContext
+        Thread { runCatching { Guncelleme.kontrol(uc) } }.start()
         return false
     }
     override fun onStopJob(params: android.app.job.JobParameters?) = false

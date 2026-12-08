@@ -107,6 +107,7 @@ class MainActivity : Activity(), SensorEventListener {
         Thread {
             VakitTablo.onYukle(uc)
             runCatching { Kuran.diyanetVar(uc, 1, 1) }
+            runCatching { Guncelleme.kontrol(uc) }
         }.apply { priority = Thread.MIN_PRIORITY }.start()
         OrtakHatim.baslat(this)
         tema = Temalar.secili(this)
@@ -151,6 +152,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
     private fun okumaIsle(i: Intent?) {
         val ac = i?.getStringExtra("ac") ?: return
+        if (ac == "guncelle") { i.removeExtra("ac"); webAc(Guncelleme.indirmeAdresi(this)); return }
         if (ac != "okuma" && ac != "ramazan") return
         i.removeExtra("ac")
         if (ac == "ramazan") ramazanKosesi() else okuAc(Hatim.ilkOkunmamis(this))
@@ -1456,8 +1458,14 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_alarm); setColorFilter(VURGU) },
                 FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-            contentDescription = "Ezan ve vakit alarmları"
-            setOnClickListener { altSayfa(Sayfa.EZAN) }
+            contentDescription = "Bildirimler ve alarm ayarları"
+            setOnClickListener { bildirimPaneli() }
+            // Okunmamış duyuru / yeni sürüm rozeti
+            val sayi = Duyurular.okunmamis(this@MainActivity) + if (Guncelleme.yeniVar(this@MainActivity)) 1 else 0
+            if (sayi > 0) addView(yazi(if (sayi > 99) "99+" else "$sayi", 9.5f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16)
+                background = yuvarlak(Color.parseColor("#D64545"), dpf(8))
+            }, FrameLayout.LayoutParams(-2, dp(16), Gravity.TOP or Gravity.END))
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
         ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(LinearLayout(this).apply {
@@ -8290,6 +8298,233 @@ class MainActivity : Activity(), SensorEventListener {
         if (sayfaAdi == null && link == null) altSayfa(Sayfa.DUYURULAR) else duyuruGit(sayfaAdi, link)
     }
 
+    /** Sessize alma ayarları kartı (Ayarlar sayfası ve bildirim paneli ortak kullanır) */
+    private fun sessizKarti(yenile: () -> Unit): View {
+        val sk = kart()
+        sk.addView(etiket("Sessize alma"))
+        sk.addView(anahtar("Cuma vaktinde otomatik sessiz",
+            "Cuma günü öğle vaktinden itibaren ${ayar.cumaSessizDk} dk telefon sessize alınır, sonra eski haline döner", ayar.cumaSessiz) {
+            ayar.cumaSessiz = it; degisti(); yenile()
+        }, lp(ust = 6))
+        if (ayar.cumaSessiz) {
+            val cs = listOf(30, 45, 60, 75, 90)
+            sk.addView(secimSeridi(cs.map { "$it dk" }, cs.indexOf(ayar.cumaSessizDk).coerceAtLeast(0)) {
+                ayar.cumaSessizDk = cs[it]; degisti(); yenile()
+            }, lp(alt = 6))
+        }
+        sk.addView(anahtar("Vakitlerde telefonu sessize al",
+            "Seçili vakitler girdiğinde ${ayar.vakitSessizDk} dk sessiz", ayar.vakitSessiz) {
+            ayar.vakitSessiz = it; degisti(); yenile()
+        })
+        if (ayar.vakitSessiz) {
+            val vs = listOf(10, 15, 20, 30, 40)
+            sk.addView(secimSeridi(vs.map { "$it dk" }, vs.indexOf(ayar.vakitSessizDk).coerceAtLeast(0)) {
+                ayar.vakitSessizDk = vs[it]; degisti(); yenile()
+            }, lp(alt = 6))
+            sk.addView(yazi("Hangi vakitlerde?", 13f, YAZI2), lp(ust = 4, alt = 8))
+            val sira = LinearLayout(this)
+            for ((i, ad) in listOf(0 to "Sabah", 2 to "Öğle", 3 to "İkindi", 4 to "Akşam", 5 to "Yatsı")) {
+                val acik = ayar.vakitSessizAcik(i)
+                sira.addView(yazi((if (acik) "✓ " else "") + ad, 13.5f, if (acik) VURGU_YAZI else YAZI, acik).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+                    background = if (acik) yuvarlak(VURGU, dpf(14)) else yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                    setOnClickListener { ayar.vakitSessizAyarla(i, !acik); degisti(); yenile() }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (i != 5) dp(5) else 0 })
+            }
+            sk.addView(sira, lp(alt = 8))
+        }
+        sk.addView(yazi("Sessiz modu", 15.5f, YAZI, true), lp(ust = 6, alt = 8))
+        sk.addView(secimSeridi(listOf("Titreşim", "Tam sessiz"), ayar.sessizTur) {
+            ayar.sessizTur = it
+            if (it == 1 && !Sessiz.dndIzniVar(this)) {
+                toast("Tam sessiz için \"Rahatsız Etmeyin\" erişimini Ezan Vaktim'e verin")
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+            }
+            degisti(); yenile()
+        })
+        if (ayar.sessizTur == 1 && !Sessiz.dndIzniVar(this))
+            sk.addView(yazi("Rahatsız Etmeyin erişimi verilene kadar titreşim kullanılır.", 12.5f, UYARI), lp(ust = 6))
+        return sk
+
+    }
+
+    /** Kerahat ve bildirim içeriği ayarları kartı */
+    private fun kerahatKarti(yenile: () -> Unit): View {
+        val ok = kart()
+        ok.addView(etiket("Kerahat ve bildirim içeriği"))
+        ok.addView(yazi("Kerahat uyarısı", 15.5f, YAZI, true), lp(ust = 10, alt = 4))
+        ok.addView(yazi("Kerahat vakti her zaman 45 dakikadır. Kerahat başlamadan kaç dakika önce uyarılmak istediğinizi seçin.", 12.5f, YAZI2), lp(alt = 8))
+        val us = listOf(5, 10, 15, 20, 30)
+        ok.addView(secimSeridi(us.map { "$it dk önce" }, us.indexOf(ayar.kerahatUyariDk).coerceAtLeast(0)) {
+            ayar.kerahatUyariDk = us[it]; yenile()
+        })
+        ok.addView(anahtar("Kerahat bildirimi", "Kerahat vakti başlamadan seçilen süre kadar önce uyarır", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
+        ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
+        val sozAdlar = arrayOf("Kapalı", "Günde 1 kez (öğle)", "Günde 2 kez (öğle ve akşam)", "Her bildirimde")
+        ok.addView(menuSatiri("☙", "Bildirimlerde hadis ve dua", sozAdlar[ayar.sozSiklik.coerceIn(0, 3)]) {
+            AlertDialog.Builder(this, diyalogTema()).setTitle("Hadis ve dua sıklığı")
+                .setSingleChoiceItems(sozAdlar, ayar.sozSiklik.coerceIn(0, 3)) { d, w -> ayar.sozSiklik = w; d.dismiss(); yenile() }
+                .setNegativeButton("Vazgeç", null).show()
+        })
+        return ok
+    }
+
+    // ---- Bildirim paneli (üst menüdeki alarm simgesi): bildirimler + bildirim ayarları
+    private var panelSekme = 0
+    private var panel: android.app.Dialog? = null
+
+    private fun bildirimPaneli() {
+        panel?.dismiss()
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        panel = d
+        val genislik = (resources.displayMetrics.widthPixels * 0.9f).toInt()
+        val kok = FrameLayout(this).apply {
+            setBackgroundColor(0x66000000)
+            setOnClickListener { d.dismiss() }
+        }
+        val zemin = if (tema.koyu) tema.orta else Color.parseColor("#FBF8F3")
+        val kap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(zemin); cornerRadii = floatArrayOf(dpf(28), dpf(28), 0f, 0f, 0f, 0f, dpf(28), dpf(28))
+            }
+            isClickable = true
+            clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        }
+        kok.addView(kap, FrameLayout.LayoutParams(genislik, -1, Gravity.END))
+
+        // Başlık şeridi
+        val bas = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(44), dp(14), dp(16))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(karisRenk(VURGU, Color.BLACK, 0.35f), karisRenk(VURGU, Color.BLACK, 0.6f)))
+        }
+        bas.addView(yazi("🔔", 30f, Color.WHITE), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(12) })
+        val bk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bk.addView(yazi("Bildirimler", 20f, Color.WHITE, true))
+        bk.addView(yazi("Güncellemeler, duyurular ve ayarlar", 11.5f, 0xCCFFFFFF.toInt()))
+        bas.addView(bk, LinearLayout.LayoutParams(0, -2, 1f))
+        bas.addView(yazi("✕", 20f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; contentDescription = "Kapat"; setOnClickListener { d.dismiss() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        kap.addView(bas)
+
+        val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(24)) }
+        val kaydir = ScrollView(this).apply { addView(icerik) }
+        kap.addView(kaydir, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        fun ciz() {
+            icerik.removeAllViews()
+            val okunmamis = Duyurular.okunmamis(this)
+            val yeni = Guncelleme.yeniVar(this)
+            // Sekmeler
+            val sek = LinearLayout(this)
+            listOf("Bildirimler" + (if (okunmamis + (if (yeni) 1 else 0) > 0) "  ${okunmamis + (if (yeni) 1 else 0)}" else ""), "⚙ Ayarlar").forEachIndexed { i, ad ->
+                val sec = i == panelSekme
+                sek.addView(yazi(ad, 14.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(12)); maxLines = 1
+                    background = if (sec) yuvarlak(VURGU, dpf(18)) else yuvarlak(KART, dpf(18), dp(1), CIZGI)
+                    setOnClickListener { panelSekme = i; panelCiz?.invoke(); kaydir.scrollTo(0, 0) }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 0) marginEnd = dp(10) })
+            }
+            icerik.addView(sek, lp(alt = 14))
+
+            if (panelSekme == 0) {
+                // Yeni sürüm kartı
+                if (yeni) {
+                    val g = LinearLayout(this).apply {
+                        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14))
+                        background = yuvarlak(KART, dpf(20), dp(2), Color.parseColor("#C98A7A"))
+                    }
+                    g.addView(yazi("⬇", 22f, Color.WHITE, true).apply {
+                        gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(22))
+                    }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
+                    val gk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    gk.addView(yazi("Güncelleme mevcut", 12.5f, Color.parseColor("#B0503A"), true))
+                    gk.addView(yazi("Uygulamanız eski sürümde", 16f, YAZI, true), lp(ust = 2))
+                    gk.addView(yazi("Ezan Vakti ${Guncelleme.yeniAd(this)} hazır. Yeni özellikler ve düzeltmeler için güncelleyin.", 12.5f, YAZI2), lp(ust = 2))
+                    g.addView(gk, LinearLayout.LayoutParams(0, -2, 1f))
+                    g.addView(anaButon("Güncelle") { webAc(Guncelleme.indirmeAdresi(this)) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+                    icerik.addView(g, lp(alt = 12))
+                }
+                val l = Duyurular.liste(this)
+                if (l.isNotEmpty() && okunmamis > 0) icerik.addView(yazi("✓✓ Tümünü okundu işaretle", 13.5f, VURGU, true).apply {
+                    gravity = Gravity.END; setPadding(0, dp(4), 0, dp(10))
+                    setOnClickListener { Duyurular.okundu(this@MainActivity); panelCiz?.invoke(); if (sayfa == Sayfa.VAKIT) goster(Sayfa.VAKIT) }
+                })
+                if (l.isEmpty() && !yeni) icerik.addView(yazi("Henüz bildirim yok. Duyurular ve güncellemeler burada görünür.", 14f, YAZI2).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(40), 0, dp(40))
+                })
+                l.forEachIndexed { i, dy ->
+                    val c = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+                        background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
+                        if (dy.sayfa != null || dy.link != null) setOnClickListener { d.dismiss(); duyuruGit(dy.sayfa, dy.link) }
+                    }
+                    val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                    ust.addView(yazi("Duyuru", 12f, Color.parseColor("#B0503A"), true), LinearLayout.LayoutParams(0, -2, 1f))
+                    ust.addView(yazi(gecenZaman(dy.zaman), 12f, YAZI2))
+                    if (i < okunmamis) ust.addView(View(this).apply { background = yuvarlak(Color.parseColor("#D64545"), dpf(4)) },
+                        LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(6) })
+                    c.addView(ust)
+                    if (dy.baslik.isNotBlank()) c.addView(yazi(dy.baslik, 15.5f, YAZI, true), lp(ust = 4))
+                    if (dy.metin.isNotBlank()) c.addView(yazi(dy.metin, 13.5f, YAZI2).apply { maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
+                    if (dy.sayfa != null || dy.link != null) c.addView(yazi("Aç ›", 13.5f, VURGU, true), lp(ust = 6))
+                    icerik.addView(c, lp(alt = 10))
+                }
+                icerik.addView(ikinciButon("Tüm duyurular") { d.dismiss(); altSayfa(Sayfa.DUYURULAR) }, lp(ust = 6))
+            } else {
+                icerik.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Ezan sesi, vakit girince ezan okunsun") { d.dismiss(); altSayfa(Sayfa.EZAN) })
+                icerik.addView(menuSatiri("◷", "Vakit bildirimleri", "Vakit girince bildirim, 5 dk – 2 saat önce hatırlatma") { d.dismiss(); altSayfa(Sayfa.BILDIRIM) })
+                icerik.addView(sessizKarti { panelCiz?.invoke() }, lp(ust = 6))
+                icerik.addView(kerahatKarti { panelCiz?.invoke() }, lp(ust = 6))
+                val dk = kart()
+                dk.addView(anahtar("Duyuru bildirimleri", "Kapatırsanız duyurular bildirim olarak gelmez. Ezan ve vakit bildirimleri etkilenmez.", Duyurular.acik(this)) {
+                    Duyurular.ayarla(this, it)
+                })
+                icerik.addView(dk, lp(ust = 6))
+            }
+        }
+        panelCiz = { ciz() }
+        ciz()
+        // Duyuruları ve sürümü arka planda tazele
+        val uc = applicationContext
+        Thread {
+            Duyurular.topla(uc)
+            val degisti = Duyurular.uzaktan(uc)
+            runCatching { Guncelleme.kontrol(uc) }
+            runOnUiThread { if (panel === d && d.isShowing && (degisti || Guncelleme.yeniVar(uc))) panelCiz?.invoke() }
+        }.start()
+
+        d.setContentView(kok)
+        d.window?.setLayout(-1, -1)
+        d.setOnDismissListener {
+            if (panel === d) { panel = null; panelCiz = null }
+            // Rozet ve sayfa güncel kalsın
+            if (sayfa == Sayfa.VAKIT || sayfa == Sayfa.AYAR) goster(sayfa)
+        }
+        d.show()
+        kap.translationX = genislik.toFloat()
+        kap.animate().translationX(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+    private var panelCiz: (() -> Unit)? = null
+
+    private fun gecenZaman(t: Long): String {
+        val dk = (System.currentTimeMillis() - t) / 60_000
+        return when {
+            dk < 1 -> "şimdi"
+            dk < 60 -> "$dk dk önce"
+            dk < 24 * 60 -> "${dk / 60} saat önce"
+            dk < 7 * 24 * 60 -> "${dk / (24 * 60)} gün önce"
+            else -> java.text.SimpleDateFormat("d MMM", java.util.Locale("tr")).format(java.util.Date(t))
+        }
+    }
+
+    private fun karisRenk(a: Int, b: Int, oran: Float): Int {
+        val o = oran.coerceIn(0f, 1f)
+        return Color.rgb((Color.red(a) * (1 - o) + Color.red(b) * o).toInt(), (Color.green(a) * (1 - o) + Color.green(b) * o).toInt(), (Color.blue(a) * (1 - o) + Color.blue(b) * o).toInt())
+    }
+
     private fun duyurularSayfasi(): View {
         val k = kolon()
         Duyurular.topla(this); Duyurular.okundu(this)
@@ -10059,71 +10294,8 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 6))
         k.addView(bc)
 
-        // Sessize alma
-        val sk = kart()
-        sk.addView(etiket("Sessize alma"))
-        sk.addView(anahtar("Cuma vaktinde otomatik sessiz",
-            "Cuma günü öğle vaktinden itibaren ${ayar.cumaSessizDk} dk telefon sessize alınır, sonra eski haline döner", ayar.cumaSessiz) {
-            ayar.cumaSessiz = it; degisti(); goster(Sayfa.AYAR)
-        }, lp(ust = 6))
-        if (ayar.cumaSessiz) {
-            val cs = listOf(30, 45, 60, 75, 90)
-            sk.addView(secimSeridi(cs.map { "$it dk" }, cs.indexOf(ayar.cumaSessizDk).coerceAtLeast(0)) {
-                ayar.cumaSessizDk = cs[it]; degisti(); goster(Sayfa.AYAR)
-            }, lp(alt = 6))
-        }
-        sk.addView(anahtar("Vakitlerde telefonu sessize al",
-            "Seçili vakitler girdiğinde ${ayar.vakitSessizDk} dk sessiz", ayar.vakitSessiz) {
-            ayar.vakitSessiz = it; degisti(); goster(Sayfa.AYAR)
-        })
-        if (ayar.vakitSessiz) {
-            val vs = listOf(10, 15, 20, 30, 40)
-            sk.addView(secimSeridi(vs.map { "$it dk" }, vs.indexOf(ayar.vakitSessizDk).coerceAtLeast(0)) {
-                ayar.vakitSessizDk = vs[it]; degisti(); goster(Sayfa.AYAR)
-            }, lp(alt = 6))
-            sk.addView(yazi("Hangi vakitlerde?", 13f, YAZI2), lp(ust = 4, alt = 8))
-            val sira = LinearLayout(this)
-            for ((i, ad) in listOf(0 to "Sabah", 2 to "Öğle", 3 to "İkindi", 4 to "Akşam", 5 to "Yatsı")) {
-                val acik = ayar.vakitSessizAcik(i)
-                sira.addView(yazi((if (acik) "✓ " else "") + ad, 13.5f, if (acik) VURGU_YAZI else YAZI, acik).apply {
-                    gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
-                    background = if (acik) yuvarlak(VURGU, dpf(14)) else yuvarlak(KART, dpf(14), dp(1), CIZGI)
-                    setOnClickListener { ayar.vakitSessizAyarla(i, !acik); degisti(); goster(Sayfa.AYAR) }
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (i != 5) dp(5) else 0 })
-            }
-            sk.addView(sira, lp(alt = 8))
-        }
-        sk.addView(yazi("Sessiz modu", 15.5f, YAZI, true), lp(ust = 6, alt = 8))
-        sk.addView(secimSeridi(listOf("Titreşim", "Tam sessiz"), ayar.sessizTur) {
-            ayar.sessizTur = it
-            if (it == 1 && !Sessiz.dndIzniVar(this)) {
-                toast("Tam sessiz için \"Rahatsız Etmeyin\" erişimini Ezan Vaktim'e verin")
-                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-            }
-            degisti(); goster(Sayfa.AYAR)
-        })
-        if (ayar.sessizTur == 1 && !Sessiz.dndIzniVar(this))
-            sk.addView(yazi("Rahatsız Etmeyin erişimi verilene kadar titreşim kullanılır.", 12.5f, UYARI), lp(ust = 6))
-        k.addView(sk)
-
-        // Kerahat ve bildirim içeriği
-        val ok = kart()
-        ok.addView(etiket("Kerahat ve bildirim içeriği"))
-        ok.addView(yazi("Kerahat uyarısı", 15.5f, YAZI, true), lp(ust = 10, alt = 4))
-        ok.addView(yazi("Kerahat vakti her zaman 45 dakikadır. Kerahat başlamadan kaç dakika önce uyarılmak istediğinizi seçin.", 12.5f, YAZI2), lp(alt = 8))
-        val us = listOf(5, 10, 15, 20, 30)
-        ok.addView(secimSeridi(us.map { "$it dk önce" }, us.indexOf(ayar.kerahatUyariDk).coerceAtLeast(0)) {
-            ayar.kerahatUyariDk = us[it]; goster(Sayfa.AYAR)
-        })
-        ok.addView(anahtar("Kerahat bildirimi", "Kerahat vakti başlamadan seçilen süre kadar önce uyarır", ayar.kerahatBildirim) { ayar.kerahatBildirim = it; degisti() }, lp(ust = 6))
-        ok.addView(anahtar("Ezan duası", "Vakit bildiriminde ezan duasını göster", ayar.ezanDuasi) { ayar.ezanDuasi = it }, lp(ust = 6))
-        val sozAdlar = arrayOf("Kapalı", "Günde 1 kez (öğle)", "Günde 2 kez (öğle ve akşam)", "Her bildirimde")
-        ok.addView(menuSatiri("☙", "Bildirimlerde hadis ve dua", sozAdlar[ayar.sozSiklik.coerceIn(0, 3)]) {
-            AlertDialog.Builder(this, diyalogTema()).setTitle("Hadis ve dua sıklığı")
-                .setSingleChoiceItems(sozAdlar, ayar.sozSiklik.coerceIn(0, 3)) { d, w -> ayar.sozSiklik = w; d.dismiss(); goster(sayfa) }
-                .setNegativeButton("Vazgeç", null).show()
-        })
-        k.addView(ok)
+        k.addView(sessizKarti { goster(Sayfa.AYAR) })
+        k.addView(kerahatKarti { goster(Sayfa.AYAR) })
 
         // Menüler
         k.addView(menuSatiri("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) })
