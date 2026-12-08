@@ -10568,7 +10568,7 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(dp(4), dp(4), dp(4), dp(6))
             background = if (secili) yuvarlak(Color.TRANSPARENT, dpf(16), dp(2), VURGU) else null
             setOnClickListener {
-                ayar.tema = t.ad
+                ayar.tema = t.ad; ayar.temaSecildi = true
                 temaUygula(); degisti(); goster(Sayfa.AYAR)
                 toast("${t.ad} teması uygulandı")
             }

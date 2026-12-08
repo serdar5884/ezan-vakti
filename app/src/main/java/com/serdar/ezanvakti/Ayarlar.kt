@@ -99,8 +99,24 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putInt("cinsiyet", v).apply()
 
     var tema: String
-        get() = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
+        get() {
+            val t = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
+            // Temayı kendisi seçmemiş erkek kullanıcılarda Ramazan ve bayram boyunca Ramazan Hilali
+            return if (cinsiyet == 1 && !temaSecildi && t == Temalar.varsayilan(1) && ramazanDonemi()) "Ramazan Hilali" else t
+        }
         set(v) = sp.edit().putString("tema", v).apply()
+    /** Kullanıcı temayı kendisi seçti mi (otomatik Ramazan teması yalnız seçmeyenlere uygulanır) */
+    var temaSecildi: Boolean
+        get() = sp.getBoolean("temaSecildi", false)
+        set(v) = sp.edit().putBoolean("temaSecildi", v).apply()
+    private fun ramazanDonemi(): Boolean {
+        val bugun = java.time.LocalDate.now()
+        if (bugun == ramazanGun) return ramazanSonuc
+        val h = runCatching { Takvim.hicri(bugun, hicriFark) }.getOrNull()
+        val sonuc = h != null && (h.ay == 8 || (h.ay == 9 && h.gun <= 3))
+        ramazanGun = bugun; ramazanSonuc = sonuc
+        return sonuc
+    }
 
     /** Bildirim çubuğu: 0 Sayaç+Tablo, 1 Sayaç, 2 Tablo, 3 Kapalı */
     /** Vakitler kilit ekranında da görünsün */
@@ -323,4 +339,9 @@ class Ayarlar(ctx: Context) {
     var kuranYazi: Int
         get() = sp.getInt("kuranYazi", 1)
         set(v) = sp.edit().putInt("kuranYazi", v).apply()
+
+    companion object {
+        @Volatile private var ramazanGun: java.time.LocalDate? = null
+        @Volatile private var ramazanSonuc = false
+    }
 }
