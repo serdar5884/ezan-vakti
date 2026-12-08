@@ -7652,7 +7652,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Kelime Hazinesi
-    private class KelimeTest(val liste: List<Kelime>) { var no = 0; var dogru = 0 }
+    private class KelimeTest(val liste: List<KuranKelime>) { var no = 0; var dogru = 0 }
     private var kelimeTest: KelimeTest? = null
     private var kelimeKategori = 0
 

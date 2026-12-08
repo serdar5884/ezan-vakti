@@ -17,7 +17,7 @@ data class Ders(val no: Int, val baslik: String, val ozet: String, val aciklama:
                 val alistirma: Boolean = true)
 
 /** Kur'an kelimesi: Arapça, okunuş, Türkçe anlam */
-data class Kelime(val ar: String, val okunus: String, val anlam: String)
+data class KuranKelime(val ar: String, val okunus: String, val anlam: String)
 
 object Ogren {
     val HARFLER = listOf(
@@ -163,51 +163,51 @@ object Ogren {
     )
 
     /** Kur'an'da sık geçen kelimeler (kategori → kelimeler) */
-    val KELIMELER: List<Pair<String, List<Kelime>>> = listOf(
+    val KELIMELER: List<Pair<String, List<KuranKelime>>> = listOf(
         "İsimler" to listOf(
-            Kelime("اَللّٰهُ", "Allâh", "Allah"), Kelime("رَبٌّ", "rabb", "Rab, terbiye eden"), Kelime("اِلٰهٌ", "ilâh", "ilah, ibadet edilen"),
-            Kelime("رَحْمَةٌ", "rahmet", "rahmet, merhamet"), Kelime("كِتَابٌ", "kitâb", "kitap"), Kelime("قُرْاٰنٌ", "kur'ân", "Kur'an, okunan"),
-            Kelime("اٰيَةٌ", "âyet", "ayet, işaret, delil"), Kelime("رَسُولٌ", "resûl", "elçi"), Kelime("نَبِيٌّ", "nebiyy", "peygamber"),
-            Kelime("مَلَكٌ", "melek", "melek"), Kelime("نَاسٌ", "nâs", "insanlar"), Kelime("اِنْسَانٌ", "insân", "insan"),
-            Kelime("قَوْمٌ", "kavm", "kavim, topluluk"), Kelime("عَبْدٌ", "abd", "kul"), Kelime("يَوْمٌ", "yevm", "gün"),
-            Kelime("اَرْضٌ", "arz", "yeryüzü"), Kelime("سَمَٓاءٌ", "semâ", "gök"), Kelime("مَٓاءٌ", "mâ'", "su"),
-            Kelime("جَنَّةٌ", "cennet", "cennet, bahçe"), Kelime("نَارٌ", "nâr", "ateş, cehennem"), Kelime("دٖينٌ", "dîn", "din; hesap, ceza"),
-            Kelime("حَقٌّ", "hakk", "hak, gerçek"), Kelime("عِلْمٌ", "ilm", "ilim, bilgi"), Kelime("نُورٌ", "nûr", "nur, ışık"),
-            Kelime("قَلْبٌ", "kalb", "kalp"), Kelime("نَفْسٌ", "nefs", "nefis, can, kişi"), Kelime("صَلٰوةٌ", "salâh", "namaz, dua"),
-            Kelime("زَكٰوةٌ", "zekâh", "zekât, arınma"), Kelime("خَيْرٌ", "hayr", "hayır, iyilik"), Kelime("شَيْءٌ", "şey'", "şey"),
-            Kelime("عَذَابٌ", "azâb", "azap"), Kelime("اَجْرٌ", "ecr", "mükâfat, karşılık"), Kelime("هُدًى", "hüden", "hidayet, doğru yol"),
-            Kelime("صِرَاطٌ", "sırât", "yol"), Kelime("اٰخِرَةٌ", "âhiret", "ahiret"), Kelime("دُنْيَا", "dünyâ", "dünya"),
-            Kelime("ذِكْرٌ", "zikr", "zikir, anma, öğüt"), Kelime("صَبْرٌ", "sabr", "sabır"), Kelime("شُكْرٌ", "şükr", "şükür"),
-            Kelime("بَيْتٌ", "beyt", "ev"), Kelime("خَوْفٌ", "havf", "korku"), Kelime("سَلَامٌ", "selâm", "esenlik, barış")),
+            KuranKelime("اَللّٰهُ", "Allâh", "Allah"), KuranKelime("رَبٌّ", "rabb", "Rab, terbiye eden"), KuranKelime("اِلٰهٌ", "ilâh", "ilah, ibadet edilen"),
+            KuranKelime("رَحْمَةٌ", "rahmet", "rahmet, merhamet"), KuranKelime("كِتَابٌ", "kitâb", "kitap"), KuranKelime("قُرْاٰنٌ", "kur'ân", "Kur'an, okunan"),
+            KuranKelime("اٰيَةٌ", "âyet", "ayet, işaret, delil"), KuranKelime("رَسُولٌ", "resûl", "elçi"), KuranKelime("نَبِيٌّ", "nebiyy", "peygamber"),
+            KuranKelime("مَلَكٌ", "melek", "melek"), KuranKelime("نَاسٌ", "nâs", "insanlar"), KuranKelime("اِنْسَانٌ", "insân", "insan"),
+            KuranKelime("قَوْمٌ", "kavm", "kavim, topluluk"), KuranKelime("عَبْدٌ", "abd", "kul"), KuranKelime("يَوْمٌ", "yevm", "gün"),
+            KuranKelime("اَرْضٌ", "arz", "yeryüzü"), KuranKelime("سَمَٓاءٌ", "semâ", "gök"), KuranKelime("مَٓاءٌ", "mâ'", "su"),
+            KuranKelime("جَنَّةٌ", "cennet", "cennet, bahçe"), KuranKelime("نَارٌ", "nâr", "ateş, cehennem"), KuranKelime("دٖينٌ", "dîn", "din; hesap, ceza"),
+            KuranKelime("حَقٌّ", "hakk", "hak, gerçek"), KuranKelime("عِلْمٌ", "ilm", "ilim, bilgi"), KuranKelime("نُورٌ", "nûr", "nur, ışık"),
+            KuranKelime("قَلْبٌ", "kalb", "kalp"), KuranKelime("نَفْسٌ", "nefs", "nefis, can, kişi"), KuranKelime("صَلٰوةٌ", "salâh", "namaz, dua"),
+            KuranKelime("زَكٰوةٌ", "zekâh", "zekât, arınma"), KuranKelime("خَيْرٌ", "hayr", "hayır, iyilik"), KuranKelime("شَيْءٌ", "şey'", "şey"),
+            KuranKelime("عَذَابٌ", "azâb", "azap"), KuranKelime("اَجْرٌ", "ecr", "mükâfat, karşılık"), KuranKelime("هُدًى", "hüden", "hidayet, doğru yol"),
+            KuranKelime("صِرَاطٌ", "sırât", "yol"), KuranKelime("اٰخِرَةٌ", "âhiret", "ahiret"), KuranKelime("دُنْيَا", "dünyâ", "dünya"),
+            KuranKelime("ذِكْرٌ", "zikr", "zikir, anma, öğüt"), KuranKelime("صَبْرٌ", "sabr", "sabır"), KuranKelime("شُكْرٌ", "şükr", "şükür"),
+            KuranKelime("بَيْتٌ", "beyt", "ev"), KuranKelime("خَوْفٌ", "havf", "korku"), KuranKelime("سَلَامٌ", "selâm", "esenlik, barış")),
         "Fiiller" to listOf(
-            Kelime("قَالَ", "kâle", "dedi"), Kelime("قُلْ", "kul", "de, söyle"), Kelime("اٰمَنَ", "âmene", "iman etti"),
-            Kelime("كَفَرَ", "kefera", "inkâr etti"), Kelime("عَلِمَ", "alime", "bildi"), Kelime("خَلَقَ", "halaka", "yarattı"),
-            Kelime("جَعَلَ", "ce'ale", "kıldı, yaptı"), Kelime("كَانَ", "kâne", "idi, oldu"), Kelime("جَٓاءَ", "câe", "geldi"),
-            Kelime("اَنْزَلَ", "enzele", "indirdi"), Kelime("عَمِلَ", "amile", "yaptı, amel etti"), Kelime("يَعْلَمُ", "ya'lemu", "bilir"),
-            Kelime("يَقُولُونَ", "yekûlûne", "derler"), Kelime("نَعْبُدُ", "na'budu", "ibadet ederiz"), Kelime("نَسْتَعٖينُ", "neste'înu", "yardım dileriz"),
-            Kelime("اِهْدِنَا", "ihdinâ", "bizi doğru yola ilet"), Kelime("اَطٖيعُوا", "etî'û", "itaat edin"), Kelime("اتَّقُوا", "ittekû", "sakının"),
-            Kelime("غَفَرَ", "ğafera", "bağışladı"), Kelime("هَدٰى", "hedâ", "doğru yola iletti"), Kelime("رَزَقَ", "rezeka", "rızık verdi"),
-            Kelime("اَعُوذُ", "e'ûzu", "sığınırım"), Kelime("يُؤْمِنُونَ", "yu'minûne", "iman ederler"), Kelime("صَلِّ", "salli", "namaz kıl")),
+            KuranKelime("قَالَ", "kâle", "dedi"), KuranKelime("قُلْ", "kul", "de, söyle"), KuranKelime("اٰمَنَ", "âmene", "iman etti"),
+            KuranKelime("كَفَرَ", "kefera", "inkâr etti"), KuranKelime("عَلِمَ", "alime", "bildi"), KuranKelime("خَلَقَ", "halaka", "yarattı"),
+            KuranKelime("جَعَلَ", "ce'ale", "kıldı, yaptı"), KuranKelime("كَانَ", "kâne", "idi, oldu"), KuranKelime("جَٓاءَ", "câe", "geldi"),
+            KuranKelime("اَنْزَلَ", "enzele", "indirdi"), KuranKelime("عَمِلَ", "amile", "yaptı, amel etti"), KuranKelime("يَعْلَمُ", "ya'lemu", "bilir"),
+            KuranKelime("يَقُولُونَ", "yekûlûne", "derler"), KuranKelime("نَعْبُدُ", "na'budu", "ibadet ederiz"), KuranKelime("نَسْتَعٖينُ", "neste'înu", "yardım dileriz"),
+            KuranKelime("اِهْدِنَا", "ihdinâ", "bizi doğru yola ilet"), KuranKelime("اَطٖيعُوا", "etî'û", "itaat edin"), KuranKelime("اتَّقُوا", "ittekû", "sakının"),
+            KuranKelime("غَفَرَ", "ğafera", "bağışladı"), KuranKelime("هَدٰى", "hedâ", "doğru yola iletti"), KuranKelime("رَزَقَ", "rezeka", "rızık verdi"),
+            KuranKelime("اَعُوذُ", "e'ûzu", "sığınırım"), KuranKelime("يُؤْمِنُونَ", "yu'minûne", "iman ederler"), KuranKelime("صَلِّ", "salli", "namaz kıl")),
         "Kısa kelimeler" to listOf(
-            Kelime("فٖي", "fî", "içinde, -de"), Kelime("مِنْ", "min", "-den"), Kelime("اِلٰى", "ilâ", "-e doğru"),
-            Kelime("عَلٰى", "alâ", "üzerine, -e"), Kelime("عَنْ", "an", "-den, hakkında"), Kelime("مَعَ", "me'a", "ile, beraber"),
-            Kelime("لَا", "lâ", "hayır, yok, değil"), Kelime("مَا", "mâ", "ne; değil"), Kelime("لَمْ", "lem", "-medi, -madı"),
-            Kelime("اِنَّ", "inne", "şüphesiz"), Kelime("اِنْ", "in", "eğer"), Kelime("قَدْ", "kad", "gerçekten, muhakkak"),
-            Kelime("ثُمَّ", "sümme", "sonra"), Kelime("كُلُّ", "küll", "her, hepsi"), Kelime("يَا", "yâ", "ey"),
-            Kelime("بَلْ", "bel", "hayır, bilakis"), Kelime("مَنْ", "men", "kim, kimse"), Kelime("اَلَّذٖي", "ellezî", "o ki"),
-            Kelime("هٰذَا", "hâzâ", "bu"), Kelime("ذٰلِكَ", "zâlike", "şu, o")),
+            KuranKelime("فٖي", "fî", "içinde, -de"), KuranKelime("مِنْ", "min", "-den"), KuranKelime("اِلٰى", "ilâ", "-e doğru"),
+            KuranKelime("عَلٰى", "alâ", "üzerine, -e"), KuranKelime("عَنْ", "an", "-den, hakkında"), KuranKelime("مَعَ", "me'a", "ile, beraber"),
+            KuranKelime("لَا", "lâ", "hayır, yok, değil"), KuranKelime("مَا", "mâ", "ne; değil"), KuranKelime("لَمْ", "lem", "-medi, -madı"),
+            KuranKelime("اِنَّ", "inne", "şüphesiz"), KuranKelime("اِنْ", "in", "eğer"), KuranKelime("قَدْ", "kad", "gerçekten, muhakkak"),
+            KuranKelime("ثُمَّ", "sümme", "sonra"), KuranKelime("كُلُّ", "küll", "her, hepsi"), KuranKelime("يَا", "yâ", "ey"),
+            KuranKelime("بَلْ", "bel", "hayır, bilakis"), KuranKelime("مَنْ", "men", "kim, kimse"), KuranKelime("اَلَّذٖي", "ellezî", "o ki"),
+            KuranKelime("هٰذَا", "hâzâ", "bu"), KuranKelime("ذٰلِكَ", "zâlike", "şu, o")),
         "Zamirler" to listOf(
-            Kelime("هُوَ", "huve", "o (erkek)"), Kelime("هِيَ", "hiye", "o (dişil)"), Kelime("هُمْ", "hum", "onlar"),
-            Kelime("اَنْتَ", "ente", "sen"), Kelime("اَنْتُمْ", "entum", "siz"), Kelime("اَنَا", "enâ", "ben"), Kelime("نَحْنُ", "nahnu", "biz")),
+            KuranKelime("هُوَ", "huve", "o (erkek)"), KuranKelime("هِيَ", "hiye", "o (dişil)"), KuranKelime("هُمْ", "hum", "onlar"),
+            KuranKelime("اَنْتَ", "ente", "sen"), KuranKelime("اَنْتُمْ", "entum", "siz"), KuranKelime("اَنَا", "enâ", "ben"), KuranKelime("نَحْنُ", "nahnu", "biz")),
         "Sıfatlar ve isimler" to listOf(
-            Kelime("اَلرَّحْمٰنُ", "er-Rahmân", "çok merhametli"), Kelime("اَلرَّحٖيمُ", "er-Rahîm", "çok esirgeyen"),
-            Kelime("عَظٖيمٌ", "azîm", "büyük, yüce"), Kelime("عَلٖيمٌ", "alîm", "her şeyi bilen"), Kelime("حَكٖيمٌ", "hakîm", "hikmet sahibi"),
-            Kelime("غَفُورٌ", "ğafûr", "çok bağışlayan"), Kelime("قَدٖيرٌ", "kadîr", "gücü yeten"), Kelime("كَبٖيرٌ", "kebîr", "büyük"),
-            Kelime("اَحَدٌ", "ehad", "bir, tek"), Kelime("سَمٖيعٌ", "semî'", "işiten"), Kelime("بَصٖيرٌ", "basîr", "gören"),
-            Kelime("مُؤْمِنٌ", "mü'min", "inanan"), Kelime("صَالِحٌ", "sâlih", "iyi, salih"), Kelime("كَرٖيمٌ", "kerîm", "cömert, değerli"))
+            KuranKelime("اَلرَّحْمٰنُ", "er-Rahmân", "çok merhametli"), KuranKelime("اَلرَّحٖيمُ", "er-Rahîm", "çok esirgeyen"),
+            KuranKelime("عَظٖيمٌ", "azîm", "büyük, yüce"), KuranKelime("عَلٖيمٌ", "alîm", "her şeyi bilen"), KuranKelime("حَكٖيمٌ", "hakîm", "hikmet sahibi"),
+            KuranKelime("غَفُورٌ", "ğafûr", "çok bağışlayan"), KuranKelime("قَدٖيرٌ", "kadîr", "gücü yeten"), KuranKelime("كَبٖيرٌ", "kebîr", "büyük"),
+            KuranKelime("اَحَدٌ", "ehad", "bir, tek"), KuranKelime("سَمٖيعٌ", "semî'", "işiten"), KuranKelime("بَصٖيرٌ", "basîr", "gören"),
+            KuranKelime("مُؤْمِنٌ", "mü'min", "inanan"), KuranKelime("صَالِحٌ", "sâlih", "iyi, salih"), KuranKelime("كَرٖيمٌ", "kerîm", "cömert, değerli"))
     )
 
-    val TUM_KELIMELER: List<Kelime> by lazy { KELIMELER.flatMap { it.second } }
+    val TUM_KELIMELER: List<KuranKelime> by lazy { KELIMELER.flatMap { it.second } }
 
     /** Kelimenin anlamı/notu: önce dersin notu, sonra kelime hazinesi */
     fun not(d: Ders, o: String): String? = d.notlar[o] ?: TUM_KELIMELER.firstOrNull { it.ar == o }?.let { "${it.okunus} · ${it.anlam}" }
