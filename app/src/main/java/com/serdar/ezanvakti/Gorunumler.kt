@@ -634,7 +634,7 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
     private val playfairDuz get() = font(R.font.playfair_kalin)
     private val cormorant get() = font(R.font.cormorant_kalin)
     private val cormorantItalik get() = font(R.font.cormorant_italik)
-    private val arapFont get() = font(R.font.amiri_quran)
+    private val arapFont get() = font(R.font.scheherazade)
 
     private fun cicek(c: Canvas, x: Float, y: Float, r: Float, renk: Int) {
         p.style = Paint.Style.FILL; p.shader = null

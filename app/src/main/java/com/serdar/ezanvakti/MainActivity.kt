@@ -346,6 +346,7 @@ class MainActivity : Activity(), SensorEventListener {
         val baslikMi = kalin && sp >= 19f && metin.isNotBlank() && metin.none { it.isDigit() }
         if (baslikMi) { typeface = yaziBaslik; textSize = sp * 1.08f }
         else { typeface = if (kalin) yaziKalin else yaziNormal; textSize = sp * 0.93f }
+        if (metin.count { it in '\u0621'..'\u064A' } >= 2) typeface = trHat
         includeFontPadding = false
     }
 
@@ -589,7 +590,7 @@ class MainActivity : Activity(), SensorEventListener {
         when (karsilamaAdim) {
             0 -> {
                 icerik.addView(ImageView(this).apply { setImageResource(R.drawable.logo); elevation = dpf(12) }, LinearLayout.LayoutParams(dp(120), dp(120)))
-                icerik.addView(yazi("السَّلَامُ عَلَيْكُمْ", 30f, altin, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER }, lp(ust = 22))
+                icerik.addView(yazi("السَّلَامُ عَلَيْكُمْ", 30f, altin, true).apply { typeface = trHat; gravity = Gravity.CENTER }, lp(ust = 22))
                 icerik.addView(yazi("Esselâmu Aleyküm", 26f, beyaz, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER }, lp(ust = 6))
                 icerik.addView(yazi("Ezan Vaktim'e hoş geldiniz", 17f, soluk).apply { gravity = Gravity.CENTER }, lp(ust = 8))
                 icerik.addView(yazi("Namaz vakitleri, ezan ve hatırlatmalar, Kur'an, dualar, hadisler ve ortak hatim bir arada.", 14f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 14))
@@ -683,7 +684,7 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(ez, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             }
             else -> {
-                icerik.addView(yazi("بِسْمِ اللّٰهِ", 36f, altin, true).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER })
+                icerik.addView(yazi("بِسْمِ اللّٰهِ", 36f, altin, true).apply { typeface = trHat; gravity = Gravity.CENTER })
                 icerik.addView(yazi("Hayırla Geldiniz", 30f, beyaz, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER }, lp(ust = 14))
                 icerik.addView(yazi(if (ayar.cinsiyet == 2) "Rabbim vakitlerinizi bereketli, ibadetlerinizi makbul, gönlünüzü huzurlu eylesin." else "Rabbim vakitlerinizi bereketli, namazlarınızı makbul, gönlünüzü huzurlu eylesin.", 16f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }, lp(ust = 12))
                 val alinti = LinearLayout(this).apply {
@@ -1782,7 +1783,7 @@ class MainActivity : Activity(), SensorEventListener {
                 gaAlt.text = "$ad Sûresi · ${ay.ayet}. Ayet"
                 // uzun ayetler kartı (ve kayan şeridi) uzatmasın: kısaltılır, tamamı ayrı pencerede
                 gaIc.addView(TextView(this).apply {
-                    text = ay.arapca; typeface = mushafYazi; textSize = 20f; setTextColor(YAZI)
+                    text = ay.arapca; typeface = trHat; textSize = 20f; setTextColor(YAZI)
                     textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(10), 1f)
                     maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 }, lp(ust = 12))
@@ -1791,7 +1792,7 @@ class MainActivity : Activity(), SensorEventListener {
                     setPadding(0, dp(6), 0, 0)
                     setOnClickListener {
                         val ic = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(10), dp(20), dp(10)) }
-                        ic.addView(TextView(this@MainActivity).apply { text = ay.arapca; typeface = mushafYazi; textSize = 22f; setTextColor(YAZI); textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
+                        ic.addView(TextView(this@MainActivity).apply { text = ay.arapca; typeface = trHat; textSize = 22f; setTextColor(YAZI); textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
                         ic.addView(yazi(ay.meal, 15f, YAZI).apply { setLineSpacing(dpf(3), 1f) }, lp(ust = 12))
                         AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$ad Sûresi, ${ay.ayet}. ayet")
                             .setView(ScrollView(this@MainActivity).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
@@ -1841,7 +1842,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 2, alt = 10))
         val kb = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = yaziBaslik })
-        kb.addView(TextView(this).apply { text = "اكتشف"; typeface = mushafYazi; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
+        kb.addView(TextView(this).apply { text = "اكتشف"; typeface = trHat; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
         k.addView(kb, lp(alt = 10))
         // İki satır: kartlar sırayla üst ve alt satıra dağılır
         val kesfet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2326,7 +2327,7 @@ class MainActivity : Activity(), SensorEventListener {
         } else c.addView(etiket(ust))
         c.addView(yazi(d.baslik, 17f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         if (d.arapca.isNotEmpty()) c.addView(TextView(this).apply {
-            text = d.arapca; textSize = if (kisa) 18f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
+            text = d.arapca; typeface = trHat; textSize = if (kisa) 18f else 23f; setTextColor(YAZI); gravity = Gravity.CENTER
             if (kisa) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dpf(6), 1f)
@@ -2837,7 +2838,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(cubuk, lp(ust = 6, alt = 16))
         k.addView(yazi(adim.ad, 20f, YAZI, true).apply { gravity = Gravity.CENTER })
         if (adim.arapca.isNotEmpty()) k.addView(TextView(this).apply {
-            text = adim.arapca; textSize = if (adim.arapca.length > 120) 17f else 24f; setTextColor(VURGU); gravity = Gravity.CENTER
+            text = adim.arapca; typeface = trHat; textSize = if (adim.arapca.length > 120) 17f else 24f; setTextColor(VURGU); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(5), 1f)
         }, lp(ust = 8))
         k.addView(yazi(adim.anlam, 13.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 8))
@@ -3337,6 +3338,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Seçili Kur'an yazısı: Medine mushafı ya da bilgisayar yazısı */
     private val mushafYazi: Typeface?
         get() = when (ayar.kuranYazi) { 1 -> bilgisayarYazi; 2 -> bilgisayarKalin; 3 -> nesihYazi ?: bilgisayarYazi; else -> medineYazi }
+    /** Kur'an okuyucu dışındaki tüm Arapça yazılar: Türkiye hattı (Scheherazade) */
+    private val trHat: Typeface by lazy { bilgisayarYazi ?: Typeface.DEFAULT }
     private val nesihYazi: Typeface? by lazy { runCatching { resources.getFont(R.font.noto_nesih) }.getOrNull() }
 
     /** Okuyucu temaları: (ad, zemin, yazı, ikincil, süs rengi) */
@@ -3627,7 +3630,7 @@ class MainActivity : Activity(), SensorEventListener {
                         val alt = "$yer · ${su.ayetSayisi} ayet" + if (kuranSira == 1) " · ${SureBilgi.INIS[su.no - 1]}. nüzul" else " · Sayfa $sp"
                         val r = satir(su.no.toString(), su.ad, alt, { okuAc(sp, su.no, 1) })
                         (r.getChildAt(0) as TextView).apply { setTextColor(VURGU_YAZI); background = yuvarlak(VURGU, dpf(12)) }
-                        r.addView(yazi("سُورَةُ " + SureBilgi.ARAPCA[su.no - 1], 21f, YAZI, true).apply { typeface = bilgisayarYazi ?: mushafYazi; setPadding(dp(8), 0, dp(4), 0) }, r.childCount - 1)
+                        r.addView(yazi("سُورَةُ " + SureBilgi.ARAPCA[su.no - 1], 21f, YAZI, true).apply { typeface = trHat; setPadding(dp(8), 0, dp(4), 0) }, r.childCount - 1)
                         r.setOnLongClickListener { sureBilgiKarti(su.no); true }
                         liste.addView(r)
                     }
@@ -3892,7 +3895,7 @@ class MainActivity : Activity(), SensorEventListener {
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(52) }
             val ikonV = if (konu.ikon == "الله") object : View(this@MainActivity) {
                 val boya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = VURGU; typeface = medineYazi ?: Typeface.DEFAULT; textAlign = android.graphics.Paint.Align.CENTER
+                    color = VURGU; typeface = trHat; textAlign = android.graphics.Paint.Align.CENTER
                 }
                 val sinir = android.graphics.Rect()
                 override fun onDraw(c: android.graphics.Canvas) {
@@ -5549,7 +5552,7 @@ class MainActivity : Activity(), SensorEventListener {
         val c = kart(16)
         c.addView(yazi("GÜNÜN İSMİ · ${e.no} / 99", 12f, YAZI2, true).apply { letterSpacing = 0.14f; gravity = Gravity.CENTER })
         c.addView(TextView(this).apply {
-            text = e.arapca; typeface = mushafYazi; textSize = 46f; setTextColor(VURGU)
+            text = e.arapca; typeface = trHat; textSize = 46f; setTextColor(VURGU)
             gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; includeFontPadding = true
         }, lp(ust = 6))
         c.addView(yazi(e.ad, 28f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 2))
@@ -5594,7 +5597,7 @@ class MainActivity : Activity(), SensorEventListener {
             m.addView(yazi(e.ad + if (e.no == bugun.no) "  • bugün" else "", 16f, YAZI, true))
             m.addView(yazi(e.anlam, 12.5f, YAZI2), lp(ust = 2))
             r.addView(m, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-            r.addView(TextView(this).apply { text = e.arapca; typeface = mushafYazi; textSize = 22f; setTextColor(YAZI) })
+            r.addView(TextView(this).apply { text = e.arapca; typeface = trHat; textSize = 22f; setTextColor(YAZI) })
             k.addView(r, lp(alt = 7))
         }
         return kaydirma(k)
@@ -5703,7 +5706,7 @@ class MainActivity : Activity(), SensorEventListener {
             for (t in tak) hc.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(2))
                 addView(yazi("${Kuran.sureler[t.sure - 1].ad} ${t.ayet}. ayet · ${t.sayi} kez", 13.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
-                addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = bilgisayarYazi; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
+                addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = trHat; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
                 setOnClickListener {
                     Ezber.setAralik(this@MainActivity, t.sure, t.ayet..t.ayet)
                     ezberSure = t.sure; ezberAyet = 0; ezberMod = 2; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
@@ -5907,7 +5910,7 @@ class MainActivity : Activity(), SensorEventListener {
             val m = sb.length; sb.append("○"); sb.setSpan(AyetSpan(a.no, VURGU), m, sb.length, 0); sb.append("  ")
         }
         val tv = TextView(this).apply {
-            typeface = bilgisayarYazi ?: mushafYazi; textSize = 27f; setTextColor(YAZI)
+            typeface = trHat; textSize = 27f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL; setLineSpacing(dpf(14), 1f)
             setText(sb, TextView.BufferType.SPANNABLE)
             // Dokun: sıradaki kelimeyi silik göster (ipucu). Basılı tut: tüm metne göz at.
@@ -5935,7 +5938,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Fâtiha ve Tevbe dışında sure başına besmele (okunacak kelimelere sayılmaz, hep görünür)
         if (ezberSure != 1 && ezberSure != 9 && ezberAyetler.firstOrNull()?.no == 1) {
             c.addView(TextView(this).apply {
-                typeface = bilgisayarYazi ?: mushafYazi; textSize = 25f; setTextColor(VURGU)
+                typeface = trHat; textSize = 25f; setTextColor(VURGU)
                 textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL
                 text = Ezber.BESMELE_METIN
             }, lp(alt = 6))
@@ -6105,7 +6108,7 @@ class MainActivity : Activity(), SensorEventListener {
                         val b = length; append(ok)
                         setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
                     }
-                    typeface = bilgisayarYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
+                    typeface = trHat; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
         }
@@ -6301,7 +6304,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
         val c = kart(16)
         val ayetTv = TextView(this).apply {
-            typeface = bilgisayarYazi ?: mushafYazi; textSize = 30f; setTextColor(YAZI)
+            typeface = trHat; textSize = 30f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
             text = SpannableStringBuilder(a.metin + "  ").apply { val m = length; append("○"); setSpan(AyetSpan(a.no, VURGU), m, length, 0) }
             highlightColor = Color.TRANSPARENT
@@ -6530,7 +6533,7 @@ class MainActivity : Activity(), SensorEventListener {
         val d = NamazRehberi.DUALAR[anahtar] ?: return
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         c.addView(yazi(d.arapca, 24f, YAZI).apply {
-            typeface = mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
+            typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
         }, lp(alt = 14))
         c.addView(etiket("Okunuşu"), lp(alt = 4))
         c.addView(yazi(d.okunus, 15f, YAZI).apply { setLineSpacing(0f, 1.2f) }, lp(alt = 12))
@@ -6972,7 +6975,7 @@ class MainActivity : Activity(), SensorEventListener {
             for (du in Oruc.DUALAR) ic.addView(kart().apply {
                 addView(yazi(du.baslik, 16f, VURGU, true))
                 if (du.arapca.isNotBlank()) addView(TextView(this@MainActivity).apply {
-                    text = du.arapca; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
+                    text = du.arapca; typeface = trHat; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
                     textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1f)
                 }, lp(ust = 10))
                 addView(yazi(du.okunus, 15f, YAZI).apply { setTypeface(typeface, android.graphics.Typeface.ITALIC) }, lp(ust = 8))
@@ -7304,7 +7307,7 @@ class MainActivity : Activity(), SensorEventListener {
         var i = 0; var soruCevap = -1
         lateinit var ciz: () -> Unit
         fun bolumBasi(t: String) = yazi(t.uppercase(java.util.Locale("tr")), 12f, VURGU, true).apply { letterSpacing = 0.16f; gravity = Gravity.CENTER }
-        fun arapca(t: String) = yazi(t, 28f, YAZI).apply { typeface = mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1.05f) }
+        fun arapca(t: String) = yazi(t, 28f, YAZI).apply { typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1.05f) }
         fun anaMetin(t: String) = yazi(t, 21f, YAZI, true).apply { typeface = yaziBaslik; textSize = 23f; gravity = Gravity.CENTER; setLineSpacing(dpf(3), 1.1f) }
         fun kaynak(t: String) = yazi(t.uppercase(java.util.Locale("tr")), 11.5f, YAZI2, true).apply { letterSpacing = 0.08f; gravity = Gravity.CENTER }
         fun onem(baslik: String, t: String) = LinearLayout(this).apply {
@@ -7735,7 +7738,7 @@ class MainActivity : Activity(), SensorEventListener {
         val k = kolon()
         k.addView(baslik("Mahreç ve Tecvid", "Harflerin çıkış yerleri ve tecvid renkleri", geri = true))
         k.addView(secimSeridi(listOf("Mahreçler", "Tecvid renkleri", "Karışan harfler"), mahrecSekme) { mahrecSekme = it; goster(Sayfa.MAHREC) }, lp(alt = 12))
-        val arapYazi = bilgisayarYazi ?: mushafYazi
+        val arapYazi = trHat
         when (mahrecSekme) {
             0 -> for ((bolge, acik) in Mahrec.BOLGELER) {
                 k.addView(etiket(bolge), lp(ust = 8, alt = 2))
@@ -8014,7 +8017,7 @@ class MainActivity : Activity(), SensorEventListener {
         val zemin = if (koyu) yuvarlak(Color.parseColor("#1AFFFFFF"), dpf(16), dp(1), Color.parseColor("#55F2CC6B")) else yuvarlak(KART, dpf(16), dp(1), CIZGI)
         background = zemin
         setPadding(dp(14), dp(8), dp(14), dp(8)); minimumWidth = dp(70)
-        val harfTv = yazi(metin, boyut, if (koyu) Color.WHITE else YAZI, false).apply { typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
+        val harfTv = yazi(metin, boyut, if (koyu) Color.WHITE else YAZI, false).apply { typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
         addView(harfTv)
         if (alt != null) addView(yazi(alt, 12f, if (koyu) Color.parseColor("#CCFFFFFF") else YAZI2, true).apply { gravity = Gravity.CENTER })
         setOnClickListener {
@@ -8054,7 +8057,7 @@ class MainActivity : Activity(), SensorEventListener {
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(yazi(h.harf, 56f, altin, true).apply {
-            typeface = bilgisayarYazi ?: mushafYazi; gravity = Gravity.CENTER
+            typeface = trHat; gravity = Gravity.CENTER
             setShadowLayer(dpf(14), 0f, 0f, (altin and 0x00FFFFFF) or 0x88000000.toInt())
             background = yuvarlak(Color.parseColor("#14FFFFFF"), dpf(22), dp(1), Color.parseColor("#66F2CC6B"))
             setOnClickListener { harfAdiTurkce(h) }
@@ -8178,7 +8181,7 @@ class MainActivity : Activity(), SensorEventListener {
         kap.addView(yazi("Soru ${soruNo + 1} / $toplam · $tarif", 13f, YAZI2), lp(ust = 4))
         q.dinle?.let { f -> kap.addView(anaButon("🔊 Dinle") { f() }, lp(ust = 10)) }
         if (q.soru.isNotEmpty()) kap.addView(yazi(q.soru, 44f, YAZI).apply {
-            gravity = Gravity.CENTER; typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL
+            gravity = Gravity.CENTER; typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL
         }, lp(ust = 10))
         val ak = KelimeAkis(this, dp(8))
         var cevaplandi = false
@@ -8294,7 +8297,7 @@ class MainActivity : Activity(), SensorEventListener {
                     siraliDur(); sureSirali(d, kartlar, 0, siraliJeton) }, lp(alt = 10))
                 ayetler.forEachIndexed { i, a ->
                     val c = kart(14)
-                    c.addView(yazi(a, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
+                    c.addView(yazi(a, 28f, YAZI).apply { typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
                     meal[d.sure * 1000 + i + 1]?.let { c.addView(yazi("${i + 1}. $it", 13f, YAZI2).apply { setLineSpacing(0f, 1.1f) }, lp(ust = 6)) }
                     c.addView(yazi("▶ ${hafizAdi()} okusun", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { siraliDur(); kartlar.forEach { v -> v.alpha = 1f }; ayetCal(d.sure, i + 1) } })
                     kartlar.add(c); k.addView(c)
@@ -8354,7 +8357,7 @@ class MainActivity : Activity(), SensorEventListener {
             sol.addView(yazi((if (w.ar in bilinen) "✓ " else "") + w.okunus, 15f, if (w.ar in bilinen) VURGU else YAZI, true))
             sol.addView(yazi(w.anlam, 13.5f, YAZI2), lp(ust = 2))
             r.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(yazi(w.ar, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL })
+            r.addView(yazi(w.ar, 28f, YAZI).apply { typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL })
             c.addView(r)
             c.setOnClickListener {
                 c.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).withEndAction { c.animate().scaleX(1f).scaleY(1f).setDuration(180).start() }.start()
@@ -8377,7 +8380,7 @@ class MainActivity : Activity(), SensorEventListener {
         val w = t.liste[t.no]
         c.addView(yazi("Soru ${t.no + 1} / ${t.liste.size} · Anlamı hangisi?", 13f, YAZI2))
         c.addView(yazi(w.ar, 46f, YAZI).apply {
-            gravity = Gravity.CENTER; typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL
+            gravity = Gravity.CENTER; typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL
             setOnClickListener { seslendirArapca(w.ar, null) }
         }, lp(ust = 8))
         c.addView(yazi("🔊 dokunup dinleyin", 12f, VURGU).apply { gravity = Gravity.CENTER; setOnClickListener { seslendirArapca(w.ar, null) } })
@@ -9017,7 +9020,7 @@ class MainActivity : Activity(), SensorEventListener {
             val c = kart()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             ust.addView(yazi(m.ad, 18f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
-            ust.addView(yazi(m.arapca, 17f, VURGU).apply { medineYazi?.let { typeface = it } })
+            ust.addView(yazi(m.arapca, 17f, VURGU).apply { typeface = trHat })
             c.addView(ust)
             c.addView(yazi(m.bilgi, 14f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 8))
             val bt = LinearLayout(this)
