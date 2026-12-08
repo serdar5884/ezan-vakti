@@ -20,12 +20,9 @@ class EzanServisi : Service() {
         val ADLAR = arrayOf("Sabah (İmsak)", "Öğle", "İkindi", "Akşam", "Yatsı")
 
         /** Uygulamayla gelen hazır ezan sesleri (res/raw): dosya adı → görünen ad */
+        // Kayıt: Wikimedia Commons "Beautiful adhan.ogg" (CC0, kamu malı)
         val HAZIR = listOf(
-            "ezan_tam" to "Tam ezan (2:34)",
-            "ezan_sabah" to "Sabah ezanı (0:27)",
-            "ezan_kisa1" to "Kısa ezan (0:28)",
-            "ezan_kisa2" to "Tekbir (0:17)",
-            "ezan_melodi" to "Ezan melodisi (0:06)"
+            "ezan_tam" to "Tam ezan (2:34)"
         )
         const val VARSAYILAN = "ezan_tam"
         fun hazirUri(ctx: Context, dosya: String) = "android.resource://${ctx.packageName}/raw/$dosya"
