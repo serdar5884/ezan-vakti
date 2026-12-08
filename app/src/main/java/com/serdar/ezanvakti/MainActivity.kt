@@ -1820,7 +1820,36 @@ class MainActivity : Activity(), SensorEventListener {
             addView(yazi("›", 22f, YAZI2))
             setOnClickListener { uyumadanOnce() }
         }, lp(ust = 2, alt = 10))
-        // Keşfet bölümleri artık vakitlerin altındaki kayan menüde (aynı öğeler burada tekrar edilmez)
+        val kb = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+        kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = yaziBaslik })
+        kb.addView(TextView(this).apply { text = "اكتشف"; typeface = mushafYazi; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
+        k.addView(kb, lp(alt = 10))
+        // İki satır: kartlar sırayla üst ve alt satıra dağılır
+        val kesfet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val kesfetUst = LinearLayout(this); val kesfetAlt = LinearLayout(this)
+        kesfet.addView(kesfetUst); kesfet.addView(kesfetAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+        var kesfetSayi = 0
+        fun kesfetKart(ikon: String, ad: String, alt: String, f: () -> Unit) {
+            (if (kesfetSayi++ % 2 == 0) kesfetUst else kesfetAlt).addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
+                if (!tema.koyu) elevation = dpf(2)
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                val resim = bolumResmi(ad)
+                if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(54), dp(54)))
+                else addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
+                    LinearLayout.LayoutParams(dp(58), dp(58)))
+                addView(yazi(ad, 15f, YAZI, true).apply { maxLines = 2 }, lp(ust = 8))
+                addView(yazi(alt, 11.5f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 1))
+                setOnClickListener { f() }
+            }, LinearLayout.LayoutParams(dp(128), -1).apply { marginEnd = dp(8) })
+        }
+        for (o in kesfetOgeleri()) kesfetKart(o.ikon, o.ad, o.alt, o.f)
+        k.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false
+            setPadding(0, dp(2), 0, dp(6))
+            addView(kesfet, ViewGroup.LayoutParams(-2, -2))
+        }, lp(alt = 14))
         k.addView(reklamAlani("kesfet"))
 
         // Yaklaşan dini gün
