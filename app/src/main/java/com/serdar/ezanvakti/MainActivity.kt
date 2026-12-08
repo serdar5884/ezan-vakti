@@ -3666,20 +3666,21 @@ class MainActivity : Activity(), SensorEventListener {
     private fun sayfayaGit(aramaOdak: Boolean = false) {
         val dlg = android.app.Dialog(this)
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        val zemin = if (tema.koyu) tema.orta else VURGU
+        val zemin = kt(1); val yR = kt(2); val y2R = kt(3); val sus = kt(4)
+        fun saydam(c: Int, a: Int) = (c and 0x00FFFFFF) or (a shl 24)
         val kok = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = yuvarlak(zemin, dpf(26))
+            background = yuvarlak(zemin, dpf(26), dp(1), saydam(sus, 0x66))
             setPadding(dp(14), dp(18), dp(14), dp(20))
         }
         val bas = FrameLayout(this)
-        bas.addView(yazi("Sayfaya Git", 22f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -2))
-        bas.addView(yazi("✕", 18f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(16), dp(2), Color.WHITE)
+        bas.addView(yazi("Sayfaya Git", 22f, yR, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -2))
+        bas.addView(yazi("✕", 16f, y2R, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(saydam(yR, 0x0F), dpf(16))
             setOnClickListener { dlg.dismiss() }
         }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.END or Gravity.CENTER_VERTICAL))
         kok.addView(bas)
-        kok.addView(View(this).apply { setBackgroundColor(Color.parseColor("#66FFFFFF")) },
+        kok.addView(View(this).apply { setBackgroundColor(saydam(sus, 0x80)) },
             LinearLayout.LayoutParams(dp(180), dp(1)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12); bottomMargin = dp(14) })
 
         val sureAdlari = Kuran.sureler.map { it.ad }.toTypedArray()
@@ -3687,7 +3688,7 @@ class MainActivity : Activity(), SensorEventListener {
             minValue = min; maxValue = max; if (adlar != null) displayedValues = adlar
             wrapSelectorWheel = false
             descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
-            if (Build.VERSION.SDK_INT >= 29) { textColor = Color.WHITE; textSize = dpf(20) }
+            if (Build.VERSION.SDK_INT >= 29) { textColor = yR; textSize = dpf(20) }
         }
         val cuz = cark(1, 30, null); val sure = cark(1, 114, sureAdlari); val sayfa = cark(1, Mushaf.SAYFA_SAYISI, null)
         var kilit = false
@@ -3711,8 +3712,8 @@ class MainActivity : Activity(), SensorEventListener {
                     true
                 } else false
             }
-            setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#B3FFFFFF"))
-            background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), Color.parseColor("#B3FFFFFF"))
+            setTextColor(yR); setHintTextColor(saydam(y2R, 0xB3))
+            background = yuvarlak(saydam(sus, 0x12), dpf(12), dp(1), saydam(sus, 0x99))
             setPadding(dp(6), dp(10), dp(6), dp(10))
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
@@ -3723,7 +3724,7 @@ class MainActivity : Activity(), SensorEventListener {
         val sutunlar = LinearLayout(this)
         fun sutun(baslik: String, kutu: EditText, c: NumberPicker) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            addView(yazi(baslik, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, lp(alt = 8))
+            addView(yazi(baslik, 17f, sus, true).apply { gravity = Gravity.CENTER }, lp(alt = 8))
             addView(kutu, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), 0, dp(4), dp(6)) })
             addView(c, LinearLayout.LayoutParams(-1, dp(170)))
         }
@@ -3746,8 +3747,8 @@ class MainActivity : Activity(), SensorEventListener {
         sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara", true) { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
             LinearLayout.LayoutParams(0, -2, 1f))
         kok.addView(sutunlar)
-        kok.addView(yazi("Sayfaya Git", 17f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#1AFFFFFF"), dpf(14), dp(1), Color.parseColor("#B3FFFFFF"))
+        kok.addView(yazi("Sayfaya Git", 17f, if (ayar.kuranTema == 2) Color.BLACK else Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(sus, dpf(14))
             setPadding(dp(30), dp(13), dp(30), dp(13))
             setOnClickListener { git() }
         }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
@@ -3889,7 +3890,13 @@ class MainActivity : Activity(), SensorEventListener {
             val acik = i in acikKonular
             val kart = kart(14)
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(52) }
-            ust.addView(yazi(konu.ikon, 30f, YAZI).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(56), -2).apply { marginEnd = dp(10) })
+            val ikonV = if (konu.ikon == "الله") yazi("اللّٰه", 30f, VURGU, true).apply {
+                gravity = Gravity.CENTER
+                medineYazi?.let { typeface = it }
+                includeFontPadding = false
+                background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(28), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
+            } else yazi(konu.ikon, 30f, YAZI).apply { gravity = Gravity.CENTER }
+            ust.addView(ikonV, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(10) })
             val ys = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             ys.addView(yazi(konu.ad, 17.5f, YAZI, true))
             ys.addView(yazi("${konu.basliklar.size} başlık", 13f, YAZI2), lp(ust = 2))
@@ -5011,7 +5018,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val modlar = intArrayOf(0, 1, 2)
         val modAd = mapOf(0 to "Arapça", 1 to "Arapça + Meal", 2 to "Meal", 3 to "Öğren")
-        val modIkon = mapOf(0 to "ع", 1 to "ع+T", 2 to "T", 3 to "ع·Ö")
+        val modIkon = mapOf(0 to "ع", 1 to "ع|M", 2 to "M", 3 to "ع·Ö")
         ustSira.addView(ustDugme(modIkon[ayar.okumaModu] ?: "ع", "Görünüm: ${modAd[ayar.okumaModu]}", if (ayar.okumaModu == 1) 14f else 18f) {
             val i = modlar.indexOf(ayar.okumaModu)
             ayar.okumaModu = modlar[(i + 1) % modlar.size]

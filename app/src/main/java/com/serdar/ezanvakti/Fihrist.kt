@@ -26,7 +26,7 @@ object Fihrist {
             b("Hac", 3, 97), b("Haccın ve umrenin tamamlanması", 2, 196), b("Dua ve duanın kabulü", 2, 186),
             b("Bana dua edin, kabul edeyim", 40, 60), b("Zikir ve kalplerin huzuru", 13, 28)
         )),
-        FihristKonu("Allah", "🪔", listOf(
+        FihristKonu("Allah", "الله", listOf(
             b("Tevhid: Allah birdir", 112, 1), b("Âyetü'l-Kürsî", 2, 255), b("Allah'ın rahmetinden ümit kesmemek", 39, 53),
             b("Allah kula şah damarından yakındır", 50, 16), b("Gaybın anahtarları Allah katındadır", 6, 59),
             b("Esmâ-i hüsnâ (en güzel isimler)", 7, 180), b("Haşr sûresindeki isimler", 59, 22), b("Nur ayeti", 24, 35),
