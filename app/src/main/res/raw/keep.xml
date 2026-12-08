@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hazır ezan sesleri koddan adıyla (android.resource://…/raw/ad) çağrıldığı için küçültmede silinmesin -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/ezan_*" />
