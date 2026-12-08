@@ -3890,10 +3890,20 @@ class MainActivity : Activity(), SensorEventListener {
             val acik = i in acikKonular
             val kart = kart(14)
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(52) }
-            val ikonV = if (konu.ikon == "الله") yazi("اللّٰه", 30f, VURGU, true).apply {
-                gravity = Gravity.CENTER
-                medineYazi?.let { typeface = it }
-                includeFontPadding = false
+            val ikonV = if (konu.ikon == "الله") object : View(this@MainActivity) {
+                val boya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = VURGU; typeface = medineYazi ?: Typeface.DEFAULT; textAlign = android.graphics.Paint.Align.CENTER
+                }
+                val sinir = android.graphics.Rect()
+                override fun onDraw(c: android.graphics.Canvas) {
+                    val m = "اللّٰه"
+                    boya.textSize = 100f; boya.getTextBounds(m, 0, m.length, sinir)
+                    val hedef = width * 0.62f
+                    val olcek = minOf(hedef / sinir.width().coerceAtLeast(1), hedef / sinir.height().coerceAtLeast(1))
+                    boya.textSize = 100f * olcek; boya.getTextBounds(m, 0, m.length, sinir)
+                    c.drawText(m, width / 2f, height / 2f - sinir.exactCenterY(), boya)
+                }
+            }.apply {
                 background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(28), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
             } else yazi(konu.ikon, 30f, YAZI).apply { gravity = Gravity.CENTER }
             ust.addView(ikonV, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(10) })
