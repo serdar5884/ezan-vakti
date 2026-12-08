@@ -9766,6 +9766,7 @@ class MainActivity : Activity(), SensorEventListener {
             onizleme.addView(ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setImageBitmap(android.graphics.BitmapFactory.decodeResource(resources, rid, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
+                if (t.erkekOzel) imageAlpha = 140
             }, FrameLayout.LayoutParams(-1, -1))
         }
         onizleme.addView(View(this).apply {
