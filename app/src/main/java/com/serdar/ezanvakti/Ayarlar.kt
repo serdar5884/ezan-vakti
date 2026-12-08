@@ -223,8 +223,12 @@ class Ayarlar(ctx: Context) {
         get() = sp.getInt("kaldigiSayfa", 0)
         set(v) = sp.edit().putInt("kaldigiSayfa", v).apply()
     /** 0 Beyaz, 1 Krem, 2 Gece, 3 Yeşil */
+    /** Kur'an okuma görünümü: 0 metin, 1 mushaf (kullanıcının eklediği PDF) */
+    var okumaGorunum: Int
+        get() = sp.getInt("okumaGorunum", 0)
+        set(v) = sp.edit().putInt("okumaGorunum", v).apply()
     var kuranTema: Int
-        get() = sp.getInt("kuranTema", 0)
+        get() = sp.getInt("kuranTema", 1)
         set(v) = sp.edit().putInt("kuranTema", v).apply()
     var arapcaPunto: Int
         get() = sp.getInt("arapcaPunto", 27)

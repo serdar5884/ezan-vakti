@@ -3697,8 +3697,20 @@ class MainActivity : Activity(), SensorEventListener {
         sure.setOnValueChangedListener { _, _, v -> if (!kilit) { sayfadan(Mushaf.SURE_SAYFA[v - 1]); kilit = true; sure.value = v; kilit = false } }
         sayfa.setOnValueChangedListener { _, _, v -> if (!kilit) { kilit = true; cuz.value = Mushaf.cuzOf(v); sure.value = Mushaf.sureOf(v); kilit = false } }
 
-        fun aramaKutusu(ipucu: String, ara: (String) -> Unit) = EditText(this).apply {
+        // Kutuya yazıp klavyede "Git"/Enter'a basınca doğrudan o yere gidilir
+        fun git() { dlg.dismiss(); okuAc(sayfa.value, sure.value, if (Mushaf.SURE_SAYFA[sure.value - 1] == sayfa.value) 1 else 0) }
+        fun aramaKutusu(ipucu: String, sayi: Boolean = false, ara: (String) -> Unit) = EditText(this).apply {
             hint = ipucu; setSingleLine(); textSize = 14f; gravity = Gravity.CENTER
+            if (sayi) inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener { v, id, ev ->
+                val enter = ev != null && ev.keyCode == android.view.KeyEvent.KEYCODE_ENTER && ev.action == android.view.KeyEvent.ACTION_DOWN
+                if (id == android.view.inputmethod.EditorInfo.IME_ACTION_GO || id == android.view.inputmethod.EditorInfo.IME_ACTION_DONE || enter) {
+                    val t = v.text?.toString()?.trim() ?: ""
+                    if (t.isNotEmpty()) { ara(t); git() }
+                    true
+                } else false
+            }
             setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#B3FFFFFF"))
             background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), Color.parseColor("#B3FFFFFF"))
             setPadding(dp(6), dp(10), dp(6), dp(10))
@@ -3715,7 +3727,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(kutu, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), 0, dp(4), dp(6)) })
             addView(c, LinearLayout.LayoutParams(-1, dp(170)))
         }
-        sutunlar.addView(sutun("Cüz", aramaKutusu("Cüz Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..30 }?.let { sayfadan(Mushaf.CUZ_SAYFA[it - 1]) } }, cuz),
+        sutunlar.addView(sutun("Cüz", aramaKutusu("Cüz Ara", true) { t -> t.toIntOrNull()?.takeIf { it in 1..30 }?.let { sayfadan(Mushaf.CUZ_SAYFA[it - 1]) } }, cuz),
             LinearLayout.LayoutParams(0, -2, 1f))
         val sureAraFn: (String) -> Unit = { t ->
             val q = aramaSade(t)
@@ -3724,20 +3736,20 @@ class MainActivity : Activity(), SensorEventListener {
             n?.let { sayfadan(Mushaf.SURE_SAYFA[it - 1]); kilit = true; sure.value = it; kilit = false }
         }
         // Üstte tek, büyük sûre arama kutusu (ad veya numara)
-        val ustAra = aramaKutusu("🔍  Sûre ara (ad veya numara)", sureAraFn).apply { textSize = 17f; setPadding(dp(10), dp(13), dp(10), dp(13)) }
+        val ustAra = aramaKutusu("🔍  Sûre ara (ad veya numara)", ara = sureAraFn).apply { textSize = 17f; setPadding(dp(10), dp(13), dp(10), dp(13)) }
         kok.addView(ustAra, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         if (aramaOdak) ustAra.post {
             ustAra.requestFocus()
             (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(ustAra, 0)
         }
-        sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
-        sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara") { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
+        sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", ara = sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
+        sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara", true) { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
             LinearLayout.LayoutParams(0, -2, 1f))
         kok.addView(sutunlar)
         kok.addView(yazi("Sayfaya Git", 17f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.parseColor("#1AFFFFFF"), dpf(14), dp(1), Color.parseColor("#B3FFFFFF"))
             setPadding(dp(30), dp(13), dp(30), dp(13))
-            setOnClickListener { dlg.dismiss(); okuAc(sayfa.value, sure.value, if (Mushaf.SURE_SAYFA[sure.value - 1] == sayfa.value) 1 else 0) }
+            setOnClickListener { git() }
         }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
         dlg.setContentView(kok)
         dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -3747,6 +3759,21 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Kur'an ve meal ayarları
+    /** Mushaf görünümü için PDF ekleme / değiştirme / kaldırma */
+    private fun mushafPdfSor() {
+        val var_ = MushafPdf.varMi(this)
+        val b = AlertDialog.Builder(this, diyalogTema()).setTitle("Mushaf görünümü")
+            .setMessage(if (var_) "Eklenmiş bir mushaf PDF'i var (${MushafPdf.sayfaSayisi(this)} sayfa). Değiştirebilir ya da kaldırabilirsiniz."
+                else "Mushaf sayfalarını göstermek için telefonunuzdaki mushaf PDF'ini seçin (ör. Diyanet'in \"Kur'an-ı Kerim – Rahle Boy\" PDF'i). Dosya yalnız bu telefonda, uygulamanın içinde saklanır.")
+            .setPositiveButton(if (var_) "Değiştir" else "PDF seç") { _, _ ->
+                runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/pdf" }, 420) }
+                    .onFailure { toast("Dosya seçici açılamadı") }
+            }
+            .setNegativeButton("Vazgeç", null)
+        if (var_) b.setNeutralButton("Kaldır") { _, _ -> MushafPdf.sil(this); ayar.okumaGorunum = 0; toast("Mushaf PDF'i kaldırıldı"); if (sayfa == Sayfa.SURE) okuAc(okunanSayfa) }
+        b.show()
+    }
+
     // ---- Kur'an okuyucu: soldan açılan menü
     private val acikMenu = mutableSetOf<String>()
 
@@ -3790,6 +3817,16 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 icerik.addView(kart, lp(alt = 10))
             }
+            val gorunumler = listOf("Metin", "Mushaf")
+            satir("▤", "Okuma görünümü", gorunumler[ayar.okumaGorunum.coerceIn(0, 1)] + if (ayar.okumaGorunum == 1 && !MushafPdf.varMi(this)) " (PDF yok)" else "", "gorunumTur", { a ->
+                a.addView(secimSeridi(gorunumler, ayar.okumaGorunum.coerceIn(0, 1)) {
+                    if (it == 1 && !MushafPdf.varMi(this)) kapatVe { mushafPdfSor() }
+                    else { ayar.okumaGorunum = it; kapatVe { okuAc(okunanSayfa) } }
+                })
+                a.addView(yazi(if (ayar.okumaGorunum == 1) "Mushaf sayfaları, telefonunuzdan eklediğiniz PDF'ten gösterilir. Dinlerken ayet vurgusu ve meal bu görünümde yoktur."
+                    else "Ayetler metin olarak gösterilir; meal, tefsir ve ayet işlemleri kullanılabilir.", 12.5f, YAZI2), lp(ust = 8))
+                if (MushafPdf.varMi(this)) a.addView(yazi("Mushaf PDF'ini değiştir / kaldır ›", 13.5f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { kapatVe { mushafPdfSor() } } })
+            })
             val modAdlari = listOf("Arapça", "Arapça + Meal", "Meal", "Öğren")
             satir("◉", "Görüntüleme modu", modAdlari.getOrNull(ayar.okumaModu), "mod", { a ->
                 a.addView(secimSeridi(listOf("Arapça", "Ar+Meal", "Meal", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; kapatVe { okuAc(okunanSayfa) } })
@@ -5085,6 +5122,22 @@ class MainActivity : Activity(), SensorEventListener {
                         ustYazi.text = "$ad • Cüz ${ilk.cuz} • Sayfa $no"
                     }
                     if (ayetler.any { it.ayet == 1 }) ustYazi.visibility = View.GONE
+                    // Mushaf görünümü: sayfa, eklenen PDF'ten resim olarak çizilir
+                    if (ayar.okumaGorunum == 1 && MushafPdf.varMi(this)) {
+                        ustYazi.visibility = View.GONE
+                        val resim = ImageView(this).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Mushaf sayfa $no" }
+                        alan.addView(resim, LinearLayout.LayoutParams(-1, -2).apply { setMargins(-dp(8), 0, -dp(8), 0) })
+                        val gen = resources.displayMetrics.widthPixels
+                        val uc = applicationContext
+                        Thread {
+                            val b = MushafPdf.ciz(uc, MushafPdf.pdfSayfasi(no), gen)
+                            runOnUiThread {
+                                if (sayfa != Sayfa.SURE || okunanSayfa != no) { b?.recycle(); return@runOnUiThread }
+                                if (b != null) resim.setImageBitmap(b) else alan.addView(yazi("Mushaf sayfası açılamadı. Menü › Okuma görünümü'nden PDF'i yeniden ekleyin.", 14f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 20))
+                            }
+                        }.start()
+                        return@onSuccess
+                    }
                     // Sureye göre bölümlere ayır
                     var bolumBas = 0
                     while (bolumBas < ayetler.size) {
@@ -5338,6 +5391,25 @@ class MainActivity : Activity(), SensorEventListener {
                         .onSuccess { runCatching { Alarmlar.planla(this) }; runCatching { WidgetGuncelle.hepsi(this) }; toast("Yedek geri yüklendi ✓"); recreate() }
                         .onFailure { toast(it.message?.takeIf { m -> m.contains("yedeği") } ?: "Geri yüklenemedi: dosya okunamadı") }
                 }.setNegativeButton("Vazgeç", null).show()
+            return
+        }
+        if (kod == 420 && sonuc == RESULT_OK) {
+            val uri = veri?.data ?: return
+            toast("Mushaf hazırlanıyor…")
+            val uc = applicationContext
+            Thread {
+                MushafPdf.kapat()
+                val tamam = runCatching {
+                    val gecici = java.io.File(uc.filesDir, "mushaf_yeni.pdf")
+                    uc.contentResolver.openInputStream(uri)!!.use { g -> gecici.outputStream().use { g.copyTo(it) } }
+                    gecici.renameTo(MushafPdf.dosya(uc)) || run { gecici.copyTo(MushafPdf.dosya(uc), true); gecici.delete(); true }
+                }.getOrDefault(false) && MushafPdf.gecerli(uc)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (tamam) { ayar.okumaGorunum = 1; toast("Mushaf eklendi (${MushafPdf.sayfaSayisi(uc)} sayfa)"); if (sayfa == Sayfa.SURE) okuAc(okunanSayfa) }
+                    else { MushafPdf.sil(uc); toast("PDF açılamadı. Başka bir dosya deneyin.") }
+                }
+            }.start()
             return
         }
         if (kod in 300..304 && sonuc == RESULT_OK) {
