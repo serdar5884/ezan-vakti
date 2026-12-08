@@ -1193,6 +1193,28 @@ class MainActivity : Activity(), SensorEventListener {
         })
         icerik.addView(konum, lp(ust = 14))
 
+        // Instagram: günlük hava yorumları — konumun hemen altında ince şerit
+        val instaPembe = 0xFFE1306C.toInt()
+        val insta = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = yuvarlak(0x2EE1306C, dpf(16), dp(2), instaPembe)
+            setPadding(dp(12), dp(8), dp(10), dp(8))
+        }
+        insta.addView(metin("📷", 20f, beyaz), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+        val instaKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        instaKol.addView(metin("Bugün hava nasıl?", 14f, beyaz, true))
+        instaKol.addView(metin("@bugun.hava.nasil", 12f, beyaz2))
+        insta.addView(instaKol, LinearLayout.LayoutParams(0, -2, 1f))
+        insta.addView(metin("Takip et", 12.5f, 0xFFC13584.toInt(), true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6)); background = yuvarlak(beyaz, dpf(12))
+        })
+        insta.setOnClickListener {
+            val u = android.net.Uri.parse("https://www.instagram.com/bugun.hava.nasil")
+            try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { toast("Bağlantı açılamadı") }
+        }
+        insta.getChildAt(2).setOnClickListener { insta.performClick() }
+        icerik.addView(insta, lp(ust = 8))
+
         // Şu an
         val simdi = kart()
         simdi.addView(metin("ŞU AN", 12f, beyaz2, true))
@@ -1277,18 +1299,6 @@ class MainActivity : Activity(), SensorEventListener {
             icerik.addView(gunKart, lp(ust = 14))
         }
 
-        // Instagram: günlük hava yorumları (önceki sürümdeki bağlantı)
-        val insta = kart().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val instaKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        instaKol.addView(metin("Bugün hava nasıl?", 14.5f, beyaz, true))
-        instaKol.addView(metin("Daha fazlası için takip edin: @bugun.hava.nasil", 12.5f, beyaz2))
-        insta.addView(instaKol, LinearLayout.LayoutParams(0, -2, 1f))
-        insta.addView(metin("›", 22f, beyaz, true))
-        insta.setOnClickListener {
-            val u = android.net.Uri.parse("https://www.instagram.com/bugun.hava.nasil")
-            try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { toast("Bağlantı açılamadı") }
-        }
-        icerik.addView(insta, lp(ust = 14))
 
         icerik.addView(metin("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, beyaz2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
         d.setContentView(kok)
