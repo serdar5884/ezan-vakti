@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -275,7 +275,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
-            Sayfa.DERS -> { medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
+            Sayfa.DERS -> { siraliDur(); medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
+            Sayfa.KELIME -> { siraliDur(); tts?.stop(); trTts?.stop(); kelimeTest = null; goster(Sayfa.OGREN) }
             else -> goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
         }
     }
@@ -871,6 +872,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.KADIN_TAKVIM -> kadinTakvimSayfasi()
             Sayfa.OGREN -> ogrenSayfasi()
             Sayfa.DERS -> dersSayfasi()
+            Sayfa.KELIME -> kelimeSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
@@ -921,7 +923,7 @@ class MainActivity : Activity(), SensorEventListener {
         )
         val aktif = when (sayfa) {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
-            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS -> Sayfa.KURAN
+            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS, Sayfa.KELIME -> Sayfa.KURAN
             else -> sayfa
         }
         val navResim = mapOf(Sayfa.VAKIT to R.drawable.nav_ana, Sayfa.KURAN to R.drawable.nav_kuran, Sayfa.TAKIP to R.drawable.nav_takip,
@@ -7302,7 +7304,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun ogrenSayfasi(): View {
-        trHazirla()
+        trHazirla(); siraliDur()
         val k = kolon()
         k.addView(baslik("Kur'an Öğreniyorum", "Elif-Bâ: harften ayete adım adım", geri = true))
         val n = Ogren.tamamSayi(this); val top = Ogren.DERSLER.size
@@ -7312,11 +7314,18 @@ class MainActivity : Activity(), SensorEventListener {
         val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(4)) }
         bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
         ik.addView(bar, lp(-1, dp(8), ust = 10))
-        bar.post { dolu.layoutParams.width = bar.width * n / top; dolu.requestLayout() }
-        ik.addView(yazi("Harflere ve hecelere dokunarak dinleyin. Her derste Diyanet'in video dersine de ulaşabilirsiniz.", 12.5f, YAZI2), lp(ust = 10))
+        bar.post { dolu.layoutParams.width = if (top > 0) bar.width * n / top else 0; dolu.requestLayout() }
+        ik.addView(yazi("Kelime hazinesi: ${Ogren.bilinenler(this).size} / ${Ogren.TUM_KELIMELER.size} kelime öğrenildi", 12.5f, YAZI2), lp(ust = 8))
+        // Kaldığın yerden devam: ilk tamamlanmamış ders (hepsi bittiyse son açılan)
+        val devam = Ogren.DERSLER.firstOrNull { !Ogren.tamam(this, it.no) } ?: Ogren.DERSLER.firstOrNull { it.no == Ogren.sonDers(this) } ?: Ogren.DERSLER[0]
+        val dYazi = when { n == 0 -> "▶ Başla"; n >= top -> "▶ Tekrar et"; else -> "▶ Devam et" } + ": ${devam.no}. ${devam.baslik}"
+        ik.addView(anaButon(dYazi) { dersNo = devam.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) }, lp(ust = 12))
         k.addView(ik)
+        k.addView(menuSatiri("📚", "Kelime Hazinesi", "${Ogren.TUM_KELIMELER.size} Kur'an kelimesi, anlamları ve kelime testi") { kelimeTest = null; altSayfa(Sayfa.KELIME) })
         k.addView(menuSatiri("🔊", "Seslendirme sesi", "Arapça ve Türkçe ses, erkek/kadın, kalınlık") { sesSec() })
         for (d in Ogren.DERSLER) {
+            if (d.no == 1) k.addView(etiket("Temel dersler"), lp(ust = 12, alt = 6))
+            if (d.no == 17) k.addView(etiket("İleri dersler"), lp(ust = 14, alt = 6))
             val bitti = Ogren.tamam(this, d.no)
             val c = kart(14).apply { setOnClickListener { dersNo = d.no; dersSoruSifirla(); altSayfa(Sayfa.DERS) } }
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -7326,7 +7335,8 @@ class MainActivity : Activity(), SensorEventListener {
             }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
             val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             ic.addView(yazi(d.baslik, 16f, YAZI, true))
-            ic.addView(yazi(d.ozet, 13f, YAZI2).apply { maxLines = 1 }, lp(ust = 2))
+            val puan = Ogren.enIyi(this, d.no)
+            ic.addView(yazi(d.ozet + if (puan >= 0) "  ·  en iyi $puan/5" else "", 13f, YAZI2).apply { maxLines = 1 }, lp(ust = 2))
             r.addView(ic, LinearLayout.LayoutParams(0, -2, 1f))
             r.addView(yazi("›", 24f, YAZI2))
             c.addView(r)
@@ -7428,48 +7438,104 @@ class MainActivity : Activity(), SensorEventListener {
         d.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(altin)
     }
 
-    // Alıştırma durumu
+    // Alıştırma: 5 soru, tekrar etmeyen hedefler; "dinle-seç" ve "gör-seç" soruları karışık
+    private class OgrenSoru(val soru: String, val soruArapca: Boolean, val secenekler: List<String>, val secArapca: Boolean,
+                            val dogru: String, val ipucu: String, val dinle: (() -> Unit)?, val dogruSesi: (() -> Unit)?)
+
     private var soruNo = 0
     private var soruDogru = 0
-    private var soruHedef = ""
-    private var soruSecenek: List<String> = emptyList()
-    private fun dersSoruSifirla() { soruNo = 0; soruDogru = 0; soruHedef = "" }
+    private var soruListe: List<OgrenSoru> = emptyList()
+    private fun dersSoruSifirla() { soruNo = 0; soruDogru = 0; soruListe = emptyList() }
 
-    private fun soruOlustur(d: Ders) {
-        val havuz = d.ogeler.filter { !it.contains(' ') }.ifEmpty { d.ogeler }
-        soruHedef = havuz.random()
-        soruSecenek = (havuz.filter { it != soruHedef }.shuffled().take(3) + soruHedef).shuffled()
+    private fun secenekUret(dogru: String, havuz: List<String>): List<String> =
+        (havuz.filter { it != dogru }.distinct().shuffled().take(3) + dogru).shuffled()
+
+    private fun soruUret(d: Ders): List<OgrenSoru> {
+        val liste = ArrayList<OgrenSoru>()
+        when (d.tur) {
+            0 -> {
+                val harfler = d.ogeler.mapNotNull { Ogren.harf(it) }
+                val hedefler = (harfler.shuffled() + harfler.shuffled()).take(5)
+                hedefler.forEachIndexed { i, h ->
+                    if (i % 2 == 0) liste.add(OgrenSoru("", false, secenekUret(h.harf, harfler.map { it.harf }), true, h.harf, h.ad,
+                        { harfAdiOku(h) }, { harfAdiOku(h) }))
+                    else liste.add(OgrenSoru(h.harf, true, secenekUret(h.ad, harfler.map { it.ad }), false, h.ad, h.ad,
+                        null, { harfAdiOku(h) }))
+                }
+            }
+            1 -> {
+                val hedefler = Ogren.HARFLER.shuffled().take(5)
+                for (h in hedefler) {
+                    val sekiller = Ogren.yazilislar(h).filter { it.first != "Tek" }
+                    val (yer, sekil) = sekiller.random()
+                    liste.add(OgrenSoru(sekil, true, secenekUret(h.harf, Ogren.HARFLER.map { it.harf }), true, h.harf, "${h.ad} · ${yer.lowercase(java.util.Locale("tr"))}",
+                        null, { harfAdiOku(h) }))
+                }
+            }
+            else -> {
+                val havuz = d.ogeler.filter { !it.contains(' ') }.ifEmpty { d.ogeler }.distinct()
+                val okunurlar = havuz.filter { Ogren.okunus(it) != null }
+                val hedefler = (havuz.shuffled() + havuz.shuffled()).take(5)
+                hedefler.forEachIndexed { i, o ->
+                    val ok = Ogren.okunus(o)
+                    if (i % 2 == 1 && ok != null && okunurlar.size >= 4)
+                        liste.add(OgrenSoru(o, true, secenekUret(ok, okunurlar.mapNotNull { Ogren.okunus(it) }), false, ok, ok,
+                            null, { seslendir(o) }))
+                    else liste.add(OgrenSoru("", false, secenekUret(o, havuz), true, o, Ogren.not(d, o) ?: ok ?: "",
+                        { seslendir(o) }, { seslendir(o) }))
+                }
+            }
+        }
+        return liste
     }
 
-    private fun soruOku(d: Ders) { val h = if (d.tur == 0) Ogren.harf(soruHedef) else null; if (h != null) harfAdiOku(h) else seslendir(soruHedef, null) }
-
-    private fun soruSesi(d: Ders) = if (d.tur == 0) (Ogren.harf(soruHedef)?.arapcaAd ?: soruHedef) else soruHedef
+    /** Türkçe seçenek kutusu */
+    private fun metinKutu(metin: String): TextView = yazi(metin, 16f, YAZI, true).apply {
+        gravity = Gravity.CENTER; setPadding(dp(16), dp(12), dp(16), dp(12)); minWidth = dp(70)
+        background = yuvarlak(KART, dpf(16), dp(1), CIZGI)
+    }
 
     private fun alistirmaCiz(kap: LinearLayout, d: Ders) {
         kap.removeAllViews()
         kap.addView(yazi("Alıştırma", 17f, YAZI, true))
-        if (soruNo >= 5) {
-            val gecti = soruDogru >= 4
-            if (gecti) Ogren.tamamla(this, d.no)
-            kap.addView(yazi(if (gecti) "Tebrikler! 5 sorudan $soruDogru doğru. Ders tamamlandı ✓" else "5 sorudan $soruDogru doğru. Dersi tamamlamak için en az 4 doğru gerekli.", 15f, if (gecti) VURGU else YAZI2, true), lp(ust = 8))
+        if (soruListe.isEmpty()) soruListe = soruUret(d)
+        val toplam = soruListe.size
+        if (soruNo >= toplam) {
+            val gecti = soruDogru >= toplam - 1
+            Ogren.enIyiKaydet(this, d.no, soruDogru)
+            kap.addView(yazi(if (gecti) "Tebrikler! $toplam sorudan $soruDogru doğru. Ders tamamlandı ✓" else "$toplam sorudan $soruDogru doğru. Dersi tamamlamak için en az ${toplam - 1} doğru gerekli.", 15f, if (gecti) VURGU else YAZI2, true), lp(ust = 8))
             kap.addView(ikinciButon("Tekrar dene") { dersSoruSifirla(); alistirmaCiz(kap, d) }, lp(ust = 10))
+            if (gecti && !Ogren.tamam(this, d.no)) { Ogren.tamamla(this, d.no); handler.postDelayed({ if (sayfa == Sayfa.DERS && dersNo == d.no) goster(Sayfa.DERS) }, 300) }
             return
         }
-        if (soruHedef.isEmpty()) soruOlustur(d)
-        kap.addView(yazi("Soru ${soruNo + 1} / 5 · Dinleyin ve duyduğunuzu seçin", 13f, YAZI2), lp(ust = 4))
-        kap.addView(anaButon("🔊 Dinle") { soruOku(d) }, lp(ust = 10))
+        val q = soruListe[soruNo]
+        val tarif = when {
+            q.dinle != null -> "Dinleyin ve duyduğunuzu seçin"
+            d.tur == 0 -> "Bu harfin adı nedir?"
+            d.tur == 1 -> "Bu şekil hangi harfin yazılışı?"
+            else -> "Bu nasıl okunur?"
+        }
+        kap.addView(yazi("Soru ${soruNo + 1} / $toplam · $tarif", 13f, YAZI2), lp(ust = 4))
+        q.dinle?.let { f -> kap.addView(anaButon("🔊 Dinle") { f() }, lp(ust = 10)) }
+        if (q.soru.isNotEmpty()) kap.addView(yazi(q.soru, 44f, YAZI).apply {
+            gravity = Gravity.CENTER; typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL
+        }, lp(ust = 10))
         val ak = KelimeAkis(this, dp(8))
         var cevaplandi = false
-        for (s in soruSecenek) {
-            val kutu = harfKutu(s, null, 30f) {}
+        val kutular = HashMap<String, View>()
+        for (s in q.secenekler) {
+            val kutu: View = if (q.secArapca) harfKutu(s, null, 30f) {} else metinKutu(s)
+            kutular[s] = kutu
             kutu.setOnClickListener {
                 if (cevaplandi) return@setOnClickListener
                 cevaplandi = true
-                val dogru = s == soruHedef
+                val dogru = s == q.dogru
                 if (dogru) soruDogru++
                 kutu.background = yuvarlak(if (dogru) (VURGU and 0x00FFFFFF) or 0x55000000 else 0x55C0392B, dpf(16), dp(2), if (dogru) VURGU else 0xFFC0392B.toInt())
-                if (!dogru) toast("Doğrusu: $soruHedef")
-                handler.postDelayed({ soruNo++; soruHedef = ""; if (sayfa == Sayfa.DERS && dersNo == d.no) alistirmaCiz(kap, d) }, if (dogru) 700 else 1600)
+                if (!dogru) kutular[q.dogru]?.background = yuvarlak((VURGU and 0x00FFFFFF) or 0x55000000, dpf(16), dp(2), VURGU)
+                if (!dogru && q.ipucu.isNotEmpty()) toast("Doğrusu: ${q.ipucu}")
+                q.dogruSesi?.invoke()
+                handler.postDelayed({ soruNo++; if (sayfa == Sayfa.DERS && dersNo == d.no) alistirmaCiz(kap, d) }, if (dogru) 1100 else 2000)
             }
             ak.addView(kutu)
         }
@@ -7478,31 +7544,56 @@ class MainActivity : Activity(), SensorEventListener {
 
     private val IHLAS = listOf("قُلْ هُوَ اللّٰهُ اَحَدٌۚ", "اَللّٰهُ الصَّمَدُۚ", "لَمْ يَلِدْ وَلَمْ يُولَدْۙ", "وَلَمْ يَكُنْ لَهُ كُفُوًا اَحَدٌ")
 
-    private fun ayetCal(sure: Int, ayet: Int) {
+    /** Dersin ayetleri: Diyanet metninden (yoksa İhlâs için yedek) */
+    private fun dersAyetleri(d: Ders): List<String> {
+        val l = ArrayList<String>()
+        if (d.sure > 0) { var i = 1; while (i < 300) { val m = Kuran.diyanetMetin(this, d.sure, i) ?: break; l.add(m); i++ } }
+        return if (l.isEmpty() && d.sure == 112) IHLAS else l
+    }
+
+    private fun ayetCal(sure: Int, ayet: Int, bitti: (() -> Unit)? = null) {
         medyaDurdur()
         val mp = android.media.MediaPlayer(); medya = mp
         runCatching {
             val kaynak = SesOnbellek.kaynak(this, ayar.hafiz, sure, ayet)
             mp.setDataSource(kaynak)
             mp.setOnPreparedListener { it.start() }
-            mp.setOnCompletionListener { if (medya === mp) medyaDurdur() }
+            mp.setOnCompletionListener { if (medya === mp) { medyaDurdur(); bitti?.invoke() } }
             mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); true }
             mp.prepareAsync()
         }.onFailure { medyaDurdur(); toast("Ses çalınamadı") }
     }
 
+    // ---- Sırayla dinleme (kelimeler ve ayetler)
+    private var siraliJeton = 0
+    private fun siraliDur() { siraliJeton++ }
+
+    private fun siraliOyna(kutular: List<View>, metinler: List<String>, i: Int, jeton: Int) {
+        if (jeton != siraliJeton || i >= kutular.size || (sayfa != Sayfa.DERS && sayfa != Sayfa.KELIME)) return
+        kutular[i].performClick()
+        handler.postDelayed({ siraliOyna(kutular, metinler, i + 1, jeton) }, 1200L + metinler[i].length * 110L)
+    }
+
+    private fun sureSirali(d: Ders, kartlar: List<View>, i: Int, jeton: Int) {
+        if (jeton != siraliJeton || sayfa != Sayfa.DERS || dersNo != d.no) { kartlar.forEach { it.alpha = 1f }; return }
+        if (i >= kartlar.size) { kartlar.forEach { it.alpha = 1f }; return }
+        kartlar.forEachIndexed { j, v -> v.alpha = if (j == i) 1f else 0.5f }
+        ayetCal(d.sure, i + 1) { sureSirali(d, kartlar, i + 1, jeton) }
+    }
+
     private var anlatilanDers = -1
 
     private fun dersSayfasi(): View {
-        trHazirla()
+        trHazirla(); siraliDur()
         val d = Ogren.DERSLER.firstOrNull { it.no == dersNo } ?: Ogren.DERSLER[0]
+        Ogren.sonDersKaydet(this, d.no)
         if (anlatilanDers != d.no) { anlatilanDers = d.no; handler.postDelayed({ if (sayfa == Sayfa.DERS && dersNo == d.no) anlatimOku(Ogren.SESLI[d.no] ?: d.aciklama) }, 400) }
         val k = kolon()
         k.addView(baslik("${d.no}. ${d.baslik}", if (Ogren.tamam(this, d.no)) "Tamamlandı ✓" else d.ozet, geri = true))
         val ac = kart(16)
         ac.addView(yazi(d.aciklama, 14.5f, YAZI).apply { setLineSpacing(0f, 1.15f) })
         ac.addView(yazi("🔊 Anlatımı dinle", 14f, VURGU, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { anlatimOku(Ogren.SESLI[d.no] ?: d.aciklama) } })
-        ac.addView(ikinciButon("▶ Diyanet video dersini izle") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(d.video)) }, lp(ust = 12))
+        ac.addView(ikinciButon("▶ Video dersini izle") { webAc("https://www.youtube.com/results?search_query=" + Uri.encode(d.video)) }, lp(ust = 12))
         ac.addView(ikinciButon("🔊 Diyanet Elif-Bâ'da sesli dinle") { webAc("https://kuran.diyanet.gov.tr/elifba/") }, lp(ust = 8))
         k.addView(ac)
         when (d.tur) {
@@ -7523,17 +7614,30 @@ class MainActivity : Activity(), SensorEventListener {
             2 -> {
                 k.addView(yazi("Önce kendiniz okuyun, sonra dokunup dinleyin", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 8))
                 val ak = KelimeAkis(this, dp(8))
-                for (o in d.ogeler) ak.addView(harfKutu(o, null, if (o.length > 6) 26f else 34f) { seslendir(o) })
+                val kutular = ArrayList<View>()
+                for (o in d.ogeler) {
+                    val kt = harfKutu(o, Ogren.not(d, o), if (o.length > 6) 26f else 34f) { seslendir(o) }
+                    kutular.add(kt); ak.addView(kt)
+                }
+                k.addView(ikinciButon("▶ Hepsini sırayla dinle") { siraliDur(); siraliOyna(kutular, d.ogeler, 0, siraliJeton) }, lp(alt = 10))
                 k.addView(ak)
             }
-            else -> IHLAS.forEachIndexed { i, a ->
-                val c = kart(14)
-                c.addView(yazi(a, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
-                c.addView(yazi("▶ ${hafizAdi()} okusun", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { ayetCal(112, i + 1) } })
-                k.addView(c)
+            else -> {
+                val ayetler = dersAyetleri(d)
+                val meal = Mushaf.gomuluMeal(this, "tr.diyanet")
+                val kartlar = ArrayList<View>()
+                if (ayetler.size > 1) k.addView(anaButon("▶ ${hafizAdi()} sûreyi baştan okusun") {
+                    siraliDur(); sureSirali(d, kartlar, 0, siraliJeton) }, lp(alt = 10))
+                ayetler.forEachIndexed { i, a ->
+                    val c = kart(14)
+                    c.addView(yazi(a, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(8), 1f) })
+                    meal[d.sure * 1000 + i + 1]?.let { c.addView(yazi("${i + 1}. $it", 13f, YAZI2).apply { setLineSpacing(0f, 1.1f) }, lp(ust = 6)) }
+                    c.addView(yazi("▶ ${hafizAdi()} okusun", 14f, VURGU, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { siraliDur(); kartlar.forEach { v -> v.alpha = 1f }; ayetCal(d.sure, i + 1) } })
+                    kartlar.add(c); k.addView(c)
+                }
             }
         }
-        if (d.tur == 0 || d.tur == 2) {
+        if ((d.tur == 0 || d.tur == 1 || d.tur == 2) && d.alistirma) {
             val kap = kart(16)
             k.addView(kap, lp(ust = 6))
             alistirmaCiz(kap, d)
@@ -7541,10 +7645,98 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(anaButon("Dersi tamamladım ✓") { Ogren.tamamla(this, d.no); toast("Ders tamamlandı"); goster(Sayfa.DERS) }, lp(ust = 10))
         }
         val nav = LinearLayout(this)
-        if (d.no > 1) nav.addView(ikinciButon("‹ Önceki ders") { dersNo = d.no - 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        if (d.no < Ogren.DERSLER.size) nav.addView(anaButon("Sonraki ders ›") { dersNo = d.no + 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (d.no > 1) nav.addView(ikinciButon("‹ Önceki ders") { siraliDur(); medyaDurdur(); dersNo = d.no - 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        if (d.no < Ogren.DERSLER.size) nav.addView(anaButon("Sonraki ders ›") { siraliDur(); medyaDurdur(); dersNo = d.no + 1; dersSoruSifirla(); goster(Sayfa.DERS) }, LinearLayout.LayoutParams(0, -2, 1f))
         k.addView(nav, lp(ust = 14))
         return kaydirma(k)
+    }
+
+    // ---- Kelime Hazinesi
+    private class KelimeTest(val liste: List<Kelime>) { var no = 0; var dogru = 0 }
+    private var kelimeTest: KelimeTest? = null
+    private var kelimeKategori = 0
+
+    private fun kelimeTestBaslat() {
+        val bilinen = Ogren.bilinenler(this)
+        val tum = Ogren.TUM_KELIMELER
+        kelimeTest = KelimeTest((tum.filter { it.ar !in bilinen }.shuffled() + tum.filter { it.ar in bilinen }.shuffled()).take(10))
+        goster(Sayfa.KELIME)
+    }
+
+    private fun kelimeSayfasi(): View {
+        trHazirla(); siraliDur()
+        val k = kolon()
+        k.addView(baslik("Kelime Hazinesi", "Kur'an'da sık geçen kelimeler", geri = true))
+        val t = kelimeTest
+        if (t != null) { kelimeTestCiz(k, t); return kaydirma(k) }
+        val bilinen = Ogren.bilinenler(this)
+        val ust = kart(16)
+        ust.addView(yazi("${bilinen.size} / ${Ogren.TUM_KELIMELER.size} kelime öğrenildi", 16f, YAZI, true))
+        ust.addView(yazi("Testte doğru bildiğiniz kelimeler ✓ ile işaretlenir. Test önce henüz öğrenmediklerinizi sorar.", 12.5f, YAZI2), lp(ust = 6))
+        ust.addView(anaButon("🧠 Kelime testi (10 soru)") { kelimeTestBaslat() }, lp(ust = 12))
+        k.addView(ust)
+        val kisa = listOf("İsim", "Fiil", "Kısa", "Zamir", "Sıfat")
+        val kats = Ogren.KELIMELER
+        if (kelimeKategori !in kats.indices) kelimeKategori = 0
+        k.addView(secimSeridi(kats.indices.map { kisa.getOrElse(it) { kats[it].first } }, kelimeKategori) { kelimeKategori = it; goster(Sayfa.KELIME) }, lp(ust = 10, alt = 8))
+        val (katAd, liste) = kats[kelimeKategori]
+        k.addView(etiket("$katAd · ${liste.size} kelime"), lp(alt = 6))
+        val satirlar = ArrayList<View>()
+        k.addView(ikinciButon("▶ Hepsini sırayla dinle") { siraliDur(); siraliOyna(satirlar, liste.map { it.ar }, 0, siraliJeton) }, lp(alt = 8))
+        for (w in liste) {
+            val c = kart(12)
+            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sol.addView(yazi((if (w.ar in bilinen) "✓ " else "") + w.okunus, 15f, if (w.ar in bilinen) VURGU else YAZI, true))
+            sol.addView(yazi(w.anlam, 13.5f, YAZI2), lp(ust = 2))
+            r.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi(w.ar, 28f, YAZI).apply { typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL })
+            c.addView(r)
+            c.setOnClickListener {
+                c.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).withEndAction { c.animate().scaleX(1f).scaleY(1f).setDuration(180).start() }.start()
+                seslendirArapca(w.ar, null)
+            }
+            satirlar.add(c); k.addView(c, lp(alt = 6))
+        }
+        return kaydirma(k)
+    }
+
+    private fun kelimeTestCiz(k: LinearLayout, t: KelimeTest) {
+        val c = kart(16)
+        if (t.no >= t.liste.size) {
+            c.addView(yazi("Test bitti: ${t.liste.size} sorudan ${t.dogru} doğru", 17f, if (t.dogru >= t.liste.size - 2) VURGU else YAZI, true))
+            c.addView(yazi("Öğrenilen kelime: ${Ogren.bilinenler(this).size} / ${Ogren.TUM_KELIMELER.size}", 13f, YAZI2), lp(ust = 6))
+            c.addView(anaButon("Yeni test") { kelimeTestBaslat() }, lp(ust = 12))
+            c.addView(ikinciButon("Kelime listesine dön") { kelimeTest = null; goster(Sayfa.KELIME) }, lp(ust = 8))
+            k.addView(c); return
+        }
+        val w = t.liste[t.no]
+        c.addView(yazi("Soru ${t.no + 1} / ${t.liste.size} · Anlamı hangisi?", 13f, YAZI2))
+        c.addView(yazi(w.ar, 46f, YAZI).apply {
+            gravity = Gravity.CENTER; typeface = bilgisayarYazi ?: mushafYazi; textDirection = View.TEXT_DIRECTION_RTL
+            setOnClickListener { seslendirArapca(w.ar, null) }
+        }, lp(ust = 8))
+        c.addView(yazi("🔊 dokunup dinleyin", 12f, VURGU).apply { gravity = Gravity.CENTER; setOnClickListener { seslendirArapca(w.ar, null) } })
+        val secenekler = (Ogren.TUM_KELIMELER.map { it.anlam }.filter { it != w.anlam }.distinct().shuffled().take(3) + w.anlam).shuffled()
+        var cevaplandi = false
+        val kutular = HashMap<String, View>()
+        for (s in secenekler) {
+            val kt = metinKutu(s)
+            kutular[s] = kt
+            kt.setOnClickListener {
+                if (cevaplandi) return@setOnClickListener
+                cevaplandi = true
+                val dogru = s == w.anlam
+                if (dogru) { t.dogru++; Ogren.bilindi(this, w.ar) }
+                kt.background = yuvarlak(if (dogru) (VURGU and 0x00FFFFFF) or 0x55000000 else 0x55C0392B, dpf(16), dp(2), if (dogru) VURGU else 0xFFC0392B.toInt())
+                if (!dogru) kutular[w.anlam]?.background = yuvarlak((VURGU and 0x00FFFFFF) or 0x55000000, dpf(16), dp(2), VURGU)
+                seslendirArapca(w.ar, null)
+                handler.postDelayed({ if (sayfa == Sayfa.KELIME && kelimeTest === t) { t.no++; goster(Sayfa.KELIME) } }, if (dogru) 1100 else 2200)
+            }
+            c.addView(kt, lp(ust = 8))
+        }
+        k.addView(c)
+        c.addView(ikinciButon("Testi bitir") { kelimeTest = null; goster(Sayfa.KELIME) }, lp(ust = 12))
     }
 
     // ---- Dinle & Tekrar

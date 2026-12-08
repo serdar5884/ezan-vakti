@@ -13,7 +13,11 @@ data class ElifHarf(val harf: String, val ad: String, val arapcaAd: String, val 
 
 /** Ders: başlık, açıklama, okunacak öğeler, video araması; tur: 0 harf, 1 yazılış, 2 öğe, 3 ayet */
 data class Ders(val no: Int, val baslik: String, val ozet: String, val aciklama: String, val ogeler: List<String> = emptyList(),
-                val tur: Int = 2, val video: String = "")
+                val tur: Int = 2, val video: String = "", val sure: Int = 0, val notlar: Map<String, String> = emptyMap(),
+                val alistirma: Boolean = true)
+
+/** Kur'an kelimesi: Arapça, okunuş, Türkçe anlam */
+data class Kelime(val ar: String, val okunus: String, val anlam: String)
 
 object Ogren {
     val HARFLER = listOf(
@@ -73,7 +77,7 @@ object Ogren {
             video = "Diyanet Elif-Bâ harekeler"),
         Ders(10, "Cezm (Sükûn)", "أَبْ — sessiz harf",
             "Harfin üstündeki küçük daireye cezm denir. Cezimli harf harekesizdir, kendinden önceki harfe bağlanarak okunur: أَبْ (eb), مِنْ (min).",
-            listOf("أَبْ", "أِبْ", "أُبْ", "مِنْ", "قُلْ", "لَمْ", "عَنْ", "هَلْ", "قَدْ", "مَنْ", "لَكُمْ", "يَوْمْ"),
+            listOf("أَبْ", "إِبْ", "أُبْ", "مِنْ", "قُلْ", "لَمْ", "عَنْ", "هَلْ", "قَدْ", "مَنْ", "لَكُمْ", "بَلْ"),
             video = "Diyanet Elif-Bâ cezm konusu"),
         Ders(11, "Şedde", "رَبَّ — harf iki kez",
             "Harfin üstündeki küçük \"w\" şekline şedde denir. Şeddeli harf iki kez okunur: ilki öncekine bağlanır, ikincisi harekesiyle okunur: رَبَّ (rabbe).",
@@ -89,16 +93,131 @@ object Ogren {
             video = "Diyanet Elif-Bâ med harfleri"),
         Ders(14, "Uzatma İşareti (Med)", "جَٓاءَ — uzun med",
             "Harfin üstündeki dalgalı çizgiye med işareti denir. Normal uzatmadan daha uzun okunur (2-4 elif).",
-            listOf("جَٓاءَ", "السَّمَٓاءِ", "يَٓا أَيُّهَا", "شَٓاءَ", "أُولٰٓئِكَ", "وَلَا الضَّٓالّ۪ينَ"),
+            listOf("جَٓاءَ", "السَّمَٓاءِ", "يَٓا أَيُّهَا", "شَٓاءَ", "أُولٰٓئِكَ", "وَلَا الضَّٓالّٖينَ"),
             video = "Diyanet Elif-Bâ uzatma işareti med"),
         Ders(15, "Kelime Okuma", "Kur'an'dan kelimeler",
             "Öğrendiğiniz harf ve harekelerle Kur'an'dan sık geçen kelimeleri okuyun. Önce kendiniz okuyun, sonra dinleyip kontrol edin.",
-            listOf("اَللّٰهُ", "رَبِّ", "اَلْحَمْدُ", "رَحِيمٌ", "كِتَابٌ", "قُلْ", "هُوَ", "أَحَدٌ", "اَلصَّمَدُ", "يَوْمِ", "اَلدّ۪ينِ", "نَعْبُدُ", "نَسْتَع۪ينُ", "اَلْمُسْتَق۪يمَ"),
+            listOf("اَللّٰهُ", "رَبِّ", "اَلْحَمْدُ", "رَحِيمٌ", "كِتَابٌ", "قُلْ", "هُوَ", "أَحَدٌ", "اَلصَّمَدُ", "يَوْمِ", "اَلدّٖينِ", "نَعْبُدُ", "نَسْتَعٖينُ", "اَلْمُسْتَقٖيمَ"),
             video = "Diyanet Elif-Bâ kelime okuma"),
         Ders(16, "Ayet Okuma: İhlâs", "قُلْ هُوَ اللّٰهُ أَحَدٌ",
             "Artık ayet okuyabilirsiniz. İhlâs sûresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın.",
-            emptyList(), tur = 3, video = "Diyanet Elif-Bâ İhlas suresi okuma")
+            emptyList(), tur = 3, video = "Diyanet Elif-Bâ İhlas suresi okuma", sure = 112),
+        Ders(17, "Lîn Harfleri", "بَيْ بَوْ — \"ey / ev\" sesi",
+            "Üstünlü harften sonra cezimli ye gelirse \"ey\", cezimli vav gelirse \"ev\" diye yumuşak okunur: بَيْتٌ (beyt), خَوْفٌ (havf).",
+            listOf("بَيْ", "بَوْ", "تَيْ", "قَوْ", "لَيْ", "سَوْ", "بَيْتٌ", "خَوْفٌ", "يَوْمٌ", "قُرَيْشٌ", "عَلَيْهِمْ", "اِلَيْكَ"),
+            video = "Elif-Bâ lin harfleri", notlar = mapOf("بَيْتٌ" to "ev", "خَوْفٌ" to "korku", "يَوْمٌ" to "gün", "قُرَيْشٌ" to "Kureyş", "عَلَيْهِمْ" to "onlara", "اِلَيْكَ" to "sana")),
+        Ders(18, "Dik Üstün · Dik Esre · Ters Ötre", "ذٰلِكَ بِهٖ لَهٗ",
+            "Dik üstün (ٰ) \"â\", dik esre (ٖ) \"î\", ters ötre (ٗ) \"û\" diye bir elif miktarı uzatılır: ذٰلِكَ (zâlike), بِهٖ (bihî), لَهٗ (lehû).",
+            listOf("ذٰلِكَ", "هٰذَا", "لٰكِنْ", "اِلٰهٌ", "اَلرَّحْمٰنُ", "بِهٖ", "رَبِّهٖ", "فٖيهِ", "لَهٗ", "اِنَّهٗ", "عِنْدَهٗ", "رَسُولُهٗ"),
+            video = "Elif-Bâ dik üstün dik esre ters ötre",
+            notlar = mapOf("ذٰلِكَ" to "zâlike · şu", "هٰذَا" to "hâzâ · bu", "لٰكِنْ" to "lâkin · fakat", "اِلٰهٌ" to "ilâh", "اَلرَّحْمٰنُ" to "er-Rahmân",
+                "بِهٖ" to "bihî · onunla", "رَبِّهٖ" to "rabbihî · Rabbinin", "فٖيهِ" to "fîhi · onda", "لَهٗ" to "lehû · onun", "اِنَّهٗ" to "innehû · şüphesiz o",
+                "عِنْدَهٗ" to "indehû · onun yanında", "رَسُولُهٗ" to "resûluhû · onun elçisi")),
+        Ders(19, "Kamerî Harfler", "اَلْقَمَرُ — lam okunur",
+            "Kelime başındaki \"el\" takısından sonra kamerî harf gelirse lam cezimli okunur: اَلْقَمَرُ (el-kameru). Kamerî harfler: ا ب ج ح خ ع غ ف ق ك م و ه ي.",
+            listOf("اَلْقَمَرُ", "اَلْحَمْدُ", "اَلْكِتَابُ", "اَلْعَالَمٖينَ", "اَلْمُسْتَقٖيمَ", "اَلْاَرْضُ", "اَلْفَلَقِ", "اَلْغَفُورُ", "اَلْيَوْمَ", "اَلْبَيْتِ"),
+            video = "Elif-Bâ kameri harfler",
+            notlar = mapOf("اَلْقَمَرُ" to "el-kamer · ay", "اَلْحَمْدُ" to "el-hamd · övgü", "اَلْكِتَابُ" to "el-kitâb · kitap", "اَلْعَالَمٖينَ" to "el-âlemîn · âlemler",
+                "اَلْمُسْتَقٖيمَ" to "el-müstakîm · dosdoğru", "اَلْاَرْضُ" to "el-arz · yeryüzü", "اَلْفَلَقِ" to "el-felak · sabah", "اَلْغَفُورُ" to "el-ğafûr · bağışlayan",
+                "اَلْيَوْمَ" to "el-yevm · bugün", "اَلْبَيْتِ" to "el-beyt · Kâbe")),
+        Ders(20, "Şemsî Harfler", "اَلشَّمْسُ — lam okunmaz",
+            "Kelime başındaki \"el\" takısından sonra şemsî harf gelirse lam okunmaz, sonraki harf şeddeli okunur: اَلشَّمْسُ (eş-şemsu). Şemsî harfler: ت ث د ذ ر ز س ش ص ض ط ظ ل ن.",
+            listOf("اَلشَّمْسُ", "اَلرَّحْمٰنُ", "اَلنَّاسُ", "اَلصَّلٰوةَ", "اَلدّٖينِ", "اَلتَّوَّابُ", "اَلسَّمَٓاءُ", "اَلظَّالِمٖينَ", "اَلَّذٖينَ", "اَلزَّكٰوةَ"),
+            video = "Elif-Bâ şemsi harfler",
+            notlar = mapOf("اَلشَّمْسُ" to "eş-şems · güneş", "اَلرَّحْمٰنُ" to "er-Rahmân", "اَلنَّاسُ" to "en-nâs · insanlar", "اَلصَّلٰوةَ" to "es-salâh · namaz",
+                "اَلدّٖينِ" to "ed-dîn · din, hesap", "اَلتَّوَّابُ" to "et-tevvâb · tövbeleri kabul eden", "اَلسَّمَٓاءُ" to "es-semâ · gök",
+                "اَلظَّالِمٖينَ" to "ez-zâlimîn · zalimler", "اَلَّذٖينَ" to "ellezîne · onlar ki", "اَلزَّكٰوةَ" to "ez-zekâh · zekât")),
+        Ders(21, "Lafzatullah", "اَللّٰهُ — kalın / ince",
+            "Allah lafzından önce üstün veya ötre varsa lam kalın okunur (Allâh, Resûlullâh). Önce esre varsa ince okunur (Bismillâhi, Lillâhi).",
+            listOf("اَللّٰهُ", "قَالَ اللّٰهُ", "رَسُولُ اللّٰهِ", "عَبْدُ اللّٰهِ", "بِسْمِ اللّٰهِ", "لِلّٰهِ", "بِاللّٰهِ", "سُبْحَانَ اللّٰهِ"),
+            video = "Elif-Bâ lafzatullah kalın ince okunuşu",
+            notlar = mapOf("اَللّٰهُ" to "kalın", "قَالَ اللّٰهُ" to "kalın · Allah dedi", "رَسُولُ اللّٰهِ" to "kalın · Allah'ın elçisi", "عَبْدُ اللّٰهِ" to "kalın · Allah'ın kulu",
+                "بِسْمِ اللّٰهِ" to "ince · Allah'ın adıyla", "لِلّٰهِ" to "ince · Allah için", "بِاللّٰهِ" to "ince · Allah'a", "سُبْحَانَ اللّٰهِ" to "kalın · Allah'ı tesbih ederim")),
+        Ders(22, "Vakıf (Durak)", "Ayet sonunda durma",
+            "Durulan kelimenin son harekesi okunmaz, cezimli gibi okunur. İki üstün durakta \"â\" olur: عَلٖيمًا (alîmâ). Yuvarlak te (ة) durakta \"h\" okunur: رَحْمَةٌ (rahmeh).",
+            listOf("اَحَدٌ", "اَلصَّمَدُ", "اَلْعَالَمٖينَ", "اَلدّٖينِ", "نَسْتَعٖينُ", "عَلٖيمًا", "كِتَابًا", "رَحْمَةٌ", "اَلصَّلٰوةَ", "اَلنَّاسِ"),
+            video = "Kur'an okumada vakıf durak kuralları", alistirma = false,
+            notlar = mapOf("اَحَدٌ" to "durakta: ehad", "اَلصَّمَدُ" to "durakta: es-samed", "اَلْعَالَمٖينَ" to "durakta: el-âlemîn", "اَلدّٖينِ" to "durakta: ed-dîn",
+                "نَسْتَعٖينُ" to "durakta: neste'în", "عَلٖيمًا" to "durakta: alîmâ", "كِتَابًا" to "durakta: kitâbâ", "رَحْمَةٌ" to "durakta: rahmeh",
+                "اَلصَّلٰوةَ" to "durakta: es-salâh", "اَلنَّاسِ" to "durakta: en-nâs")),
+        Ders(23, "Kelime Okuma (2)", "Anlamıyla kelimeler",
+            "Kur'an'da çok geçen kelimeleri anlamlarıyla birlikte okuyun. Kelimeye dokunup dinleyin; altında anlamını görün. Daha fazlası için Kelime Hazinesi'ne bakın.",
+            listOf("رَبٌّ", "رَحْمَةٌ", "كِتَابٌ", "رَسُولٌ", "يَوْمٌ", "نُورٌ", "قَلْبٌ", "صَبْرٌ", "عِلْمٌ", "خَيْرٌ", "جَنَّةٌ", "حَقٌّ", "قَالَ", "خَلَقَ", "عَلِمَ", "اٰمَنَ"),
+            video = "Kur'an kelimeleri okuma"),
+        Ders(24, "Kelime Okuma (3)", "Kısa ve sık kelimeler",
+            "Ayetlerde en çok karşılaşacağınız kısa kelimeler. Bunları tanımak okumanızı hızlandırır ve anlamaya ilk adımdır.",
+            listOf("مِنْ", "فٖي", "عَلٰى", "اِلٰى", "عَنْ", "مَعَ", "لَا", "لَمْ", "اِنَّ", "قَدْ", "ثُمَّ", "كُلُّ", "هُوَ", "هُمْ", "نَحْنُ", "اَنْتَ"),
+            video = "Kur'an'da sık geçen kelimeler"),
+        Ders(25, "Ayet Okuma: Fâtiha", "اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمٖينَ",
+            "Namazın her rekâtında okunan Fâtiha sûresini ayet ayet okuyun. Önce kendiniz okuyun, sonra hafızdan dinleyip karşılaştırın.",
+            tur = 3, video = "Fatiha suresi okunuşu öğren", sure = 1),
+        Ders(26, "Ayet Okuma: Kevser", "اِنَّٓا اَعْطَيْنَاكَ الْكَوْثَرَ",
+            "Kur'an'ın en kısa sûresi Kevser'i okuyun. Med işaretine ve şeddelere dikkat edin.",
+            tur = 3, video = "Kevser suresi okunuşu öğren", sure = 108),
+        Ders(27, "Ayet Okuma: Felak", "قُلْ اَعُوذُ بِرَبِّ الْفَلَقِ",
+            "Felak sûresini okuyun. Kamerî harf (الْفَلَقِ) ve vakıf kurallarını uygulayın.",
+            tur = 3, video = "Felak suresi okunuşu öğren", sure = 113),
+        Ders(28, "Ayet Okuma: Nâs", "قُلْ اَعُوذُ بِرَبِّ النَّاسِ",
+            "Kur'an'ın son sûresi Nâs'ı okuyun. Şemsî harf (النَّاسِ) ve gunneli yerlere dikkat edin.",
+            tur = 3, video = "Nas suresi okunuşu öğren", sure = 114)
     )
+
+    /** Kur'an'da sık geçen kelimeler (kategori → kelimeler) */
+    val KELIMELER: List<Pair<String, List<Kelime>>> = listOf(
+        "İsimler" to listOf(
+            Kelime("اَللّٰهُ", "Allâh", "Allah"), Kelime("رَبٌّ", "rabb", "Rab, terbiye eden"), Kelime("اِلٰهٌ", "ilâh", "ilah, ibadet edilen"),
+            Kelime("رَحْمَةٌ", "rahmet", "rahmet, merhamet"), Kelime("كِتَابٌ", "kitâb", "kitap"), Kelime("قُرْاٰنٌ", "kur'ân", "Kur'an, okunan"),
+            Kelime("اٰيَةٌ", "âyet", "ayet, işaret, delil"), Kelime("رَسُولٌ", "resûl", "elçi"), Kelime("نَبِيٌّ", "nebiyy", "peygamber"),
+            Kelime("مَلَكٌ", "melek", "melek"), Kelime("نَاسٌ", "nâs", "insanlar"), Kelime("اِنْسَانٌ", "insân", "insan"),
+            Kelime("قَوْمٌ", "kavm", "kavim, topluluk"), Kelime("عَبْدٌ", "abd", "kul"), Kelime("يَوْمٌ", "yevm", "gün"),
+            Kelime("اَرْضٌ", "arz", "yeryüzü"), Kelime("سَمَٓاءٌ", "semâ", "gök"), Kelime("مَٓاءٌ", "mâ'", "su"),
+            Kelime("جَنَّةٌ", "cennet", "cennet, bahçe"), Kelime("نَارٌ", "nâr", "ateş, cehennem"), Kelime("دٖينٌ", "dîn", "din; hesap, ceza"),
+            Kelime("حَقٌّ", "hakk", "hak, gerçek"), Kelime("عِلْمٌ", "ilm", "ilim, bilgi"), Kelime("نُورٌ", "nûr", "nur, ışık"),
+            Kelime("قَلْبٌ", "kalb", "kalp"), Kelime("نَفْسٌ", "nefs", "nefis, can, kişi"), Kelime("صَلٰوةٌ", "salâh", "namaz, dua"),
+            Kelime("زَكٰوةٌ", "zekâh", "zekât, arınma"), Kelime("خَيْرٌ", "hayr", "hayır, iyilik"), Kelime("شَيْءٌ", "şey'", "şey"),
+            Kelime("عَذَابٌ", "azâb", "azap"), Kelime("اَجْرٌ", "ecr", "mükâfat, karşılık"), Kelime("هُدًى", "hüden", "hidayet, doğru yol"),
+            Kelime("صِرَاطٌ", "sırât", "yol"), Kelime("اٰخِرَةٌ", "âhiret", "ahiret"), Kelime("دُنْيَا", "dünyâ", "dünya"),
+            Kelime("ذِكْرٌ", "zikr", "zikir, anma, öğüt"), Kelime("صَبْرٌ", "sabr", "sabır"), Kelime("شُكْرٌ", "şükr", "şükür"),
+            Kelime("بَيْتٌ", "beyt", "ev"), Kelime("خَوْفٌ", "havf", "korku"), Kelime("سَلَامٌ", "selâm", "esenlik, barış")),
+        "Fiiller" to listOf(
+            Kelime("قَالَ", "kâle", "dedi"), Kelime("قُلْ", "kul", "de, söyle"), Kelime("اٰمَنَ", "âmene", "iman etti"),
+            Kelime("كَفَرَ", "kefera", "inkâr etti"), Kelime("عَلِمَ", "alime", "bildi"), Kelime("خَلَقَ", "halaka", "yarattı"),
+            Kelime("جَعَلَ", "ce'ale", "kıldı, yaptı"), Kelime("كَانَ", "kâne", "idi, oldu"), Kelime("جَٓاءَ", "câe", "geldi"),
+            Kelime("اَنْزَلَ", "enzele", "indirdi"), Kelime("عَمِلَ", "amile", "yaptı, amel etti"), Kelime("يَعْلَمُ", "ya'lemu", "bilir"),
+            Kelime("يَقُولُونَ", "yekûlûne", "derler"), Kelime("نَعْبُدُ", "na'budu", "ibadet ederiz"), Kelime("نَسْتَعٖينُ", "neste'înu", "yardım dileriz"),
+            Kelime("اِهْدِنَا", "ihdinâ", "bizi doğru yola ilet"), Kelime("اَطٖيعُوا", "etî'û", "itaat edin"), Kelime("اتَّقُوا", "ittekû", "sakının"),
+            Kelime("غَفَرَ", "ğafera", "bağışladı"), Kelime("هَدٰى", "hedâ", "doğru yola iletti"), Kelime("رَزَقَ", "rezeka", "rızık verdi"),
+            Kelime("اَعُوذُ", "e'ûzu", "sığınırım"), Kelime("يُؤْمِنُونَ", "yu'minûne", "iman ederler"), Kelime("صَلِّ", "salli", "namaz kıl")),
+        "Kısa kelimeler" to listOf(
+            Kelime("فٖي", "fî", "içinde, -de"), Kelime("مِنْ", "min", "-den"), Kelime("اِلٰى", "ilâ", "-e doğru"),
+            Kelime("عَلٰى", "alâ", "üzerine, -e"), Kelime("عَنْ", "an", "-den, hakkında"), Kelime("مَعَ", "me'a", "ile, beraber"),
+            Kelime("لَا", "lâ", "hayır, yok, değil"), Kelime("مَا", "mâ", "ne; değil"), Kelime("لَمْ", "lem", "-medi, -madı"),
+            Kelime("اِنَّ", "inne", "şüphesiz"), Kelime("اِنْ", "in", "eğer"), Kelime("قَدْ", "kad", "gerçekten, muhakkak"),
+            Kelime("ثُمَّ", "sümme", "sonra"), Kelime("كُلُّ", "küll", "her, hepsi"), Kelime("يَا", "yâ", "ey"),
+            Kelime("بَلْ", "bel", "hayır, bilakis"), Kelime("مَنْ", "men", "kim, kimse"), Kelime("اَلَّذٖي", "ellezî", "o ki"),
+            Kelime("هٰذَا", "hâzâ", "bu"), Kelime("ذٰلِكَ", "zâlike", "şu, o")),
+        "Zamirler" to listOf(
+            Kelime("هُوَ", "huve", "o (erkek)"), Kelime("هِيَ", "hiye", "o (dişil)"), Kelime("هُمْ", "hum", "onlar"),
+            Kelime("اَنْتَ", "ente", "sen"), Kelime("اَنْتُمْ", "entum", "siz"), Kelime("اَنَا", "enâ", "ben"), Kelime("نَحْنُ", "nahnu", "biz")),
+        "Sıfatlar ve isimler" to listOf(
+            Kelime("اَلرَّحْمٰنُ", "er-Rahmân", "çok merhametli"), Kelime("اَلرَّحٖيمُ", "er-Rahîm", "çok esirgeyen"),
+            Kelime("عَظٖيمٌ", "azîm", "büyük, yüce"), Kelime("عَلٖيمٌ", "alîm", "her şeyi bilen"), Kelime("حَكٖيمٌ", "hakîm", "hikmet sahibi"),
+            Kelime("غَفُورٌ", "ğafûr", "çok bağışlayan"), Kelime("قَدٖيرٌ", "kadîr", "gücü yeten"), Kelime("كَبٖيرٌ", "kebîr", "büyük"),
+            Kelime("اَحَدٌ", "ehad", "bir, tek"), Kelime("سَمٖيعٌ", "semî'", "işiten"), Kelime("بَصٖيرٌ", "basîr", "gören"),
+            Kelime("مُؤْمِنٌ", "mü'min", "inanan"), Kelime("صَالِحٌ", "sâlih", "iyi, salih"), Kelime("كَرٖيمٌ", "kerîm", "cömert, değerli"))
+    )
+
+    val TUM_KELIMELER: List<Kelime> by lazy { KELIMELER.flatMap { it.second } }
+
+    /** Kelimenin anlamı/notu: önce dersin notu, sonra kelime hazinesi */
+    fun not(d: Ders, o: String): String? = d.notlar[o] ?: TUM_KELIMELER.firstOrNull { it.ar == o }?.let { "${it.okunus} · ${it.anlam}" }
+
+    fun bilinenler(c: Context): Set<String> = sp(c).getStringSet("bilinen", null) ?: emptySet()
+    fun bilindi(c: Context, ar: String) { val s = HashSet(bilinenler(c)); s.add(ar); sp(c).edit().putStringSet("bilinen", s).apply() }
+    fun enIyi(c: Context, no: Int) = sp(c).getInt("e$no", -1)
+    fun enIyiKaydet(c: Context, no: Int, puan: Int) { if (puan > enIyi(c, no)) sp(c).edit().putInt("e$no", puan).apply() }
+    fun sonDers(c: Context) = sp(c).getInt("son", 1)
+    fun sonDersKaydet(c: Context, no: Int) = sp(c).edit().putInt("son", no).apply()
 
     /** Harfin Türkçe okunuştaki sessizi ve kalın mı */
     private val SESSIZ = mapOf(

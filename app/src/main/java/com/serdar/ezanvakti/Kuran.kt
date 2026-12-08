@@ -162,7 +162,7 @@ object Mushaf {
     }
 
     private val mealOn = HashMap<String, Map<Int, String>>()
-    private fun gomuluMeal(ctx: Context, kimlik: String): Map<Int, String> {
+    fun gomuluMeal(ctx: Context, kimlik: String): Map<Int, String> {
         val dosya = when (kimlik) { "tr.diyanet" -> "meal_diyanet.txt"; "tr.yazir" -> "meal_yazir.txt"; "tr.bulac" -> "meal_bulac.txt"; else -> return emptyMap() }
         return synchronized(mealOn) {
             mealOn.getOrPut(kimlik) {
