@@ -41,7 +41,7 @@ object Ogren {
         listOf("Tek" to h.harf, "Başta" to h.harf + TATVIL, "Ortada" to TATVIL + h.harf + TATVIL, "Sonda" to TATVIL + h.harf)
     else listOf("Tek" to h.harf, "Sonda" to TATVIL + h.harf)
 
-    private fun hece(isaret: String) = HARFLER.map { (if (it.harf == "ا") "أ" else it.harf) + isaret }
+    private fun hece(isaret: String) = HARFLER.map { it.harf + isaret }
 
     private const val FETHA = "َ"; private const val KESRE = "ِ"; private const val ZAMME = "ُ"
     private const val SUKUN = "ْ"; private const val SEDDE = "ّ"
@@ -51,7 +51,7 @@ object Ogren {
             "Kur'an harfleri sağdan sola okunur ve yazılır. Bu derste ilk 7 harfi tanıyın. Harfe dokunun: adını dinleyin, çıkış yerini (mahrecini) resimli görün.",
             HARFLER.take(7).map { it.harf }, tur = 0, video = "Diyanet Elif-Bâ 1. ders harfler"),
         Ders(2, "Harfler (2)", "د ذ ر ز س ش ص",
-            "Dal, Zel, Ra, Ze kendinden sonraki harfle birleşmez. Sin, Şın, Sad dişler ve dil ucuyla okunur.",
+            "Dal, Zel, Ra, Ze kendinden sonraki harfle birleşmez. Sin ve Sad dil ucuyla, ıslıklı okunur; Şın dilin ortasından, ses ağızda yayılarak okunur.",
             HARFLER.drop(7).take(7).map { it.harf }, tur = 0, video = "Diyanet Elif-Bâ 2. ders harfler"),
         Ders(3, "Harfler (3)", "ض ط ظ ع غ ف ق",
             "Dad, Tı, Zı, Ğayn ve Kaf kalın harflerdir; ağız dolgun okunur. Ayn boğazın ortasından çıkar.",
@@ -75,31 +75,31 @@ object Ogren {
             "Aynı harfi üstün, esre ve ötre ile sırayla okuyun. Harekelerin sesleri arasındaki farka dikkat edin.",
             listOf("بَ بِ بُ", "تَ تِ تُ", "حَ حِ حُ", "خَ خِ خُ", "سَ سِ سُ", "صَ صِ صُ", "دَ دِ دُ", "ضَ ضِ ضُ", "عَ عِ عُ", "قَ قِ قُ", "كَ كِ كُ", "هَ هِ هُ"),
             video = "Diyanet Elif-Bâ harekeler"),
-        Ders(10, "Cezm (Sükûn)", "أَبْ — sessiz harf",
-            "Harfin üstündeki küçük daireye cezm denir. Cezimli harf harekesizdir, kendinden önceki harfe bağlanarak okunur: أَبْ (eb), مِنْ (min).",
-            listOf("أَبْ", "إِبْ", "أُبْ", "مِنْ", "قُلْ", "لَمْ", "عَنْ", "هَلْ", "قَدْ", "مَنْ", "لَكُمْ", "بَلْ"),
+        Ders(10, "Cezm (Sükûn)", "اَبْ — sessiz harf",
+            "Harfin üstündeki küçük daireye cezm denir. Cezimli harf harekesizdir, kendinden önceki harfe bağlanarak okunur: اَبْ (eb), مِنْ (min).",
+            listOf("اَبْ", "اِبْ", "اُبْ", "مِنْ", "قُلْ", "لَمْ", "عَنْ", "هَلْ", "قَدْ", "مَنْ", "لَكُمْ", "بَلْ"),
             video = "Diyanet Elif-Bâ cezm konusu"),
         Ders(11, "Şedde", "رَبَّ — harf iki kez",
             "Harfin üstündeki küçük \"w\" şekline şedde denir. Şeddeli harf iki kez okunur: ilki öncekine bağlanır, ikincisi harekesiyle okunur: رَبَّ (rabbe).",
-            listOf("رَبَّ", "إِنَّ", "ثُمَّ", "أُمَّ", "حَقَّ", "كُلُّ", "مِمَّا", "اَللّٰهُ", "اَلرَّحْمٰنِ", "قَدَّرَ"),
+            listOf("رَبَّ", "اِنَّ", "ثُمَّ", "اُمَّ", "حَقَّ", "كُلُّ", "مِمَّا", "اَللّٰهُ", "اَلرَّحْمٰنِ", "قَدَّرَ"),
             video = "Diyanet Elif-Bâ şedde konusu"),
         Ders(12, "Tenvin", "بً بٍ بٌ — \"n\" sesi",
             "Çift üstün, çift esre ve çift ötreye tenvin denir. Kelimenin sonuna \"n\" sesi ekler: بً (ben), بٍ (bin), بٌ (bün).",
-            listOf("بً", "بٍ", "بٌ", "كِتَابًا", "رَسُولٌ", "أَحَدٌ", "عَلِيمٌ", "يَوْمَئِذٍ", "غَفُورًا", "نُورٌ"),
+            listOf("بً", "بٍ", "بٌ", "كِتَابًا", "رَسُولٌ", "اَحَدٌ", "عَلٖيمٌ", "يَوْمَئِذٍ", "غَفُورًا", "نُورٌ"),
             video = "Diyanet Elif-Bâ tenvin konusu"),
-        Ders(13, "Med Harfleri", "بَا بِي بُو — uzatma",
-            "Üstünden sonra elif, esreden sonra ye, ötreden sonra vav gelirse ses bir elif miktarı uzatılır: بَا (bâ), بِي (bî), بُو (bû).",
-            listOf("بَا", "بِي", "بُو", "قَالَ", "قِيلَ", "يَقُولُ", "نُوحٌ", "دِينِ", "كَانُوا", "فِيهَا"),
+        Ders(13, "Med Harfleri", "بَا بٖي بُو — uzatma",
+            "Üstünden sonra elif, esreden sonra ye, ötreden sonra vav gelirse ses bir elif miktarı uzatılır: بَا (bâ), بٖي (bî), بُو (bû).",
+            listOf("بَا", "بٖي", "بُو", "قَالَ", "قٖيلَ", "يَقُولُ", "نُوحٌ", "دٖينِ", "كَانُوا", "فٖيهَا"),
             video = "Diyanet Elif-Bâ med harfleri"),
         Ders(14, "Uzatma İşareti (Med)", "جَٓاءَ — uzun med",
             "Harfin üstündeki dalgalı çizgiye med işareti denir. Normal uzatmadan daha uzun okunur (2-4 elif).",
-            listOf("جَٓاءَ", "السَّمَٓاءِ", "يَٓا أَيُّهَا", "شَٓاءَ", "أُولٰٓئِكَ", "وَلَا الضَّٓالّٖينَ"),
+            listOf("جَٓاءَ", "السَّمَٓاءِ", "يَٓا اَيُّهَا", "شَٓاءَ", "اُولٰٓئِكَ", "وَلَا الضَّٓالّٖينَ"),
             video = "Diyanet Elif-Bâ uzatma işareti med"),
         Ders(15, "Kelime Okuma", "Kur'an'dan kelimeler",
             "Öğrendiğiniz harf ve harekelerle Kur'an'dan sık geçen kelimeleri okuyun. Önce kendiniz okuyun, sonra dinleyip kontrol edin.",
-            listOf("اَللّٰهُ", "رَبِّ", "اَلْحَمْدُ", "رَحِيمٌ", "كِتَابٌ", "قُلْ", "هُوَ", "أَحَدٌ", "اَلصَّمَدُ", "يَوْمِ", "اَلدّٖينِ", "نَعْبُدُ", "نَسْتَعٖينُ", "اَلْمُسْتَقٖيمَ"),
+            listOf("اَللّٰهُ", "رَبِّ", "اَلْحَمْدُ", "رَحٖيمٌ", "كِتَابٌ", "قُلْ", "هُوَ", "اَحَدٌ", "اَلصَّمَدُ", "يَوْمِ", "اَلدّٖينِ", "نَعْبُدُ", "نَسْتَعٖينُ", "اَلْمُسْتَقٖيمَ"),
             video = "Diyanet Elif-Bâ kelime okuma"),
-        Ders(16, "Ayet Okuma: İhlâs", "قُلْ هُوَ اللّٰهُ أَحَدٌ",
+        Ders(16, "Ayet Okuma: İhlâs", "قُلْ هُوَ اللّٰهُ اَحَدٌ",
             "Artık ayet okuyabilirsiniz. İhlâs sûresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın.",
             emptyList(), tur = 3, video = "Diyanet Elif-Bâ İhlas suresi okuma", sure = 112),
         Ders(17, "Lîn Harfleri", "بَيْ بَوْ — \"ey / ev\" sesi",
@@ -112,14 +112,14 @@ object Ogren {
             video = "Elif-Bâ dik üstün dik esre ters ötre",
             notlar = mapOf("ذٰلِكَ" to "zâlike · şu", "هٰذَا" to "hâzâ · bu", "لٰكِنْ" to "lâkin · fakat", "اِلٰهٌ" to "ilâh", "اَلرَّحْمٰنُ" to "er-Rahmân",
                 "بِهٖ" to "bihî · onunla", "رَبِّهٖ" to "rabbihî · Rabbinin", "فٖيهِ" to "fîhi · onda", "لَهٗ" to "lehû · onun", "اِنَّهٗ" to "innehû · şüphesiz o",
-                "عِنْدَهٗ" to "indehû · onun yanında", "رَسُولُهٗ" to "resûluhû · onun elçisi")),
+                "عِنْدَهٗ" to "indehû · onun yanında", "رَسُولُهٗ" to "resûlühû · onun elçisi")),
         Ders(19, "Kamerî Harfler", "اَلْقَمَرُ — lam okunur",
             "Kelime başındaki \"el\" takısından sonra kamerî harf gelirse lam cezimli okunur: اَلْقَمَرُ (el-kameru). Kamerî harfler: ا ب ج ح خ ع غ ف ق ك م و ه ي.",
             listOf("اَلْقَمَرُ", "اَلْحَمْدُ", "اَلْكِتَابُ", "اَلْعَالَمٖينَ", "اَلْمُسْتَقٖيمَ", "اَلْاَرْضُ", "اَلْفَلَقِ", "اَلْغَفُورُ", "اَلْيَوْمَ", "اَلْبَيْتِ"),
             video = "Elif-Bâ kameri harfler",
             notlar = mapOf("اَلْقَمَرُ" to "el-kamer · ay", "اَلْحَمْدُ" to "el-hamd · övgü", "اَلْكِتَابُ" to "el-kitâb · kitap", "اَلْعَالَمٖينَ" to "el-âlemîn · âlemler",
                 "اَلْمُسْتَقٖيمَ" to "el-müstakîm · dosdoğru", "اَلْاَرْضُ" to "el-arz · yeryüzü", "اَلْفَلَقِ" to "el-felak · sabah", "اَلْغَفُورُ" to "el-ğafûr · bağışlayan",
-                "اَلْيَوْمَ" to "el-yevm · bugün", "اَلْبَيْتِ" to "el-beyt · Kâbe")),
+                "اَلْيَوْمَ" to "el-yevm · bugün", "اَلْبَيْتِ" to "el-beyt · ev, Beytullah")),
         Ders(20, "Şemsî Harfler", "اَلشَّمْسُ — lam okunmaz",
             "Kelime başındaki \"el\" takısından sonra şemsî harf gelirse lam okunmaz, sonraki harf şeddeli okunur: اَلشَّمْسُ (eş-şemsu). Şemsî harfler: ت ث د ذ ر ز س ش ص ض ط ظ ل ن.",
             listOf("اَلشَّمْسُ", "اَلرَّحْمٰنُ", "اَلنَّاسُ", "اَلصَّلٰوةَ", "اَلدّٖينِ", "اَلتَّوَّابُ", "اَلسَّمَٓاءُ", "اَلظَّالِمٖينَ", "اَلَّذٖينَ", "اَلزَّكٰوةَ"),
@@ -132,7 +132,7 @@ object Ogren {
             listOf("اَللّٰهُ", "قَالَ اللّٰهُ", "رَسُولُ اللّٰهِ", "عَبْدُ اللّٰهِ", "بِسْمِ اللّٰهِ", "لِلّٰهِ", "بِاللّٰهِ", "سُبْحَانَ اللّٰهِ"),
             video = "Elif-Bâ lafzatullah kalın ince okunuşu",
             notlar = mapOf("اَللّٰهُ" to "kalın", "قَالَ اللّٰهُ" to "kalın · Allah dedi", "رَسُولُ اللّٰهِ" to "kalın · Allah'ın elçisi", "عَبْدُ اللّٰهِ" to "kalın · Allah'ın kulu",
-                "بِسْمِ اللّٰهِ" to "ince · Allah'ın adıyla", "لِلّٰهِ" to "ince · Allah için", "بِاللّٰهِ" to "ince · Allah'a", "سُبْحَانَ اللّٰهِ" to "kalın · Allah'ı tesbih ederim")),
+                "بِسْمِ اللّٰهِ" to "ince · Allah'ın adıyla", "لِلّٰهِ" to "ince · Allah için", "بِاللّٰهِ" to "ince · Allah'a, Allah ile", "سُبْحَانَ اللّٰهِ" to "kalın · Allah'ı tesbih ederim")),
         Ders(22, "Vakıf (Durak)", "Ayet sonunda durma",
             "Durulan kelimenin son harekesi okunmaz, cezimli gibi okunur. İki üstün durakta \"â\" olur: عَلٖيمًا (alîmâ). Yuvarlak te (ة) durakta \"h\" okunur: رَحْمَةٌ (rahmeh).",
             listOf("اَحَدٌ", "اَلصَّمَدُ", "اَلْعَالَمٖينَ", "اَلدّٖينِ", "نَسْتَعٖينُ", "عَلٖيمًا", "كِتَابًا", "رَحْمَةٌ", "اَلصَّلٰوةَ", "اَلنَّاسِ"),
@@ -183,11 +183,11 @@ object Ogren {
             KuranKelime("قَالَ", "kâle", "dedi"), KuranKelime("قُلْ", "kul", "de, söyle"), KuranKelime("اٰمَنَ", "âmene", "iman etti"),
             KuranKelime("كَفَرَ", "kefera", "inkâr etti"), KuranKelime("عَلِمَ", "alime", "bildi"), KuranKelime("خَلَقَ", "halaka", "yarattı"),
             KuranKelime("جَعَلَ", "ce'ale", "kıldı, yaptı"), KuranKelime("كَانَ", "kâne", "idi, oldu"), KuranKelime("جَٓاءَ", "câe", "geldi"),
-            KuranKelime("اَنْزَلَ", "enzele", "indirdi"), KuranKelime("عَمِلَ", "amile", "yaptı, amel etti"), KuranKelime("يَعْلَمُ", "ya'lemu", "bilir"),
-            KuranKelime("يَقُولُونَ", "yekûlûne", "derler"), KuranKelime("نَعْبُدُ", "na'budu", "ibadet ederiz"), KuranKelime("نَسْتَعٖينُ", "neste'înu", "yardım dileriz"),
+            KuranKelime("اَنْزَلَ", "enzele", "indirdi"), KuranKelime("عَمِلَ", "amile", "yaptı, amel etti"), KuranKelime("يَعْلَمُ", "ya'lemü", "bilir"),
+            KuranKelime("يَقُولُونَ", "yekûlûne", "derler"), KuranKelime("نَعْبُدُ", "na'büdü", "ibadet ederiz"), KuranKelime("نَسْتَعٖينُ", "neste'înü", "yardım dileriz"),
             KuranKelime("اِهْدِنَا", "ihdinâ", "bizi doğru yola ilet"), KuranKelime("اَطٖيعُوا", "etî'û", "itaat edin"), KuranKelime("اتَّقُوا", "ittekû", "sakının"),
             KuranKelime("غَفَرَ", "ğafera", "bağışladı"), KuranKelime("هَدٰى", "hedâ", "doğru yola iletti"), KuranKelime("رَزَقَ", "rezeka", "rızık verdi"),
-            KuranKelime("اَعُوذُ", "e'ûzu", "sığınırım"), KuranKelime("يُؤْمِنُونَ", "yu'minûne", "iman ederler"), KuranKelime("صَلِّ", "salli", "namaz kıl")),
+            KuranKelime("اَعُوذُ", "e'ûzü", "sığınırım"), KuranKelime("يُؤْمِنُونَ", "yü'minûne", "iman ederler"), KuranKelime("صَلِّ", "salli", "namaz kıl")),
         "Kısa kelimeler" to listOf(
             KuranKelime("فٖي", "fî", "içinde, -de"), KuranKelime("مِنْ", "min", "-den"), KuranKelime("اِلٰى", "ilâ", "-e doğru"),
             KuranKelime("عَلٰى", "alâ", "üzerine, -e"), KuranKelime("عَنْ", "an", "-den, hakkında"), KuranKelime("مَعَ", "me'a", "ile, beraber"),
@@ -197,8 +197,8 @@ object Ogren {
             KuranKelime("بَلْ", "bel", "hayır, bilakis"), KuranKelime("مَنْ", "men", "kim, kimse"), KuranKelime("اَلَّذٖي", "ellezî", "o ki"),
             KuranKelime("هٰذَا", "hâzâ", "bu"), KuranKelime("ذٰلِكَ", "zâlike", "şu, o")),
         "Zamirler" to listOf(
-            KuranKelime("هُوَ", "huve", "o (erkek)"), KuranKelime("هِيَ", "hiye", "o (dişil)"), KuranKelime("هُمْ", "hum", "onlar"),
-            KuranKelime("اَنْتَ", "ente", "sen"), KuranKelime("اَنْتُمْ", "entum", "siz"), KuranKelime("اَنَا", "enâ", "ben"), KuranKelime("نَحْنُ", "nahnu", "biz")),
+            KuranKelime("هُوَ", "hüve", "o (erkek)"), KuranKelime("هِيَ", "hiye", "o (dişil)"), KuranKelime("هُمْ", "hüm", "onlar"),
+            KuranKelime("اَنْتَ", "ente", "sen"), KuranKelime("اَنْتُمْ", "entüm", "siz"), KuranKelime("اَنَا", "ene", "ben"), KuranKelime("نَحْنُ", "nahnü", "biz")),
         "Sıfatlar ve isimler" to listOf(
             KuranKelime("اَلرَّحْمٰنُ", "er-Rahmân", "çok merhametli"), KuranKelime("اَلرَّحٖيمُ", "er-Rahîm", "çok esirgeyen"),
             KuranKelime("عَظٖيمٌ", "azîm", "büyük, yüce"), KuranKelime("عَلٖيمٌ", "alîm", "her şeyi bilen"), KuranKelime("حَكٖيمٌ", "hakîm", "hikmet sahibi"),
@@ -257,7 +257,7 @@ object Ogren {
     /** Sesli anlatım metinleri (tırnak, parantez, Arapça harf içermez) */
     val SESLI = mapOf(
         1 to "Birinci dersimizin konusu harfler. Kur'an harfleri sağdan sola okunur ve yazılır. Bu derste ilk yedi harfi tanıyacağız: elif, be, te, se, cim, ha ve hı. Harfe dokunarak adını dinleyin ve çıkış yerini görün.",
-        2 to "İkinci dersimizin konusu harfler. Bu derste dal, zel, ra, ze, sin, şın ve sad harflerini öğreneceğiz. Dal, zel, ra ve ze kendinden sonraki harfle birleşmez. Sin, şın ve sad dişler ve dil ucu ile okunur.",
+        2 to "İkinci dersimizin konusu harfler. Bu derste dal, zel, ra, ze, sin, şın ve sad harflerini öğreneceğiz. Dal, zel, ra ve ze kendinden sonraki harfle birleşmez. Sin ve sad dil ucu ile, ıslıklı okunur. Şın ise dilin ortasından, ses ağızda yayılarak okunur.",
         3 to "Üçüncü dersimizin konusu harfler. Bu derste dad, tı, zı, ayn, ğayn, fe ve kaf harflerini öğreneceğiz. Dad, tı, zı, ğayn ve kaf kalın harflerdir, ağız dolgun okunur. Ayn boğazın ortasından çıkar.",
         4 to "Dördüncü dersimizin konusu harfler. Son yedi harf: kef, lam, mim, nun, vav, he ve ye. Vav kendinden sonraki harfle birleşmez. Mim ve nun harflerinde genizden gelen gunne sesi vardır.",
         5 to "Beşinci dersimizin konusu harflerin yazılışı. Harfler kelimenin başında, ortasında ve sonunda farklı şekillerde yazılır. Elif, dal, zel, ra, ze ve vav sadece kendinden önceki harfe bağlanır.",
@@ -282,7 +282,6 @@ object Ogren {
             if (p.length != 2) p else {
                 val h = p[0]; val k = p[1]
                 when (k) {
-                    '\u064E' -> "$h\u064Eا"; '\u0650' -> "$h\u0650ي"; '\u064F' -> "$h\u064Fو"
                     '\u064B' -> "$h\u064Eنْ"; '\u064D' -> "$h\u0650نْ"; '\u064C' -> "$h\u064Fنْ"
                     else -> p
                 }
@@ -300,7 +299,8 @@ object Ogren {
             while (i < p.length) {
                 var h = p[i].toString()
                 if (h == "ـ") { i++; continue }
-                if (h == "أ" || h == "إ" || h == "ء") h = if (h == "إ") "إ" else "ا"
+                val hemze = h == "أ" || h == "إ" || h == "ء" || h == "ؤ" || h == "ئ"
+                if (hemze) h = if (h == "إ") "إ" else "ا"
                 val sessiz = if (h == "إ") "" else SESSIZ[h] ?: return null
                 i++
                 var hareke: Char? = if (h == "إ") '\u0650' else null
@@ -310,6 +310,11 @@ object Ogren {
                 }
                 val hk = hareke ?: return null
                 val asil = if (h == "إ") "ا" else h
+                // Kelime ortasında ayn ve hemze kesme işaretiyle gösterilir: نَعْبُدُ → na'büdü, مَعَ → me'a
+                if ((asil == "ع" || hemze) && sb.isNotEmpty()) {
+                    if (asil == "ع" && hk == '\u0652' && sb.endsWith("e")) sb.setCharAt(sb.length - 1, 'a')
+                    sb.append('\'')
+                }
                 if (hk == '\u0652') sb.append(sessiz)
                 else sb.append(sessiz).append(sesli(asil, hk)).append(if (hk in "\u064B\u064D\u064C") "n" else "")
             }

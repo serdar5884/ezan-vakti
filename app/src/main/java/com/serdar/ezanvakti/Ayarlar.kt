@@ -120,7 +120,7 @@ class Ayarlar(ctx: Context) {
 
     // Sessize alma
     var cumaSessiz: Boolean
-        get() = sp.getBoolean("cumaSessiz", cinsiyet != 2)
+        get() = sp.getBoolean("cumaSessiz", false)
         set(v) = sp.edit().putBoolean("cumaSessiz", v).apply()
     var cumaSessizDk: Int
         get() = sp.getInt("cumaSessizDk", 45)

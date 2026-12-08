@@ -73,6 +73,22 @@ object Alarmlar {
         }
     }
 
+    private fun durumSp(ctx: Context) = ctx.getSharedPreferences("alarm_durum", Context.MODE_PRIVATE)
+
+    /** En son işlenen (bildirimi/ezanı verilmiş) vaktin zamanı. İlk çalıştırmada şimdiki zaman kabul edilir. */
+    fun sonVakit(ctx: Context): Long {
+        val sp = durumSp(ctx)
+        if (!sp.contains("sonVakit")) sp.edit().putLong("sonVakit", System.currentTimeMillis()).apply()
+        return sp.getLong("sonVakit", System.currentTimeMillis())
+    }
+
+    /** Vakit işlenmeye uygunsa (daha önce işlenmemişse) işaretler ve true döner: çift ezanı önler. */
+    fun vakitIsle(ctx: Context, t: Long): Boolean {
+        if (t <= sonVakit(ctx)) return false
+        durumSp(ctx).edit().putLong("sonVakit", t).commit()
+        return true
+    }
+
     /** Bir sonraki vakit, hatırlatma ve gece yarısı yenilemesi için alarm kurar. */
     fun planla(ctx: Context) {
         yedekIsPlanla(ctx)
@@ -84,7 +100,19 @@ object Alarmlar {
         val vakitler = gunler.map { Vakit.bugunIcin(ctx, it) }
 
         // 1) Sonraki vakit (bildirim + widget yenileme)
-        loop@ for ((gi, v) in vakitler.withIndex()) {
+        // Girmiş ama alarmı henüz işlenmemiş bir vakit varsa (son 10 dk) üzerine yazılmaz: önce o işlensin
+        val sonIslenen = sonVakit(ctx)
+        val bekleyen = vakitler.flatMapIndexed { gi, v -> (0 until 6).map { Triple(gi, it, v[it]) } }
+            .filter { (_, _, t) -> t in (simdi - 10 * 60_000L)..(simdi + 1000) && t > sonIslenen }
+            .maxByOrNull { it.third }
+        if (bekleyen != null) {
+            val (gi, i, t) = bekleyen
+            val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
+                action = "VAKIT"; putExtra("i", i); putExtra("t", t)
+                putExtra("cuma", gunler[gi].dayOfWeek == DayOfWeek.FRIDAY)
+            }
+            kur(ctx, REQ_VAKIT, simdi + 2000, ni, alarmSaati = true)
+        } else loop@ for ((gi, v) in vakitler.withIndex()) {
             for (i in 0 until 6) if (v[i] > simdi + 1000) {
                 val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
                     action = "VAKIT"; putExtra("i", i); putExtra("t", v[i])
@@ -228,11 +256,17 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             }
             "SESSIZ_BITIR" -> { Sessiz.geriAl(ctx); Sessiz.planla(ctx); return }
         }
-        val p = Ayarlar(ctx)
-        // Önce bu alarmın işi (planla aynı PendingIntent'in içeriğini bir sonraki hatırlatmayla değiştirir)
-        runCatching { islem(ctx, intent, p) }
-        runCatching { Alarmlar.planla(ctx) }
-        runCatching { WidgetGuncelle.hepsi(ctx) }
+        // Ağır iş (vakit tablosu, planlama) ana iş parçacığını bekletmesin: alıcı açık tutulup arka planda yapılır
+        val bekle = goAsync()
+        Thread {
+            try {
+                val p = Ayarlar(ctx)
+                // Önce bu alarmın işi (planla aynı PendingIntent'in içeriğini bir sonraki hatırlatmayla değiştirir)
+                runCatching { islem(ctx, intent, p) }
+                runCatching { Alarmlar.planla(ctx) }
+                runCatching { WidgetGuncelle.hepsi(ctx) }
+            } finally { bekle.finish() }
+        }.start()
     }
 
     /** Alarm kendi zamanında mı tetiklendi? Bazı telefonlarda geciken alarm, sonradan güncellenmiş
@@ -252,6 +286,8 @@ class VakitAlarmReceiver : BroadcastReceiver() {
                 val t = intent.getLongExtra("t", 0)
                 // Geç tetiklenmişse (10 dk'dan fazla) bildirim gösterme
                 if (!zamanindaMi(intent, 10 * 60_000L)) return
+                // Aynı vakit ikinci kez gelirse (saat geri alındı, saat dilimi değişti) tekrar okunmaz
+                if (!Alarmlar.vakitIsle(ctx, t)) return
                 if (p.ozelGun) return   // özel gün modu: bildirim ve ezan yok
                 if (p.bildirim(i)) {
                     val cuma = intent.getBooleanExtra("cuma", false) && i == 2
@@ -322,7 +358,12 @@ class SystemEventReceiver : BroadcastReceiver() {
         "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED", Intent.ACTION_LOCKED_BOOT_COMPLETED)
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action !in gecerli) return
-        runCatching { Alarmlar.planla(ctx) }
-        runCatching { WidgetGuncelle.hepsi(ctx) }
+        val bekle = goAsync()
+        Thread {
+            try {
+                runCatching { Alarmlar.planla(ctx) }
+                runCatching { WidgetGuncelle.hepsi(ctx) }
+            } finally { bekle.finish() }
+        }.start()
     }
 }

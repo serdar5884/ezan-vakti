@@ -167,7 +167,15 @@ object Vakit {
         val p = Ayarlar(ctx)
         // İl adı yoksa ya da tanınmıyorsa koordinata en yakın il kullanılır
         val ilAd = if (Iller.liste.any { it.ad == p.il }) p.il else Iller.enYakin(p.enlem, p.boylam).ad
-        VakitTablo.bul(ctx, ilAd, tarih)?.let { tablo ->
+        val duz = p.duzeltmeler()
+        // Diyanet il tablosu yalnız Türkiye içinde ve konum o ilin merkezine yakınsa kullanılır.
+        // Yurt dışında (ör. Berlin → en yakın il Edirne) tablo kullanılırsa vakitler saatlerce kayar.
+        val ilMerkez = Iller.liste.firstOrNull { it.ad == ilAd }
+        val turkiyede = ilMerkez != null && p.enlem in 35.7..42.3 && p.boylam in 25.5..45.0 &&
+            mesafeKm(p.enlem, p.boylam, ilMerkez.enlem, ilMerkez.boylam) < 250.0
+        if (turkiyede) VakitTablo.bul(ctx, ilAd, tarih)?.let { tablo0 ->
+            // Kullanıcının vakit düzeltmesi (dakika) tabloya da uygulanır
+            val tablo = LongArray(6) { i -> tablo0[i] + duz.getOrElse(i) { 0 } * 60_000L }
             // İlçe: il merkezinin tablo saatlerine, ilçe ile merkez arasındaki hesap farkı eklenir
             val merkez = Iller.liste.firstOrNull { it.ad == ilAd }
             val merkezSecili = p.konumAdi.startsWith("Merkez") || p.konumAdi == ilAd
@@ -178,7 +186,15 @@ object Vakit {
             }
             return tablo
         }
-        return VakitHesap.vakitler(tarih, p.enlem, p.boylam, ZoneId.systemDefault(), p.duzeltmeler())
+        return VakitHesap.vakitler(tarih, p.enlem, p.boylam, ZoneId.systemDefault(), duz)
+    }
+
+    /** İki koordinat arası yaklaşık mesafe (km, haversine) */
+    fun mesafeKm(e1: Double, b1: Double, e2: Double, b2: Double): Double {
+        val r = 6371.0
+        val de = Math.toRadians(e2 - e1); val db = Math.toRadians(b2 - b1)
+        val a = Math.sin(de / 2).let { it * it } + Math.cos(Math.toRadians(e1)) * Math.cos(Math.toRadians(e2)) * Math.sin(db / 2).let { it * it }
+        return 2 * r * Math.asin(Math.sqrt(a))
     }
 
     fun durum(ctx: android.content.Context, simdi: Long = System.currentTimeMillis()): Durum {
@@ -200,26 +216,41 @@ object Vakit {
 
 /** Diyanet'in il bazlı resmi vakit tablosu (assets/vakit_tablo.txt): il|yyyy-MM-dd|İmsak|Güneş|Öğle|İkindi|Akşam|Yatsı */
 object VakitTablo {
-    private var harita: Map<String, Array<String>>? = null
+    // Yalnız gereken ilin satırları tutulur: 80 ilin tamamını (32 bin satır) ayrıştırmak açılışı yavaşlatıyordu
+    private val iller = HashMap<String, Map<String, Array<String>>>()
 
-    private fun yukle(ctx: android.content.Context): Map<String, Array<String>> {
-        harita?.let { return it }
-        val m = HashMap<String, Array<String>>(40000)
+    /** Seçili ilin tablosunu arka planda önceden yükler (ilk ekranda ana iş parçacığı beklemesin) */
+    fun onYukle(ctx: android.content.Context) {
+        runCatching {
+            val p = Ayarlar(ctx)
+            val il = if (Iller.liste.any { it.ad == p.il }) p.il else Iller.enYakin(p.enlem, p.boylam).ad
+            ilYukle(ctx.applicationContext, il)
+        }
+    }
+
+    @Synchronized
+    private fun ilYukle(ctx: android.content.Context, il: String): Map<String, Array<String>> {
+        iller[il]?.let { return it }
+        val m = HashMap<String, Array<String>>(800)
+        val on = "$il|"
         ctx.assets.open("vakit_tablo.txt").bufferedReader(Charsets.UTF_8).useLines { satirlar ->
             satirlar.forEach { s ->
-                val p = s.split('|')
-                if (p.size == 8) m["${p[0]}|${p[1]}"] = arrayOf(p[2], p[3], p[4], p[5], p[6], p[7])
+                if (s.startsWith(on)) {
+                    val p = s.split('|')
+                    if (p.size == 8) m[p[1]] = arrayOf(p[2], p[3], p[4], p[5], p[6], p[7])
+                }
             }
         }
-        harita = m
+        iller[il] = m
         return m
     }
 
     /** Tabloda o il ve gün varsa 6 vaktin epoch milisaniye karşılığı, yoksa null. */
     fun bul(ctx: android.content.Context, il: String, tarih: LocalDate): LongArray? {
         if (il.isBlank()) return null
-        val v = runCatching { yukle(ctx)["$il|$tarih"] }.getOrNull() ?: return null
-        val zone = ZoneId.systemDefault()
+        val v = runCatching { ilYukle(ctx, il)[tarih.toString()] }.getOrNull() ?: return null
+        // Tablo Türkiye saatiyle yazılıdır; telefonun saat dilimi farklı olsa da doğru ana çevrilir
+        val zone = ZoneId.of("Europe/Istanbul")
         return LongArray(6) { i ->
             val (h, m) = v[i].split(':').map { it.toInt() }
             tarih.atTime(h, m).atZone(zone).toInstant().toEpochMilli()

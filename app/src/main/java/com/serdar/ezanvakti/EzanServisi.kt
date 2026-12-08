@@ -26,29 +26,54 @@ class EzanServisi : Service() {
             if (t < 0 || !p.ezanAcik || !p.ezanVakit(t)) return
             val ses = p.ezanSes(t)
             if (ses.isEmpty()) return
-            val am = ctx.getSystemService(AudioManager::class.java)
-            // Telefonu namaz için uygulamanın kendisi sessize aldıysa ezan yine okunur
-            val bizimSessiz = p.oncekiZil != -1
-            if (!p.ezanSessizde && !bizimSessiz && am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            if (!kosullarUygun(ctx, p)) return
+            if (!sesOkunabilir(ctx, ses)) {
+                // Dosya silinmiş ya da erişim izni kalkmış: sessizce geçme, sesli uyarı ver
+                sesliYedek(ctx, VakitHesap.ADLAR[vakitIndex]); return
+            }
             val i = Intent(ctx, EzanServisi::class.java).putExtra("ses", ses).putExtra("ad", VakitHesap.ADLAR[vakitIndex])
             try { ctx.startForegroundService(i) } catch (_: Exception) {
-                // Android 12+: kesin alarm izni yoksa arka plandan servis başlatılamaz → kullanıcıyı uyar
+                // Arka plandan servis başlatılamadı (çoğunlukla pil kısıtlaması) → sesli bildirimle uyar
                 Alarmlar.bildir(ctx, 51, "${VakitHesap.ADLAR[vakitIndex]} vakti girdi",
-                    "Ezan okunamadı. Ezanın okunabilmesi için Ayarlar › İzinler'den \"Alarmlar ve hatırlatıcılar\" iznini verin.")
+                    "Ezan okunamadı. Telefonun pil ayarlarında Ezan Vakti için \"Kısıtlama yok\" seçeneğini açın.")
             }
+        }
+
+        /** Zil modu ve telefon görüşmesi: ezan okunabilir mi? */
+        private fun kosullarUygun(ctx: Context, p: Ayarlar): Boolean {
+            val am = ctx.getSystemService(AudioManager::class.java)
+            // Görüşme sırasında ezan çalmaz
+            if (am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION) return false
+            if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL || p.ezanSessizde) return true
+            // Telefonu namaz için uygulama sessize aldıysa ve öncesinde zil açıktıysa ezan yine okunur
+            return p.oncekiZil == AudioManager.RINGER_MODE_NORMAL
+        }
+
+        /** Seçilen ses dosyası hâlâ açılabiliyor mu? */
+        fun sesOkunabilir(ctx: Context, ses: String): Boolean = runCatching {
+            ctx.contentResolver.openAssetFileDescriptor(Uri.parse(ses), "r")?.close(); true
+        }.getOrDefault(false)
+
+        /** Ezan çalamadığında sesli (normal kanal) bildirim */
+        fun sesliYedek(ctx: Context, ad: String) {
+            Alarmlar.bildir(ctx, 51, "$ad vakti girdi",
+                "Ezan sesi okunamadı: dosya bulunamadı ya da erişim izni kalktı. Ezan ayarlarından sesi yeniden seçin.")
         }
 
         /** Bu vakit için ezan okunacak mı (bildirim sesini kısmak için) */
         fun okunacak(ctx: Context, vakitIndex: Int): Boolean {
             val p = Ayarlar(ctx)
             val t = Takip.VAKIT_INDEX.indexOf(vakitIndex)
-            return t >= 0 && p.ezanAcik && p.ezanVakit(t) && p.ezanSes(t).isNotEmpty()
+            if (t < 0 || !p.ezanAcik || !p.ezanVakit(t)) return false
+            val ses = p.ezanSes(t)
+            return ses.isNotEmpty() && kosullarUygun(ctx, p) && sesOkunabilir(ctx, ses)
         }
     }
 
     private var oynatici: MediaPlayer? = null
     private var odak: android.media.AudioFocusRequest? = null
     private var oturum: android.media.session.MediaSession? = null
+    private var vakitAdi = "Namaz"
 
     /** Ses tuşuna basınca ezan sussun (oynatma oturumu ses tuşlarını yakalar) */
     private fun sesTusuDinle() {
@@ -75,6 +100,7 @@ class EzanServisi : Service() {
         if (intent?.action == "DURDUR") { bitir(); return START_NOT_STICKY }
         val ses = intent?.getStringExtra("ses") ?: run { bitir(); return START_NOT_STICKY }
         val ad = intent.getStringExtra("ad") ?: "Namaz"
+        vakitAdi = ad
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(KANAL) == null) {
             nm.createNotificationChannel(NotificationChannel(KANAL, "Ezan okunuyor", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -112,9 +138,9 @@ class EzanServisi : Service() {
                 setWakeMode(this@EzanServisi, android.os.PowerManager.PARTIAL_WAKE_LOCK)
                 setOnPreparedListener { it.start(); sesTusuDinle() }
                 setOnCompletionListener { bitir() }
-                setOnErrorListener { _, _, _ -> bitir(); true }
+                setOnErrorListener { _, _, _ -> sesliYedek(this@EzanServisi, vakitAdi); bitir(); true }
                 prepareAsync()
-            } catch (_: Exception) { bitir() }
+            } catch (_: Exception) { sesliYedek(this@EzanServisi, vakitAdi); bitir() }
         }
         return START_NOT_STICKY
     }
@@ -128,5 +154,10 @@ class EzanServisi : Service() {
         stopSelf()
     }
 
-    override fun onDestroy() { oynatici?.release(); oynatici = null; super.onDestroy() }
+    override fun onDestroy() {
+        oynatici?.release(); oynatici = null
+        odak?.let { runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) } }; odak = null
+        oturum?.let { runCatching { it.isActive = false; it.release() } }; oturum = null
+        super.onDestroy()
+    }
 }

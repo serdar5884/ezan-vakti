@@ -102,6 +102,12 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ayar = Ayarlar(this)
+        // Büyük metin dosyaları arka planda önceden hazırlansın (sayfalar açılırken takılmasın)
+        val uc = applicationContext
+        Thread {
+            VakitTablo.onYukle(uc)
+            runCatching { Kuran.diyanetVar(uc, 1, 1) }
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
         OrtakHatim.baslat(this)
         tema = Temalar.secili(this)
         Alarmlar.kanalOlustur(this)
@@ -253,6 +259,10 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
+        // Arka plana geçince ders anlatımı ve sıralı dinleme sussun
+        // (hafızdan sûre dinleniyorsa ekran kapansa da devam etsin)
+        if (medya == null) siraliDur()
+        runCatching { tts?.stop(); trTts?.stop() }
         tanimaDurdur()
         acilisKaldir()
         handler.removeCallbacks(tik)
@@ -1308,6 +1318,8 @@ class MainActivity : Activity(), SensorEventListener {
         d.show()
     }
 
+    private var tamZamanUyariKapali = false
+
     private class KesfetOge(val ikon: String, val ad: String, val alt: String, val f: () -> Unit)
 
     /** Keşfet kısayolları: ana sayfadaki kartlar ve vakitlerin altındaki kayan menü aynı listeyi kullanır */
@@ -1554,7 +1566,8 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
 
-        // Ramazan'da iftar / sahur kartı
+        // Ramazan'da iftar / sahur kartı (kalan süre sayaçla her saniye güncellenir)
+        ramazanYazi = null
         if (bugunMu && Oruc.ramazanMi(this)) {
             val simdi = System.currentTimeMillis()
             val (etk, hedef) = when {
@@ -1570,17 +1583,18 @@ class MainActivity : Activity(), SensorEventListener {
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(yazi(etk, 12.5f, Color.parseColor("#FFE2B8"), true))
-                    addView(yazi(WidgetGuncelle.kalanKisa(hedef - simdi) + "  ·  " + Alarmlar.saat(hedef), 19f, Color.WHITE, true), lp(ust = 2))
+                    addView(yazi(WidgetGuncelle.kalanKisa(hedef - simdi) + "  ·  " + Alarmlar.saat(hedef), 19f, Color.WHITE, true).also {
+                        ramazanYazi = it; ramazanHedef = hedef }, lp(ust = 2))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(yazi("›", 22f, Color.WHITE, true))
                 setOnClickListener { ramazanKosesi() }
             }, lp(alt = 12))
         }
 
-        // Kerahat vakti uyarısı
+        // Kerahat vakti uyarısı (başlayınca/bitince sayaç sayfayı yeniler)
+        cizilenKerahat = if (bugunMu) kerahatIndex(vakitler, System.currentTimeMillis()) else -1
         if (bugunMu) {
-            val kd = ayar.kerahatDk * 60_000L
-            val araliklar = listOf(vakitler[1] to vakitler[1] + kd, vakitler[2] - kd to vakitler[2], vakitler[4] - kd to vakitler[4])
+            val araliklar = kerahatAraliklari(vakitler)
             val simdi = System.currentTimeMillis()
             araliklar.firstOrNull { simdi in it.first until it.second }?.let { (b, e) ->
                 k.addView(yazi("⚠  Kerahat vakti: ${Alarmlar.saat(b)} – ${Alarmlar.saat(e)}\nBu sürede namaz kılmak mekruhtur.", 13.5f, UYARI, true).apply {
@@ -1655,6 +1669,18 @@ class MainActivity : Activity(), SensorEventListener {
             })
             hk.addView(ikinciButon("Şimdi değil") { ayar.hatirlatmaKartiKapali = true; goster(Sayfa.VAKIT) }, lp(ust = 10))
             k.addView(hk)
+        }
+
+        // Tam zamanlı alarm izni yoksa (Android 12+; 14'te yeni kurulumda kapalı gelir) ezan/bildirim gecikebilir
+        if (bugunMu && !tamZamanUyariKapali && (!hepsiKapali || ayar.ezanAcik) && !Alarmlar.tamZamanliIzinVar(this)) {
+            val tz = kart(16)
+            tz.addView(yazi("⏰ Ezan ve bildirimler gecikebilir", 17f, YAZI, true))
+            tz.addView(yazi("Vakit bildirimlerinin ve ezanın dakikası dakikasına gelmesi için \"Alarmlar ve hatırlatıcılar\" iznini açın.", 14f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6, alt = 12))
+            tz.addView(anaButon("İzni aç") {
+                if (Build.VERSION.SDK_INT >= 31) runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+            })
+            tz.addView(ikinciButon("Şimdi değil") { tamZamanUyariKapali = true; goster(Sayfa.VAKIT) }, lp(ust = 8))
+            k.addView(tz, lp(alt = 12))
         }
 
         // Hayır Kapısı · Bir Nefes
@@ -1845,6 +1871,17 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
 
+    private var cizilenKerahat = -1
+    private var ramazanYazi: TextView? = null
+    private var ramazanHedef = 0L
+
+    private fun kerahatAraliklari(v: LongArray): List<Pair<Long, Long>> {
+        val kd = ayar.kerahatDk * 60_000L
+        return listOf(v[1] to v[1] + kd, v[2] - kd to v[2], v[4] - kd to v[4])
+    }
+    /** Şu an hangi kerahat aralığındayız (-1: değil) */
+    private fun kerahatIndex(v: LongArray, simdi: Long) = kerahatAraliklari(v).indexOfFirst { simdi in it.first until it.second }
+
     private fun sayacGuncelle() {
         if (sayfa != Sayfa.VAKIT) return
         val d = Vakit.durum(this)
@@ -1852,8 +1889,16 @@ class MainActivity : Activity(), SensorEventListener {
             if (cizilenGun != LocalDate.now()) seciliGun = LocalDate.now()
             goster(Sayfa.VAKIT); return
         }
-        val e = sayacEtiket ?: return
         val simdi = System.currentTimeMillis()
+        if (seciliGun == LocalDate.now()) {
+            // Kerahat vakti ortada başladı/bittiyse uyarı kartı güncellensin
+            if (kerahatIndex(d.bugun, simdi) != cizilenKerahat) { goster(Sayfa.VAKIT); return }
+            ramazanYazi?.let { r ->
+                if (simdi >= ramazanHedef) { goster(Sayfa.VAKIT); return }
+                r.text = WidgetGuncelle.kalanKisa(ramazanHedef - simdi) + "  ·  " + Alarmlar.saat(ramazanHedef)
+            }
+        }
+        val e = sayacEtiket ?: return
         val ramazan = Takvim.hicri(LocalDate.now(), ayar.hicriFark).ay == 8
         e.text = Ceviri.t(this, when {
             ramazan && d.sonrakiIndex == 4 -> "İftara kalan süre"
@@ -4902,10 +4947,24 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (kod in 300..304 && sonuc == RESULT_OK) {
             val uri = veri?.data ?: return
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            ayar.setEzanSes(kod - 300, uri.toString())
-            toast("${EzanServisi.ADLAR[kod - 300]} için ezan sesi seçildi")
-            goster(Sayfa.EZAN)
+            val no = kod - 300
+            // Dosya uygulamanın içine kopyalanır: kaynak taşınsa/silinse ya da izin kalksa da ezan okunur
+            toast("Ezan sesi hazırlanıyor…")
+            val uc = applicationContext
+            Thread {
+                val hedef = java.io.File(uc.filesDir, "ezan_$no.ses")
+                val kopya = runCatching {
+                    uc.contentResolver.openInputStream(uri)!!.use { gir -> hedef.outputStream().use { gir.copyTo(it) } }
+                    android.net.Uri.fromFile(hedef).toString()
+                }.getOrNull()
+                if (kopya == null) runCatching { uc.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    ayar.setEzanSes(no, kopya ?: uri.toString())
+                    toast("${EzanServisi.ADLAR[no]} için ezan sesi seçildi")
+                    if (sayfa == Sayfa.EZAN) goster(Sayfa.EZAN)
+                }
+            }.start()
         }
     }
 
@@ -7250,9 +7309,9 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Harekeli heceler elif-bâ usulü Türkçe okunur ("be, bi, bü"); kelime ve ayetleri Arapça ses okur */
     private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
-        // Harf ve heceler Arapça sesle; hece "harf + hareke adı" diye okunmasın diye hece biçimine çevrilir
-        Ogren.arapcaHece(metin)?.let { seslendirArapca(it, null); return }
-        seslendirArapca(metin, tr)
+        // Kısa hareke uzatılmaz (بَ "bâ" değil "be"). Türkçe ses açıksa önce elif-bâ usulü "be üstün be",
+        // ardından Arapça hece okunur. Tenvin, sesin daha net çıkması için nun ile yazılır.
+        seslendirArapca(Ogren.arapcaHece(metin) ?: metin, tr)
     }
 
     private fun seslendirArapca(metin: String, tr: String?) {
@@ -7617,7 +7676,11 @@ class MainActivity : Activity(), SensorEventListener {
                 if (!dogru) kutular[q.dogru]?.background = yuvarlak((VURGU and 0x00FFFFFF) or 0x55000000, dpf(16), dp(2), VURGU)
                 if (!dogru && q.ipucu.isNotEmpty()) toast("Doğrusu: ${q.ipucu}")
                 q.dogruSesi?.invoke()
-                handler.postDelayed({ soruNo++; if (sayfa == Sayfa.DERS && dersNo == d.no) alistirmaCiz(kap, d) }, if (dogru) 1100 else 2000)
+                val liste = soruListe
+                handler.postDelayed({
+                    // Bu arada ders değiştiyse ya da alıştırma sıfırlandıysa yeni dersin sayacına dokunma
+                    if (sayfa == Sayfa.DERS && dersNo == d.no && soruListe === liste) { soruNo++; alistirmaCiz(kap, d) }
+                }, if (dogru) 1100 else 2000)
             }
             ak.addView(kutu)
         }

@@ -259,6 +259,18 @@ class ZikirHalka(ctx: Context, private val t: Tema) : View(ctx) {
 /** Tema arka planı: gradyan, yıldızlar, hilal ve cami silüeti. */
 class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
+    companion object {
+        // Aynı tema fotoğrafı birden çok arka planda (karşılama, ana kök, tema değişimi) tek kopya tutulur
+        private var sonId = 0
+        private var sonFoto: Bitmap? = null
+        fun fotoAl(res: android.content.res.Resources, rid: Int): Bitmap {
+            sonFoto?.let { if (sonId == rid) return it }
+            // drawable-nodpi: yoğunluğa göre büyütülmez (720×1280 ≈ 3,5 MB; eskiden 33–59 MB)
+            val b = BitmapFactory.decodeResource(res, rid, BitmapFactory.Options().apply { inScaled = false })
+            sonId = rid; sonFoto = b
+            return b
+        }
+    }
     private var foto: Bitmap? = null
     private val rnd = java.util.Random(7)
     private val yildizlar = List(40) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.5f, 0.5f + rnd.nextFloat() * 1.0f, 0.2f + rnd.nextFloat() * 0.8f) }
@@ -318,7 +330,7 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
         p.shader = null
         t.resim?.let { rid ->
             // Fotoğraf: ekranı dolduracak şekilde ortalanır, üstüne okunurluk için perde çekilir
-            val bmp = foto ?: BitmapFactory.decodeResource(resources, rid).also { foto = it }
+            val bmp = foto ?: fotoAl(resources, rid).also { foto = it }
             val s = maxOf(w / bmp.width, h / bmp.height)
             val m = Matrix().apply { setScale(s, s); postTranslate((w - bmp.width * s) / 2f, (h - bmp.height * s) / 2f) }
             // Erkek temalarında fotoğraf yarı saydam: yazılar daha rahat okunsun

@@ -139,13 +139,20 @@ object WidgetGuncelle {
      *  geciktirebildiği (Doze) için ekran açıldığında eski süre görünüyordu. Bu alıcı manifestte tanımlanamaz;
      *  uygulama süreci ayaktayken (her güncellemede) bir kez kaydedilir. */
     @Volatile private var ekranAlici: android.content.BroadcastReceiver? = null
+    @Volatile private var sonPlan = 0L
     private fun ekranDinle(ctx: Context) {
         if (ekranAlici != null) return
         val app = ctx.applicationContext
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 runCatching { hepsi(c.applicationContext) }
-                runCatching { Alarmlar.planla(c.applicationContext) }
+                // Alarm planlaması ağır: arka planda ve en fazla 5 dakikada bir (saat/dilim değişince her zaman)
+                val simdi = System.currentTimeMillis()
+                val zorunlu = i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED
+                if (!zorunlu && simdi - sonPlan < 5 * 60_000L) return
+                sonPlan = simdi
+                val uc = c.applicationContext
+                Thread { runCatching { Alarmlar.planla(uc) } }.start()
             }
         }
         val f = android.content.IntentFilter().apply {
@@ -378,7 +385,8 @@ object WidgetGuncelle {
         dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || seritIds.isNotEmpty() || cizgiIds.isNotEmpty() || halkaIds.isNotEmpty() || p.durumModu != 3)
     }
 
-    /** Ekran açıkken her dakika başında yenile (uyandırmayan alarm, pil harcamaz). */
+    /** Ekran açıkken her dakika başında yenile. Uyandırmayan alarm: telefon uyurken kurulmaz,
+     *  ekran açılınca (SCREEN_ON) zaten hemen yenilenir. Böylece pil ve Play "aşırı uyandırma" sorunu olmaz. */
     private fun dakikaPlanla(ctx: Context, aktif: Boolean) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(ctx, 103,
@@ -387,13 +395,9 @@ object WidgetGuncelle {
         am.cancel(pi)
         if (!aktif) return
         val zaman = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
-        // Vakte 1 saatten az kaldıysa durum çubuğundaki dakika her dakika kesin güncellensin (telefon uyusa da)
-        val sonSaat = runCatching { Vakit.durum(ctx).sonrakiZaman - System.currentTimeMillis() <= (Ayarlar(ctx).sonSaatSure + 1) * 60_000L }.getOrDefault(false)
-        val tur = if (sonSaat) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
+        val tur = AlarmManager.RTC
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-                if (sonSaat) am.setExactAndAllowWhileIdle(tur, zaman, pi) else am.setExact(tur, zaman, pi)
-            } else if (sonSaat) am.setAndAllowWhileIdle(tur, zaman, pi) else am.set(tur, zaman, pi)
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(tur, zaman, pi) else am.set(tur, zaman, pi)
         } catch (e: SecurityException) {
             am.set(tur, zaman, pi)
         }
