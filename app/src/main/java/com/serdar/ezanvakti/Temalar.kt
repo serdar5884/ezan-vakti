@@ -69,7 +69,13 @@ object Temalar {
         fotoTema("Pembe Çiçekler", R.drawable.kadin_tema_13, true, "#FFD1DC", "", "", "#4A1F30")
     )
 
-    val liste: List<Tema> = erkekFotolar + kadinFotolar + listOf(
+    /** Üç aylara özel tema (Recep, Şaban, Ramazan): hilal, üç kandil ve cami silueti */
+    val UC_AYLAR = "Üç Aylar"
+    private val ucAylar = Tema(UC_AYLAR, c("#120C2A"), c("#24154A"), c("#140C26"), true,
+        c("#F2C460"), c("#1A1A1A"), Color.WHITE, c("#E0FFFFFF"),
+        c("#EB1D1236"), c("#40F2C460"), c("#140C26"), resim = R.drawable.uc_aylar_tema)
+
+    val liste: List<Tema> = erkekFotolar + listOf(ucAylar) + kadinFotolar + listOf(
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
@@ -104,8 +110,8 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
-    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
     /** Cinsiyete göre varsayılan tema: erkek Medine Şafağı, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
     fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Medine Şafağı"; 2 -> "Papatya"; else -> "Kabul Kapısı" }

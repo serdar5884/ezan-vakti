@@ -102,18 +102,31 @@ class Ayarlar(ctx: Context) {
         get() {
             val t = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
             // Temayı kendisi seçmemiş erkek kullanıcılarda Ramazan ve bayram boyunca Ramazan Hilali
-            return if (cinsiyet == 1 && !temaSecildi && t == Temalar.varsayilan(1) && ramazanDonemi()) "Ramazan Hilali" else t
+            if (temaSecildi || t != Temalar.varsayilan(cinsiyet)) return t
+            // Temayı kendisi seçmemiş kullanıcılarda mübarek aylara özel tema:
+            // Recep ve Şaban'da Üç Aylar; Ramazan ve bayramda erkekte Ramazan Hilali, kadında Üç Aylar
+            return when (mubarekDonem()) {
+                1 -> Temalar.UC_AYLAR
+                2 -> if (cinsiyet == 1) "Ramazan Hilali" else Temalar.UC_AYLAR
+                else -> t
+            }
         }
         set(v) = sp.edit().putString("tema", v).apply()
     /** Kullanıcı temayı kendisi seçti mi (otomatik Ramazan teması yalnız seçmeyenlere uygulanır) */
     var temaSecildi: Boolean
         get() = sp.getBoolean("temaSecildi", false)
         set(v) = sp.edit().putBoolean("temaSecildi", v).apply()
-    private fun ramazanDonemi(): Boolean {
+    /** 0: normal, 1: Recep/Şaban, 2: Ramazan ve bayram */
+    private fun mubarekDonem(): Int {
         val bugun = java.time.LocalDate.now()
         if (bugun == ramazanGun) return ramazanSonuc
         val h = runCatching { Takvim.hicri(bugun, hicriFark) }.getOrNull()
-        val sonuc = h != null && (h.ay == 8 || (h.ay == 9 && h.gun <= 3))
+        val sonuc = when {
+            h == null -> 0
+            h.ay == 6 || h.ay == 7 -> 1
+            h.ay == 8 || (h.ay == 9 && h.gun <= 3) -> 2
+            else -> 0
+        }
         ramazanGun = bugun; ramazanSonuc = sonuc
         return sonuc
     }
@@ -342,6 +355,6 @@ class Ayarlar(ctx: Context) {
 
     companion object {
         @Volatile private var ramazanGun: java.time.LocalDate? = null
-        @Volatile private var ramazanSonuc = false
+        @Volatile private var ramazanSonuc = 0
     }
 }

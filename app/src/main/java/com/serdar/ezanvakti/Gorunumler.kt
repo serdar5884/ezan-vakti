@@ -334,7 +334,7 @@ class ArkaPlanView(ctx: Context, private val t: Tema) : View(ctx) {
             val s = maxOf(w / bmp.width, h / bmp.height)
             val m = Matrix().apply { setScale(s, s); postTranslate((w - bmp.width * s) / 2f, (h - bmp.height * s) / 2f) }
             // Erkek temalarında fotoğraf yarı saydam: yazılar daha rahat okunsun
-            bp.alpha = if (t.erkekOzel) 140 else 255
+            bp.alpha = when { !t.erkekOzel -> 255; t.ad == "Medine Şafağı" -> 217; else -> 140 }
             c.drawBitmap(bmp, m, bp)
             bp.alpha = 255
             val perde = if (t.koyu) Color.BLACK else Color.WHITE
