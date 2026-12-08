@@ -4891,29 +4891,79 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ EZAN
 
-    private fun dosyaAdi(uri: String): String = runCatching {
+    private fun dosyaAdi(uri: String): String = EzanServisi.hazirAd(uri)
+        ?: (if (uri.startsWith("file:")) Uri.parse(uri).lastPathSegment?.split('_', limit = 3)?.getOrNull(2)?.takeIf { it.isNotBlank() } else null)
+        ?: dosyaAdiSaglayici(uri)
+
+    private fun dosyaAdiSaglayici(uri: String): String = runCatching {
         contentResolver.query(Uri.parse(uri), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
     }.getOrNull() ?: "Seçili kayıt"
 
+    private var onizleme: android.media.MediaPlayer? = null
+    private fun onizlemeDurdur() { onizleme?.let { runCatching { it.stop() }; it.release() }; onizleme = null }
+
+    /** Ezan sesi seçimi: hazır sesler (dinle + seç), telefondan dosya, tüm vakitlere uygula */
     private fun ezanSesSec(i: Int) {
-        val mevcut = ayar.ezanSes(i)
-        val sec = mutableListOf("📁  Telefondan ezan kaydı seç")
-        if (mevcut.isNotEmpty()) { sec += "▶  Dinle (dene)"; sec += "⇉  Bu sesi tüm vakitlere uygula"; sec += "✕  Sesi kaldır" }
-        secenekPenceresi("${EzanServisi.ADLAR[i]} · ${EzanServisi.MAKAMLAR[i]} makamı",
-            if (mevcut.isEmpty()) "Henüz ses seçilmedi. Telefonunuzdaki bir ezan kaydını (mp3) seçin." else "Seçili: ${dosyaAdi(mevcut)}", sec) { w ->
-            when (w) {
-                0 -> runCatching {
-                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"
-                    }, 300 + i)
-                }.onFailure { toast("Dosya seçici açılamadı") }
-                1 -> startForegroundService(Intent(this, EzanServisi::class.java).putExtra("ses", mevcut).putExtra("ad", EzanServisi.ADLAR[i]))
-                2 -> { for (j in 0 until 5) ayar.setEzanSes(j, mevcut); toast("Tüm vakitlere uygulandı"); goster(Sayfa.EZAN) }
-                3 -> { ayar.setEzanSes(i, ""); goster(Sayfa.EZAN) }
+        val mevcut = EzanServisi.etkinSes(this, ayar, i)
+        val d = android.app.Dialog(this)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(14)); background = yuvarlak(if (tema.koyu) tema.orta else Color.WHITE, dpf(22)) }
+        k.addView(yazi("${EzanServisi.ADLAR[i]} ezanı", 19f, YAZI, true))
+        k.addView(yazi("Dinlemek için ▶, seçmek için satıra dokunun.", 12.5f, YAZI2), lp(ust = 2, alt = 10))
+        fun satir(ad: String, uri: String) {
+            val secili = uri == mevcut
+            val r = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10))
+                background = if (secili) yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14), dp(1), VURGU) else yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                minimumHeight = dp(52)
             }
+            r.addView(yazi(if (secili) "✓" else "♪", 16f, VURGU, true), LinearLayout.LayoutParams(dp(26), -2))
+            r.addView(yazi(ad, 15f, YAZI, secili).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi("▶", 18f, VURGU, true).apply {
+                gravity = Gravity.CENTER; contentDescription = "$ad dinle"
+                setOnClickListener {
+                    onizlemeDurdur()
+                    onizleme = runCatching {
+                        android.media.MediaPlayer().apply {
+                            setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                            setDataSource(this@MainActivity, Uri.parse(uri))
+                            setOnPreparedListener { it.start() }
+                            setOnCompletionListener { onizlemeDurdur() }
+                            setOnErrorListener { _, _, _ -> onizlemeDurdur(); toast("Ses çalınamadı"); true }
+                            prepareAsync()
+                        }
+                    }.getOrNull()
+                }
+            }, LinearLayout.LayoutParams(dp(48), dp(40)))
+            r.setOnClickListener {
+                onizlemeDurdur(); ayar.setEzanSes(i, uri); d.dismiss()
+                toast("${EzanServisi.ADLAR[i]}: $ad"); goster(Sayfa.EZAN)
+            }
+            k.addView(r, lp(alt = 8))
         }
+        k.addView(etiket("Hazır ezan sesleri"), lp(alt = 6))
+        for ((dosya, ad) in EzanServisi.HAZIR) satir(ad, EzanServisi.hazirUri(this, dosya))
+        if (EzanServisi.hazirAd(mevcut) == null) {
+            k.addView(etiket("Telefondan eklediğiniz"), lp(ust = 4, alt = 6))
+            satir(dosyaAdi(mevcut), mevcut)
+        }
+        k.addView(ikinciButon("📁  Telefondan ses dosyası ekle") {
+            onizlemeDurdur(); d.dismiss()
+            runCatching {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*" }, 300 + i)
+            }.onFailure { toast("Dosya seçici açılamadı") }
+        }, lp(ust = 6))
+        k.addView(ikinciButon("⇉  Bu vaktin sesini tüm vakitlere uygula") {
+            onizlemeDurdur(); for (j in 0 until 5) ayar.setEzanSes(j, mevcut); d.dismiss(); toast("Tüm vakitlere uygulandı"); goster(Sayfa.EZAN)
+        }, lp(ust = 8))
+        d.setContentView(ScrollView(this).apply { addView(k) })
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        d.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+        d.setOnDismissListener { onizlemeDurdur() }
+        d.show()
     }
 
     @Deprecated("Deprecated in Java")
@@ -4942,7 +4992,10 @@ class MainActivity : Activity(), SensorEventListener {
             toast("Ezan sesi hazırlanıyor…")
             val uc = applicationContext
             Thread {
-                val hedef = java.io.File(uc.filesDir, "ezan_$no.ses")
+                val adi = runCatching { uc.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()
+                    ?.replace(Regex("[^\\p{L}\\p{N} ._-]"), "")?.take(60) ?: "kayit"
+                uc.filesDir.listFiles()?.filter { it.name.startsWith("ezan_${no}_") }?.forEach { it.delete() }
+                val hedef = java.io.File(uc.filesDir, "ezan_${no}_$adi")
                 val kopya = runCatching {
                     uc.contentResolver.openInputStream(uri)!!.use { gir -> hedef.outputStream().use { gir.copyTo(it) } }
                     android.net.Uri.fromFile(hedef).toString()
@@ -4963,7 +5016,7 @@ class MainActivity : Activity(), SensorEventListener {
         val am = getSystemService(android.media.AudioManager::class.java)
         val pm = getSystemService(android.os.PowerManager::class.java)
         val secili = (0 until 5).filter { ayar.ezanVakit(it) }
-        val sesSorunlu = secili.filter { ayar.ezanSes(it).isEmpty() || !EzanServisi.sesOkunabilir(this, ayar.ezanSes(it)) }
+        val sesSorunlu = secili.filter { !EzanServisi.sesOkunabilir(this, EzanServisi.etkinSes(this, ayar, it)) }
         val maddeler = listOf(
             Triple("Bildirim izni", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED, "Ezan bildirimi ve Durdur düğmesi için gerekli"),
             Triple("Alarmlar ve hatırlatıcılar izni", Alarmlar.tamZamanliIzinVar(this), "Ezanın dakikası dakikasına okunması için"),
@@ -5010,8 +5063,8 @@ class MainActivity : Activity(), SensorEventListener {
             val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setOnClickListener { ezanSesSec(i) } }
             ad.addView(yazi(EzanServisi.ADLAR[i], 17f, YAZI, true))
             ad.addView(yazi("${EzanServisi.MAKAMLAR[i]} Makamı", 16f, VURGU).apply { typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL) }, lp(ust = 2))
-            val ses = ayar.ezanSes(i)
-            ad.addView(yazi(if (ses.isEmpty()) "Ses seçilmedi · dokunun" else "♪ ${dosyaAdi(ses)}", 11.5f, if (ses.isEmpty()) UYARI else YAZI2).apply { maxLines = 1 }, lp(ust = 2))
+            val ses = EzanServisi.etkinSes(this, ayar, i)
+            ad.addView(yazi("♪ ${dosyaAdi(ses)} · değiştir", 11.5f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
             r.addView(ad, LinearLayout.LayoutParams(0, -2, 1f))
             r.addView(yazi("›", 24f, VURGU).apply { setPadding(dp(8), 0, dp(8), 0); setOnClickListener { ezanSesSec(i) } })
             r.addView(Switch(this).apply {
@@ -5027,8 +5080,8 @@ class MainActivity : Activity(), SensorEventListener {
             "Açıksa ezan, alarm ses seviyesiyle sessiz modda da okunur.", ayar.ezanSessizde) { ayar.ezanSessizde = it })
         k.addView(sk)
         val bk = kart(16)
-        bk.addView(yazi("Ezan kaydı nasıl seçilir?", 15.5f, YAZI, true))
-        bk.addView(yazi("Bir vakte dokunun ve \"Telefondan ezan kaydı seç\" deyin. Telefonunuzdaki mp3 ezan kayıtlarından istediğinizi seçebilirsiniz. " +
+        bk.addView(yazi("Ezan sesi nasıl seçilir?", 15.5f, YAZI, true))
+        bk.addView(yazi("Bir vakte dokunun: uygulamadaki hazır ezan seslerinden birini dinleyip seçin ya da telefonunuzdaki bir mp3 kaydını ekleyin. " +
             "Sabah için Sabâ, öğle için Râst, ikindi için Hicâz, akşam için Segâh, yatsı için Uşşâk makamı gelenekseldir. " +
             "Ezan okunurken bildirimdeki \"Durdur\" ile susturabilirsiniz.", 13f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
         k.addView(bk)

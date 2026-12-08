@@ -19,13 +19,28 @@ class EzanServisi : Service() {
         val MAKAMLAR = arrayOf("Sabâ", "Râst", "Hicâz", "Segâh", "Uşşâk")
         val ADLAR = arrayOf("Sabah (İmsak)", "Öğle", "İkindi", "Akşam", "Yatsı")
 
+        /** Uygulamayla gelen hazır ezan sesleri (res/raw): dosya adı → görünen ad */
+        val HAZIR = listOf(
+            "ezan_tam" to "Tam ezan (2:34)",
+            "ezan_sabah" to "Sabah ezanı (0:27)",
+            "ezan_kisa1" to "Kısa ezan (0:28)",
+            "ezan_kisa2" to "Tekbir (0:17)",
+            "ezan_melodi" to "Ezan melodisi (0:06)"
+        )
+        const val VARSAYILAN = "ezan_tam"
+        fun hazirUri(ctx: Context, dosya: String) = "android.resource://${ctx.packageName}/raw/$dosya"
+        /** Hazır sesse adı, değilse null */
+        fun hazirAd(ses: String): String? = HAZIR.firstOrNull { ses.endsWith("/raw/${it.first}") }?.second
+
+        /** Vakit için çalınacak ses: kullanıcı seçmediyse uygulamanın tam ezanı */
+        fun etkinSes(ctx: Context, p: Ayarlar, t: Int): String = p.ezanSes(t).ifEmpty { hazirUri(ctx, VARSAYILAN) }
+
         /** Vakit girdiğinde çağrılır: i = VakitHesap index'i (0,2,3,4,5). */
         fun vakitGirdi(ctx: Context, vakitIndex: Int) {
             val p = Ayarlar(ctx)
             val t = Takip.VAKIT_INDEX.indexOf(vakitIndex)
             if (t < 0 || !p.ezanAcik || !p.ezanVakit(t)) return
-            val ses = p.ezanSes(t)
-            if (ses.isEmpty()) return
+            val ses = etkinSes(ctx, p, t)
             if (!kosullarUygun(ctx, p)) return
             if (!sesOkunabilir(ctx, ses)) {
                 // Dosya silinmiş ya da erişim izni kalkmış: sessizce geçme, sesli uyarı ver
@@ -65,8 +80,8 @@ class EzanServisi : Service() {
             val p = Ayarlar(ctx)
             val t = Takip.VAKIT_INDEX.indexOf(vakitIndex)
             if (t < 0 || !p.ezanAcik || !p.ezanVakit(t)) return false
-            val ses = p.ezanSes(t)
-            return ses.isNotEmpty() && kosullarUygun(ctx, p) && sesOkunabilir(ctx, ses)
+            val ses = etkinSes(ctx, p, t)
+            return kosullarUygun(ctx, p) && sesOkunabilir(ctx, ses)
         }
     }
 
