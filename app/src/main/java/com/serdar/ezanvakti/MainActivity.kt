@@ -1164,6 +1164,8 @@ class MainActivity : Activity(), SensorEventListener {
         val kaydir = android.widget.ScrollView(this)
         val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(36), dp(16), dp(28)) }
         kaydir.addView(icerik)
+        // Havaya göre hareketli efekt (kar, yağmur, şimşek, güneş, bulut, sis, rüzgâr)
+        kok.addView(HavaEfekt(this, v.kod), FrameLayout.LayoutParams(-1, -1))
         kok.addView(kaydir, FrameLayout.LayoutParams(-1, -1))
 
         // Üst çubuk: geri, başlık, yenile
