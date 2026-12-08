@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -289,7 +289,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (yatayKapat()) return
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
-            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> goster(geriSayfa)
+            Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN, Sayfa.FIHRIST -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
@@ -893,6 +893,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.OGREN -> ogrenSayfasi()
             Sayfa.DERS -> dersSayfasi()
             Sayfa.KELIME -> kelimeSayfasi()
+            Sayfa.FIHRIST -> fihristSayfasi()
             Sayfa.ZEKAT -> zekatSayfasi()
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
@@ -943,6 +944,7 @@ class MainActivity : Activity(), SensorEventListener {
         )
         val aktif = when (sayfa) {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
+            Sayfa.FIHRIST -> Sayfa.KURAN
             Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS, Sayfa.KELIME -> Sayfa.KURAN
             else -> sayfa
         }
@@ -3745,6 +3747,138 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Kur'an ve meal ayarları
+    // ---- Kur'an okuyucu: soldan açılan menü
+    private val acikMenu = mutableSetOf<String>()
+
+    private fun kuranMenu() {
+        val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+        val genislik = (resources.displayMetrics.widthPixels * 0.82f).toInt()
+        val kok = FrameLayout(this).apply { setBackgroundColor(0x66000000); setOnClickListener { d.dismiss() } }
+        val zemin = if (tema.koyu) tema.orta else Color.parseColor("#F4F1EA")
+        val kap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; isClickable = true
+            background = GradientDrawable().apply { setColor(zemin); cornerRadii = floatArrayOf(0f, 0f, dpf(28), dpf(28), dpf(28), dpf(28), 0f, 0f) }
+            clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        }
+        kok.addView(kap, FrameLayout.LayoutParams(genislik, -1, Gravity.START))
+        val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(48), dp(16), dp(24)) }
+        kap.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }, LinearLayout.LayoutParams(-1, -1))
+
+        fun kapatVe(f: () -> Unit) { d.dismiss(); f() }
+        fun ciz() {
+            icerik.removeAllViews()
+            icerik.addView(yazi("Menü", 30f, YAZI, true).apply { typeface = yaziBaslik }, lp(alt = 16))
+            /** Kart satırı: ikon kutusu + başlık/alt yazı + ok; açılır içerik isteğe bağlı */
+            fun satir(ikon: String, baslik: String, alt: String?, anahtar: String? = null, acilir: ((LinearLayout) -> Unit)? = null, tikla: (() -> Unit)? = null) {
+                val kart = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12))
+                    background = yuvarlak(if (tema.koyu) KART else Color.parseColor("#FBF8F2"), dpf(22), dp(1), CIZGI)
+                }
+                val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48) }
+                ust.addView(yazi(ikon, 20f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak((YAZI and 0x00FFFFFF) or 0x0F000000, dpf(14)) },
+                    LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+                val ys = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                ys.addView(yazi(baslik, 16.5f, YAZI, true))
+                if (!alt.isNullOrBlank()) ys.addView(yazi(alt, 13f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 1))
+                ust.addView(ys, LinearLayout.LayoutParams(0, -2, 1f))
+                val acik = anahtar != null && anahtar in acikMenu
+                ust.addView(yazi(if (acilir != null) (if (acik) "⌃" else "⌄") else "›", 20f, YAZI2, true))
+                kart.addView(ust)
+                if (acilir != null && acik) { val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; acilir(alan); kart.addView(alan, lp(ust = 10)) }
+                kart.setOnClickListener {
+                    if (acilir != null && anahtar != null) { if (!acikMenu.remove(anahtar)) acikMenu.add(anahtar); ciz() } else tikla?.invoke()
+                }
+                icerik.addView(kart, lp(alt = 10))
+            }
+            val modAdlari = listOf("Arapça", "Arapça + Meal", "Meal", "Öğren")
+            satir("◉", "Görüntüleme modu", modAdlari.getOrNull(ayar.okumaModu), "mod", { a ->
+                a.addView(secimSeridi(listOf("Arapça", "Ar+Meal", "Meal", "Öğren"), ayar.okumaModu) { ayar.okumaModu = it; kapatVe { okuAc(okunanSayfa) } })
+                a.addView(yazi("Öğren: ayet ayet Arapça, okunuş ve anlam kartları.", 12f, YAZI2), lp(ust = 6))
+            })
+            satir("☷", "Konu Fihristi", "Konulara göre ayetler", tikla = { kapatVe { altSayfa(Sayfa.FIHRIST) } })
+            satir("☰", "Sûreler ve cüzler", "Sûreye, cüze, sayfaya git", tikla = { kapatVe { sayfayaGit() } })
+            val mealAd = Mushaf.MEALLER.firstOrNull { it.second == ayar.mealKaynak }?.first ?: ""
+            satir("文", "Meal seçimi", mealAd, "meal", { a ->
+                for ((ad, kimlik) in Mushaf.MEALLER) {
+                    val sec = ayar.mealKaynak == kimlik
+                    a.addView(yazi((if (sec) "◉  " else "○  ") + ad, 15f, if (sec) VURGU else YAZI, sec).apply {
+                        setPadding(dp(6), dp(10), dp(6), dp(10))
+                        setOnClickListener { ayar.mealKaynak = kimlik; if (ayar.okumaModu == 0) ayar.okumaModu = 1; kapatVe { okuAc(okunanSayfa) } }
+                    })
+                }
+            })
+            satir("◐", "Görünüm", "${KURAN_TEMALAR[ayar.kuranTema.coerceIn(0, 3)][0]} tema · Arapça ${ayar.arapcaPunto} pt", "gorunum", { a ->
+                a.addView(secimSeridi(KURAN_TEMALAR.map { it[0] }, ayar.kuranTema) { ayar.kuranTema = it; kapatVe { goster(Sayfa.SURE) } }, lp(alt = 8))
+                a.addView(adimlayici("Arapça yazı boyutu", ayar.arapcaPunto, "", 18, 44) { ayar.arapcaPunto = it; goster(Sayfa.SURE) })
+                a.addView(adimlayici("Meal yazı boyutu", ayar.mealPunto, "", 12, 26) { ayar.mealPunto = it; goster(Sayfa.SURE) })
+            })
+            satir("Aa", "Yazı tipi", YAZI_TIPLERI.getOrNull(ayar.kuranYazi)?.first, tikla = { kapatVe { yaziTipiSec() } })
+            satir("☝", "Otomatik kaydırma", if (otoKaydirAcik) "Açık · ${ayar.otoHiz / 100f}x" else "Kapalı", tikla = { kapatVe { otoKaydirmaPenceresi() } })
+            val imSayi = Mushaf.yerImleri(this).size
+            satir("🔖", "Yer imleri", if (imSayi > 0) "$imSayi yer imi" else "Henüz yer imi yok", tikla = { kapatVe { sayfayaGit() } })
+            satir("ⓘ", "Sûre hakkında", Kuran.sureler[Mushaf.sureOf(okunanSayfa) - 1].ad, tikla = { kapatVe { sureBilgiKarti(Mushaf.sureOf(okunanSayfa)) } })
+            satir("⛶", "Yatay tam ekran", null, tikla = { kapatVe { yatayAc() } })
+            satir("⚙", "Okuma ve ses ayarları", "Hafız, okuma hızı, sesleri indir/sil", tikla = { kapatVe { kuranAyarlari() } })
+        }
+        ciz()
+        d.setContentView(kok)
+        d.window?.setLayout(-1, -1)
+        d.show()
+        kap.translationX = -genislik.toFloat()
+        kap.animate().translationX(0f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    }
+
+    // ---- Konu fihristi
+    private val acikKonular = mutableSetOf<Int>()
+
+    private fun fihristSayfasi(): View {
+        val k = kolon()
+        // Başlık şeridi
+        val bas = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(22), dp(16), dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#1E3A2F"), Color.parseColor("#3B2E1E"))).apply { cornerRadius = dpf(24) }
+        }
+        bas.addView(yazi("‹", 26f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(0x33FFFFFF, dpf(22), dp(1), 0x66FFFFFF); setPadding(0, 0, 0, dp(4))
+            contentDescription = "Geri"; setOnClickListener { onBackPressed() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        val bk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bk.addView(yazi("Konu Fihristi", 24f, Color.WHITE, true).apply { typeface = yaziBaslik })
+        bk.addView(yazi("${Fihrist.KONULAR.size} konu · ${Fihrist.KONULAR.sumOf { it.basliklar.size }} başlık", 12.5f, 0xCCFFFFFF.toInt()))
+        bas.addView(bk, LinearLayout.LayoutParams(0, -2, 1f))
+        bas.addView(yazi("📚", 34f, Color.WHITE))
+        k.addView(bas, lp(alt = 14))
+        Fihrist.KONULAR.forEachIndexed { i, konu ->
+            val acik = i in acikKonular
+            val kart = kart(14)
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(52) }
+            ust.addView(yazi(konu.ikon, 30f, YAZI).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(56), -2).apply { marginEnd = dp(10) })
+            val ys = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            ys.addView(yazi(konu.ad, 17.5f, YAZI, true))
+            ys.addView(yazi("${konu.basliklar.size} başlık", 13f, YAZI2), lp(ust = 2))
+            ust.addView(ys, LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi(if (acik) "⌃" else "⌄", 22f, YAZI, true))
+            ust.setOnClickListener { if (!acikKonular.remove(i)) acikKonular.add(i); goster(Sayfa.FIHRIST) }
+            kart.addView(ust)
+            if (acik) for (bsl in konu.basliklar) {
+                kart.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
+                val r = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(10), dp(4), dp(6)); minimumHeight = dp(48)
+                    setOnClickListener { okuAc(Mushaf.ayetSayfasi(this@MainActivity, bsl.sure, bsl.ayet), bsl.sure, bsl.ayet) }
+                }
+                val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                ic.addView(yazi(bsl.baslik, 15f, YAZI, true))
+                ic.addView(yazi("${Kuran.sureler[bsl.sure - 1].ad} Sûresi, ${bsl.ayet}. ayet", 12.5f, VURGU), lp(ust = 2))
+                r.addView(ic, LinearLayout.LayoutParams(0, -2, 1f))
+                r.addView(yazi("›", 20f, YAZI2))
+                kart.addView(r)
+            }
+            k.addView(kart, lp(alt = 10))
+        }
+        k.addView(yazi("Seçilmiş başlıklar: her başlık konunun geçtiği başlıca ayete götürür.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        return kaydirma(k)
+    }
+
     /** Kur'an yazı tipleri: (ad, açıklama) — sıra ayar.kuranYazi değeridir */
     private val YAZI_TIPLERI = listOf(
         "Medine hattı" to "Osmanî imla · tecvid renkleri kullanılabilir",
@@ -4822,7 +4956,7 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER; contentDescription = aciklama; maxLines = 1
             background = yuvarlak(dugmeZemin, dpf(22)); setOnClickListener { f() }
         }
-        ustSira.addView(ustDugme("☰", "Sûre ve sayfa listesi") { sayfayaGit() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        ustSira.addView(ustDugme("☰", "Menü") { kuranMenu() }, LinearLayout.LayoutParams(dp(42), dp(42)))
         val baslikKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(6), 0); setOnClickListener { sureBilgiKarti(Mushaf.sureOf(okunanSayfa)) } }
         val baslikAd = TextView(this).apply { setTextColor(yaziR); textSize = 16.5f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         val baslikAlt = yazi("", 12.5f, yazi2R, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
@@ -4961,6 +5095,19 @@ class MainActivity : Activity(), SensorEventListener {
                             alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure),
                                 // kenar boşluğunu sıfırla: başlık ekranın iki kenarına dayansın
                                 LinearLayout.LayoutParams(-1, -2).apply { setMargins(-dp(14), dp(6), -dp(14), dp(10)) })
+                            // Sûrenin ilk sayfası: kısa tanıtım kartı (dokununca tamamı)
+                            val bilgiNo = su
+                            alan.addView(LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
+                                background = yuvarlak((yaziR and 0x00FFFFFF) or 0x10000000, dpf(20))
+                                addView(TextView(this@MainActivity).apply {
+                                    textSize = 15f; setTextColor(yaziR); setLineSpacing(dpf(3), 1f); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+                                    val sr = Kuran.sureler[bilgiNo - 1]
+                                    text = "${if (SureBilgi.medineMi(bilgiNo)) "Medine" else "Mekke"} döneminde inmiştir. ${sr.ayetSayisi} âyettir. " + SureBilgi.OZET[bilgiNo - 1]
+                                })
+                                addView(yazi("Devamını oku", 14.5f, sus, true), lp(ust = 6))
+                                setOnClickListener { sureBilgiKarti(bilgiNo) }
+                            }, lp(alt = 12))
                             if (su != 1 && su != 9) alan.addView(TextView(this).apply {
                                 text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = ayar.arapcaPunto.toFloat()
                                 setTextColor(yaziR); gravity = Gravity.CENTER

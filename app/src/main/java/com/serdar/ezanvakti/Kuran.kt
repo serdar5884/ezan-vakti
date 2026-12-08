@@ -145,6 +145,13 @@ object Mushaf {
     /** Sayfayı yükler (arka planda çağrılmalı). Meal indirilemezse metin yine gösterilir. */
     /** sade = true: bilgisayar yazısı için sade imlalı metin (tam elifli, vasl işaretsiz) */
     // ---- Cihaza gömülü veri (internetsiz okuma): sayfa haritası ve mealler
+    /** Ayetin mushaf sayfası (gömülü sayfa haritasından); bulunamazsa sûrenin ilk sayfası */
+    fun ayetSayfasi(ctx: Context, sure: Int, ayet: Int): Int {
+        val h = harita(ctx)
+        for (sayfa in 1..SAYFA_SAYISI) if (h[sayfa].any { it[0] == sure && it[1] == ayet }) return sayfa
+        return SURE_SAYFA.getOrElse(sure - 1) { 1 }
+    }
+
     private var haritaOn: Array<MutableList<IntArray>>? = null
     private fun harita(ctx: Context): Array<MutableList<IntArray>> = haritaOn ?: synchronized(this) {
         haritaOn ?: run {
