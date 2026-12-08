@@ -1222,7 +1222,13 @@ class MainActivity : Activity(), SensorEventListener {
             background = yuvarlak(0x2EE1306C, dpf(16), dp(2), instaPembe)
             setPadding(dp(12), dp(8), dp(10), dp(8))
         }
-        insta.addView(metin("📷", 20f, beyaz), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+        // @bugunhavanasil logosu (yuvarlak)
+        insta.addView(ImageView(this).apply {
+            setImageResource(R.drawable.hava_insta_logo); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true
+            contentDescription = "Bugün hava nasıl logosu"
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
         val instaKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         instaKol.addView(metin("Bugün hava nasıl?", 14f, beyaz, true))
         instaKol.addView(metin("@bugun.hava.nasil", 12f, beyaz2))
