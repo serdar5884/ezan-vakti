@@ -308,6 +308,14 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putString("il", v).apply()
 
     /** 0 Medine mushafı (Amiri Quran), 1 Bilgisayar yazısı, 2 Bilgisayar yazısı (kalın) */
+    /** Kur'an metni iki yana yaslı (mushaf düzeni) */
+    var mushafYasla: Boolean
+        get() = sp.getBoolean("mushafYasla", true)
+        set(v) = sp.edit().putBoolean("mushafYasla", v).apply()
+    /** Otomatik kaydırma hızı (yüzde: 100 = 1.0x) */
+    var otoHiz: Int
+        get() = sp.getInt("otoHiz", 100)
+        set(v) = sp.edit().putInt("otoHiz", v).apply()
     var kuranYazi: Int
         get() = sp.getInt("kuranYazi", 1)
         set(v) = sp.edit().putInt("kuranYazi", v).apply()
