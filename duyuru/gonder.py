@@ -28,7 +28,7 @@ for d in bekleyen:
     if d.get("sayfa"): veri["sayfa"] = d["sayfa"]
     if d.get("link"): veri["link"] = d["link"]
     mesaj = {"message": {"topic": "duyuru", "notification": bildirim, "data": veri,
-                         "android": {"priority": "high", "notification": {"channel_id": "duyuru"}}}}
+                         "android": {"priority": "high", "notification": {"channel_id": "duyuru_sesli", "sound": "default"}}}}
     r = requests.post(url, json=mesaj, headers={"Authorization": f"Bearer {kimlik.token}"}, timeout=30)
     if r.ok:
         d["durum"] = "gonderildi"; d["gonderim"] = int(time.time() * 1000); d.pop("hata", None)

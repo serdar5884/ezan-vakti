@@ -229,6 +229,8 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         onPlanda = true
+        // Uygulama açıkken duyuru gelirse rozet hemen güncellensin
+        Duyurular.dinleyici = { if (onPlanda && !isFinishing && (sayfa == Sayfa.VAKIT)) goster(Sayfa.VAKIT); panelCiz?.invoke() }
         Duyurular.topla(this)
         if (acilisOrtu != null && SystemClock.uptimeMillis() >= acilisBitis) acilisKaldir()
         else if (acilisOrtu != null) handler.postDelayed({ acilisKaldir() }, acilisBitis - SystemClock.uptimeMillis())
@@ -266,6 +268,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onPause() {
         super.onPause()
         onPlanda = false
+        Duyurular.dinleyici = null
         // Arka plana geçince ders anlatımı ve sıralı dinleme sussun
         // (hafızdan sûre dinleniyorsa ekran kapansa da devam etsin)
         if (medya == null) siraliDur()
@@ -1461,12 +1464,20 @@ class MainActivity : Activity(), SensorEventListener {
             contentDescription = "Bildirimler ve alarm ayarları"
             setOnClickListener { bildirimPaneli() }
             // Okunmamış duyuru / yeni sürüm rozeti
+            // Okunmamış bildirim sayısı simgenin hemen altında (1, 2, …)
             val sayi = Duyurular.okunmamis(this@MainActivity) + if (Guncelleme.yeniVar(this@MainActivity)) 1 else 0
-            if (sayi > 0) addView(yazi(if (sayi > 99) "99+" else "$sayi", 9.5f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER; setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16)
-                background = yuvarlak(Color.parseColor("#D64545"), dpf(8))
-            }, FrameLayout.LayoutParams(-2, dp(16), Gravity.TOP or Gravity.END))
+            clipChildren = false
+            if (sayi > 0) addView(yazi(if (sayi > 99) "99+" else "$sayi", 10f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(5), 0, dp(5), 0); minWidth = dp(18)
+                background = yuvarlak(Color.parseColor("#D64545"), dpf(9), dp(1), Color.WHITE)
+                translationY = dpf(11)
+                contentDescription = "$sayi okunmamış bildirim"
+                // Dikkat çeksin: kısa bir zıplama
+                scaleX = 0.4f; scaleY = 0.4f
+                animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
+            }, FrameLayout.LayoutParams(-2, dp(18), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
+        ust.clipChildren = false; ust.clipToPadding = false
         ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER

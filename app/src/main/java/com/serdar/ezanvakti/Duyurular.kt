@@ -18,7 +18,12 @@ data class Duyuru(val baslik: String, val metin: String, val zaman: Long, val sa
 /** Yönetici duyuruları: Firebase Cloud Messaging, "duyuru" konusu */
 object Duyurular {
     const val KONU = "duyuru"
-    const val KANAL = "duyuru"
+    // Sesli ve ekranda beliren kanal (eski "duyuru" kanalı sessiz/orta önemdeydi; kanallar sonradan değiştirilemez)
+    const val KANAL = "duyuru_sesli"
+    private const val ESKI_KANAL = "duyuru"
+
+    /** Uygulama açıkken yeni duyuru gelince (ana sayfadaki rozet hemen güncellensin) */
+    @Volatile var dinleyici: (() -> Unit)? = null
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences("duyurular", Context.MODE_PRIVATE)
 
     fun acik(c: Context) = sp(c).getBoolean("acik", true)
@@ -34,9 +39,13 @@ object Duyurular {
     fun kanal(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(KANAL) == null)
-            nm.createNotificationChannel(NotificationChannel(KANAL, "Duyurular", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            nm.createNotificationChannel(NotificationChannel(KANAL, "Duyurular", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Uygulamadan duyuru ve paylaşımlar"
+                enableVibration(true)
+                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                    android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build())
             })
+        runCatching { if (nm.getNotificationChannel(ESKI_KANAL) != null) nm.deleteNotificationChannel(ESKI_KANAL) }
     }
 
     fun liste(c: Context): List<Duyuru> {
@@ -85,7 +94,7 @@ object Duyurular {
             val nm = c.getSystemService(NotificationManager::class.java)
             for (s in nm.activeNotifications) {
                 val n = s.notification
-                if (n.channelId != KANAL && s.tag?.startsWith("FCM") != true) continue
+                if (n.channelId != KANAL && n.channelId != ESKI_KANAL && s.tag?.startsWith("FCM") != true) continue
                 val e = n.extras
                 val b = e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
                 val m = e.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
@@ -117,5 +126,6 @@ class DuyuruServisi : FirebaseMessagingService() {
             }
         }
         getSystemService(NotificationManager::class.java).notify((System.currentTimeMillis() % 100000).toInt(), b.build())
+        Duyurular.dinleyici?.let { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }
     }
 }
