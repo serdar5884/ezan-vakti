@@ -9880,7 +9880,13 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(baslik("Dualar", "Arapça, okunuş ve anlam"))
         val ig = kart()
         val igu = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        igu.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+        // Kabul Kapısı logosu (yuvarlak)
+        igu.addView(ImageView(this).apply {
+            setImageResource(R.drawable.kabul_kapisi_logo); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#3A0E0E")) }
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true
+            contentDescription = "Kabul Kapısı logosu"; setOnClickListener { instagramAc() }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
         val igk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         igk.addView(yazi("Kabul Kapısı", 16.5f, YAZI, true))
         igk.addView(yazi("Her gün yeni dualar için Instagram'da takip edin", 12.5f, YAZI2), lp(ust = 3))
