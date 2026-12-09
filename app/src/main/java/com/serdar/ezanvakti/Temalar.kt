@@ -79,6 +79,9 @@ object Temalar {
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
+        Tema("Zeytin Bahçesi", c("#D5E6D8"), c("#EAF2E8"), c("#FAF6EA"), false,
+            c("#2F7A55"), Color.WHITE, c("#1B2A22"), c("#8A7440"),
+            c("#FFFEF9"), c("#DCE6D4"), c("#FFFEF9")),
         Tema("Nur Semâsı", c("#D6E6EF"), c("#EAF2F3"), c("#F8F5EA"), false,
             c("#2D6F8F"), Color.WHITE, c("#18262E"), c("#2D6F8F"),
             c("#F2FFFFFF"), c("#D3E1E7"), c("#FBFDFD"), hareketli = true),
@@ -110,8 +113,8 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
-    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zeytin Bahçesi", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
     /** Cinsiyete göre varsayılan tema: erkek Medine Şafağı, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
     fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Medine Şafağı"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
