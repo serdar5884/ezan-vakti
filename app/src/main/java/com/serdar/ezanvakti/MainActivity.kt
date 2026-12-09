@@ -989,7 +989,7 @@ class MainActivity : Activity(), SensorEventListener {
             append("\nEzan Vaktim uygulaması ile paylaşıldı")
         }
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m)
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(m))
         }, "Vakitleri paylaş"))
     }
 
@@ -2266,12 +2266,21 @@ class MainActivity : Activity(), SensorEventListener {
         return true
     }
 
+    /** Paylaşılan her yazının sonuna Kabul Kapısı Instagram bağlantısı eklenir (zaten varsa eklenmez) */
+    private fun imzali(m: String): String {
+        if (m.contains(Dualar.INSTAGRAM)) return m
+        val imza = "— Ezan Vaktim · Kabul Kapısı\n${Dualar.INSTAGRAM}"
+        for (eski in listOf("— Ezan Vaktim · Instagram @kabulkapisi", "Ezan Vaktim · Instagram @kabulkapisi", "Instagram @kabulkapisi", "Instagram · @kabulkapisi"))
+            if (m.contains(eski)) return m.replace(eski, imza)
+        return m.trimEnd() + "\n\n" + imza
+    }
+
     /** Bir görünümü başlıklı, tema zeminli resim olarak paylaşır */
     private fun gorunumPaylas(v: View, ustBaslik: String, metin: String) {
         HayirKapisi.gorev(this, "paylas")
         if (v.width <= 0) return
         if (Build.VERSION.SDK_INT < 29) {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, metin) }, "Paylaş")); return
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(metin)) }, "Paylaş")); return
         }
         val bas = dp(56); val alt = dp(34)
         val bmp = android.graphics.Bitmap.createBitmap(v.width + dp(24), v.height + bas + alt, android.graphics.Bitmap.Config.ARGB_8888)
@@ -2291,7 +2300,7 @@ class MainActivity : Activity(), SensorEventListener {
             val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return toast("Resim kaydedilemedi")
             contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); putExtra(Intent.EXTRA_TEXT, metin)
+                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); putExtra(Intent.EXTRA_TEXT, imzali(metin))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, "Paylaş"))
         } catch (e: Exception) { toast("Paylaşılamadı") }
@@ -2315,7 +2324,7 @@ class MainActivity : Activity(), SensorEventListener {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "image/png"
                         putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_TEXT, yaziMetni)
+                        putExtra(Intent.EXTRA_TEXT, imzali(yaziMetni))
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }, "Paylaş"))
                     return
@@ -2323,7 +2332,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         } catch (_: Exception) { }
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, yaziMetni)
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(yaziMetni))
         }, "Paylaş"))
     }
 
@@ -5575,7 +5584,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun esmaYaziPaylas(e: Esma) {
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "${e.arapca}\n${e.ad} (${e.no}. Esma)\n${e.anlam}\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}")
+            putExtra(Intent.EXTRA_TEXT, imzali("${e.arapca}\n${e.ad} (${e.no}. Esma)\n${e.anlam}\n\n— Kabul Kapısı\n${Dualar.INSTAGRAM}"))
         }, "Paylaş"))
     }
 
@@ -6763,7 +6772,7 @@ class MainActivity : Activity(), SensorEventListener {
             contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             HayirKapisi.gorev(this, "paylas")
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); putExtra(Intent.EXTRA_TEXT, metin)
+                type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri); putExtra(Intent.EXTRA_TEXT, imzali(metin))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, "Paylaş"))
         } catch (e: Exception) { toast("Paylaşılamadı") }
@@ -7121,7 +7130,7 @@ class MainActivity : Activity(), SensorEventListener {
                 alt.addView(yazi("↗", 16f, VURGU, true).apply { setPadding(dp(12), dp(4), dp(4), dp(4)); setOnClickListener {
                     HayirKapisi.gorev(this@MainActivity, "paylas")
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "${o.metin}\n(${o.kaynak})\n\n— Ezan Vaktim · Instagram @kabulkapisi") }, "Paylaş")) } })
+                        putExtra(Intent.EXTRA_TEXT, imzali("${o.metin}\n(${o.kaynak})\n\n— Ezan Vaktim · Instagram @kabulkapisi")) }, "Paylaş")) } })
                 c.addView(alt, lp(ust = 10))
                 k.addView(c, lp(alt = 10))
             }
@@ -7365,7 +7374,7 @@ class MainActivity : Activity(), SensorEventListener {
             contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, "Hayır Kapısı'nda \"$ad\" rozetini kazandım. — Ezan Vaktim · Instagram @kabulkapisi")
+                putExtra(Intent.EXTRA_TEXT, imzali("Hayır Kapısı'nda \"$ad\" rozetini kazandım.\n\n— Ezan Vaktim · Instagram @kabulkapisi"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, "Paylaş"))
         } catch (e: Exception) { toast("Paylaşılamadı") }
@@ -7416,7 +7425,7 @@ class MainActivity : Activity(), SensorEventListener {
                 HayirKapisi.gorev(this, "paylas")
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, "$metin\n\n— Ezan Vaktim · Instagram @kabulkapisi")
+                    putExtra(Intent.EXTRA_TEXT, imzali("$metin\n\n— Ezan Vaktim · Instagram @kabulkapisi"))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, "Paylaş"))
             } catch (e: Exception) { toast("Paylaşılamadı") }
@@ -9566,7 +9575,7 @@ class MainActivity : Activity(), SensorEventListener {
         val m = "\"${h.ad}\" hatim halkasına katıl! 30 cüzü paylaşıp birlikte hatim ediyoruz." +
             (if (cuz > 0) "\n\nSenin için $cuz. cüzü ayırdım." else if (h.tur == OrtakHatim.ATAMA) "\n\nBağlantıyı açıp adını seç, sana ayrılan cüzleri kabul et." else "") +
             "\n\nCüzünü almak için dokun (uygulama gerekmez):\n$bag\n\n(Halka kodu: ${h.kod})"
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m) }, "Halkayı paylaş"))
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(m)) }, "Halkayı paylaş"))
     }
 
     /** Bir cüzden kaç sayfa okunduğunu sorar */

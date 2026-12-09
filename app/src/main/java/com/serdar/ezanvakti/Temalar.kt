@@ -84,6 +84,10 @@ object Temalar {
         Tema("Fenerli Akşam", c("#F4F1EA"), c("#F5F1E9"), c("#F8F4EC"), false,
             c("#A86C1C"), Color.WHITE, c("#2A2420"), c("#8A7A66"),
             c("#FFFFFF"), c("#EDE4D3"), c("#FFFFFF"), basKutu = intArrayOf(c("#2A5A46"), c("#1B4234"), c("#123126"))),
+        // Açık kahve: sütlü kahve zemin, karamel vurgu, ferah krem kartlar
+        Tema("Sütlü Kahve", c("#E9D9C5"), c("#F3E9DC"), c("#FBF7F1"), false,
+            c("#8B5E3C"), Color.WHITE, c("#2E2219"), c("#8A6E58"),
+            c("#FFFDFA"), c("#EADCCB"), c("#FFFDFA")),
         Tema("Zeytin Bahçesi", c("#D5E6D8"), c("#EAF2E8"), c("#FAF6EA"), false,
             c("#2F7A55"), Color.WHITE, c("#1B2A22"), c("#8A7440"),
             c("#FFFEF9"), c("#DCE6D4"), c("#FFFEF9")),
@@ -118,8 +122,8 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Fenerli Akşam", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
-    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Fenerli Akşam", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Fenerli Akşam", "Sütlü Kahve", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Fenerli Akşam", "Sütlü Kahve", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
     /** Cinsiyete göre varsayılan tema: erkek Zeytin Bahçesi, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
     fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Zeytin Bahçesi"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
