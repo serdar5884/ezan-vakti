@@ -1441,9 +1441,9 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun anaSayfa(): View {
         val k = kolon()
-        // Fotoğraflı üst bölümlü tema (yumuşak görünüm): üst kısım koyu fotoğraf üstünde, renkleri basTema'dan
+        // Koyu üst bölümlü tema (yumuşak görünüm): üst kısım koyu kutuda, renkleri basTema'dan
         val govdeTema = tema
-        val basModu = tema.basFoto != null
+        val basModu = tema.basKutu != null
         val basKutu = if (basModu) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16)) } else k
         if (basModu) tema = Temalar.basTema(govdeTema)
         val bugun = LocalDate.now()
@@ -1594,16 +1594,13 @@ class MainActivity : Activity(), SensorEventListener {
         }
         sekmeCiz(0); ustKaydir.sayfaDegisti = { sekmeCiz(it) }
         basKutu.addView(sekmeler, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(0); bottomMargin = dp(6) })
-        // Fotoğraflı üst bölüm: kenardan kenara, alt köşeleri yuvarlak; gövde renklerine geri dönülür
+        // Koyu üst bölüm: yuvarlak köşeli kutu; gövde renklerine geri dönülür
         if (basModu) {
             tema = govdeTema
-            val r = dpf(30)
-            basKutu.background = BasResim.al(this, govdeTema.basFoto!!)
-            basKutu.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, -r.toInt(), v.width, v.height, r) }
-            }
-            basKutu.clipToOutline = true; basKutu.elevation = dpf(6)
-            k.addView(basKutu, 0, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = -dp(16); rightMargin = -dp(16); topMargin = -dp(14); bottomMargin = dp(10) })
+            basKutu.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, govdeTema.basKutu!!).apply { cornerRadius = dpf(26) }
+            basKutu.setPadding(dp(16), dp(14), dp(16), dp(16))
+            basKutu.elevation = dpf(6)
+            k.addView(basKutu, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
         // İlk 3 açılışta: çember hafifçe kayıp ikinci sayfayı gösterir, bir ipucu belirir
         if (bugunMu) {
@@ -6416,7 +6413,17 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(10))
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(tema.alt, (tema.alt and 0x00FFFFFF) or 0xE6000000.toInt(), tema.alt and 0x00FFFFFF))
         }
-        altBar.addView(yazi("${hafizAdi()} · ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun", 12.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
+        val solB = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Hafız seçimi: dokununca hafız listesi açılır
+        solB.addView(yazi("🎙\uFE0E  ${hafizAdi()}  ⌄", 14f, VURGU, true).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(16), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            contentDescription = "Hafız seç"
+            setOnClickListener { medyaDurdur(); hafizSec { ezberCiz(alan) } }
+        }, LinearLayout.LayoutParams(-2, -2))
+        solB.addView(yazi("Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun", 12f, YAZI2), lp(ust = 6))
+        altBar.addView(solB, LinearLayout.LayoutParams(0, -2, 1f))
         altBar.addView(mikDugme, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(12) })
         alan.addView(altBar, LinearLayout.LayoutParams(-1, -2))
     }
@@ -10654,6 +10661,13 @@ class MainActivity : Activity(), SensorEventListener {
                 setImageBitmap(android.graphics.BitmapFactory.decodeResource(resources, rid, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
                 if (t.erkekOzel) imageAlpha = 140
             }, FrameLayout.LayoutParams(-1, -1))
+        }
+        // Fotoğraflı üst bölümlü tema: önizlemenin üst yarısında fotoğraf, altı krem
+        // Koyu üst bölümlü tema: önizlemenin üst kısmı koyu yeşil, altı krem
+        t.basKutu?.let { renkler ->
+            onizleme.addView(View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, renkler).apply { cornerRadius = dpf(8) }
+            }, FrameLayout.LayoutParams(-1, dp(28), Gravity.TOP).apply { setMargins(dp(4), dp(4), dp(4), 0) })
         }
         onizleme.addView(View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(t.vurgu) }

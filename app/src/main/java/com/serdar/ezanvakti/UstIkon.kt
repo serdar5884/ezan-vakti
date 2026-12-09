@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Paint
 
 /**
  * Ana sayfanın üstündeki Ara / Bildirim / Menü simgelerini temanın renklerine boyar.
@@ -61,35 +60,5 @@ object UstIkon {
         if (onbellek.size > 30) onbellek.clear()
         onbellek[anahtar] = b
         return b
-    }
-}
-
-/** Üst bölüm fotoğrafı: alanı dolduracak şekilde kırpılır, üstüne okunurluk perdesi çekilir.
- *  Kendi boyutu yoktur (getIntrinsic* = -1): fotoğraf, kutunun yüksekliğini büyütmez. */
-class BasResim(private val bmp: Bitmap) : android.graphics.drawable.Drawable() {
-    private val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
-    private val m = android.graphics.Matrix()
-    override fun draw(c: android.graphics.Canvas) {
-        val b = bounds; if (b.isEmpty) return
-        val s = maxOf(b.width().toFloat() / bmp.width, b.height().toFloat() / bmp.height)
-        m.setScale(s, s); m.postTranslate(b.left + (b.width() - bmp.width * s) / 2f, b.top + (b.height() - bmp.height * s) * 0.35f)
-        c.drawBitmap(bmp, m, p)
-        val perde = Paint().apply {
-            shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(),
-                intArrayOf(0x9E0F0A05.toInt(), 0x590F0A05, 0x660F0A05, 0xC70F0A05.toInt()), floatArrayOf(0f, 0.35f, 0.65f, 1f),
-                android.graphics.Shader.TileMode.CLAMP)
-        }
-        c.drawRect(b, perde)
-    }
-    override fun setAlpha(a: Int) {}
-    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
-
-    companion object {
-        private val onbellek = HashMap<Int, Bitmap>()
-        fun al(c: Context, res: Int): BasResim = BasResim(onbellek.getOrPut(res) {
-            BitmapFactory.decodeResource(c.resources, res, BitmapFactory.Options().apply { inScaled = false })
-        })
     }
 }
