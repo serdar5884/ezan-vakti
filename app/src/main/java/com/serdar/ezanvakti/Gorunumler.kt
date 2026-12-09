@@ -993,6 +993,22 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
         val alt = duzen("Ezan Vaktim · Google Play'de\nInstagram · @kabulkapisi", w.toInt(), w * 0.028f, altRenk, Typeface.create("sans-serif-medium", Typeface.NORMAL))
         val altY = when (stil) { 3 -> h - w * 416f / 1884f - 8 * d - alt.height - 6 * d; 4 -> h * 0.965f - alt.height; else -> h - 19 * d - alt.height }
         c.save(); c.translate(0f, altY); alt.draw(c); c.restore()
+        // "Instagram · @kabulkapisi" satırının yeri: dokununca Instagram açılır
+        if (alt.lineCount > 1) {
+            val yg = alt.getLineWidth(1) / 2 + 12 * d
+            instaAlan.set(w / 2 - yg, altY + alt.getLineTop(1) - 8 * d, w / 2 + yg, altY + alt.getLineBottom(1) + 10 * d)
+        }
+    }
+
+    private val instaAlan = RectF()
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        // küçük önizlemelerde (tasarım seçimi) dokunma normal çalışır
+        if (width < 200 * d || instaAlan.isEmpty || !instaAlan.contains(e.x, e.y)) return super.onTouchEvent(e)
+        if (e.action == android.view.MotionEvent.ACTION_UP) {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Dualar.INSTAGRAM))) }
+        }
+        return true
     }
 }
 
