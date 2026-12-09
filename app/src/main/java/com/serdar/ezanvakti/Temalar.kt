@@ -17,7 +17,8 @@ data class Tema(
     val hareketli: Boolean = false,              // arka planda bulut ve nur hareketi
     val resim: Int? = null,                      // arka plan fotoğrafı (drawable)
     val kadinOzel: Boolean = false,              // yalnız kadın cinsiyetinde görünür
-    val erkekOzel: Boolean = false               // yalnız erkek cinsiyetinde görünür
+    val erkekOzel: Boolean = false,              // yalnız erkek cinsiyetinde görünür
+    val basFoto: Int? = null                     // ana sayfada yalnız üst bölümde fotoğraf (krem gövde, yumuşak görünüm)
 )
 
 object Temalar {
@@ -79,6 +80,10 @@ object Temalar {
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
+        // Yumuşak görünüm: fotoğraflı üst bölüm, krem gövde, altın vurgu
+        Tema("Fenerli Akşam", c("#F4F1EA"), c("#F5F1E9"), c("#F8F4EC"), false,
+            c("#A86C1C"), Color.WHITE, c("#2A2420"), c("#8A7A66"),
+            c("#FFFFFF"), c("#EDE4D3"), c("#FFFFFF"), basFoto = R.drawable.erkek_tema_2),
         Tema("Zeytin Bahçesi", c("#D5E6D8"), c("#EAF2E8"), c("#FAF6EA"), false,
             c("#2F7A55"), Color.WHITE, c("#1B2A22"), c("#8A7440"),
             c("#FFFEF9"), c("#DCE6D4"), c("#FFFEF9")),
@@ -113,13 +118,17 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zeytin Bahçesi", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
-    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Fenerli Akşam", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Fenerli Akşam", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
-    /** Cinsiyete göre varsayılan tema: erkek Medine Şafağı, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
-    fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Medine Şafağı"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
+    /** Cinsiyete göre varsayılan tema: erkek Zeytin Bahçesi, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
+    fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Zeytin Bahçesi"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
+    /** Fotoğraflı üst bölümün renkleri: koyu fotoğraf üstünde beyaz yazı, altın vurgu, yarı saydam kutular */
+    fun basTema(t: Tema) = t.copy(koyu = true, vurgu = c("#E8B04A"), vurguYazi = c("#2A1A06"),
+        yazi = Color.WHITE, yazi2 = c("#F3E3C0"), kart = c("#66140E08"), kartCizgi = c("#38FFFFFF"), menu = c("#14281E"))
+
     /** Eski sürümlerin varsayılanları: bunlarda kalan kullanıcı cinsiyet değiştirince yeni varsayılana geçer */
-    fun eskiVarsayilanMi(ad: String) = ad == "Kabul Kapısı" || ad == "Gül Bahçesi"
+    fun eskiVarsayilanMi(ad: String) = ad == "Kabul Kapısı" || ad == "Gül Bahçesi" || ad == "Medine Şafağı"
 
     /** Tema listesi: cinsiyete uygun temalar başta, kalanlar olduğu gibi */
     fun sirali(cinsiyet: Int): List<Tema> {

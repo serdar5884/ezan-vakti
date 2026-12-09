@@ -100,7 +100,9 @@ class Ayarlar(ctx: Context) {
 
     var tema: String
         get() {
-            val t = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
+            var t = sp.getString("tema", null) ?: Temalar.varsayilan(cinsiyet)
+            // Temayı kendisi seçmemiş kullanıcı eski varsayılanda kaldıysa yeni varsayılana geçer
+            if (!temaSecildi && Temalar.eskiVarsayilanMi(t)) t = Temalar.varsayilan(cinsiyet)
             // Temayı kendisi seçmemiş erkek kullanıcılarda Ramazan ve bayram boyunca Ramazan Hilali
             if (temaSecildi || t != Temalar.varsayilan(cinsiyet)) return t
             // Temayı kendisi seçmemiş kullanıcılarda mübarek aylara özel tema:
@@ -245,7 +247,7 @@ class Ayarlar(ctx: Context) {
 
     /** Uygulama yazı boyutu çarpanı (sistem boyutunun üstüne) */
     var yaziOlcek: Float
-        get() = sp.getFloat("yaziOlcek", 1f)
+        get() = sp.getFloat("yaziOlcek", 1.12f)   // varsayılan: Büyük
         set(v) = sp.edit().putFloat("yaziOlcek", v).apply()
 
     var kaldigiSayfa: Int

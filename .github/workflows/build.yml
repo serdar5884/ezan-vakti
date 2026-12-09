@@ -56,3 +56,11 @@ jobs:
             EzanVakti.apk
             EzanVakti-PlayStore.aab
             EzanVakti-PlayStore.aab
+
+      - name: Yeni sürüm sinyali gönder (eski sürümdekilere güncelleme uyarısı)
+        continue-on-error: true
+        env:
+          FCM_ANAHTAR: ${{ secrets.FCM_ANAHTAR }}
+        run: |
+          pip install -q google-auth requests
+          python duyuru/surum.py ${{ github.run_number }}

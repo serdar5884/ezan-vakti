@@ -548,8 +548,47 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     var yumusak = false
     private var hiz = android.view.VelocityTracker.obtain()
 
+    /** İki parmakla büyütme/küçültme: bırakınca toplam oranla çağrılır (ör. yazı boyutunu ayarlamak için). Null ise kapalı. */
+    var yakinlastir: ((Float) -> Unit)? = null
+    private var olcekModu = false
+    private var olcek = 1f
+    private val olcekAlgi = android.view.ScaleGestureDetector(ctx, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean {
+            hedef?.let { it.pivotX = d.focusX - it.left; it.pivotY = d.focusY - it.top }
+            return true
+        }
+        override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+            olcek = (olcek * d.scaleFactor).coerceIn(0.5f, 2.2f)
+            // Önizleme: bırakana kadar sayfa görsel olarak büyür/küçülür
+            hedef?.let { it.scaleX = olcek; it.scaleY = olcek }
+            return true
+        }
+    }).apply { isQuickScaleEnabled = false }
+
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
         val h = hedef
+        val yk = yakinlastir
+        if (yk != null && h != null) {
+            if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN && !olcekModu) {
+                // İkinci parmak geldi: kaydırma ve dokunmalar iptal, yakınlaştırma başlar
+                olcekModu = true; olcek = 1f; surukle = false; karar = true
+                h.animate().cancel(); h.translationX = 0f; h.alpha = 1f
+                val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(iptal); iptal.recycle()
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            if (olcekModu) {
+                olcekAlgi.onTouchEvent(e)
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                    olcekModu = false
+                    val oran = olcek; olcek = 1f
+                    h.scaleX = 1f; h.scaleY = 1f
+                    if (kotlin.math.abs(oran - 1f) > 0.06f) yk(oran)
+                }
+                return true
+            }
+            olcekAlgi.onTouchEvent(e)
+        }
         when (e.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 x0 = e.rawX; y0 = e.rawY; t0 = e.eventTime; surukle = false; karar = false

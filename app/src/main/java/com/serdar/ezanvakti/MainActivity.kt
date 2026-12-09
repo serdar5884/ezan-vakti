@@ -64,6 +64,8 @@ class MainActivity : Activity(), SensorEventListener {
     // Ana sayfa canlı alanları
     private var sayacEtiket: TextView? = null
     private var sayacYazi: TextView? = null
+    /** Sayaç yazısının normal rengi (fotoğraflı üst bölümde beyaz) */
+    private var sayacRenk = Color.BLACK
     private var sayacAlt: TextView? = null
     private var halka: HalkaView? = null
     private var cizilenVakit = -2
@@ -92,7 +94,7 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ yaşam döngüsü
 
     override fun attachBaseContext(base: android.content.Context) {
-        val o = runCatching { Ayarlar(base).yaziOlcek }.getOrDefault(1f)
+        val o = runCatching { Ayarlar(base).yaziOlcek }.getOrDefault(1.12f)
         if (o == 1f) { super.attachBaseContext(base); return }
         val c = android.content.res.Configuration(base.resources.configuration)
         c.fontScale = c.fontScale * o
@@ -726,7 +728,7 @@ class MainActivity : Activity(), SensorEventListener {
         icerik.animate().alpha(1f).translationX(0f).setDuration(350).start()
     }
 
-    /** Cinsiyet seçilince: erkek → Medine Şafağı, kadın → Papatya varsayılan teması; namaz rehberi resimleri de buna göre */
+    /** Cinsiyet seçilince: erkek → Zeytin Bahçesi, kadın → Papatya varsayılan teması; namaz rehberi resimleri de buna göre */
     private fun cinsiyetSec(kod: Int, temayiDegistir: Boolean = true) {
         val eski = ayar.cinsiyet
         ayar.cinsiyet = kod
@@ -1439,6 +1441,11 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun anaSayfa(): View {
         val k = kolon()
+        // Fotoğraflı üst bölümlü tema (yumuşak görünüm): üst kısım koyu fotoğraf üstünde, renkleri basTema'dan
+        val govdeTema = tema
+        val basModu = tema.basFoto != null
+        val basKutu = if (basModu) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16)) } else k
+        if (basModu) tema = Temalar.basTema(govdeTema)
         val bugun = LocalDate.now()
         val vakitler = Vakit.bugunIcin(this, seciliGun)
         val durum = Vakit.durum(this)
@@ -1461,15 +1468,12 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
 
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        // Alarm, dil ve menü düğmeleri: temanın vurgu renginde ince çerçeve, hafif dolgu
-        val ustZemin = (VURGU and 0x00FFFFFF) or 0x1F000000
-        val ustCerceve = (VURGU and 0x00FFFFFF) or 0xCC000000.toInt()
-        ust.addView(yuvarlakIkon("🔍\uFE0E") { anaMenu(true) }.apply { contentDescription = "Ara"; textSize = 16f },
+        // Ara / Bildirim / Menü: hazır simgeler temanın renklerine boyanır (UstIkon)
+        fun ustIkon(res: Int) = ImageView(this).apply { setImageBitmap(UstIkon.al(this@MainActivity, res, tema)); scaleType = ImageView.ScaleType.FIT_CENTER }
+        ust.addView(ustIkon(R.drawable.ust_ikon_ara).apply { contentDescription = "Ara"; setOnClickListener { anaMenu(true) } },
             LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(4) })
         ust.addView(FrameLayout(this).apply {
-            background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ust_alarm); setColorFilter(VURGU) },
-                FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            addView(ustIkon(R.drawable.ust_ikon_duyuru), FrameLayout.LayoutParams(-1, -1))
             contentDescription = "Bildirimler ve alarm ayarları"
             setOnClickListener { bildirimPaneli() }
             // Okunmamış duyuru / yeni sürüm rozeti
@@ -1488,16 +1492,12 @@ class MainActivity : Activity(), SensorEventListener {
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
         ust.clipChildren = false; ust.clipToPadding = false
         ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
-        ust.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = yuvarlak(ustZemin, dpf(20), dp(1), ustCerceve)
-            for (i in 0 until 3) addView(View(this@MainActivity).apply { background = yuvarlak(VURGU, dpf(2)) },
-                LinearLayout.LayoutParams(dp(if (i == 1) 14 else 18), dp(2)).apply { topMargin = if (i > 0) dp(4) else 0; gravity = Gravity.CENTER_HORIZONTAL })
+        ust.addView(ustIkon(R.drawable.ust_ikon_menu).apply {
             contentDescription = "Menü"
             setOnClickListener { anaMenu() }
             tanitimHedef["menu"] = this
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        k.addView(ust)
+        basKutu.addView(ust)
         val tarihSatiri = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         tarihSatiri.addView(yazi("${seciliGun.dayOfMonth} ${Takvim.AYLAR[seciliGun.monthValue - 1]} ${seciliGun.year}  •  $h", 13.5f, YAZI2).apply {
             maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -1512,7 +1512,7 @@ class MainActivity : Activity(), SensorEventListener {
         Hava.onbellek(this)?.let { havaGoster(it) } ?: Hava.yukle(this) { v ->
             if (v != null) runOnUiThread { if (havaYazi.isAttachedToWindow) havaGoster(v) }
         }
-        k.addView(tarihSatiri, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(6) })
+        basKutu.addView(tarihSatiri, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(6) })
 
         // 7 günlük şerit
         val serit = LinearLayout(this).apply {
@@ -1535,18 +1535,19 @@ class MainActivity : Activity(), SensorEventListener {
                 LinearLayout.LayoutParams(dp(5), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(3) })
             serit.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        k.addView(serit, lp(alt = 2))
+        basKutu.addView(serit, lp(alt = 2))
 
         // Geri sayım halkası
         val halkaKutu = FrameLayout(this)
         halka = HalkaView(this, tema)
         // Fotoğraflı temada sayaç yazısı fotoğrafın üstünde kalmasın: kart renginde dolu daire
-        if (tema.resim != null) halkaKutu.addView(View(this).apply {
+        if (tema.resim != null || basModu) halkaKutu.addView(View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(KART) }
         }, FrameLayout.LayoutParams(dp(180), dp(180), Gravity.CENTER))
         halkaKutu.addView(halka, FrameLayout.LayoutParams(dp(196), dp(196), Gravity.CENTER))
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         sayacEtiket = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+        sayacRenk = YAZI
         sayacYazi = yazi("", 50f, YAZI, true).apply {
             gravity = Gravity.CENTER; maxLines = 1
             setAutoSizeTextTypeUniformWithConfiguration(22, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -1576,21 +1577,34 @@ class MainActivity : Activity(), SensorEventListener {
         tanitimHedef["sayac"] = ustKaydir
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(200), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
-        k.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
+        basKutu.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
         // Sekmeler: iki sayfa olduğunu açıkça gösterir, dokununca geçer
         val sekmeler = LinearLayout(this).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        // Renkler şimdiden alınır: sekme sonradan değişince de üst bölümün renkleriyle çizilsin
+        val sVurgu = VURGU; val sVurguYazi = VURGU_YAZI; val sYazi2 = YAZI2
         fun sekmeCiz(s: Int) {
             sekmeler.removeAllViews()
             listOf("⏱  Vakit sayacı", "☾  Günün zamanları").forEachIndexed { i, ad ->
-                sekmeler.addView(yazi(ad, 13f, if (i == s) VURGU_YAZI else YAZI2, i == s).apply {
+                sekmeler.addView(yazi(ad, 13f, if (i == s) sVurguYazi else sYazi2, i == s).apply {
                     gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6))
-                    background = if (i == s) yuvarlak(VURGU, dpf(16)) else null
+                    background = if (i == s) yuvarlak(sVurgu, dpf(16)) else null
                     setOnClickListener { ustKaydir.git(i); sekmeCiz(i) }
                 })
             }
         }
         sekmeCiz(0); ustKaydir.sayfaDegisti = { sekmeCiz(it) }
-        k.addView(sekmeler, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(0); bottomMargin = dp(6) })
+        basKutu.addView(sekmeler, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(0); bottomMargin = dp(6) })
+        // Fotoğraflı üst bölüm: kenardan kenara, alt köşeleri yuvarlak; gövde renklerine geri dönülür
+        if (basModu) {
+            tema = govdeTema
+            val r = dpf(30)
+            basKutu.background = BasResim.al(this, govdeTema.basFoto!!)
+            basKutu.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, -r.toInt(), v.width, v.height, r) }
+            }
+            basKutu.clipToOutline = true; basKutu.elevation = dpf(6)
+            k.addView(basKutu, 0, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = -dp(16); rightMargin = -dp(16); topMargin = -dp(14); bottomMargin = dp(10) })
+        }
         // İlk 3 açılışta: çember hafifçe kayıp ikinci sayfayı gösterir, bir ipucu belirir
         if (bugunMu) {
             val ip = getSharedPreferences("ipuclari", MODE_PRIVATE); val n = ip.getInt("gunZamani", 0)
@@ -1959,7 +1973,7 @@ class MainActivity : Activity(), SensorEventListener {
         halka?.let { h ->
             h.kalanDk = (d.sonrakiZaman - simdi) / 60_000f
             // son 15 dakikada sayaç yazısı da halkanın rengini alır
-            sayacYazi?.setTextColor(if (h.kalanDk < 15f) h.halkaRengi() else YAZI)
+            sayacYazi?.setTextColor(if (h.kalanDk < 15f) h.halkaRengi() else sayacRenk)
         }
     }
 
@@ -5105,6 +5119,17 @@ class MainActivity : Activity(), SensorEventListener {
         barGuncelle()
 
         kok.hedef = sv
+        // İki parmakla açıp kapatınca Arapça, meal ve okunuş yazıları birlikte büyür/küçülür
+        kok.yakinlastir = { oran ->
+            val a0 = ayar.arapcaPunto; val m0 = ayar.mealPunto; val o0 = ayar.okunusPunto
+            ayar.arapcaPunto = kotlin.math.round(a0 * oran).toInt().coerceIn(18, 44)
+            ayar.mealPunto = kotlin.math.round(m0 * oran).toInt().coerceIn(12, 26)
+            ayar.okunusPunto = kotlin.math.round(o0 * oran).toInt().coerceIn(11, 26)
+            if (ayar.arapcaPunto != a0 || ayar.mealPunto != m0 || ayar.okunusPunto != o0) {
+                Toast.makeText(this, "Yazı boyutu: ${ayar.arapcaPunto}", Toast.LENGTH_SHORT).show()
+                goster(Sayfa.SURE)
+            }
+        }
         kok.yumusak = ayar.sayfaGecis == 1
         kok.izin = { yon -> if (yon > 0) okunanSayfa < Mushaf.SAYFA_SAYISI else okunanSayfa > 1 }
         if (girisYonu != 0) {

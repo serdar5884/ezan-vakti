@@ -33,6 +33,8 @@ object Duyurular {
         runCatching {
             val f = FirebaseMessaging.getInstance()
             if (acik(c)) f.subscribeToTopic(KONU) else f.unsubscribeFromTopic(KONU)
+            // Yeni sürüm sinyali: duyurular kapalı olsa da güncelleme uyarısı gelsin
+            f.subscribeToTopic("surum")
         }
     }
 
@@ -108,6 +110,8 @@ class DuyuruServisi : FirebaseMessagingService() {
     override fun onNewToken(token: String) { Duyurular.abone(this) }
 
     override fun onMessageReceived(m: RemoteMessage) {
+        // Yeni sürüm yayımlandı sinyali (yalnız veri): hemen kontrol et, eskiyse "güncelle" bildirimi çıkar
+        if (m.data["tur"] == "surum") { runCatching { Guncelleme.kontrol(applicationContext, zorla = true) }; return }
         if (!Duyurular.acik(this)) return
         val baslik = m.notification?.title ?: m.data["baslik"] ?: ""
         val metin = m.notification?.body ?: m.data["metin"] ?: ""
