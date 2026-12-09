@@ -275,7 +275,7 @@ class Ayarlar(ctx: Context) {
 
     /** Kur'an sayfa geçişi: 0 kayan, 1 yumuşak (solarak) */
     var sayfaGecis: Int
-        get() = sp.getInt("sayfaGecis", 1)
+        get() = sp.getInt("sayfaGecis", 2)   // 0 kayarak, 1 yumuşak, 2 yaprak çevirme
         set(v) = sp.edit().putInt("sayfaGecis", v).apply()
     /** Arapça satır aralığı (dp, ek boşluk) */
     var arapcaSatir: Int

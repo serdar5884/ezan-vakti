@@ -546,6 +546,13 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     var izin: (Int) -> Boolean = { true }
     /** true: sayfa kaymaz, hafifçe yana giderek solar (yumuşak geçiş) */
     var yumusak = false
+    /** true: sayfa, kenarındaki sırt etrafında kitap yaprağı gibi döner */
+    var yaprak = false
+    private fun yaprakAyarla(h: View, dx: Float) {
+        if (h.cameraDistance < 8000 * d) h.cameraDistance = 9000 * d
+        h.pivotY = h.height / 2f
+        h.pivotX = if (dx > 0) h.width.toFloat() else 0f
+    }
     private var hiz = android.view.VelocityTracker.obtain()
 
     /** İki parmakla büyütme/küçültme: bırakınca toplam oranla çağrılır (ör. yazı boyutunu ayarlamak için). Null ise kapalı. */
@@ -572,7 +579,7 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
             if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN && !olcekModu) {
                 // İkinci parmak geldi: kaydırma ve dokunmalar iptal, yakınlaştırma başlar
                 olcekModu = true; olcek = 1f; surukle = false; karar = true
-                h.animate().cancel(); h.translationX = 0f; h.alpha = 1f
+                h.animate().cancel(); h.translationX = 0f; h.rotationY = 0f; h.alpha = 1f
                 val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
                 super.dispatchTouchEvent(iptal); iptal.recycle()
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -609,7 +616,12 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                 }
                 if (surukle && h != null) {
                     val yon = if (dx > 0) 1 else -1
-                    if (yumusak) {
+                    if (yaprak) {
+                        yaprakAyarla(h, dx)
+                        val o = (dx / width.coerceAtLeast(1)).coerceIn(-1f, 1f)
+                        h.rotationY = o * (if (izin(yon)) 90f else 12f)
+                        h.alpha = 1f - kotlin.math.abs(o) * 0.25f
+                    } else if (yumusak) {
                         h.translationX = dx * (if (izin(yon)) 0.3f else 0.1f)
                         h.alpha = (1f - kotlin.math.abs(dx) / width.coerceAtLeast(1) * 1.8f).coerceIn(0.25f, 1f)
                     } else h.translationX = if (izin(yon)) dx else dx * 0.25f
@@ -625,7 +637,15 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                     val yon = if (dx > 0) 1 else -1
                     val gec = e.actionMasked == android.view.MotionEvent.ACTION_UP && izin(yon) &&
                         (kotlin.math.abs(dx) > w * 0.22f || (kotlin.math.abs(vx) > 700 * d && vx * dx > 0))
-                    if (gec && yumusak) {
+                    if (gec && yaprak) {
+                        yaprakAyarla(h, dx)
+                        h.animate().rotationY(yon * 90f).alpha(0.7f).setDuration(170)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
+                            .withEndAction { h.rotationY = 0f; h.alpha = 1f; kaydir(yon) }.start()
+                    } else if (yaprak) {
+                        h.animate().rotationY(0f).alpha(1f).setDuration(220)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                    } else if (gec && yumusak) {
                         h.animate().alpha(0f).translationX(yon * 40 * d).setDuration(150)
                             .setInterpolator(android.view.animation.AccelerateInterpolator())
                             .withEndAction { kaydir(yon) }.start()
@@ -976,7 +996,7 @@ class TebrikKarti(ctx: Context, private val stil: Int, private val baslik: Strin
     }
 }
 
-/** Seri halkası: günlük hedefin dolum oranı, ortada alev. */
+/** Seri halkası: günlük hedefin dolum oranı, ortada hilal ve yıldız. */
 class AlevHalka(ctx: Context, private val oran: Float, private val renk: Int, private val bos: Int) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9 * d; strokeCap = Paint.Cap.ROUND }
@@ -986,9 +1006,23 @@ class AlevHalka(ctx: Context, private val oran: Float, private val renk: Int, pr
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         p.color = bos; c.drawArc(rect, 0f, 360f, false, p)
         p.color = Color.parseColor("#F5B400"); c.drawArc(rect, -90f, 360f * oran.coerceIn(0f, 1f), false, p)
-        t.textSize = r * 0.9f
-        t.alpha = if (oran >= 1f) 255 else 110
-        c.drawText("🔥", cx, cy - (t.descent() + t.ascent()) / 2, t)
+        // Ortada alev yerine hilal ve yıldız (hedef dolunca tam parlak)
+        val dolu = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#E9A800"); alpha = if (oran >= 1f) 255 else 120 }
+        val hr = r * 0.46f; val hx = cx - r * 0.06f
+        val hilal = Path().apply {
+            addCircle(hx, cy, hr, Path.Direction.CW)
+            op(Path().apply { addCircle(hx + hr * 0.42f, cy - hr * 0.18f, hr * 0.82f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+        }
+        c.drawPath(hilal, dolu)
+        // beş köşeli yıldız: hilalin açık tarafında
+        val sx = hx + hr * 0.62f; val sy = cy - hr * 0.12f; val dr = hr * 0.34f
+        val yildiz = Path()
+        for (i in 0 until 10) {
+            val a = Math.toRadians((-90 + i * 36).toDouble()); val rr = if (i % 2 == 0) dr else dr * 0.42f
+            val px = sx + (rr * kotlin.math.cos(a)).toFloat(); val py = sy + (rr * kotlin.math.sin(a)).toFloat()
+            if (i == 0) yildiz.moveTo(px, py) else yildiz.lineTo(px, py)
+        }
+        yildiz.close(); c.drawPath(yildiz, dolu)
     }
 }
 
