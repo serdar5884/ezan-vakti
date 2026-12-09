@@ -4664,7 +4664,9 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val hizlar = listOf(75, 100, 125, 150)
         oHiz = cip {
-            ayar.okumaHizi = hizlar[(hizlar.indexOf(ayar.okumaHizi).coerceAtLeast(1) + 1) % hizlar.size]
+            // sıra: 1× (normal) → 1.25× → 1.5× → 0.75× → 1×
+            val i = hizlar.indexOf(ayar.okumaHizi)
+            ayar.okumaHizi = if (i < 0) 100 else hizlar[(i + 1) % hizlar.size]
             medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(ayar.okumaHizi / 100f) } }
             oynaticiGuncelle()
         }

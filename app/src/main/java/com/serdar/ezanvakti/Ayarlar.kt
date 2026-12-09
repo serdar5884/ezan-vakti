@@ -333,8 +333,9 @@ class Ayarlar(ctx: Context) {
 
     /** Okuma (çalma) hızı ×100 */
     var okumaHizi: Int
-        get() = sp.getInt("okumaHizi", 100)
-        set(v) = sp.edit().putInt("okumaHizi", v).apply()
+        // varsayılan 1× (normal hız); eski sürümlerde kalan hız bir kez sıfırlanır (yeni anahtar)
+        get() = sp.getInt("okumaHizi2", 100)
+        set(v) = sp.edit().putInt("okumaHizi2", v).apply()
 
     // Ezan
     var ezanAcik: Boolean
