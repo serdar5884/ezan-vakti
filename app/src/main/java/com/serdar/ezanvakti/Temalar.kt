@@ -72,9 +72,9 @@ object Temalar {
 
     /** Üç aylara özel tema (Recep, Şaban, Ramazan): hilal, üç kandil ve cami silueti */
     val UC_AYLAR = "Üç Aylar"
-    private val ucAylar = Tema(UC_AYLAR, c("#120C2A"), c("#24154A"), c("#140C26"), true,
-        c("#F2C460"), c("#1A1A1A"), Color.WHITE, c("#E0FFFFFF"),
-        c("#EB1D1236"), c("#40F2C460"), c("#140C26"), resim = R.drawable.uc_aylar_tema)
+    private val ucAylar = Tema(UC_AYLAR, c("#E4DCF3"), c("#F4E8F1"), c("#FFF4E6"), false,
+        c("#7A4FA3"), Color.WHITE, c("#2E2240"), c("#7A6890"),
+        c("#EBFFFFFF"), c("#E2D5EE"), c("#FFFBF7"), resim = R.drawable.uc_aylar_tema)
 
     val liste: List<Tema> = erkekFotolar + listOf(ucAylar) + kadinFotolar + listOf(
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
