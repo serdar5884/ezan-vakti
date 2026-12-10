@@ -52,9 +52,16 @@ object Guncelleme {
         if (!yeniVar(c)) return
         val sp = sp(c)
         val no = yeniNo(c)
-        if (sp.getInt("bildirilen", 0) >= no) return
+        if (sp.getInt("bildirilen", 0) >= no) {
+            if (Duyurular.liste(c).none { it.id == "guncelleme_$no" })
+                Duyurular.ekle(c, "Yeni sürüm çıktı: ${yeniAd(c)}", "Ezan Vakti ${yeniAd(c)} hazır. Yeni özellikler ve düzeltmeler için güncelleyin.", null, indirmeAdresi(c), "guncelleme_$no")
+            return
+        }
         sp.edit().putInt("bildirilen", no).apply()
-        Alarmlar.bildir(c, 61, "Uygulamanız eski sürümde",
-            "Ezan Vakti ${yeniAd(c)} hazır. Yeni özellikler ve düzeltmeler için güncelleyin.", acilis = "guncelle")
+        val metin = "Ezan Vakti ${yeniAd(c)} hazır. Yeni özellikler ve düzeltmeler için güncelleyin."
+        Alarmlar.bildir(c, 61, "Uygulamanız eski sürümde", metin, acilis = "guncelle")
+        // Bildirim panelindeki listeye de eklenir (güncellemeden sonra da geçmişte görünür)
+        Duyurular.ekle(c, "Yeni sürüm çıktı: ${yeniAd(c)}", metin, null, indirmeAdresi(c), "guncelleme_$no")
+        Duyurular.dinleyici?.let { f -> android.os.Handler(android.os.Looper.getMainLooper()).post { f() } }
     }
 }

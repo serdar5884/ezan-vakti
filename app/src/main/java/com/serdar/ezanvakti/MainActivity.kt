@@ -1478,7 +1478,7 @@ class MainActivity : Activity(), SensorEventListener {
             setOnClickListener { bildirimPaneli() }
             // Okunmamış duyuru / yeni sürüm rozeti
             // Okunmamış bildirim sayısı simgenin hemen altında (1, 2, …)
-            val sayi = Duyurular.okunmamis(this@MainActivity) + if (Guncelleme.yeniVar(this@MainActivity)) 1 else 0
+            val sayi = Duyurular.okunmamis(this@MainActivity)
             clipChildren = false
             if (sayi > 0) addView(yazi(if (sayi > 99) "99+" else "$sayi", 10f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; setPadding(dp(5), 0, dp(5), 0); minWidth = dp(18)
@@ -8942,7 +8942,7 @@ class MainActivity : Activity(), SensorEventListener {
             val yeni = Guncelleme.yeniVar(this)
             // Sekmeler
             val sek = LinearLayout(this)
-            listOf("Bildirimler" + (if (okunmamis + (if (yeni) 1 else 0) > 0) "  ${okunmamis + (if (yeni) 1 else 0)}" else ""), "⚙ Ayarlar").forEachIndexed { i, ad ->
+            listOf("Bildirimler" + (if (okunmamis > 0) "  $okunmamis" else ""), "⚙ Ayarlar").forEachIndexed { i, ad ->
                 val sec = i == panelSekme
                 sek.addView(yazi(ad, 14.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
                     gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(12)); maxLines = 1
@@ -8985,7 +8985,7 @@ class MainActivity : Activity(), SensorEventListener {
                         if (dy.sayfa != null || dy.link != null) setOnClickListener { d.dismiss(); duyuruGit(dy.sayfa, dy.link) }
                     }
                     val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                    ust.addView(yazi("Duyuru", 12f, Color.parseColor("#B0503A"), true), LinearLayout.LayoutParams(0, -2, 1f))
+                    ust.addView(yazi(if (dy.id.startsWith("guncelleme_")) "Güncelleme" else "Duyuru", 12f, Color.parseColor("#B0503A"), true), LinearLayout.LayoutParams(0, -2, 1f))
                     ust.addView(yazi(gecenZaman(dy.zaman), 12f, YAZI2))
                     if (i < okunmamis) ust.addView(View(this).apply { background = yuvarlak(Color.parseColor("#D64545"), dpf(4)) },
                         LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(6) })
