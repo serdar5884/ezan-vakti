@@ -8270,9 +8270,10 @@ class MainActivity : Activity(), SensorEventListener {
                 }
             }
             else -> {
-                val havuz = d.ogeler.filter { !it.contains(' ') }.ifEmpty { d.ogeler }.distinct()
+                // Tek kelimelik öğe 4'ten azsa (ör. Lafzatullah dersi) seçenekler eksik kalmasın diye tüm öğeler kullanılır
+                val havuz = Ogren.alistirmaHavuzu(d)
                 val okunurlar = havuz.filter { Ogren.okunus(it) != null }
-                val hedefler = (havuz.shuffled() + havuz.shuffled()).take(5)
+                val hedefler = Ogren.hedefSec(havuz, 5)
                 hedefler.forEachIndexed { i, o ->
                     val ok = Ogren.okunus(o)
                     if (i % 2 == 1 && ok != null && okunurlar.size >= 4)
@@ -8453,14 +8454,15 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Kelime Hazinesi
-    private class KelimeTest(val liste: List<KuranKelime>) { var no = 0; var dogru = 0 }
+    private class KelimeTest(val liste: List<KuranKelime>, val havuz: List<KuranKelime>) { var no = 0; var dogru = 0 }
     private var kelimeTest: KelimeTest? = null
     private var kelimeKategori = 0
 
-    private fun kelimeTestBaslat() {
+    /** havuz: tüm kelimeler ya da seçili kategori; önce henüz öğrenilmeyenler sorulur */
+    private fun kelimeTestBaslat(havuz: List<KuranKelime> = Ogren.TUM_KELIMELER) {
         val bilinen = Ogren.bilinenler(this)
-        val tum = Ogren.TUM_KELIMELER
-        kelimeTest = KelimeTest((tum.filter { it.ar !in bilinen }.shuffled() + tum.filter { it.ar in bilinen }.shuffled()).take(10))
+        val tum = havuz
+        kelimeTest = KelimeTest((tum.filter { it.ar !in bilinen }.shuffled() + tum.filter { it.ar in bilinen }.shuffled()).take(10), havuz)
         goster(Sayfa.KELIME)
     }
 
@@ -8473,17 +8475,19 @@ class MainActivity : Activity(), SensorEventListener {
         val bilinen = Ogren.bilinenler(this)
         val ust = kart(16)
         ust.addView(yazi("${bilinen.size} / ${Ogren.TUM_KELIMELER.size} kelime öğrenildi", 16f, YAZI, true))
-        ust.addView(yazi("Testte doğru bildiğiniz kelimeler ✓ ile işaretlenir. Test önce henüz öğrenmediklerinizi sorar.", 12.5f, YAZI2), lp(ust = 6))
+        ust.addView(yazi("Testte doğru bildiğiniz kelimeler ✓ ile işaretlenir. Test önce henüz öğrenmediklerinizi sorar. İşareti kaldırmak için kelimeye uzun basın.", 12.5f, YAZI2), lp(ust = 6))
         ust.addView(anaButon("🧠 Kelime testi (10 soru)") { kelimeTestBaslat() }, lp(ust = 12))
         k.addView(ust)
-        val kisa = listOf("İsim", "Fiil", "Kısa", "Zamir", "Sıfat")
+        val kisa = listOf("İsim", "Fiil", "Kısa", "Zamir", "Sıfat", "İman", "Kâinat", "İnsan")
         val kats = Ogren.KELIMELER
         if (kelimeKategori !in kats.indices) kelimeKategori = 0
         k.addView(secimSeridi(kats.indices.map { kisa.getOrElse(it) { kats[it].first } }, kelimeKategori) { kelimeKategori = it; goster(Sayfa.KELIME) }, lp(ust = 10, alt = 8))
         val (katAd, liste) = kats[kelimeKategori]
-        k.addView(etiket("$katAd · ${liste.size} kelime"), lp(alt = 6))
+        val katBilinen = liste.count { it.ar in bilinen }
+        k.addView(etiket("$katAd · ${liste.size} kelime · $katBilinen öğrenildi"), lp(alt = 6))
         val satirlar = ArrayList<View>()
         k.addView(ikinciButon("▶ Hepsini sırayla dinle") { siraliDur(); siraliOyna(satirlar, liste.map { it.ar }, 0, siraliJeton) }, lp(alt = 8))
+        if (liste.size >= 4) k.addView(ikinciButon("🧠 Bu kategoriden test") { kelimeTestBaslat(liste) }, lp(alt = 8))
         for (w in liste) {
             val c = kart(12)
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -8497,6 +8501,12 @@ class MainActivity : Activity(), SensorEventListener {
                 c.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).withEndAction { c.animate().scaleX(1f).scaleY(1f).setDuration(180).start() }.start()
                 seslendirArapca(w.ar, null)
             }
+            // Uzun basınca öğrenildi işareti açılır/kapanır
+            c.setOnLongClickListener {
+                if (w.ar in bilinen) { Ogren.bilinmedi(this, w.ar); toast("${w.okunus}: öğrenilecekler listesine alındı") }
+                else { Ogren.bilindi(this, w.ar); toast("${w.okunus}: öğrenildi ✓") }
+                goster(Sayfa.KELIME); true
+            }
             satirlar.add(c); k.addView(c, lp(alt = 6))
         }
         return kaydirma(k)
@@ -8507,35 +8517,44 @@ class MainActivity : Activity(), SensorEventListener {
         if (t.no >= t.liste.size) {
             c.addView(yazi("Test bitti: ${t.liste.size} sorudan ${t.dogru} doğru", 17f, if (t.dogru >= t.liste.size - 2) VURGU else YAZI, true))
             c.addView(yazi("Öğrenilen kelime: ${Ogren.bilinenler(this).size} / ${Ogren.TUM_KELIMELER.size}", 13f, YAZI2), lp(ust = 6))
-            c.addView(anaButon("Yeni test") { kelimeTestBaslat() }, lp(ust = 12))
+            c.addView(anaButon("Yeni test") { kelimeTestBaslat(t.havuz) }, lp(ust = 12))
             c.addView(ikinciButon("Kelime listesine dön") { kelimeTest = null; goster(Sayfa.KELIME) }, lp(ust = 8))
             k.addView(c); return
         }
         val w = t.liste[t.no]
-        c.addView(yazi("Soru ${t.no + 1} / ${t.liste.size} · Anlamı hangisi?", 13f, YAZI2))
-        c.addView(yazi(w.ar, 46f, YAZI).apply {
-            gravity = Gravity.CENTER; typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL
-            setOnClickListener { seslendirArapca(w.ar, null) }
-        }, lp(ust = 8))
-        c.addView(yazi("🔊 dokunup dinleyin", 12f, VURGU).apply { gravity = Gravity.CENTER; setOnClickListener { seslendirArapca(w.ar, null) } })
-        val secenekler = (Ogren.TUM_KELIMELER.map { it.anlam }.filter { it != w.anlam }.distinct().shuffled().take(3) + w.anlam).shuffled()
+        // Her üçüncü soru ters: Türkçe anlam gösterilir, Arapça kelime seçilir
+        val ters = t.no % 3 == 2
+        c.addView(yazi("Soru ${t.no + 1} / ${t.liste.size} · " + if (ters) "Bu anlamdaki kelime hangisi?" else "Anlamı hangisi?", 13f, YAZI2))
+        if (ters) c.addView(yazi(w.anlam, 22f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 12, alt = 4))
+        else {
+            c.addView(yazi(w.ar, 46f, YAZI).apply {
+                gravity = Gravity.CENTER; typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL
+                setOnClickListener { seslendirArapca(w.ar, null) }
+            }, lp(ust = 8))
+            c.addView(yazi("🔊 dokunup dinleyin", 12f, VURGU).apply { gravity = Gravity.CENTER; setOnClickListener { seslendirArapca(w.ar, null) } })
+        }
+        // Çeldiriciler anlamca doğru cevaba benzemez ("büyük" ile "büyük, yüce" aynı soruda çıkmaz)
+        val secenekler = (Ogren.celdiriciler(w) + w).shuffled()
         var cevaplandi = false
         val kutular = HashMap<String, View>()
+        val ak = KelimeAkis(this, dp(8))
         for (s in secenekler) {
-            val kt = metinKutu(s)
-            kutular[s] = kt
+            val kt: View = if (ters) harfKutu(s.ar, null, 30f) {} else metinKutu(s.anlam)
+            kutular[s.ar] = kt
             kt.setOnClickListener {
                 if (cevaplandi) return@setOnClickListener
                 cevaplandi = true
-                val dogru = s == w.anlam
+                val dogru = s.ar == w.ar
                 if (dogru) { t.dogru++; Ogren.bilindi(this, w.ar) }
                 kt.background = yuvarlak(if (dogru) (VURGU and 0x00FFFFFF) or 0x55000000 else 0x55C0392B, dpf(16), dp(2), if (dogru) VURGU else 0xFFC0392B.toInt())
-                if (!dogru) kutular[w.anlam]?.background = yuvarlak((VURGU and 0x00FFFFFF) or 0x55000000, dpf(16), dp(2), VURGU)
+                if (!dogru) kutular[w.ar]?.background = yuvarlak((VURGU and 0x00FFFFFF) or 0x55000000, dpf(16), dp(2), VURGU)
+                if (!dogru) toast("Doğrusu: ${w.okunus} · ${w.anlam}")
                 seslendirArapca(w.ar, null)
                 handler.postDelayed({ if (sayfa == Sayfa.KELIME && kelimeTest === t) { t.no++; goster(Sayfa.KELIME) } }, if (dogru) 1100 else 2200)
             }
-            c.addView(kt, lp(ust = 8))
+            if (ters) ak.addView(kt) else c.addView(kt, lp(ust = 8))
         }
+        if (ters) c.addView(ak, lp(ust = 10))
         k.addView(c)
         c.addView(ikinciButon("Testi bitir") { kelimeTest = null; goster(Sayfa.KELIME) }, lp(ust = 12))
     }

@@ -159,7 +159,20 @@ object Ogren {
             tur = 3, video = "Felak suresi okunuşu öğren", sure = 113),
         Ders(28, "Ayet Okuma: Nâs", "قُلْ اَعُوذُ بِرَبِّ النَّاسِ",
             "Kur'an'ın son sûresi Nâs'ı okuyun. Şemsî harf (النَّاسِ) ve gunneli yerlere dikkat edin.",
-            tur = 3, video = "Nas suresi okunuşu öğren", sure = 114)
+            tur = 3, video = "Nas suresi okunuşu öğren", sure = 114),
+        Ders(29, "Kelime Okuma (4)", "Kâinat, insan ve ahiret",
+            "Kur'an'da sık geçen yeni kelimeleri okuyun: gök ve yer, aile ve insanlar, iman ve ahiret. Kelimeye dokunup dinleyin; altında okunuşunu ve anlamını görün.",
+            listOf("شَمْسٌ", "قَمَرٌ", "نَجْمٌ", "لَيْلٌ", "بَحْرٌ", "جَبَلٌ", "اَبٌ", "اُمٌّ", "وَلَدٌ", "رَجُلٌ", "ذَنْبٌ", "مَوْتٌ", "رِزْقٌ", "غَيْبٌ"),
+            video = "Kur'an'da sık geçen kelimeler anlamları"),
+        Ders(30, "Ayet Okuma: Asr", "وَالْعَصْرِ",
+            "Üç ayetlik Asr sûresini okuyun. Şemsî harflere (الصَّالِحَاتِ) ve şeddelere dikkat edin.",
+            tur = 3, video = "Asr suresi okunuşu öğren", sure = 103),
+        Ders(31, "Ayet Okuma: Nasr", "اِذَا جَٓاءَ نَصْرُ اللّٰهِ وَالْفَتْحُ",
+            "Nasr sûresini okuyun. Uzatma işaretine (جَٓاءَ) ve Lafzatullah'ın kalın (نَصْرُ اللّٰهِ) ve ince (دٖينِ اللّٰهِ) okunuşuna dikkat edin.",
+            tur = 3, video = "Nasr suresi okunuşu öğren", sure = 110),
+        Ders(32, "Ayet Okuma: Kâfirûn", "قُلْ يَٓا اَيُّهَا الْكَافِرُونَ",
+            "Altı ayetlik Kâfirûn sûresini okuyun. Birbirine benzeyen ayetleri karıştırmamak için her ayeti dinleyip tekrar edin.",
+            tur = 3, video = "Kafirun suresi okunuşu öğren", sure = 109)
     )
 
     /** Kur'an'da sık geçen kelimeler (kategori → kelimeler) */
@@ -187,7 +200,12 @@ object Ogren {
             KuranKelime("يَقُولُونَ", "yekûlûne", "derler"), KuranKelime("نَعْبُدُ", "na'büdü", "ibadet ederiz"), KuranKelime("نَسْتَعٖينُ", "neste'înü", "yardım dileriz"),
             KuranKelime("اِهْدِنَا", "ihdinâ", "bizi doğru yola ilet"), KuranKelime("اَطٖيعُوا", "etî'û", "itaat edin"), KuranKelime("اتَّقُوا", "ittekû", "sakının"),
             KuranKelime("غَفَرَ", "ğafera", "bağışladı"), KuranKelime("هَدٰى", "hedâ", "doğru yola iletti"), KuranKelime("رَزَقَ", "rezeka", "rızık verdi"),
-            KuranKelime("اَعُوذُ", "e'ûzü", "sığınırım"), KuranKelime("يُؤْمِنُونَ", "yü'minûne", "iman ederler"), KuranKelime("صَلِّ", "salli", "namaz kıl")),
+            KuranKelime("اَعُوذُ", "e'ûzü", "sığınırım"), KuranKelime("يُؤْمِنُونَ", "yü'minûne", "iman ederler"), KuranKelime("صَلِّ", "salli", "namaz kıl"),
+            KuranKelime("ذَكَرَ", "zekera", "andı, hatırladı"), KuranKelime("شَكَرَ", "şekera", "şükretti"), KuranKelime("سَمِعَ", "semi'a", "işitti"),
+            KuranKelime("دَخَلَ", "dahale", "girdi"), KuranKelime("خَرَجَ", "harace", "çıktı"), KuranKelime("اَرْسَلَ", "ersele", "gönderdi"),
+            KuranKelime("كَتَبَ", "ketebe", "yazdı"), KuranKelime("صَبَرَ", "sabera", "sabretti"), KuranKelime("تَابَ", "tâbe", "tövbe etti"),
+            KuranKelime("يَشَٓاءُ", "yeşâü", "diler"), KuranKelime("يُحِبُّ", "yühibbü", "sever"), KuranKelime("اِقْرَاْ", "ikra'", "oku"),
+            KuranKelime("اُعْبُدُوا", "u'büdû", "ibadet edin, kulluk edin"), KuranKelime("تُوبُوا", "tûbû", "tövbe edin")),
         "Kısa kelimeler" to listOf(
             KuranKelime("فٖي", "fî", "içinde, -de"), KuranKelime("مِنْ", "min", "-den"), KuranKelime("اِلٰى", "ilâ", "-e doğru"),
             KuranKelime("عَلٰى", "alâ", "üzerine, -e"), KuranKelime("عَنْ", "an", "-den, hakkında"), KuranKelime("مَعَ", "me'a", "ile, beraber"),
@@ -195,7 +213,12 @@ object Ogren {
             KuranKelime("اِنَّ", "inne", "şüphesiz"), KuranKelime("اِنْ", "in", "eğer"), KuranKelime("قَدْ", "kad", "gerçekten, muhakkak"),
             KuranKelime("ثُمَّ", "sümme", "sonra"), KuranKelime("كُلُّ", "küll", "her, hepsi"), KuranKelime("يَا", "yâ", "ey"),
             KuranKelime("بَلْ", "bel", "hayır, bilakis"), KuranKelime("مَنْ", "men", "kim, kimse"), KuranKelime("اَلَّذٖي", "ellezî", "o ki"),
-            KuranKelime("هٰذَا", "hâzâ", "bu"), KuranKelime("ذٰلِكَ", "zâlike", "şu, o")),
+            KuranKelime("هٰذَا", "hâzâ", "bu"), KuranKelime("ذٰلِكَ", "zâlike", "şu, o"),
+            KuranKelime("وَ", "ve", "ve"), KuranKelime("اَوْ", "ev", "veya"), KuranKelime("لَوْ", "lev", "eğer, keşke"),
+            KuranKelime("اِذَا", "izâ", "-dığı zaman"), KuranKelime("حَتّٰى", "hattâ", "-e kadar"), KuranKelime("اِلَّا", "illâ", "ancak, -den başka"),
+            KuranKelime("عِنْدَ", "inde", "yanında, katında"), KuranKelime("بَيْنَ", "beyne", "arasında"), KuranKelime("قَبْلَ", "kable", "önce"),
+            KuranKelime("بَعْدَ", "ba'de", "sonra (zaman)"), KuranKelime("كَيْفَ", "keyfe", "nasıl"), KuranKelime("اَيْنَ", "eyne", "nerede"),
+            KuranKelime("هَلْ", "hel", "mi? (soru)")),
         "Zamirler" to listOf(
             KuranKelime("هُوَ", "hüve", "o (erkek)"), KuranKelime("هِيَ", "hiye", "o (dişil)"), KuranKelime("هُمْ", "hüm", "onlar"),
             KuranKelime("اَنْتَ", "ente", "sen"), KuranKelime("اَنْتُمْ", "entüm", "siz"), KuranKelime("اَنَا", "ene", "ben"), KuranKelime("نَحْنُ", "nahnü", "biz")),
@@ -204,7 +227,30 @@ object Ogren {
             KuranKelime("عَظٖيمٌ", "azîm", "büyük, yüce"), KuranKelime("عَلٖيمٌ", "alîm", "her şeyi bilen"), KuranKelime("حَكٖيمٌ", "hakîm", "hikmet sahibi"),
             KuranKelime("غَفُورٌ", "ğafûr", "çok bağışlayan"), KuranKelime("قَدٖيرٌ", "kadîr", "gücü yeten"), KuranKelime("كَبٖيرٌ", "kebîr", "büyük"),
             KuranKelime("اَحَدٌ", "ehad", "bir, tek"), KuranKelime("سَمٖيعٌ", "semî'", "işiten"), KuranKelime("بَصٖيرٌ", "basîr", "gören"),
-            KuranKelime("مُؤْمِنٌ", "mü'min", "inanan"), KuranKelime("صَالِحٌ", "sâlih", "iyi, salih"), KuranKelime("كَرٖيمٌ", "kerîm", "cömert, değerli"))
+            KuranKelime("مُؤْمِنٌ", "mü'min", "inanan"), KuranKelime("صَالِحٌ", "sâlih", "iyi, salih"), KuranKelime("كَرٖيمٌ", "kerîm", "cömert, değerli"),
+            KuranKelime("وَاحِدٌ", "vâhid", "bir"), KuranKelime("عَزٖيزٌ", "azîz", "mutlak güç sahibi"), KuranKelime("حَلٖيمٌ", "halîm", "yumuşak davranan"),
+            KuranKelime("خَبٖيرٌ", "habîr", "her şeyden haberdar"), KuranKelime("حَمٖيدٌ", "hamîd", "övülmeye layık"), KuranKelime("وَدُودٌ", "vedûd", "çok seven"),
+            KuranKelime("قَوِيٌّ", "kaviyy", "güçlü"), KuranKelime("شَدٖيدٌ", "şedîd", "şiddetli"), KuranKelime("اَلٖيمٌ", "elîm", "acı veren"),
+            KuranKelime("مُبٖينٌ", "mübîn", "apaçık"), KuranKelime("قَرٖيبٌ", "karîb", "yakın"), KuranKelime("كَثٖيرٌ", "kesîr", "çok"),
+            KuranKelime("قَلٖيلٌ", "kalîl", "az"), KuranKelime("مُسْتَقٖيمٌ", "müstakîm", "dosdoğru")),
+        "İman ve ahiret" to listOf(
+            KuranKelime("اِيمَانٌ", "îmân", "iman, inanç"), KuranKelime("اِسْلَامٌ", "islâm", "İslam, teslim olma"), KuranKelime("مُسْلِمٌ", "müslim", "Müslüman, teslim olan"),
+            KuranKelime("كَافِرٌ", "kâfir", "inkâr eden"), KuranKelime("تَقْوٰى", "takvâ", "Allah'a karşı gelmekten sakınma"), KuranKelime("عِبَادَةٌ", "ibâdet", "ibadet, kulluk"),
+            KuranKelime("ذَنْبٌ", "zenb", "günah"), KuranKelime("تَوْبَةٌ", "tevbe", "tövbe"), KuranKelime("مَغْفِرَةٌ", "mağfiret", "bağışlanma"),
+            KuranKelime("رِزْقٌ", "rızk", "rızık"), KuranKelime("غَيْبٌ", "ğayb", "görülmeyen, bilinmeyen"), KuranKelime("مَوْتٌ", "mevt", "ölüm"),
+            KuranKelime("حَيَاةٌ", "hayât", "hayat"), KuranKelime("قِيَامَةٌ", "kıyâmet", "kıyamet"), KuranKelime("حِسَابٌ", "hisâb", "hesap"),
+            KuranKelime("مٖيزَانٌ", "mîzân", "terazi, ölçü"), KuranKelime("جَهَنَّمُ", "cehennem", "cehennem"), KuranKelime("شَيْطَانٌ", "şeytân", "şeytan")),
+        "Kâinat" to listOf(
+            KuranKelime("شَمْسٌ", "şems", "güneş"), KuranKelime("قَمَرٌ", "kamer", "ay"), KuranKelime("نَجْمٌ", "necm", "yıldız"),
+            KuranKelime("لَيْلٌ", "leyl", "gece"), KuranKelime("نَهَارٌ", "nehâr", "gündüz"), KuranKelime("بَحْرٌ", "bahr", "deniz"),
+            KuranKelime("جَبَلٌ", "cebel", "dağ"), KuranKelime("شَجَرَةٌ", "şecere", "ağaç"), KuranKelime("مَطَرٌ", "matar", "yağmur"),
+            KuranKelime("نَبَاتٌ", "nebât", "bitki"), KuranKelime("ثَمَرَةٌ", "semere", "meyve, ürün"), KuranKelime("رٖيحٌ", "rîh", "rüzgâr")),
+        "İnsanlar" to listOf(
+            KuranKelime("اَبٌ", "eb", "baba"), KuranKelime("اُمٌّ", "ümm", "anne"), KuranKelime("اِبْنٌ", "ibn", "oğul"),
+            KuranKelime("بِنْتٌ", "bint", "kız evlat"), KuranKelime("اَخٌ", "ah", "kardeş"), KuranKelime("زَوْجٌ", "zevc", "eş"),
+            KuranKelime("وَلَدٌ", "veled", "çocuk"), KuranKelime("رَجُلٌ", "racül", "adam, erkek"), KuranKelime("يَتٖيمٌ", "yetîm", "yetim"),
+            KuranKelime("مِسْكٖينٌ", "miskîn", "yoksul"), KuranKelime("عَدُوٌّ", "adüvv", "düşman"), KuranKelime("وَلِيٌّ", "veliyy", "dost, yardımcı"),
+            KuranKelime("مَلِكٌ", "melik", "hükümdar"))
     )
 
     val TUM_KELIMELER: List<KuranKelime> by lazy { KELIMELER.flatMap { it.second } }
@@ -214,6 +260,45 @@ object Ogren {
 
     fun bilinenler(c: Context): Set<String> = sp(c).getStringSet("bilinen", null) ?: emptySet()
     fun bilindi(c: Context, ar: String) { val s = HashSet(bilinenler(c)); s.add(ar); sp(c).edit().putStringSet("bilinen", s).apply() }
+    /** Kelimeyi "öğrenildi" listesinden çıkarır (kelime satırına uzun basınca) */
+    fun bilinmedi(c: Context, ar: String) { val s = HashSet(bilinenler(c)); s.remove(ar); sp(c).edit().putStringSet("bilinen", s).apply() }
+
+    /** Anlamın kelimeleri: "büyük, yüce" → {büyük, yüce}. Parantez içi ve ekler ("-den") dahil değil. */
+    private fun anlamKokleri(anlam: String): Set<String> =
+        anlam.lowercase(java.util.Locale("tr")).replace(Regex("\\(.*?\\)"), " ").split(Regex("[,;·\\s]+"))
+            .map { it.trim('-', '\'', '?') }.filter { it.length >= 3 }.toSet()
+
+    /** Kelime testi için 3 çeldirici: anlamı doğru cevapla aynı ya da ortak kelimeli olanlar seçilmez
+     *  ("büyük" ile "büyük, yüce" veya "bir" ile "bir, tek" aynı soruda çıkmaz). */
+    fun celdiriciler(w: KuranKelime, havuz: List<KuranKelime> = TUM_KELIMELER): List<KuranKelime> {
+        val kok = anlamKokleri(w.anlam)
+        val secilen = ArrayList<KuranKelime>()
+        for (x in havuz.shuffled()) {
+            if (secilen.size == 3) break
+            if (x.ar == w.ar || x.anlam == w.anlam || anlamKokleri(x.anlam).any { it in kok }) continue
+            if (secilen.any { it.anlam == x.anlam || anlamKokleri(it.anlam).any { k -> k in anlamKokleri(x.anlam) } }) continue
+            secilen.add(x)
+        }
+        return secilen
+    }
+
+    /** Alıştırma havuzu: tek kelimelik öğeler; 4'ten azsa (seçenek eksik kalmasın) tüm öğeler */
+    fun alistirmaHavuzu(d: Ders): List<String> {
+        val tek = d.ogeler.filter { !it.contains(' ') }.distinct()
+        return if (tek.size >= 4) tek else d.ogeler.distinct()
+    }
+
+    /** Havuzdan n hedef; aynı öğe art arda gelmez */
+    fun <T> hedefSec(havuz: List<T>, n: Int): List<T> {
+        if (havuz.isEmpty()) return emptyList()
+        val l = ArrayList<T>()
+        while (l.size < n) {
+            val tur = havuz.shuffled().toMutableList()
+            if (l.isNotEmpty() && tur.size > 1 && tur[0] == l.last()) { val x = tur.removeAt(0); tur.add(x) }
+            l.addAll(tur)
+        }
+        return l.take(n)
+    }
     fun enIyi(c: Context, no: Int) = sp(c).getInt("e$no", -1)
     fun enIyiKaydet(c: Context, no: Int, puan: Int) { if (puan > enIyi(c, no)) sp(c).edit().putInt("e$no", puan).apply() }
     fun sonDers(c: Context) = sp(c).getInt("son", 1)
@@ -271,7 +356,23 @@ object Ogren {
         13 to "On üçüncü dersimizin konusu med harfleri. Üstünden sonra elif, esreden sonra ye, ötreden sonra vav gelirse ses bir elif miktarı uzatılır. Örneğin baa, bii, buu.",
         14 to "On dördüncü dersimizin konusu uzatma işareti. Harfin üstündeki dalgalı çizgiye med işareti denir. Bu işaretli yerler normal uzatmadan daha uzun okunur, iki ile dört elif miktarı.",
         15 to "On beşinci dersimizin konusu kelime okuma. Öğrendiğiniz harf ve harekelerle Kur'an'dan sık geçen kelimeleri okuyun. Önce kendiniz okuyun, sonra dokunup dinleyerek kontrol edin.",
-        16 to "On altıncı dersimizin konusu ayet okuma. Artık ayet okuyabilirsiniz. İhlas suresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın."
+        16 to "On altıncı dersimizin konusu ayet okuma. Artık ayet okuyabilirsiniz. İhlas suresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın.",
+        17 to "On yedinci dersimizin konusu lin harfleri. Üstünlü harften sonra cezimli ye gelirse ey, cezimli vav gelirse ev diye yumuşak okunur. Örneğin beyt, yani ev ve havf, yani korku.",
+        18 to "On sekizinci dersimizin konusu dik üstün, dik esre ve ters ötre. Dik üstün a, dik esre i, ters ötre u diye bir elif miktarı uzatılarak okunur. Örneğin zalike, bihi, lehu.",
+        19 to "On dokuzuncu dersimizin konusu kameri harfler. Kelime başındaki el takısından sonra kameri harf gelirse lam harfi cezimli olarak okunur. Örneğin el kamer, el hamd, el kitab.",
+        20 to "Yirminci dersimizin konusu şemsi harfler. Kelime başındaki el takısından sonra şemsi harf gelirse lam harfi okunmaz, sonraki harf şeddeli okunur. Örneğin eş şems, en nas, er Rahman.",
+        21 to "Yirmi birinci dersimizin konusu lafzatullah. Allah lafzından önce üstün veya ötre varsa lam kalın okunur, örneğin Resulullah. Önce esre varsa ince okunur, örneğin Bismillahi ve Lillahi.",
+        22 to "Yirmi ikinci dersimizin konusu vakıf, yani durak. Durulan kelimenin son harekesi okunmaz, cezimli gibi okunur. İki üstün durakta uzun a olur. Yuvarlak te ise durakta h diye okunur.",
+        23 to "Yirmi üçüncü dersimizin konusu kelime okuma. Kur'an'da çok geçen kelimeleri anlamlarıyla birlikte okuyun. Kelimeye dokunup dinleyin, altında anlamını görün.",
+        24 to "Yirmi dördüncü dersimizin konusu kısa ve sık kelimeler. Ayetlerde en çok karşılaşacağınız kısa kelimeleri tanımak okumanızı hızlandırır ve anlamaya ilk adımdır.",
+        25 to "Yirmi beşinci dersimizin konusu Fatiha suresi. Namazın her rekatında okunan Fatiha suresini ayet ayet okuyun, sonra hafızdan dinleyip karşılaştırın.",
+        26 to "Yirmi altıncı dersimizin konusu Kevser suresi. Kur'an'ın en kısa suresi Kevser'i okuyun. Med işaretine ve şeddelere dikkat edin.",
+        27 to "Yirmi yedinci dersimizin konusu Felak suresi. Felak suresini okuyun. Kameri harf ve vakıf kurallarını uygulayın.",
+        28 to "Yirmi sekizinci dersimizin konusu Nas suresi. Kur'an'ın son suresi Nas'ı okuyun. Şemsi harf ve gunneli yerlere dikkat edin.",
+        29 to "Yirmi dokuzuncu dersimizin konusu yeni kelimeler. Gök ve yer, aile ve insanlar, iman ve ahiret ile ilgili kelimeleri okuyun. Kelimeye dokunup dinleyin, altında okunuşunu ve anlamını görün.",
+        30 to "Otuzuncu dersimizin konusu Asr suresi. Üç ayetlik Asr suresini okuyun. Şemsi harflere ve şeddelere dikkat edin.",
+        31 to "Otuz birinci dersimizin konusu Nasr suresi. Nasr suresini okuyun. Uzatma işaretine ve Allah lafzının kalın ve ince okunuşuna dikkat edin.",
+        32 to "Otuz ikinci dersimizin konusu Kafirun suresi. Altı ayetlik Kafirun suresini okuyun. Birbirine benzeyen ayetleri karıştırmamak için her ayeti dinleyip tekrar edin."
     )
 
     /** Arapça sesin heceyi "harf + hareke adı" diye değil hece olarak okuması için:
@@ -315,6 +416,8 @@ object Ogren {
                     if (asil == "ع" && hk == '\u0652' && sb.endsWith("e")) sb.setCharAt(sb.length - 1, 'a')
                     sb.append('\'')
                 }
+                // Cezimli ha'dan önceki üstün "a" okunur: بَحْرٌ → bahrun (behrun değil), اَحْمَدُ → ahmedü
+                if (asil == "ح" && hk == '\u0652' && sb.endsWith("e")) sb.setCharAt(sb.length - 1, 'a')
                 if (hk == '\u0652') sb.append(sessiz)
                 else sb.append(sessiz).append(sesli(asil, hk)).append(if (hk in "\u064B\u064D\u064C") "n" else "")
             }
