@@ -26,13 +26,50 @@ object Alarmlar {
 
     fun saat(ms: Long): String = SimpleDateFormat("HH:mm", Locale("tr")).format(ms)
 
+    private fun sesSp(ctx: Context) = ctx.getSharedPreferences("bildirim_ses", Context.MODE_PRIVATE)
+
+    /** Vakit bildirim kanalının kimliği. Android'de kanal sesi sonradan değişmediği için
+     *  ses her seçildiğinde yeni sürümlü bir kanal açılır. */
+    fun kanal(ctx: Context): String {
+        val s = sesSp(ctx).getInt("surum", 0)
+        return if (s == 0) KANAL else "${KANAL}_$s"
+    }
+
+    /** Seçili bildirim sesi: null = telefonun varsayılanı, "" = sessiz (yalnız titreşim) */
+    fun bildirimSesi(ctx: Context): String? = sesSp(ctx).getString("ses", null)
+
+    fun bildirimSesiAd(ctx: Context): String {
+        val s = bildirimSesi(ctx) ?: return "Varsayılan"
+        if (s.isEmpty()) return "Sessiz (titreşim)"
+        return runCatching { android.media.RingtoneManager.getRingtone(ctx, android.net.Uri.parse(s))?.getTitle(ctx) }.getOrNull() ?: "Seçili ses"
+    }
+
+    fun bildirimSesiAyarla(ctx: Context, ses: String?) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val eski = kanal(ctx)
+        val sp = sesSp(ctx)
+        val e = sp.edit().putInt("surum", sp.getInt("surum", 0) + 1)
+        if (ses == null) e.remove("ses") else e.putString("ses", ses)
+        e.commit()
+        runCatching { nm.deleteNotificationChannel(eski) }
+        kanalOlustur(ctx)
+    }
+
     fun kanalOlustur(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(KANAL) == null) {
-            val k = NotificationChannel(KANAL, "Vakit bildirimleri", NotificationManager.IMPORTANCE_HIGH)
+        val id = kanal(ctx)
+        if (nm.getNotificationChannel(id) == null) {
+            val k = NotificationChannel(id, "Vakit bildirimleri", NotificationManager.IMPORTANCE_HIGH)
             k.description = "Namaz vakitleri ve hatırlatmalar"
             k.enableVibration(true)
             k.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            val ses = bildirimSesi(ctx)
+            if (ses != null) {
+                val aa = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                k.setSound(if (ses.isEmpty()) null else android.net.Uri.parse(ses), aa)
+            }
             nm.createNotificationChannel(k)
         }
     }
@@ -228,7 +265,7 @@ object Alarmlar {
         kanalOlustur(ctx); DurumBildirimi.kanal(ctx)
         val ac = PendingIntent.getActivity(ctx, if (acilis != null) id else 0, Intent(ctx, MainActivity::class.java).apply { if (acilis != null) putExtra("ac", acilis) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, if (sessiz) DurumBildirimi.KANAL else KANAL)
+        val n = Notification.Builder(ctx, if (sessiz) DurumBildirimi.KANAL else kanal(ctx))
             .setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle(baslik)
             .setContentText(metin)

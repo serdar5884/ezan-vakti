@@ -5440,8 +5440,63 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     @Deprecated("Deprecated in Java")
+    /** Vakit bildirimleri için zil tonu seçimi (telefonun bildirim ve zil sesleri) */
+    private fun bildirimSesiSec() {
+        val secenekler = listOf(
+            "♪ Telefondaki seslerden seç" to {
+                val mevcut = Alarmlar.bildirimSesi(this)
+                val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION)
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Vakit bildirim sesi")
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                        when { mevcut == null -> Settings.System.DEFAULT_NOTIFICATION_URI; mevcut.isEmpty() -> null; else -> Uri.parse(mevcut) })
+                }
+                runCatching { startActivityForResult(i, 430) }.onFailure { toast("Ses seçici açılamadı") }
+            },
+            "♫ Zil seslerinden seç" to {
+                val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_RINGTONE or android.media.RingtoneManager.TYPE_ALARM)
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Vakit bildirim sesi")
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                }
+                runCatching { startActivityForResult(i, 430) }.onFailure { toast("Ses seçici açılamadı") }
+            },
+            "↺ Varsayılan sese dön" to { Alarmlar.bildirimSesiAyarla(this, null); toast("Bildirim sesi: Varsayılan"); degisti() },
+            "🔕 Sessiz (yalnız titreşim)" to { Alarmlar.bildirimSesiAyarla(this, ""); toast("Bildirim sesi: Sessiz"); degisti() },
+            "⚙ Gelişmiş (sistem ayarları)" to {
+                Alarmlar.kanalOlustur(this)
+                runCatching { startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, Alarmlar.kanal(this@MainActivity))
+                }) }
+                Unit
+            }
+        )
+        secenekPenceresi("Bildirim sesi", "Şu an: ${Alarmlar.bildirimSesiAd(this)}", secenekler.map { it.first }) { i -> secenekler[i].second() }
+    }
+
     override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
         super.onActivityResult(kod, sonuc, veri)
+        if (kod == 430 && sonuc == RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri = veri?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            val ses = when {
+                uri == null -> ""                                                   // Sessiz seçildi
+                uri == Settings.System.DEFAULT_NOTIFICATION_URI -> null             // Varsayılan
+                else -> uri.toString()
+            }
+            Alarmlar.bildirimSesiAyarla(this, ses)
+            toast("Bildirim sesi: ${Alarmlar.bildirimSesiAd(this)}")
+            // Seçilen sesi kısaca çal
+            if (!ses.isNullOrEmpty()) runCatching {
+                val r = android.media.RingtoneManager.getRingtone(this, Uri.parse(ses))
+                r?.play(); android.os.Handler(mainLooper).postDelayed({ runCatching { r?.stop() } }, 3500)
+            }
+            return
+        }
         if (kod == 401 && sonuc == RESULT_OK) {
             val uri = veri?.data ?: return
             runCatching { Yedek.disaAktar(this, uri) }.onSuccess { toast("Yedek kaydedildi ✓") }.onFailure { toast("Yedeklenemedi") }
@@ -10292,13 +10347,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ck)
 
         val b = LinearLayout(this)
-        b.addView(ikinciButon("♪ Bildirim sesi") {
-            Alarmlar.kanalOlustur(this)
-            startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, Alarmlar.KANAL)
-            })
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        b.addView(ikinciButon("♪ Bildirim sesi") { bildirimSesiSec() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         b.addView(anaButon("Deneme bildirimi") {
             Alarmlar.bildir(this, 99, "Deneme bildirimi", "Bildirimler çalışıyor. ${ayar.konumAdi}")
         }, LinearLayout.LayoutParams(0, -2, 1f))
