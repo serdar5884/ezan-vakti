@@ -154,7 +154,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
     private fun okumaIsle(i: Intent?) {
         val ac = i?.getStringExtra("ac") ?: return
-        if (ac == "guncelle") { i.removeExtra("ac"); webAc(Guncelleme.indirmeAdresi(this)); return }
+        if (ac == "guncelle") { i.removeExtra("ac"); Guncelleme.ac(this); return }
         if (ac != "okuma" && ac != "ramazan") return
         i.removeExtra("ac")
         if (ac == "ramazan") ramazanKosesi() else okuAc(Hatim.ilkOkunmamis(this))
@@ -8967,7 +8967,7 @@ class MainActivity : Activity(), SensorEventListener {
                     gk.addView(yazi("Uygulamanız eski sürümde", 16f, YAZI, true), lp(ust = 2))
                     gk.addView(yazi("Ezan Vakti ${Guncelleme.yeniAd(this)} hazır. Yeni özellikler ve düzeltmeler için güncelleyin.", 12.5f, YAZI2), lp(ust = 2))
                     g.addView(gk, LinearLayout.LayoutParams(0, -2, 1f))
-                    g.addView(anaButon("Güncelle") { webAc(Guncelleme.indirmeAdresi(this)) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+                    g.addView(anaButon("Güncelle") { Guncelleme.ac(this) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
                     icerik.addView(g, lp(alt = 12))
                 }
                 val l = Duyurular.liste(this)
@@ -9073,6 +9073,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun webAc(url: String) {
+        if (Guncelleme.githubSurumLinki(url) && Guncelleme.playdenMi(this)) { Guncelleme.ac(this); return }
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("Açılamadı") }
     }
 

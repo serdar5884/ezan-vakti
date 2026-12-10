@@ -21,7 +21,30 @@ object Guncelleme {
 
     fun yeniNo(c: Context) = sp(c).getInt("yeniNo", 0)
     fun yeniAd(c: Context) = sp(c).getString("yeniAd", "") ?: ""
-    fun indirmeAdresi(c: Context) = sp(c).getString("url", "")?.ifEmpty { null } ?: SAYFA
+    fun indirmeAdresi(c: Context): String =
+        if (playdenMi(c)) "market://details?id=${c.packageName}"
+        else sp(c).getString("url", "")?.ifEmpty { null } ?: SAYFA
+
+    /** Uygulama Google Play'den mi yüklendi */
+    fun playdenMi(c: Context): Boolean = runCatching {
+        val pm = c.packageManager
+        val yukleyen = if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(c.packageName).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(c.packageName)
+        yukleyen == "com.android.vending" || yukleyen == "com.google.android.feedback"
+    }.getOrDefault(false)
+
+    /** Güncelleme sayfasını açar: Play'den yüklenenlerde Play Store, diğerlerinde GitHub */
+    fun ac(c: Context) {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(indirmeAdresi(c)))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { c.startActivity(i) }.isFailure && playdenMi(c))
+            runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://play.google.com/store/apps/details?id=${c.packageName}"))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** GitHub sürüm sayfasına giden bir bağlantı mı (Play kullanıcıları için Play Store'a çevrilir) */
+    fun githubSurumLinki(url: String) = url.contains("github.com/serdar5884/ezan-vakti/releases", ignoreCase = true)
 
     /** Yüklü sürümden daha yeni bir sürüm yayımlanmış mı */
     fun yeniVar(c: Context): Boolean { val m = mevcutNo(c); return m > 0 && yeniNo(c) > m }
@@ -31,6 +54,21 @@ object Guncelleme {
         val sp = sp(c)
         val simdi = System.currentTimeMillis()
         if (!zorla && simdi - sp.getLong("son", 0L) < ARALIK) { bildirGerekirse(c); return }
+        if (playdenMi(c)) {
+            // Play'den yüklenenler: GitHub'a değil Play'deki sürüme bakılır (Play'e henüz çıkmamış sürüm bildirilmez)
+            runCatching {
+                val y = com.google.android.gms.tasks.Tasks.await(
+                    com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(c.applicationContext).appUpdateInfo,
+                    30, java.util.concurrent.TimeUnit.SECONDS)
+                val e = sp.edit().putLong("son", simdi)
+                if (y.updateAvailability() == com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE) {
+                    val no = y.availableVersionCode() - 100
+                    e.putInt("yeniNo", no).putString("yeniAd", "1.0.$no")
+                } else e.putInt("yeniNo", 0)
+                e.apply()
+            }
+            bildirGerekirse(c); return
+        }
         runCatching {
             val o = JSONObject(Ag.getir(API))
             val etiket = o.optString("tag_name")                        // "v1.0.260"
