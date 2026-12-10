@@ -18,7 +18,8 @@ data class Tema(
     val resim: Int? = null,                      // arka plan fotoğrafı (drawable)
     val kadinOzel: Boolean = false,              // yalnız kadın cinsiyetinde görünür
     val erkekOzel: Boolean = false,              // yalnız erkek cinsiyetinde görünür
-    val basKutu: IntArray? = null                // ana sayfada üst bölüm koyu gradyan kutuda (krem gövde, yumuşak görünüm)
+    val basKutu: IntArray? = null,               // ana sayfada üst bölüm koyu gradyan kutuda (krem gövde, yumuşak görünüm)
+    val vurgu2: Int? = null                      // ikinci vurgu (mat altın): halka yayı, sıradaki vakit, yuvarlak menü çerçevesi
 )
 
 object Temalar {
@@ -72,9 +73,9 @@ object Temalar {
 
     /** Üç aylara özel tema (Recep, Şaban, Ramazan): hilal, üç kandil ve cami silueti */
     val UC_AYLAR = "Üç Aylar"
-    private val ucAylar = Tema(UC_AYLAR, c("#E4DCF3"), c("#F4E8F1"), c("#FFF4E6"), false,
-        c("#7A4FA3"), Color.WHITE, c("#2E2240"), c("#7A6890"),
-        c("#EBFFFFFF"), c("#E2D5EE"), c("#FFFBF7"), resim = R.drawable.uc_aylar_tema)
+    private val ucAylar = Tema(UC_AYLAR, c("#FBF8F1"), c("#FBF8F1"), c("#FBF8F1"), false,
+        c("#1B5E43"), Color.WHITE, c("#1F2924"), c("#637068"),
+        c("#FFFFFF"), c("#E8DFC8"), c("#FFFFFF"), resim = R.drawable.uc_aylar_tema, vurgu2 = c("#C59B27"))
 
     val liste: List<Tema> = erkekFotolar + listOf(ucAylar) + kadinFotolar + listOf(
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,

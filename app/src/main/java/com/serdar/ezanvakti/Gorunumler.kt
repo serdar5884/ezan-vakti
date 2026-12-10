@@ -30,8 +30,8 @@ class HalkaView(ctx: Context, private val t: Tema) : View(ctx) {
         val sari = Color.parseColor("#FFC233"); val turuncu = Color.parseColor("#FF8A3D"); val kirmizi = Color.parseColor("#F0453A")
         val dk = kalanDk
         return when {
-            dk >= 60f -> t.vurgu
-            dk >= 30f -> karis(sari, t.vurgu, (dk - 30f) / 30f)
+            dk >= 60f -> t.vurgu2 ?: t.vurgu
+            dk >= 30f -> karis(sari, t.vurgu2 ?: t.vurgu, (dk - 30f) / 30f)
             dk >= 15f -> karis(turuncu, sari, (dk - 15f) / 15f)
             else -> karis(kirmizi, turuncu, dk / 15f)
         }

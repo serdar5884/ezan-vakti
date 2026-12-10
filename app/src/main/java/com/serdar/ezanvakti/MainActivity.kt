@@ -1378,6 +1378,7 @@ class MainActivity : Activity(), SensorEventListener {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(KART); setStroke(dp(2), VURGU) }
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true
             if (!tema.koyu) elevation = dpf(2)
+            tema.vurgu2?.let { v2 -> foreground = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), v2) } }
             val resim = bolumResmi(o.ad)
             if (resim != null) addView(ImageView(this@MainActivity).apply { setImageResource(resim); scaleType = ImageView.ScaleType.CENTER_CROP },
                 FrameLayout.LayoutParams(-1, -1))
@@ -1673,7 +1674,10 @@ class MainActivity : Activity(), SensorEventListener {
                 val siradaki = bugunMu && durum.sonrakiIndex == i && !aktif
                 val hucre = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    background = if (aktif && tema.resim != null) yuvarlak(KART, dpf(16), dp(2), VURGU)
+                    val v2 = tema.vurgu2
+                    background = if (v2 != null && aktif) yuvarlak(Color.parseColor("#EEF6F1"), dpf(16), dp(2), VURGU)
+                    else if (v2 != null && siradaki) yuvarlak(Color.parseColor("#FFFDF7"), dpf(16), dp(1) + dp(1) / 2, Color.parseColor("#DFC98A"))
+                    else if (aktif && tema.resim != null) yuvarlak(KART, dpf(16), dp(2), VURGU)
                     else if (aktif) yuvarlak((VURGU and 0x00FFFFFF) or 0x26000000, dpf(16), dp(2), VURGU)
                     else yuvarlak(KART, dpf(16), dp(1), CIZGI)
                     setPadding(dp(8), dp(7), dp(6), dp(7))
@@ -1696,7 +1700,8 @@ class MainActivity : Activity(), SensorEventListener {
                 c.addView(yazi(VakitHesap.ADLAR[i], 10.5f, if (aktif) VURGU else YAZI2, aktif).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                 c.addView(yazi(Alarmlar.saat(vakitler[i]), 16f, if (aktif) VURGU else YAZI, true).apply { fontFeatureSettings = "tnum" }, lp(ust = 1))
                 // Durum etiketi ayrı satırda: dar ekranda "Güneş •" gibi kesilmesin
-                if (aktif || siradaki) c.addView(yazi(if (aktif) "şimdi" else "sıradaki", 9.5f, VURGU, true).apply { maxLines = 1 })
+                if (aktif || siradaki) c.addView(yazi(if (aktif) "şimdi" else "sıradaki", 9.5f,
+                    if (siradaki && tema.vurgu2 != null) Color.parseColor("#8A6514") else VURGU, true).apply { maxLines = 1 })
                 hucre.addView(c)
                 s.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { if (j < 2) marginEnd = dp(6) })
             }
