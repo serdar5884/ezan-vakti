@@ -111,6 +111,7 @@ object KuranHakem {
     private const val HAREKE = "َُِ"
     private const val ONSET = 3
     private const val DURAK = 0.7f    // bu kadar sessizlik vakıf sayılır (sn)
+    var ATLAMA = 3; var UZATMA = 1   // hizalama maliyetleri (değiştirme 4 üzerinden)
     val TURLER = listOf("madd", "qalqalah", "ikhfa", "iqlab", "ghunnah", "idgham_ghunnah", "shadda", "idgham")
     // kural kodu (1'den) → (kabul edilen hareke sayıları, Türkçe adı)
     private val MEDLER = listOf(
@@ -149,24 +150,47 @@ object KuranHakem {
     class Sonuc(val okunanKelime: Int,             // pencereden kaç kelime okundu
                 val durum: IntArray,               // her okunan kelime: 1 doğru, 2 hatalı, 3 okunmadı
                 val notlar: List<List<OkumaNotu>>, // her okunan kelimenin notları
-                val duyulanParca: List<String>)    // her kelimede duyulan fonetik parça
+                val duyulanParca: List<String>,    // her kelimede duyulan fonetik parça
+                val bitis: FloatArray = FloatArray(0))   // her okunan kelimenin seste bittiği an (sn)
 
-    /** Duyulanın pencerenin başından nereye kadar okunduğunu bulur ve değerlendirir. */
-    fun degerlendir(p: Pencere, d: Duyulan, tempo: ArrayList<Float>? = null): Sonuc {
-        val h = d.yazi
-        val n = p.ph.length; val m = h.length
-        if (m == 0) return Sonuc(0, IntArray(0), emptyList(), emptyList())
-        // Yarı serbest hizalama: duyulanın tamamı, beklenenin bir başlangıç parçasıyla
-        var onceki = IntArray(m + 1) { it }
-        val sonSutun = IntArray(n + 1); sonSutun[0] = m
+    /**
+     * Duyulanın pencerenin başından nereye kadar okunduğunu bulur ve değerlendirir.
+     * Duyulanın başındaki, pencereye uymayan sesler (bir önceki kelimeyi tekrar okuma, yarım kalmış parça)
+     * yarı fiyatına atlanabilir.
+     */
+    fun degerlendir(p: Pencere, d0: Duyulan, tempo: ArrayList<Float>? = null): Sonuc {
+        val n = p.ph.length; val m0 = d0.yazi.length
+        if (m0 == 0) return Sonuc(0, IntArray(0), emptyList(), emptyList())
+        val h0 = d0.yazi
+        // Yarı serbest hizalama: duyulanın (baştan atlanan kısmı dışında) tamamı, beklenenin bir başlangıç parçasıyla.
+        // Maliyetler 4 kat: değiştirme / düşme / ekleme 4, uzun ünlü (med) farkı UZATMA, duyulanın başından atlama 3.
+        val ATLA = ATLAMA; val UZAT = UZATMA
+        var onceki = IntArray(m0 + 1) { it * ATLA }; var oncekiB = IntArray(m0 + 1) { it }
+        val sonSutun = IntArray(n + 1); val sonBas = IntArray(n + 1)
+        sonSutun[0] = m0 * ATLA; sonBas[0] = m0   // hiçbir şey okunmadı: tümü atlandı
         for (i in 1..n) {
-            val su = IntArray(m + 1); su[0] = i
+            val su = IntArray(m0 + 1); val sb = IntArray(m0 + 1)
+            su[0] = 4 * i; sb[0] = 0
             val c = p.ph[i - 1]
-            for (j in 1..m) su[j] = min(min(onceki[j] + 1, su[j - 1] + 1), onceki[j - 1] + if (c == h[j - 1]) 0 else 1)
-            sonSutun[i] = su[m]; onceki = su
+            val dus = if (c in UZUN) UZAT else 4   // med uzunluğu tecvid notunda ölçülür; hizalamada ucuz
+            for (j in 1..m0) {
+                val hj = h0[j - 1]
+                var en = onceki[j - 1] + if (c == hj) 0 else 4; var bas = oncekiB[j - 1]
+                if (onceki[j] + dus < en) { en = onceki[j] + dus; bas = oncekiB[j] }
+                val ek = if (hj in UZUN) UZAT else 4
+                if (su[j - 1] + ek < en) { en = su[j - 1] + ek; bas = sb[j - 1] }
+                su[j] = en; sb[j] = bas
+            }
+            sonSutun[i] = su[m0]; sonBas[i] = sb[m0]; onceki = su; oncekiB = sb
         }
-        var bitis = 0
-        for (i in 0..n) if (sonSutun[i] < sonSutun[bitis] || (sonSutun[i] == sonSutun[bitis] && i > bitis && sonSutun[i] <= sonSutun[bitis])) bitis = i
+        // en az bir ses okunmuş sayılır; hiç uymayan parça aşağıdaki kelime sayımında elenir
+        var bitis = 1
+        for (i in 1..n) if (sonSutun[i] <= sonSutun[bitis]) bitis = i
+        val j0 = if (bitis == 0) m0 else sonBas[bitis]
+        val d = if (j0 <= 0) d0 else Duyulan(h0.substring(j0), d0.olasilik.copyOfRange(min(j0, d0.olasilik.size), d0.olasilik.size),
+            d0.zaman.copyOfRange(min(j0, d0.zaman.size), d0.zaman.size))
+        val h = d.yazi; val m = h.length
+        if (m == 0) return Sonuc(0, IntArray(0), emptyList(), emptyList())
         // bitiş bir kelimenin ortasındaysa: yarısından çoğu okunduysa kelime okunmuş sayılır
         var k = 0
         while (k < p.aralik.size && p.aralik[k][1] <= bitis) k++
@@ -181,11 +205,13 @@ object KuranHakem {
         val bir = p.birimler.filter { it.e <= kesP && it.kelime < k }
         val notlar = dinle(ref, ara, bir, h, d.olasilik, d.zaman, tempo)
         val sinir = sinirlar(ref, h)
+        val parca = (0 until k).map { w -> h.substring(sinir[p.aralik[w][0]].coerceIn(0, m), sinir[p.aralik[w][1]].coerceIn(0, m)) }
         val durum = IntArray(k) { w ->
             val l = notlar[w]
             when {
                 l.any { it.kural == "word" } -> 3
-                l.any { it.agir } -> 2
+                // ezberde kelime doğru hatırlanmışsa söyleyiş farkı hata değil nottur (mor gösterilir)
+                l.any { it.agir } && !iskeletYakin(p.ph.substring(p.aralik[w][0], p.aralik[w][1]), parca[w]) -> 2
                 else -> 1
             }
         }
@@ -201,8 +227,43 @@ object KuranHakem {
         }
         val ayiklanmis = notlar.mapIndexed { w, l -> if (durak[w]) l.filter { it.kural == "word" } else l }
         for (w in 0 until k) if (durak[w] && durum[w] == 2) durum[w] = 1
-        val parca = (0 until k).map { w -> h.substring(sinir[p.aralik[w][0]].coerceIn(0, m), sinir[p.aralik[w][1]].coerceIn(0, m)) }
-        return Sonuc(k, durum, ayiklanmis, parca)
+        val bit = FloatArray(k) { w -> val j = sinir[p.aralik[w][1]].coerceIn(0, d.zaman.size - 1); d.zaman[j] }
+        return Sonuc(k, durum, ayiklanmis, parca, bit)
+    }
+
+    // Okuyucuların sık karıştırdığı yakın sesler aynı sınıfta (ezberde kelimeyi doğru hatırlamak esas)
+    private val SINIF: Map<Char, Char> = HashMap<Char, Char>().apply {
+        for (g in listOf("دتطض", "ذزظ", "سصث", "كقغ", "هحخ", "ءع")) for (c in g) put(c, g[0])
+    }
+    var IZIN_UC = 2; var IZIN_ALTI = 5   // iskelet uzunluğuna göre izin verilen fark: 1 ve 2
+
+    /** Harf iskeleti: yalnız ünsüzler, yakın sesler birleşik, şedde tek harf */
+    fun iskelet(s: String): String {
+        val o = StringBuilder()
+        for (c in s) {
+            if (c !in 'ء'..'ي' || c in UZUN || c == 'ا') continue
+            val x = SINIF[c] ?: c
+            if (o.isEmpty() || o.last() != x) o.append(x)
+        }
+        return o.toString()
+    }
+
+    /** Duyulan kelime, beklenen kelimenin harf iskeletine (yakın sesler dahil) yeterince uyuyor mu */
+    fun iskeletYakin(bek: String, duy: String): Boolean {
+        val a = iskelet(bek); val b = iskelet(duy)
+        if (a.isEmpty()) return true
+        val izin = if (a.length >= IZIN_ALTI) 2 else if (a.length >= IZIN_UC) 1 else 0
+        return mesafe(a, b) <= izin
+    }
+
+    private fun mesafe(a: String, b: String): Int {
+        var o = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val s = IntArray(b.length + 1); s[0] = i
+            for (j in 1..b.length) s[j] = min(min(o[j] + 1, s[j - 1] + 1), o[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            o = s
+        }
+        return o[b.length]
     }
 
     // ---- Levenshtein işlem blokları (equal / replace / delete / insert), python-Levenshtein opcodes gibi
@@ -421,7 +482,8 @@ object KuranHakem {
     }
 
     /** Pencere sonucunun uygulama kelimelerine (quran-simple) çevrilmiş hâli */
-    class UygulamaSonucu(val son: Int, val durum: IntArray, val notlar: List<List<OkumaNotu>>, val duyulan: Array<String?>)
+    class UygulamaSonucu(val son: Int, val durum: IntArray, val notlar: List<List<OkumaNotu>>, val duyulan: Array<String?>,
+                         val bitis: Float = -1f)   // açılan son kelimenin seste bittiği an (sn), yoksa -1
 
     /**
      * @param esle pencerenin ilk ayetinden başlayarak her ayet için uygulama kelimesi → uthmani [ilk, son]
@@ -432,12 +494,14 @@ object KuranHakem {
         for ((wp, k) in p.kaynak.withIndex()) yer[k[0] * 10000 + k[1]] = wp
         val durum = ArrayList<Int>(); val notlar = ArrayList<List<OkumaNotu>>(); val duy = ArrayList<String?>()
         val verildi = HashSet<Int>()
+        var enSon = -1
         dis@ for ((ai, l) in esle.withIndex()) {
             for (x in (if (ai == 0) ilkKelime else 0) until l.size) {
                 val r = l[x]
                 val wps = ArrayList<Int>()
                 for (u in r[0]..r[1]) wps.add(yer[ai * 10000 + u] ?: break@dis)
                 if (wps.isEmpty() || wps.max() >= s.okunanKelime) break@dis
+                enSon = max(enSon, wps.max())
                 val d = wps.map { s.durum[it] }.distinct()
                 durum.add(if (d.size == 1) d[0] else 2)
                 val n = ArrayList<OkumaNotu>()
@@ -446,7 +510,7 @@ object KuranHakem {
                 duy.add(wps.distinct().joinToString("") { s.duyulanParca[it] }.ifEmpty { null })
             }
         }
-        return UygulamaSonucu(durum.size, durum.toIntArray(), notlar, duy.toTypedArray())
+        return UygulamaSonucu(durum.size, durum.toIntArray(), notlar, duy.toTypedArray(), if (enSon >= 0) s.bitis.getOrElse(enSon) { -1f } else -1f)
     }
 
     private const val ISTIAZE = "ءَعُۥۥذُبِللَااهِمِنَششَيطَاانِررَجِۦۦم"

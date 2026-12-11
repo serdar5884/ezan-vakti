@@ -117,62 +117,94 @@ class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviy
     fun durdur() { calisiyor = false; is_ = null }
 
     private fun dongu(k: AudioRecord) {
-        val KARE = 320                       // 20 ms
-        val kare = ShortArray(KARE)
-        val tampon = ArrayList<FloatArray>()   // parçanın 20 ms'lik kareleri
-        val enerji = ArrayList<Float>()
-        val onceki = ArrayDeque<FloatArray>()  // konuşmadan önceki 300 ms
-        var gurultu = 0.003f
-        var konusma = false; var sessiz = 0; var sesli = 0; var sonAra = 0
+        val b = KonusmaBolucu(parcaHazir, ara)
+        val kare = ShortArray(KonusmaBolucu.KARE)
         try {
             while (calisiyor) {
                 var okunan = 0
-                while (okunan < KARE && calisiyor) { val r = k.read(kare, okunan, KARE - okunan); if (r <= 0) break; okunan += r }
-                if (okunan < KARE) break
-                val f = FloatArray(KARE) { kare[it] / 32768f }
-                var e = 0f; for (v in f) e += v * v
-                val rms = sqrt(e / KARE)
-                seviye(rms)
-                val esik = max(gurultu * 3.2f, 0.006f)
-                val ses = rms > esik
-                if (!konusma) {
-                    if (!ses) gurultu = gurultu * 0.97f + rms * 0.03f
-                    onceki.addLast(f); if (onceki.size > 15) onceki.removeFirst()
-                    if (ses) { sesli++; if (sesli >= 3) { konusma = true; tampon.addAll(onceki); onceki.forEach { enerji.add(0f) }; onceki.clear(); sessiz = 0 } }
-                    else sesli = 0
-                    continue
-                }
-                tampon.add(f); enerji.add(rms)
-                sessiz = if (ses) 0 else sessiz + 1
-                val sure = tampon.size * KARE / Mel.SR.toFloat()
-                if (sessiz >= 35 && sure > 0.6f) {                      // 700 ms sessizlik: parça bitti
-                    yolla(tampon, tampon.size - sessiz + 10)
-                    tampon.clear(); enerji.clear(); konusma = false; sesli = 0; sonAra = 0
-                } else if (sure >= 19f) {                                // uzun okumada son 3 sn'deki en sessiz yerden kes
-                    val bas = max(0, enerji.size - 150)
-                    var kes = enerji.size - 1
-                    for (i in bas until enerji.size) if (enerji[i] < enerji[kes]) kes = i
-                    yolla(tampon, kes + 1)
-                    val kalan = ArrayList(tampon.subList(kes + 1, tampon.size)); val kalanE = ArrayList(enerji.subList(kes + 1, enerji.size))
-                    tampon.clear(); tampon.addAll(kalan); enerji.clear(); enerji.addAll(kalanE); sonAra = 0
-                } else if (tampon.size - sonAra >= 100 && sessiz < 5) {
-                    sonAra = tampon.size
-                    val n = tampon.size; val out = FloatArray(n * 320)
-                    for (i in 0 until n) System.arraycopy(tampon[i], 0, out, i * 320, 320)
-                    runCatching { ara(out) }
-                }
+                while (okunan < kare.size && calisiyor) { val r = k.read(kare, okunan, kare.size - okunan); if (r <= 0) break; okunan += r }
+                if (okunan < kare.size) break
+                val f = FloatArray(kare.size) { kare[it] / 32768f }
+                seviye(b.kare(f))
             }
-            if (konusma && tampon.size > 30) yolla(tampon, tampon.size)
+            b.bitir()
         } finally {
             runCatching { k.stop() }; k.release()
         }
+    }
+}
+
+/**
+ * 20 ms'lik karelerden konuşma parçalarını ayırır (enerjiye göre); mikrofondan bağımsız, sınanabilir.
+ * Gürültü tabanı yalnız konuşma dışındaki karelerden ölçülür (sessiz telefonlarda da konuşma yakalanır).
+ * Konuşmaya girmek için tabanın 3 katı, konuşmada kalmak için 2 katı yeter; ayrıca parçanın en yüksek
+ * sesinin %4'ünün altı sessizdir. Böylece ayet sonundaki kısık uzatma ve gunne kesilmez.
+ */
+class KonusmaBolucu(private val parcaHazir: (FloatArray) -> Unit, private val ara: (FloatArray) -> Unit = {}) {
+    companion object {
+        const val KARE = 320            // 20 ms
+        private const val SESSIZLIK = 35 // 700 ms sessizlik parçayı bitirir
+        private const val KUYRUK = 20    // parçanın sonunda bırakılan sessizlik (400 ms)
+    }
+    private val tampon = ArrayList<FloatArray>()   // parçanın 20 ms'lik kareleri
+    private val enerji = ArrayList<Float>()
+    private val onceki = ArrayDeque<FloatArray>()  // konuşmadan önceki 300 ms
+    private var taban = -1f; private var tepe = 0f
+    private var konusma = false; private var sessiz = 0; private var sesli = 0; private var sonAra = 0
+
+    /** Bir kare işler; ses seviyesini (RMS) döner. */
+    fun kare(f: FloatArray): Float {
+        var e = 0f; for (v in f) e += v * v
+        val rms = sqrt(e / KARE)
+        if (taban < 0f) taban = rms
+        val gir = max(taban * 3f, 0.0015f)
+        val kal = max(taban * 2f, 0.001f)
+        if (!konusma) {
+            taban = if (rms < taban) taban * 0.8f + rms * 0.2f else taban * 0.995f + rms * 0.005f
+            onceki.addLast(f); if (onceki.size > 15) onceki.removeFirst()
+            if (rms > gir) {
+                sesli++
+                if (sesli >= 3) { konusma = true; tepe = rms; tampon.addAll(onceki); onceki.forEach { _ -> enerji.add(0f) }; onceki.clear(); sessiz = 0 }
+            } else sesli = 0
+            return rms
+        }
+        tampon.add(f); enerji.add(rms)
+        tepe = max(tepe * 0.999f, rms)
+        sessiz = if (rms > kal && rms > tepe * 0.04f) 0 else sessiz + 1
+        val sure = tampon.size * KARE / Mel.SR.toFloat()
+        if (sessiz >= SESSIZLIK && sure > 0.6f) {               // parça bitti
+            yolla(tampon, tampon.size - sessiz + KUYRUK)
+            tampon.clear(); enerji.clear(); konusma = false; sesli = 0; sonAra = 0
+        } else if (sure >= 19f) {                                // uzun okumada son 3 sn'deki en sessiz yerden kes
+            val bas = max(0, enerji.size - 150)
+            var kes = enerji.size - 1
+            for (i in bas until enerji.size) if (enerji[i] < enerji[kes]) kes = i
+            // 19 sn boyunca hiç sessizlik yoksa taban gürültünün altında kalmıştır: en sessiz 200 ms'ye çek
+            var enAz = Float.MAX_VALUE
+            for (i in 10 until enerji.size) { var t = 0f; for (j in i - 10 until i) t += enerji[j]; enAz = min(enAz, t / 10) }
+            if (enAz != Float.MAX_VALUE && enAz > kal) taban = max(taban, enAz * 0.7f)
+            yolla(tampon, kes + 1)
+            val kalan = ArrayList(tampon.subList(kes + 1, tampon.size)); val kalanE = ArrayList(enerji.subList(kes + 1, enerji.size))
+            tampon.clear(); tampon.addAll(kalan); enerji.clear(); enerji.addAll(kalanE); sonAra = 0
+        } else if (tampon.size - sonAra >= 100 && sessiz < 5) {
+            sonAra = tampon.size
+            runCatching { ara(birlestir(tampon, tampon.size)) }
+        }
+        return rms
+    }
+
+    /** Kayıt bitince yarım kalan konuşmayı verir. */
+    fun bitir() { if (konusma && tampon.size > 30) yolla(tampon, tampon.size) }
+
+    private fun birlestir(kareler: List<FloatArray>, n: Int): FloatArray {
+        val out = FloatArray(n * KARE)
+        for (i in 0 until n) System.arraycopy(kareler[i], 0, out, i * KARE, KARE)
+        return out
     }
 
     private fun yolla(kareler: List<FloatArray>, adet: Int) {
         val n = min(adet, kareler.size)
         if (n <= 0) return
-        val out = FloatArray(n * 320)
-        for (i in 0 until n) System.arraycopy(kareler[i], 0, out, i * 320, 320)
-        runCatching { parcaHazir(out) }
+        runCatching { parcaHazir(birlestir(kareler, n)) }
     }
 }

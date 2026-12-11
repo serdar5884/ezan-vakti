@@ -6065,7 +6065,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
-        ezTecvidNot = arrayOfNulls(k.size); ezTempo.clear(); ezModelSira++
+        ezTecvidNot = arrayOfNulls(k.size); ezTempo.clear(); ezModelSira++; ezArtik = FloatArray(0)
     }
 
     private fun ezberCiz(alan: LinearLayout) {
@@ -6283,7 +6283,7 @@ class MainActivity : Activity(), SensorEventListener {
         val restart = dinliyor
         val modelle = restart && ezKayit != null
         if (restart && !modelle) tanima?.cancel()
-        if (modelle) { ezModelSira++; ezYeniOturum = true }
+        if (modelle) { ezModelSira++; ezArtik = FloatArray(0); ezYeniOturum = true }
         ezBoya(emptyMap()); hataSayisiGuncelle(); ezKaydir(ezImlec)
         if (restart && !modelle) tanimaAc()
     }
@@ -6646,6 +6646,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezTecvidNot = arrayOfNulls<List<OkumaNotu>>(0)
     private val ezTempo = ArrayList<Float>()
     private var ezModelBozuk = false
+    @Volatile private var ezArtik = FloatArray(0)      // önceki parçadan eşleşmeden kalan ses (sonraki parçanın başına eklenir)
 
     private fun modelIs() = ezModelIsV ?: java.util.concurrent.Executors.newSingleThreadExecutor().also { ezModelIsV = it }
 
@@ -6672,11 +6673,18 @@ class MainActivity : Activity(), SensorEventListener {
                     tanimaAc(); return@runOnUiThread
                 }
                 if (ezModelRefSure != sure) { ezModelRef = ref; ezModelRefSure = sure; ezEsle.clear() }
-                ezYeniOturum = true
+                ezYeniOturum = true; ezArtik = FloatArray(0)
                 val kayit = KuranKayit(
                     parcaHazir = { ses ->
                         val sira = ezModelSira; ezParcaNo.incrementAndGet()
-                        modelIs().execute { val d = runCatching { coz.coz(ses) }.getOrNull(); if (d != null) runOnUiThread { modelIsle(d, sira) } }
+                        modelIs().execute {
+                            // önceki parçadan kalan ses başa eklenir; sonraki parça bu parça işlenince çözülür
+                            val x = if (ezArtik.isNotEmpty() && sira == ezModelSira) ezArtik + ses else ses
+                            val d = runCatching { coz.coz(x) }.getOrNull() ?: return@execute
+                            val bitti = java.util.concurrent.CountDownLatch(1)
+                            runOnUiThread { try { modelIsle(d, sira, x) } finally { bitti.countDown() } }
+                            runCatching { bitti.await(3, java.util.concurrent.TimeUnit.SECONDS) }
+                        }
                     },
                     seviye = { r ->
                         val t = SystemClock.uptimeMillis()
@@ -6686,7 +6694,8 @@ class MainActivity : Activity(), SensorEventListener {
                         if (ezAraMesgul.compareAndSet(false, true)) {
                             val sira = ezModelSira; val no = ezParcaNo.get()
                             modelIs().execute {
-                                val d = runCatching { coz.coz(ses) }.getOrNull()
+                                val x = if (ezArtik.isNotEmpty() && sira == ezModelSira) ezArtik + ses else ses
+                                val d = runCatching { coz.coz(x) }.getOrNull()
                                 runOnUiThread { ezAraMesgul.set(false); if (d != null && sira == ezModelSira && no == ezParcaNo.get()) modelAra(d) }
                             }
                         }
@@ -6719,11 +6728,12 @@ class MainActivity : Activity(), SensorEventListener {
         return KuranHakem.uygulamayaCevir(p, KuranHakem.degerlendir(p, d, tempo), esle, x0)
     }
 
-    private fun modelIsle(d: Duyulan, sira: Int) {
-        if (sira != ezModelSira || ezImlec >= ezKelime.size) return
+    private fun modelIsle(d: Duyulan, sira: Int, ses: FloatArray) {
+        if (sira != ezModelSira || ezImlec >= ezKelime.size) { ezArtik = FloatArray(0); return }
         val u = modelSonuc(d, ezTempo)
+        ezArtik = artikSes(d, ses, u?.takeIf { it.son > 0 }?.bitis ?: -1f)
         if (u == null || u.son == 0) {
-            if (dinliyor && d.yazi.length > 6) ezberCanliTv?.text = "Anlaşılamadı, kaldığınız yerden tekrar okuyun"
+            if (dinliyor && d.yazi.length > 6 && ezArtik.isEmpty()) ezberCanliTv?.text = "Anlaşılamadı, kaldığınız yerden tekrar okuyun"
             ezBoya(emptyMap()); return
         }
         for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
@@ -6731,6 +6741,19 @@ class MainActivity : Activity(), SensorEventListener {
         ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
         if (dinliyor) ezberCanliTv?.text = if (notSayisi > 0) "Tecvid notu: $notSayisi (mor kelimelere dokunun)" else ""
         if (ezImlec >= ezKelime.size && dinliyor) sureBitti()
+    }
+
+    /**
+     * Parçanın eşleşen son kelimeden sonra kalan sesi (kopmuş ayet sonu, yarım kelime) sonraki parçaya taşınır.
+     * Hiç eşleşmeyen parça bütünüyle taşınır; en çok son 8 sn tutulur.
+     */
+    private fun artikSes(d: Duyulan, ses: FloatArray, bitis: Float): FloatArray {
+        val t = if (bitis < 0f) 0f else bitis
+        val sonra = d.yazi.indices.count { it < d.zaman.size && d.zaman[it] > t + 0.05f }
+        if (sonra < 2) return FloatArray(0)
+        val a = ((t - 0.05f).coerceAtLeast(0f) * Mel.SR).toInt().coerceIn(0, ses.size)
+        val b = maxOf(a, ses.size - Mel.SR * 8)
+        return ses.copyOfRange(b, ses.size)
     }
 
     /** Okuma sürerken o ana kadarki sesle kelimeleri geçici olarak açar */
