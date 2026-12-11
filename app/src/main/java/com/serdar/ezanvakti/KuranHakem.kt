@@ -26,7 +26,7 @@ class KuranCozucu private constructor(private val env: ai.onnxruntime.OrtEnviron
                 setOptimizationLevel(ai.onnxruntime.OrtSession.SessionOptions.OptLevel.BASIC_OPT)
                 setIntraOpNumThreads(max(1, min(4, Runtime.getRuntime().availableProcessors() - 1)))
             }
-            KuranCozucu(env, env.createSession(KuranModel.dosya(ctx, "model-int8.onnx").absolutePath, ayar), SEMBOLLER)
+            KuranCozucu(env, env.createSession(KuranModel.dosya(ctx, KuranModel.MODEL).absolutePath, ayar), SEMBOLLER)
         }.getOrNull()
     }
 

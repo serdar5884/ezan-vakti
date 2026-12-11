@@ -5748,7 +5748,7 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 else -> {
                     cubuk.visibility = View.GONE
-                    aciklama.text = "İsteğe bağlı: Kur'an okuyuşuna göre eğitilmiş küçük bir model indirilir. Ezberde kelimeleri daha doğru anlar, med uzunluğu, gunne ve kalkale gibi tecvid hatalarını gösterir. Uygulamaya eklenmez, telefonda ${mb(KuranModel.toplamBoyut)} yer kaplar. İndirmek için Wi-Fi önerilir."
+                    aciklama.text = "İsteğe bağlı: Kur'an okuyuşuna göre eğitilmiş küçük bir model indirilir. Ezberde kelimeleri daha doğru anlar, med uzunluğu, gunne ve kalkale gibi tecvid hatalarını gösterir. Uygulamaya eklenmez: ${mb(KuranModel.toplamBoyut)} indirilir, telefonda ${mb(KuranModel.ACIK_BOYUT)} yer kaplar. İndirmek için Wi-Fi önerilir."
                     dugmeler.addView(anaButon("İndir (${mb(KuranModel.toplamBoyut)})") {
                         val uc = applicationContext
                         Thread {
