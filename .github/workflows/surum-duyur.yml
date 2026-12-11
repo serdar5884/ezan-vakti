@@ -1,0 +1,34 @@
+name: Sürümü duyur
+
+# Sessiz çıkan (ön sürüm) bir sürümü herkese açar: GitHub'da "son sürüm" yapar ve telefonlara güncelleme sinyali gönderir.
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Duyurulacak sürümün son sayısı (ör. 1.0.290 için 290)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  duyur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ön sürümü son sürüm yap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ inputs.surum }}
+        run: |
+          case "$SURUM" in ''|*[!0-9]*) echo "Sürüm yalnız rakam olmalı"; exit 1;; esac
+          id=$(gh api "repos/${{ github.repository }}/releases/tags/v1.0.$SURUM" --jq .id)
+          gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -F prerelease=false -f make_latest=true --jq '.tag_name + " prerelease=" + (.prerelease|tostring)'
+      - name: Yeni sürüm sinyali gönder
+        env:
+          FCM_ANAHTAR: ${{ secrets.FCM_ANAHTAR }}
+          SURUM: ${{ inputs.surum }}
+        run: |
+          pip install -q google-auth requests
+          python duyuru/surum.py "$SURUM"
