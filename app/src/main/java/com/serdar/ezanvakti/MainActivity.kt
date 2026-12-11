@@ -1157,74 +1157,84 @@ class MainActivity : Activity(), SensorEventListener {
         setOnClickListener { tikla() }
     }
 
-    /** Hava durumu sayfası (tam ekran): anlık durum, bugün-yarın saatlik tahmin, 5 günlük tahmin. Veri: MGM */
+    /**
+     * Hava durumu sayfası (tam ekran): anlık durum, bugün-yarın saatlik tahmin, 5 günlük tahmin. Veri: MGM.
+     * Üst kısım havaya ve gündüz/geceye göre değişen gökyüzü (HavaEfekt), alt kısım ve kartlar seçili temanın
+     * renklerinde; böylece sayfa uygulamanın geri kalanıyla aynı görünür.
+     */
     private fun havaSayfasi(v: Hava.Veri) {
         val d = android.app.Dialog(this, android.R.style.Theme_NoTitleBar_Fullscreen)
+        val t = tema
         val beyaz = Color.WHITE
-        val beyaz2 = 0xCCFFFFFF.toInt()
-        val kartRenk = 0x26FFFFFF
-        val kartCizgi = 0x33FFFFFF
-        fun metin(t: String, boy: Float, r: Int = beyaz, kalin: Boolean = false) = yazi(t, boy, r, kalin)
+        val beyaz2 = 0xE6FFFFFF.toInt()
+        // Gündüz mü gece mi: bugünün güneş doğuşu ile akşam vakti arası gündüz
+        val gece = runCatching {
+            val vk = Vakit.bugunIcin(this); val su = System.currentTimeMillis()
+            su < vk[1] || su >= vk[4]
+        }.getOrDefault(java.time.LocalTime.now().hour !in 6..18)
+        // "Animasyonları kaldır" açıksa efekt tek kare çizilir (pil dostu)
+        val animYok = runCatching { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+
+        // Gökyüzü üstündeki yazılar beyaz ve hafif gölgeli: açık gök renklerinde de okunur
+        fun gokYazi(s: String, boy: Float, r: Int = beyaz, kalin: Boolean = false) =
+            yazi(s, boy, r, kalin).apply { setShadowLayer(dpf(4), 0f, dpf(1), 0x50000000) }
+        // Kartlar temanın kendi renklerinde
         fun kart(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = yuvarlak(kartRenk, dpf(20), dp(1), kartCizgi)
+            background = yuvarlak(t.kart, dpf(20), dp(1), t.kartCizgi)
             setPadding(dp(16), dp(14), dp(16), dp(14))
         }
-        // Hava durumuna göre zemin rengi
-        val renkler = when (v.kod.uppercase()) {
-            "A", "GKR" -> intArrayOf(0xFF3E8FD0.toInt(), 0xFF1B4C7E.toInt())      // açık: gök mavisi
-            "AB" -> intArrayOf(0xFF5A9AC8.toInt(), 0xFF24547F.toInt())            // az bulutlu
-            "PB" -> intArrayOf(0xFF6F8FAE.toInt(), 0xFF2E4D6C.toInt())            // parçalı bulutlu
-            "CB" -> intArrayOf(0xFF6B7B8C.toInt(), 0xFF2E3B49.toInt())            // çok bulutlu: gri
-            "HY", "Y", "HSY", "SY", "MSY" -> intArrayOf(0xFF3D5A73.toInt(), 0xFF1A2A3A.toInt()) // yağmurlu
-            "KY", "KSY" -> intArrayOf(0xFF2A3D50.toInt(), 0xFF0E1822.toInt())    // kuvvetli yağmur/sağanak
-            "GSY", "KGY" -> intArrayOf(0xFF4B3F72.toInt(), 0xFF1C1733.toInt())    // gök gürültülü: mor-lacivert
-            "HK", "HKY", "K", "YKY", "KKY", "KR", "DY" -> intArrayOf(0xFF8FA9BF.toInt(), 0xFF3C5165.toInt()) // kar: buz mavisi
-            "S" -> intArrayOf(0xFF8C9AA5.toInt(), 0xFF4A5560.toInt())            // sisli
-            "R" -> intArrayOf(0xFF4F7A7A.toInt(), 0xFF1F3B3B.toInt())            // rüzgârlı: turkuaz
-            else -> intArrayOf(0xFF6B7B8C.toInt(), 0xFF2E3B49.toInt())
-        }
-        val zemin = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, renkler)
-        val kok = FrameLayout(this).apply { background = zemin }
-        val kaydir = android.widget.ScrollView(this)
+
+        val kok = FrameLayout(this)
+        val kaydir = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(36), dp(16), dp(28)) }
         kaydir.addView(icerik)
-        // Havaya göre hareketli efekt (kar, yağmur, şimşek, güneş, bulut, sis, rüzgâr)
-        kok.addView(HavaEfekt(this, v.kod), FrameLayout.LayoutParams(-1, -1))
+        // Zemin + havaya göre hareketli efekt (güneş, hilal, bulut, yağmur, şimşek, kar, dolu, sis, rüzgâr)
+        kok.addView(HavaEfekt(this, v.kod, gece, v.ruzgar, t, !animYok), FrameLayout.LayoutParams(-1, -1))
         kok.addView(kaydir, FrameLayout.LayoutParams(-1, -1))
 
         // Üst çubuk: geri, başlık, yenile
-        fun daire(m: String, tikla: () -> Unit) = yazi(m, 20f, beyaz, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(kartRenk, dpf(22), dp(1), kartCizgi)
+        fun daire(m: String, aciklama: String, tikla: () -> Unit) = gokYazi(m, 20f, beyaz, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(0x30FFFFFF, dpf(22), dp(1), 0x55FFFFFF)
+            contentDescription = aciklama
             setOnClickListener { tikla() }
         }
         val baslik = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        baslik.addView(daire("‹") { d.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        baslik.addView(metin("Hava Durumu", 20f, beyaz, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
-        baslik.addView(daire("⟳") {
+        baslik.addView(daire("‹", "Geri") { d.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        baslik.addView(gokYazi("Hava Durumu", 20f, beyaz, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        baslik.addView(daire("⟳", "Yenile") {
             Hava.temizle(); d.dismiss()
             Hava.yukle(this) { y -> if (y != null) runOnUiThread { havaSayfasi(y) } }
         }, LinearLayout.LayoutParams(dp(44), dp(44)))
         icerik.addView(baslik)
 
-        // Konum
-        val konum = kart().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val konumKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        konumKol.addView(metin("📍 Konum", 12.5f, beyaz2))
-        konumKol.addView(metin(v.yer, 17f, beyaz, true))
-        konum.addView(konumKol, LinearLayout.LayoutParams(0, -2, 1f))
-        konum.addView(metin("Konumu Değiştir", 13f, beyaz, true).apply {
-            gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = yuvarlak(0x663B82B6, dpf(14))
+        // Şu an: doğrudan gökyüzünün üstünde, büyük sıcaklık
+        val ust = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(16), 0, dp(18)) }
+        // Konum: dokununca konum seçimi açılır
+        ust.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = yuvarlak(0x2EFFFFFF, dpf(18), dp(1), 0x45FFFFFF)
+            addView(gokYazi("📍 ${v.yer}", 15f, beyaz, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            addView(gokYazi("  ·  Konumu Değiştir", 12.5f, beyaz2).apply { maxLines = 1 })
+            contentDescription = "Konum ${v.yer}, konumu değiştir"
             setOnClickListener { d.dismiss(); konumSec() }
-        })
-        icerik.addView(konum, lp(ust = 14))
+        }, LinearLayout.LayoutParams(-2, -2))
+        val sicakSatir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        sicakSatir.addView(gokYazi(Hava.simge(v.kod), 50f), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+        sicakSatir.addView(gokYazi("${v.sicak}°", 76f, beyaz, true).apply { maxLines = 1 })
+        ust.addView(sicakSatir, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) })
+        ust.addView(gokYazi(Hava.ad(v.kod), 26f, beyaz, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        if (v.enDusuk != null && v.enYuksek != null)
+            ust.addView(gokYazi("En yüksek ${v.enYuksek}°   ·   En düşük ${v.enDusuk}°", 14f, beyaz2, true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+        icerik.addView(ust, lp())
 
-        // Instagram: günlük hava yorumları — konumun hemen altında ince şerit
+        // Instagram: günlük hava yorumları
         val instaPembe = 0xFFE1306C.toInt()
         val insta = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = yuvarlak(0x2EE1306C, dpf(16), dp(2), instaPembe)
+            background = yuvarlak(t.kart, dpf(18), dp(2), instaPembe)
             setPadding(dp(12), dp(8), dp(10), dp(8))
         }
         // @bugunhavanasil logosu (yuvarlak)
@@ -1235,54 +1245,35 @@ class MainActivity : Activity(), SensorEventListener {
             contentDescription = "Bugün hava nasıl logosu"
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
         val instaKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        instaKol.addView(metin("Bugün hava nasıl?", 14f, beyaz, true))
-        instaKol.addView(metin("@bugun.hava.nasil", 12f, beyaz2))
+        instaKol.addView(yazi("Bugün hava nasıl?", 14f, t.yazi, true))
+        instaKol.addView(yazi("@bugun.hava.nasil", 12f, t.yazi2))
         insta.addView(instaKol, LinearLayout.LayoutParams(0, -2, 1f))
-        insta.addView(metin("Takip et", 12.5f, 0xFFC13584.toInt(), true).apply {
-            gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6)); background = yuvarlak(beyaz, dpf(12))
+        insta.addView(yazi("Takip et", 12.5f, beyaz, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFFF77737.toInt(), instaPembe, 0xFFC13584.toInt())).apply { cornerRadius = dpf(12) }
         })
         insta.setOnClickListener {
             val u = android.net.Uri.parse("https://www.instagram.com/bugun.hava.nasil")
             try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) { toast("Bağlantı açılamadı") }
         }
         insta.getChildAt(2).setOnClickListener { insta.performClick() }
-        icerik.addView(insta, lp(ust = 8))
+        icerik.addView(insta, lp(ust = 4))
 
-        // Şu an
-        val simdi = kart()
-        simdi.addView(metin("ŞU AN", 12f, beyaz2, true))
-        val ustSatir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ustSatir.addView(metin(Hava.simge(v.kod), 64f, beyaz), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
-        val sicakKol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        sicakKol.addView(metin("${v.sicak}°", 68f, beyaz, true))
-        sicakKol.addView(metin(Hava.ad(v.kod), 19f, beyaz, true))
-        ustSatir.addView(sicakKol, LinearLayout.LayoutParams(0, -2, 1f))
-        if (v.enDusuk != null && v.enYuksek != null) {
-            val minMax = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            minMax.addView(metin("En yüksek", 12f, beyaz2))
-            minMax.addView(metin("${v.enYuksek}°", 18f, beyaz, true))
-            minMax.addView(metin("En düşük", 12f, beyaz2))
-            minMax.addView(metin("${v.enDusuk}°", 18f, beyaz, true))
-            ustSatir.addView(minMax)
-        }
-        simdi.addView(ustSatir, lp(ust = 4))
-        icerik.addView(simdi, lp(ust = 14))
-
-        // Ayrıntı kutuları (2'li ızgara)
+        // Ayrıntı kutuları: hissedilen, nem, rüzgâr yan yana
         val kutular = ArrayList<Pair<String, String>>()
         v.hissedilen?.let { kutular.add("🌡️ Hissedilen" to "$it°") }
         v.nem?.let { kutular.add("💧 Nem" to "%$it") }
         v.ruzgar?.let { kutular.add("🌬️ Rüzgâr" to "$it km/s") }
-        kutular.chunked(2).forEach { satir ->
+        if (kutular.isNotEmpty()) {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            satir.forEachIndexed { i, (ad, deger) ->
+            kutular.forEachIndexed { i, (ad, deger) ->
                 r.addView(kart().apply {
-                    addView(metin(ad, 12.5f, beyaz2))
-                    addView(metin(deger, 20f, beyaz, true))
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 0) marginEnd = dp(10) })
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    addView(yazi(ad, 12f, t.yazi2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    addView(yazi(deger, 19f, t.yazi, true).apply { maxLines = 1 }, lp(ust = 4))
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
             }
-            if (satir.size == 1) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            icerik.addView(r, lp(ust = 10))
+            icerik.addView(r, lp(ust = 12))
         }
 
         // Saatlik tahmin: bugün ve yarın
@@ -1291,49 +1282,48 @@ class MainActivity : Activity(), SensorEventListener {
         val yarinSaat = saatler.filter { it.gun == 1 }
         if (bugunSaat.isNotEmpty() || yarinSaat.isNotEmpty()) {
             val saatKart = kart()
-            saatKart.addView(metin("SAATLİK DURUM", 12f, beyaz2, true))
+            saatKart.addView(etiket("Saatlik durum"))
             listOf("Bugün" to bugunSaat, "Yarın" to yarinSaat).forEach { (ad, liste) ->
                 if (liste.isEmpty()) return@forEach
-                saatKart.addView(metin(ad, 15f, beyaz, true), lp(ust = 10))
+                saatKart.addView(yazi(ad, 15f, t.yazi, true), lp(ust = 10))
                 val sira = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
                 for (h in liste) sira.addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(10), 0, dp(10), 0)
-                    addView(metin(h.saat, 12.5f, beyaz2))
-                    addView(metin(Hava.simge(h.kod), 22f, beyaz).apply { gravity = Gravity.CENTER })
-                    addView(metin("${h.sicak}°", 16f, beyaz, true))
+                    addView(yazi(h.saat, 12.5f, t.yazi2))
+                    addView(yazi(Hava.simge(h.kod), 22f, t.yazi).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+                    addView(yazi("${h.sicak}°", 16f, t.yazi, true), lp(ust = 4))
                 })
                 val yatay = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) }
                 saatKart.addView(yatay)
             }
-            icerik.addView(saatKart, lp(ust = 14))
+            icerik.addView(saatKart, lp(ust = 12))
         }
 
         // 5 günlük tahmin
         if (v.gunler.isNotEmpty()) {
             val gunAdlari = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
             val gunKart = kart()
-            gunKart.addView(metin("5 GÜNLÜK TAHMİN", 12f, beyaz2, true))
+            gunKart.addView(etiket("5 günlük tahmin"))
             val ilkBes = v.gunler.take(5)
             ilkBes.forEachIndexed { i, gn ->
                 val tarih = LocalDate.now().plusDays(i.toLong())
-                val etiket = when (i) { 0 -> "Bugün"; 1 -> "Yarın"; else -> gunAdlari[tarih.dayOfWeek.value - 1] }
+                val gunEtiket = when (i) { 0 -> "Bugün"; 1 -> "Yarın"; else -> gunAdlari[tarih.dayOfWeek.value - 1] }
                 gunKart.addView(LinearLayout(this@MainActivity).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(9), 0, dp(9))
                     val tarihKol = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-                    tarihKol.addView(metin(etiket, 15f, beyaz, true))
-                    tarihKol.addView(metin("${tarih.dayOfMonth} ${Takvim.AYLAR[tarih.monthValue - 1]}", 12f, beyaz2))
+                    tarihKol.addView(yazi(gunEtiket, 15f, t.yazi, true))
+                    tarihKol.addView(yazi("${tarih.dayOfMonth} ${Takvim.AYLAR[tarih.monthValue - 1]}", 12f, t.yazi2))
                     addView(tarihKol, LinearLayout.LayoutParams(dp(96), -2))
-                    addView(metin(Hava.simge(gn.kod), 22f, beyaz), LinearLayout.LayoutParams(dp(36), -2))
-                    addView(metin(Hava.ad(gn.kod), 13.5f, beyaz2).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(metin("${gn.dusuk ?: "–"}° / ${gn.yuksek ?: "–"}°", 15f, beyaz, true))
+                    addView(yazi(Hava.simge(gn.kod), 22f, t.yazi), LinearLayout.LayoutParams(dp(36), -2))
+                    addView(yazi(Hava.ad(gn.kod), 13.5f, t.yazi2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi("${gn.dusuk ?: "–"}° / ${gn.yuksek ?: "–"}°", 15f, t.yazi, true))
                 })
-                if (i < ilkBes.size - 1) gunKart.addView(View(this@MainActivity).apply { setBackgroundColor(kartCizgi) }, LinearLayout.LayoutParams(-1, dp(1)))
+                if (i < ilkBes.size - 1) gunKart.addView(View(this@MainActivity).apply { setBackgroundColor(t.kartCizgi) }, LinearLayout.LayoutParams(-1, dp(1)))
             }
-            icerik.addView(gunKart, lp(ust = 14))
+            icerik.addView(gunKart, lp(ust = 12))
         }
 
-
-        icerik.addView(metin("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, beyaz2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
+        icerik.addView(yazi("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, t.yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
         d.setContentView(kok)
         d.window?.setLayout(-1, -1)
         d.show()
