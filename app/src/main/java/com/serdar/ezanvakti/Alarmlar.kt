@@ -257,7 +257,8 @@ object Alarmlar {
             21 -> 50 * 60_000L                // kerahat
             30, 42 -> gunSonu.coerceAtLeast(60 * 60_000L) // dini gün, okuma planı: gün bitince
             99 -> 10 * 60_000L                // deneme bildirimi
-            else -> null                      // sessiz mod, indirme: kalır
+            40, 41, 60 -> null                // sessiz mod, indirme: kalır
+            else -> BildirimTemizlik.SURE     // diğerleri (güncelleme, kadın hatırlatıcıları): okunmazsa 3 saat sonra
         }
     }
 

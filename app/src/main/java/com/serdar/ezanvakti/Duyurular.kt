@@ -124,6 +124,7 @@ class DuyuruServisi : FirebaseMessagingService() {
         val b = Notification.Builder(this, Duyurular.KANAL)
             .setSmallIcon(R.drawable.ic_bildirim).setContentTitle(baslik).setContentText(metin)
             .setStyle(Notification.BigTextStyle().bigText(metin)).setAutoCancel(true).setContentIntent(pi)
+            .setTimeoutAfter(BildirimTemizlik.SURE)   // okunmazsa 3 saat sonra kalkar
         m.notification?.imageUrl?.let { u ->
             runCatching { java.net.URL(u.toString()).openStream().use { BitmapFactory.decodeStream(it) } }.getOrNull()?.let { bmp ->
                 b.setLargeIcon(bmp).setStyle(Notification.BigPictureStyle().bigPicture(bmp).setSummaryText(metin))

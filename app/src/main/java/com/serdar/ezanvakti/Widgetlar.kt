@@ -382,6 +382,7 @@ object WidgetGuncelle {
         }
 
         DurumBildirimi.guncelle(ctx, d)
+        BildirimTemizlik.temizle(ctx)
         dakikaPlanla(ctx, buyukIds.isNotEmpty() || kucukIds.isNotEmpty() || seritIds.isNotEmpty() || cizgiIds.isNotEmpty() || halkaIds.isNotEmpty() || p.durumModu != 3)
     }
 
@@ -508,16 +509,44 @@ object DurumBildirimi {
             .setContentIntent(ac)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_STATUS)
+            // Kendi grubu: uygulamanın başka bildirimleri (vakit, duyuru) çoğalınca sistem hepsini tek gruba toplar ve
+            // durum çubuğunda grubun ilk simgesini gösterir; o simge bir daha yenilenmez (sayı donar). Ayrı grup buna engel olur.
+            .setGroup(GRUP)
             .build()
         // kanal değişince eski kanaldaki bildirimi kaldırmak gerekmez: aynı ID ile yenisi gelir
         // Bazı telefonlar (HiOS, MIUI vb.) aynı bildirim güncellenince durum çubuğundaki simgeyi yenilemiyor,
         // ancak bildirim paneli açılınca yeniliyor. Dakika değiştiyse bildirimi kaldırıp yeniden göstererek simgeyi zorla yeniliyoruz.
+        // Son gösterilen simge kalıcı tutulur: telefon uygulamayı arka planda kapatıp açınca da yenileme atlanmasın.
+        val sp = ctx.getSharedPreferences("durum_simge", Context.MODE_PRIVATE)
         val simgeAnahtar = if (sonSaat) kalanDk.toInt() else -1
+        val sonSimge = sp.getInt("son", Int.MIN_VALUE)
         try {
-            if (simgeAnahtar != sonSimge && (simgeAnahtar != -1 || sonSimge != -1) && sonSimge != Int.MIN_VALUE) nm.cancel(ID)
+            if (simgeAnahtar != sonSimge && (simgeAnahtar != -1 || sonSimge != -1)) nm.cancel(ID)
             nm.notify(ID, n)
-            sonSimge = simgeAnahtar
+            if (simgeAnahtar != sonSimge) sp.edit().putInt("son", simgeAnahtar).apply()
         } catch (_: SecurityException) { }
     }
-    @Volatile private var sonSimge = Int.MIN_VALUE
+    private const val GRUP = "durum_sayaci"
+}
+
+/** Okunmayan bildirimler çubukta birikmesin: [SURE] geçenler kendiliğinden kalkar.
+ *  Duyurular uygulama kapalıyken sistemce gösterildiğinden (süre verilemez) burada temizlenir; önce uygulamadaki listeye alınır. */
+object BildirimTemizlik {
+    const val SURE = 3 * 3600_000L
+    /** Kalması gerekenler: sayaç (7), ezan okunuyor (50), sessiz mod (40, 41), Kur'an indirme (60) */
+    private val KORU = setOf(7, 40, 41, 50, 60)
+
+    fun temizle(ctx: Context) {
+        runCatching {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            val simdi = System.currentTimeMillis()
+            val sabit = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_GROUP_SUMMARY
+            val eski = nm.activeNotifications.filter { s ->
+                !(s.tag == null && s.id in KORU) && (s.notification.flags and sabit) == 0 && simdi - s.postTime > SURE
+            }
+            if (eski.isEmpty()) return
+            runCatching { Duyurular.topla(ctx) }
+            eski.forEach { nm.cancel(it.tag, it.id) }
+        }
+    }
 }
