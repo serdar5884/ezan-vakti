@@ -17,10 +17,17 @@ object KuranModel {
 
     private const val SURUM = "b3b0503d32b4d9a8a0447880b4564fd3e9d69c15"
     private const val KOK = "https://huggingface.co/Hisnlabs/tajweed-v2/resolve/$SURUM"
+    private const val BOYUT_FONETIK = 1_218_127L
+    private const val SHA_FONETIK = "4d44b54135d757662ed32242dabe62735a1d4e6d02182ef2e4ccb597757c503d"
+
+    /** Ezberde Kur'an'a özel tanıma kullanılsın mı (model indiyse varsayılan açık) */
+    fun kullan(ctx: Context) = ctx.getSharedPreferences("kuran_model", Context.MODE_PRIVATE).getBoolean("kullan", true) && hazir(ctx)
+    fun setKullan(ctx: Context, v: Boolean) = ctx.getSharedPreferences("kuran_model", Context.MODE_PRIVATE).edit().putBoolean("kullan", v).apply()
 
     val PARCALAR = listOf(
         Parca("model-int8.onnx", "$KOK/onnx/model-int8.onnx", 23_173_931L,
             "79cca1a2fc7ef81e325a3071a5f26cfec69203ef2c63177549065cdc1022c373"),
+        Parca(Fonetik.DOSYA, "https://raw.githubusercontent.com/serdar5884/ezan-vakti/main/veri/kuran_fonetik.tsv.gz", BOYUT_FONETIK, SHA_FONETIK),
     )
 
     val toplamBoyut: Long get() = PARCALAR.sumOf { it.boyut }

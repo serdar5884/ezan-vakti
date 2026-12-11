@@ -261,6 +261,9 @@ class MainActivity : Activity(), SensorEventListener {
         medyaDurdur(); hutbeSesDurdur()
         tts?.shutdown(); tts = null; trTts?.shutdown(); trTts = null
         tanima?.let { runCatching { it.destroy() } }; tanima = null
+        ezKayit?.durdur(); ezKayit = null
+        ezModelIsV?.let { e -> ezCozucu?.let { c -> e.execute { c.kapat() } }; e.shutdown() }
+        ezCozucu = null; ezModelIsV = null
         super.onDestroy()
     }
 
@@ -5736,9 +5739,10 @@ class MainActivity : Activity(), SensorEventListener {
                 KuranModel.hazir(this) -> {
                     cubuk.visibility = View.GONE
                     aciklama.text = "İndirildi (${mb(KuranModel.kaplananAlan(this))}). Ezberde okuduğunuz ayet bu Kur'an'a özel modelle de kontrol edilir; tecvid notları gösterilir. İnternet gerekmez."
+                    dugmeler.addView(anahtar("Ezberde kullan", "Kapalıyken Google ses tanıma kullanılır", KuranModel.kullan(this)) { KuranModel.setKullan(this, it) })
                     dugmeler.addView(ikinciButon("Modeli sil") {
                         AlertDialog.Builder(this, diyalogTema()).setMessage("Kur'an'a özel kontrol modeli silinsin mi? İstediğiniz zaman yeniden indirebilirsiniz.")
-                            .setPositiveButton("Sil") { _, _ -> KuranModel.sil(this); goster(Sayfa.EZBER) }
+                            .setPositiveButton("Sil") { _, _ -> modelKapat(); KuranModel.sil(this); goster(Sayfa.EZBER) }
                             .setNegativeButton("Vazgeç", null).show()
                     })
                 }
@@ -5757,7 +5761,7 @@ class MainActivity : Activity(), SensorEventListener {
                                 }
                             }
                             runOnUiThread {
-                                if (hata != null) toast(hata) else toast("Kur'an'a özel kontrol hazır")
+                                if (hata != null) toast(hata) else { ezModelBozuk = false; toast("Kur'an'a özel kontrol hazır") }
                                 if (sayfa == Sayfa.EZBER) goster(Sayfa.EZBER)
                             }
                         }.start()
@@ -6061,6 +6065,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
+        ezTecvidNot = arrayOfNulls(k.size); ezTempo.clear(); ezModelSira++
     }
 
     private fun ezberCiz(alan: LinearLayout) {
@@ -6106,7 +6111,10 @@ class MainActivity : Activity(), SensorEventListener {
             // Dokun: sıradaki kelimeyi silik göster (ipucu). Basılı tut: tüm metne göz at.
             setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { ezDokunX = e.x; ezDokunY = e.y }; false }
             setOnClickListener {
-                ezDokunulanKelime(this)?.let { w -> if (ezDurum[w] == 2 || ezDurum[w] == 3 || ezDurum[w] == 5) { ezDogruOkudumSor(w); return@setOnClickListener } }
+                ezDokunulanKelime(this)?.let { w ->
+                    if (ezTecvidNot.getOrNull(w)?.isNotEmpty() == true) { ezNotGoster(w); return@setOnClickListener }
+                    if (ezDurum[w] == 2 || ezDurum[w] == 3 || ezDurum[w] == 5) { ezDogruOkudumSor(w); return@setOnClickListener }
+                }
                 if (!ezGizli) return@setOnClickListener
                 if (gozAt) { gozAt = false; ezKirli = 0; ezBoya(emptyMap()); return@setOnClickListener }
                 if (ezImlec >= ezKelime.size) return@setOnClickListener
@@ -6210,6 +6218,7 @@ class MainActivity : Activity(), SensorEventListener {
             // görünüm kodu: 0 gizli, 1 normal, 2 hata, 5 son okunan, 6 açık bekleyen
             val g = when {
                 d == 5 -> 9
+                d == 1 && ezTecvidNot.getOrNull(i)?.isNotEmpty() == true -> 20
                 !ezGizli && (d == 2 || d == 3) -> 12
                 !ezGizli && d == 1 && i == sonAcik -> 15
                 !ezGizli && (d == 1 || d == 4) -> 11
@@ -6234,6 +6243,7 @@ class MainActivity : Activity(), SensorEventListener {
                 17 -> arrayOf(android.text.style.ForegroundColorSpan(Color.WHITE), android.text.style.BackgroundColorSpan(VURGU))
                 8 -> arrayOf(android.text.style.ForegroundColorSpan((YAZI and 0x00FFFFFF) or 0x55000000))
                 9 -> arrayOf(android.text.style.ForegroundColorSpan(Color.parseColor("#E0A21B")))
+                20 -> arrayOf(android.text.style.ForegroundColorSpan(Color.parseColor("#9B6BDF")), android.text.style.UnderlineSpan())
                 6 -> arrayOf(android.text.style.ForegroundColorSpan(if (ezGizli) YAZI2 else YAZI))
                 else -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
             }
@@ -6267,13 +6277,15 @@ class MainActivity : Activity(), SensorEventListener {
         if (hedefAyet >= ezberAyetler.size) { toast("Son ayettesiniz"); return }
         val yeni = ezAyetBas[hedefAyet].coerceAtLeast(0)
         if (yeni > ezImlec) for (i in ezImlec until yeni) if (ezDurum[i] == 0) ezDurum[i] = 4
-        if (yeni < ezImlec) for (i in yeni until ezKelime.size) { ezDurum[i] = 0; ezOkunan[i] = null }
+        if (yeni < ezImlec) for (i in yeni until ezKelime.size) { ezDurum[i] = 0; ezOkunan[i] = null; if (i < ezTecvidNot.size) ezTecvidNot[i] = null }
         for (a in ezAyetIdx[yeni] until ezberAyetler.size) ezDegerlendi[a] = false
         ezImlec = yeni; ezberAyet = hedefAyet; ezKirli = 0
         val restart = dinliyor
-        if (restart) tanima?.cancel()
+        val modelle = restart && ezKayit != null
+        if (restart && !modelle) tanima?.cancel()
+        if (modelle) { ezModelSira++; ezYeniOturum = true }
         ezBoya(emptyMap()); hataSayisiGuncelle(); ezKaydir(ezImlec)
-        if (restart) tanimaAc()
+        if (restart && !modelle) tanimaAc()
     }
 
     private fun ezHatalar(): List<String> = ezKelime.indices.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.map {
@@ -6285,7 +6297,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun hatalarGoster() {
         val l = ezHatalar()
-        if (l.isEmpty()) { toast("Henüz hata yok"); return }
+        val notlu = ezKelime.indices.filter { ezTecvidNot.getOrNull(it)?.isNotEmpty() == true && ezDurum[it] != 0 }
+        if (l.isEmpty() && notlu.isEmpty()) { toast("Henüz hata yok"); return }
         val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         k.addView(LinearLayout(this).apply {
             addView(yazi("Ayet", 12.5f, Color.GRAY, true), LinearLayout.LayoutParams(dp(56), -2))
@@ -6310,8 +6323,24 @@ class MainActivity : Activity(), SensorEventListener {
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
         }
+        if (l.isEmpty()) k.addView(yazi("Kelime hatası yok.", 14f, YAZI2), lp(ust = 4))
+        if (notlu.isNotEmpty()) {
+            k.addView(yazi("Tecvid notları", 14f, Color.parseColor("#9B6BDF"), true), lp(ust = 14))
+            notlu.take(80).forEach { w ->
+                val a = ezberAyetler[ezAyetIdx[w]]
+                k.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6))
+                    setOnClickListener { dlg?.dismiss(); ezNotGoster(w) }
+                    addView(TextView(this@MainActivity).apply {
+                        text = ezKelime[w]; typeface = trHat; textSize = 20f; gravity = Gravity.END
+                        setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
+                    })
+                    addView(yazi("${ezberSure}:${a.no}  ·  " + ezTecvidNot[w]!!.joinToString("  ·  ") { it.mesaj }, 12.5f, YAZI2))
+                })
+            }
+        }
         k.addView(yazi("Ses tanıma yanlış işaretlediyse kelimeye dokunup \"Doğru okudum\" diyebilirsiniz.", 12f, Color.GRAY), lp(ust = 8))
-        dlg = AlertDialog.Builder(this, diyalogTema()).setTitle("Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
+        dlg = AlertDialog.Builder(this, diyalogTema()).setTitle(if (l.isEmpty()) "Tecvid notları (${notlu.size})" else "Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
             .setPositiveButton("Tamam", null).show()
     }
 
@@ -6320,7 +6349,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 5); return
         }
-        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this) && googleTanimaServisi() == null && !cihazUstuMumkun()) {
+        val modelle = KuranModel.kullan(this) && !ezModelBozuk
+        if (!modelle && !android.speech.SpeechRecognizer.isRecognitionAvailable(this) && googleTanimaServisi() == null && !cihazUstuMumkun()) {
             toast("Telefonunuzda ses tanıma hizmeti yok (Google uygulaması gerekli)"); return
         }
         if (ezKelime.isEmpty()) return
@@ -6332,7 +6362,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezSayacTv?.visibility = View.VISIBLE
         handler.post(ezSayac)
         mikDugme?.text = "■"
-        tanimaAc()
+        if (modelle) modelAc() else tanimaAc()
     }
 
     private fun pencere(okunan: Int = 0) = ezKelime.subList(ezImlec, minOf(ezKelime.size, ezImlec + maxOf(60, okunan + 25))).joinToString(" ")
@@ -6595,10 +6625,138 @@ class MainActivity : Activity(), SensorEventListener {
         handler.removeCallbacks(ezSayac)
         tanima?.let { runCatching { it.cancel(); it.destroy() } }
         tanima = null
+        ezKayit?.durdur(); ezKayit = null
         ezSayacTv?.visibility = View.INVISIBLE
         ezberCanliTv?.text = ""
         mikDugme?.let { if (ezberMod != 2) it.text = "🎙︎"; it.animate().scaleX(1f).scaleY(1f).setDuration(200).start() }
         if (ezberMod != 2 && ezDurum.size == ezKelime.size && ezKelime.isNotEmpty() && ezberMetinTv != null) ezBoya(emptyMap())
+    }
+
+    // ---- Kur'an'a özel model ile dinleme (model indirildiyse ve açıksa)
+    private var ezCozucu: KuranCozucu? = null
+    private var ezKayit: KuranKayit? = null
+    private var ezModelIsV: java.util.concurrent.ExecutorService? = null
+    @Volatile private var ezModelSira = 0              // imleç atlayınca yoldaki sesler bırakılır
+    private val ezParcaNo = java.util.concurrent.atomic.AtomicInteger()
+    private val ezAraMesgul = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var ezSeviyeZaman = 0L
+    private var ezModelRef: Map<Int, AyetRef>? = null
+    private var ezModelRefSure = -1
+    private val ezEsle = HashMap<Int, List<IntArray>>()   // ayet no → uygulama kelimesi → uthmani [ilk, son]
+    private var ezTecvidNot = arrayOfNulls<List<OkumaNotu>>(0)
+    private val ezTempo = ArrayList<Float>()
+    private var ezModelBozuk = false
+
+    private fun modelIs() = ezModelIsV ?: java.util.concurrent.Executors.newSingleThreadExecutor().also { ezModelIsV = it }
+
+    private fun modelKapat() {
+        tanimaDurdur()
+        val c = ezCozucu; ezCozucu = null
+        if (c != null) modelIs().execute { c.kapat() }
+        ezModelRef = null; ezModelRefSure = -1; ezEsle.clear(); ezModelBozuk = false
+    }
+
+    private fun modelAc() {
+        val uc = applicationContext; val sure = ezberSure
+        ezberCanliTv?.text = "Kur'an'a özel model hazırlanıyor…"
+        modelIs().execute {
+            val coz = ezCozucu ?: KuranCozucu.ac(uc)
+            val ref = if (coz != null) Fonetik.sure(uc, sure) else null
+            runOnUiThread {
+                if (ezCozucu == null) ezCozucu = coz else if (coz !== ezCozucu) coz?.let { c -> modelIs().execute { c.kapat() } }
+                if (!dinliyor || ezberSure != sure || ezKayit != null || tanima != null) return@runOnUiThread
+                if (coz == null || ref == null) {
+                    ezModelBozuk = true
+                    ezberCanliTv?.text = ""
+                    toast("Kur'an'a özel model açılamadı, Google ses tanıma kullanılıyor")
+                    tanimaAc(); return@runOnUiThread
+                }
+                if (ezModelRefSure != sure) { ezModelRef = ref; ezModelRefSure = sure; ezEsle.clear() }
+                ezYeniOturum = true
+                val kayit = KuranKayit(
+                    parcaHazir = { ses ->
+                        val sira = ezModelSira; ezParcaNo.incrementAndGet()
+                        modelIs().execute { val d = runCatching { coz.coz(ses) }.getOrNull(); if (d != null) runOnUiThread { modelIsle(d, sira) } }
+                    },
+                    seviye = { r ->
+                        val t = SystemClock.uptimeMillis()
+                        if (t - ezSeviyeZaman > 90) { ezSeviyeZaman = t; runOnUiThread { mikDugme?.let { val o = 1.04f + (r * 4f).coerceIn(0f, 0.15f); it.scaleX = o; it.scaleY = o } } }
+                    },
+                    ara = { ses ->
+                        if (ezAraMesgul.compareAndSet(false, true)) {
+                            val sira = ezModelSira; val no = ezParcaNo.get()
+                            modelIs().execute {
+                                val d = runCatching { coz.coz(ses) }.getOrNull()
+                                runOnUiThread { ezAraMesgul.set(false); if (d != null && sira == ezModelSira && no == ezParcaNo.get()) modelAra(d) }
+                            }
+                        }
+                    })
+                if (!kayit.baslat()) { tanimaDurdur(); toast("Mikrofon kullanılamıyor. Başka bir uygulama kullanıyor olabilir."); return@runOnUiThread }
+                ezKayit = kayit
+                ezberCanliTv?.text = "Kur'an'a özel dinleme açık"
+            }
+        }
+    }
+
+    /** Duyulan sesi imleçten başlayan ayetlerle karşılaştırıp uygulama kelimelerine çevirir. */
+    private fun modelSonuc(d0: Duyulan, tempo: ArrayList<Float>?): KuranHakem.UygulamaSonucu? {
+        if (ezDurum.size != ezKelime.size || ezImlec >= ezKelime.size || ezModelRefSure != ezberSure) return null
+        val ref = ezModelRef ?: return null
+        val d = if (ezImlec == 0) KuranHakem.girisAyikla(d0, ezberSure) else d0
+        if (d.yazi.isEmpty()) return null
+        val a0 = ezAyetIdx[ezImlec]
+        val refler = ArrayList<AyetRef>(); val esle = ArrayList<List<IntArray>>()
+        for (a in a0 until minOf(ezberAyetler.size, a0 + 12)) {
+            val r = ref[ezberAyetler[a].no] ?: break
+            if (ezAyetBas[a] < 0) break
+            refler.add(r)
+            esle.add(ezEsle.getOrPut(r.ayet) { KuranHakem.kelimeEsle((ezAyetBas[a]..ezAyetSon[a]).map { ezKelime[it] }, r.kelimeler) })
+        }
+        if (refler.isEmpty()) return null
+        val x0 = ezImlec - ezAyetBas[a0]
+        val ilk = esle[0].getOrNull(x0)?.get(0) ?: return null
+        val p = KuranHakem.pencere(refler, ilk) ?: return null
+        return KuranHakem.uygulamayaCevir(p, KuranHakem.degerlendir(p, d, tempo), esle, x0)
+    }
+
+    private fun modelIsle(d: Duyulan, sira: Int) {
+        if (sira != ezModelSira || ezImlec >= ezKelime.size) return
+        val u = modelSonuc(d, ezTempo)
+        if (u == null || u.son == 0) {
+            if (dinliyor && d.yazi.length > 6) ezberCanliTv?.text = "Anlaşılamadı, kaldığınız yerden tekrar okuyun"
+            ezBoya(emptyMap()); return
+        }
+        for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
+        val notSayisi = u.notlar.sumOf { it.size }
+        ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
+        if (dinliyor) ezberCanliTv?.text = if (notSayisi > 0) "Tecvid notu: $notSayisi (mor kelimelere dokunun)" else ""
+        if (ezImlec >= ezKelime.size && dinliyor) sureBitti()
+    }
+
+    /** Okuma sürerken o ana kadarki sesle kelimeleri geçici olarak açar */
+    private fun modelAra(d: Duyulan) {
+        if (!dinliyor || ezKayit == null) return
+        val u = modelSonuc(d, null) ?: return
+        if (u.son == 0) return
+        val dur = if (ezYeniOturum) Ezber.basKayipAyikla(u.durum, u.son) else u.durum
+        val g = HashMap<Int, Int>()
+        for (k in 0 until u.son) g[ezImlec + k] = dur[k]
+        ezBoya(g); ezKaydir(ezImlec + u.son - 1)
+    }
+
+    /** Kelimenin tecvid notlarını (ve varsa hatasını) gösterir */
+    private fun ezNotGoster(w: Int) {
+        if (w !in ezDurum.indices) return
+        val notlar = ezTecvidNot.getOrNull(w).orEmpty()
+        val hatali = ezDurum[w] == 2 || ezDurum[w] == 3 || ezDurum[w] == 5
+        val m = StringBuilder()
+        if (hatali) m.append("Duyulan: ").append(when (ezDurum[w]) { 3 -> "atlandı"; 5 -> "duyulamadı"; else -> ezOkunan[w] ?: "?" }).append("\n\n")
+        notlar.forEach { m.append(if (it.agir) "✗ " else "• ").append(it.mesaj).append('\n') }
+        if (notlar.isNotEmpty()) m.append("\nNotlar Kur'an'a özel modelin tahminidir; bir hocaya danışarak kontrol edin.")
+        val b = AlertDialog.Builder(this, diyalogTema()).setTitle(ezKelime[w]).setMessage(m.toString().trim())
+        if (hatali) b.setPositiveButton("Doğru okudum") { _, _ -> ezDogruSay(w) }.setNegativeButton("Kapat", null)
+        else b.setPositiveButton("Tamam", null)
+        b.show()
     }
 
     // ---- Dinle & Tekrar ekranı (ayet ayet)

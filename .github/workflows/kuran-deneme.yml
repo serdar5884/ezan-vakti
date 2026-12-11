@@ -1,0 +1,28 @@
+name: Kur'an modeli deneme derlemesi
+
+# Yalnız elle çalışır: yayın yapmaz, güncelleme sinyali göndermez; APK'yı iş çıktısı olarak bırakır.
+on:
+  workflow_dispatch:
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: APK derle
+        run: gradle assembleRelease --stacktrace
+      - name: Boyut
+        run: |
+          ls -l app/build/outputs/apk/release/
+          unzip -l app/build/outputs/apk/release/app-release.apk | grep -E '\.so$' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deneme-apk
+          path: app/build/outputs/apk/release/app-release.apk
