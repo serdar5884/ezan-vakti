@@ -1,0 +1,115 @@
+package com.serdar.ezanvakti
+
+import android.content.Context
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Kur'an'a özel okuma kontrolü ve tecvid için indirilen model (uygulamaya gömülü değildir).
+ * Model: Hisnlabs/tajweed-v2 (Apache-2.0). Whisper-base kodlayıcısı + CTC başlığı; sesi
+ * Kur'an fonetik yazısına çevirir. Ezberde beklenen ayetle hizalanarak kelime ve tecvid kontrolü yapılır.
+ */
+object KuranModel {
+    data class Parca(val ad: String, val adres: String, val boyut: Long, val sha256: String)
+
+    private const val SURUM = "b3b0503d32b4d9a8a0447880b4564fd3e9d69c15"
+    private const val KOK = "https://huggingface.co/Hisnlabs/tajweed-v2/resolve/$SURUM"
+
+    val PARCALAR = listOf(
+        Parca("model-int8.onnx", "$KOK/onnx/model-int8.onnx", 23_173_931L,
+            "79cca1a2fc7ef81e325a3071a5f26cfec69203ef2c63177549065cdc1022c373"),
+    )
+
+    val toplamBoyut: Long get() = PARCALAR.sumOf { it.boyut }
+
+    fun klasor(ctx: Context) = File(ctx.filesDir, "kuran_model").apply { mkdirs() }
+    fun dosya(ctx: Context, ad: String) = File(klasor(ctx), ad)
+
+    /** Tüm parçalar inmiş ve doğrulanmış mı */
+    fun hazir(ctx: Context): Boolean = PARCALAR.all { p ->
+        val f = dosya(ctx, p.ad); f.exists() && f.length() == p.boyut && File(klasor(ctx), p.ad + ".ok").exists()
+    }
+
+    fun kaplananAlan(ctx: Context): Long = klasor(ctx).listFiles()?.sumOf { it.length() } ?: 0L
+
+    fun sil(ctx: Context) { klasor(ctx).deleteRecursively() }
+
+    @Volatile var iniyor = false
+        private set
+    @Volatile private var iptal = false
+    fun iptalEt() { iptal = true }
+
+    /**
+     * Parçaları indirir (yarıda kalırsa kaldığı yerden devam eder) ve SHA-256 ile doğrular.
+     * ilerleme(inen, toplam) arka plan iş parçacığından çağrılır. Hata olursa açıklamasını döndürür, başarıda null.
+     */
+    fun indir(ctx: Context, ilerleme: (Long, Long) -> Unit): String? {
+        if (iniyor) return "İndirme zaten sürüyor"
+        iniyor = true; iptal = false
+        try {
+            val toplam = toplamBoyut
+            var onceki = 0L
+            for (p in PARCALAR) {
+                val f = dosya(ctx, p.ad)
+                val ok = File(klasor(ctx), p.ad + ".ok")
+                if (f.exists() && f.length() == p.boyut && ok.exists()) { onceki += p.boyut; ilerleme(onceki, toplam); continue }
+                ok.delete()
+                if (f.exists() && f.length() > p.boyut) f.delete()
+                var deneme = 0
+                while (f.length() < p.boyut) {
+                    if (iptal) return "İndirme durduruldu"
+                    val hata = parcaIndir(p, f) { inen -> ilerleme(onceki + inen, toplam) }
+                    if (hata != null) {
+                        if (++deneme >= 4) return hata
+                        Thread.sleep(1500L * deneme)
+                    }
+                }
+                if (sha256(f) != p.sha256) { f.delete(); return "İndirilen dosya bozuk çıktı, tekrar deneyin" }
+                ok.writeText("1")
+                onceki += p.boyut
+                ilerleme(onceki, toplam)
+            }
+            return null
+        } catch (e: Exception) {
+            return "İndirme tamamlanamadı: ${e.message ?: e.javaClass.simpleName}"
+        } finally { iniyor = false }
+    }
+
+    private fun parcaIndir(p: Parca, f: File, ilerleme: (Long) -> Unit): String? {
+        val bas = if (f.exists()) f.length() else 0L
+        val c = URL(p.adres).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = true
+        c.setRequestProperty("User-Agent", "EzanVakti")
+        if (bas > 0) c.setRequestProperty("Range", "bytes=$bas-")
+        return try {
+            val kod = c.responseCode
+            if (kod != 200 && kod != 206) return "Sunucu yanıtı $kod"
+            val ekle = kod == 206 && bas > 0
+            RandomAccessFile(f, "rw").use { raf ->
+                if (ekle) raf.seek(bas) else raf.setLength(0)
+                var inen = if (ekle) bas else 0L
+                val tampon = ByteArray(64 * 1024)
+                c.inputStream.use { girdi ->
+                    while (true) {
+                        if (iptal) return "İndirme durduruldu"
+                        val n = girdi.read(tampon); if (n < 0) break
+                        raf.write(tampon, 0, n); inen += n
+                        ilerleme(inen)
+                    }
+                }
+            }
+            null
+        } catch (e: Exception) {
+            "Bağlantı kesildi (${e.javaClass.simpleName})"
+        } finally { c.disconnect() }
+    }
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { g -> val t = ByteArray(64 * 1024); while (true) { val n = g.read(t); if (n < 0) break; md.update(t, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}

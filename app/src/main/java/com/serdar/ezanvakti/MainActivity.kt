@@ -5711,6 +5711,65 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezberTekrar = 3
     private var tekrarKalan = 0
 
+    /** Kur'an'a özel okuma kontrolü ve tecvid: ayrı indirilen model (uygulamaya gömülü değil) */
+    private fun kuranModelKarti(): View {
+        val c = kart(14)
+        c.addView(yazi("🎙 Kur'an'a özel kontrol ve tecvid", 16f, YAZI, true))
+        val mb = { b: Long -> "%.1f MB".format(java.util.Locale("tr"), b / 1048576.0) }
+        val aciklama = yazi("", 12.5f, YAZI2)
+        c.addView(aciklama, lp(ust = 4))
+        val cubuk = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000; visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(VURGU)
+        }
+        c.addView(cubuk, lp(-1, dp(8), ust = 10))
+        val dugmeler = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(dugmeler, lp(ust = 10))
+        fun yenile() {
+            dugmeler.removeAllViews()
+            when {
+                KuranModel.iniyor -> {
+                    aciklama.text = "İndiriliyor… Uygulamayı kapatmayın."
+                    cubuk.visibility = View.VISIBLE
+                    dugmeler.addView(ikinciButon("Durdur") { KuranModel.iptalEt() })
+                }
+                KuranModel.hazir(this) -> {
+                    cubuk.visibility = View.GONE
+                    aciklama.text = "İndirildi (${mb(KuranModel.kaplananAlan(this))}). Ezberde okuduğunuz ayet bu Kur'an'a özel modelle de kontrol edilir; tecvid notları gösterilir. İnternet gerekmez."
+                    dugmeler.addView(ikinciButon("Modeli sil") {
+                        AlertDialog.Builder(this, diyalogTema()).setMessage("Kur'an'a özel kontrol modeli silinsin mi? İstediğiniz zaman yeniden indirebilirsiniz.")
+                            .setPositiveButton("Sil") { _, _ -> KuranModel.sil(this); goster(Sayfa.EZBER) }
+                            .setNegativeButton("Vazgeç", null).show()
+                    })
+                }
+                else -> {
+                    cubuk.visibility = View.GONE
+                    aciklama.text = "İsteğe bağlı: Kur'an okuyuşuna göre eğitilmiş küçük bir model indirilir. Ezberde kelimeleri daha doğru anlar, med uzunluğu, gunne ve kalkale gibi tecvid hatalarını gösterir. Uygulamaya eklenmez, telefonda ${mb(KuranModel.toplamBoyut)} yer kaplar. İndirmek için Wi-Fi önerilir."
+                    dugmeler.addView(anaButon("İndir (${mb(KuranModel.toplamBoyut)})") {
+                        val uc = applicationContext
+                        Thread {
+                            var son = 0L
+                            val hata = KuranModel.indir(uc) { inen, toplam ->
+                                val simdi = System.currentTimeMillis()
+                                if (simdi - son > 200 || inen == toplam) {
+                                    son = simdi
+                                    runOnUiThread { cubuk.progress = (inen * 1000 / toplam).toInt(); aciklama.text = "İndiriliyor… ${mb(inen)} / ${mb(toplam)}" }
+                                }
+                            }
+                            runOnUiThread {
+                                if (hata != null) toast(hata) else toast("Kur'an'a özel kontrol hazır")
+                                if (sayfa == Sayfa.EZBER) goster(Sayfa.EZBER)
+                            }
+                        }.start()
+                        handler.postDelayed({ yenile() }, 100)
+                    })
+                }
+            }
+        }
+        yenile()
+        return c
+    }
+
     private fun ezberSayfasi(): View {
         val k = kolon()
         k.addView(baslik("Kur'an Ezber", "Oku, hatalarını anında gör", geri = true))
@@ -5756,6 +5815,7 @@ class MainActivity : Activity(), SensorEventListener {
         sk.addView(yazi("Okuma, kontrol ve dinleme ilerlemeniz otomatik kaydedilir.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         k.addView(sk)
         k.addView(menuSatiri("ع", "Mahreç ve Tecvid Rehberi", "Harflerin çıkış yerleri, sıfatları ve tecvid renkleri") { mahrecSekme = 0; altSayfa(Sayfa.MAHREC) })
+        k.addView(kuranModelKarti())
 
         val hk = kart(14)
         hk.addView(yazi("Günlük hedef (ayet)", 15.5f, YAZI, true), lp(alt = 8))
