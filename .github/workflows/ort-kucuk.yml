@@ -30,9 +30,12 @@ jobs:
 
       - name: Araçlar
         run: |
-          pip install ninja
+          pip install ninja flatbuffers numpy
           cmake --version
-          echo "NDK: $ANDROID_NDK_LATEST_HOME"
+          ls "$ANDROID_HOME/ndk"
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/27.* 2>/dev/null | sort -V | tail -1)
+          [ -z "$NDK" ] && NDK="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK=$NDK" >> "$GITHUB_ENV"; echo "NDK: $NDK"
 
       - name: ONNX Runtime kaynağı
         run: git clone --depth 1 --branch "$ORT_SURUM" https://github.com/microsoft/onnxruntime.git /tmp/ort
@@ -42,7 +45,7 @@ jobs:
         run: |
           python tools/ci_build/github/android/build_aar_package.py \
             --build_dir /tmp/ort_aar --config MinSizeRel \
-            --android_sdk_path "$ANDROID_HOME" --android_ndk_path "$ANDROID_NDK_LATEST_HOME" \
+            --android_sdk_path "$ANDROID_HOME" --android_ndk_path "$NDK" \
             --include_ops_by_config "$GITHUB_WORKSPACE/ort/ops.config" \
             "$GITHUB_WORKSPACE/ort/build_settings.json"
 
