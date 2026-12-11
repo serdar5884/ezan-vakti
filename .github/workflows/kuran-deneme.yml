@@ -1,7 +1,10 @@
 name: Kur'an modeli deneme derlemesi
 
-# Yalnız elle çalışır: yayın yapmaz, güncelleme sinyali göndermez; APK'yı iş çıktısı olarak bırakır.
+# Yalnız kuran-model dalında çalışır: yayın yapmaz, güncelleme sinyali göndermez; APK'yı iş çıktısı olarak bırakır.
 on:
+  push:
+    branches: [ kuran-model ]
+    paths: [ 'app/**', 'veri/**', '.github/workflows/kuran-deneme.yml' ]
   workflow_dispatch:
 
 jobs:
