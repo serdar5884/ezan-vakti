@@ -250,7 +250,7 @@ object Alarmlar {
     private fun zamanAsimi(id: Int): Long? {
         val gunSonu = java.time.LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - System.currentTimeMillis()
         return when (id) {
-            in 10..15, 51 -> 90 * 60_000L     // vakit girdi: sonraki vakitten önce kalkar
+            in 10..15, 51 -> 60 * 60_000L     // vakit girdi: okunmazsa 1 saat sonra kalkar
             20 -> 30 * 60_000L                // hatırlatma: vakit girince anlamı kalmaz
             43, 44 -> 60 * 60_000L            // sahur, iftar
             45 -> 3 * 3600_000L               // teravih
