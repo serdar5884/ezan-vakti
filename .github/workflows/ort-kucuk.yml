@@ -64,6 +64,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/libs/onnxruntime-kucuk.aar
-          git commit -m "Küçük ONNX Runtime AAR ($ORT_SURUM, yalnız modelin işlemleri)"
+          git commit -m "Küçük ONNX Runtime AAR ($ORT_SURUM, en küçük derleme, yalnız modelin işlemleri)"
           git pull --rebase origin kuran-model
           git push origin HEAD:kuran-model
