@@ -110,6 +110,7 @@ object KuranHakem {
     private const val UZUN = "اۥۦ"
     private const val HAREKE = "َُِ"
     private const val ONSET = 3
+    private const val DURAK = 0.7f    // bu kadar sessizlik vakıf sayılır (sn)
     val TURLER = listOf("madd", "qalqalah", "ikhfa", "iqlab", "ghunnah", "idgham_ghunnah", "shadda", "idgham")
     // kural kodu (1'den) → (kabul edilen hareke sayıları, Türkçe adı)
     private val MEDLER = listOf(
@@ -188,11 +189,18 @@ object KuranHakem {
                 else -> 1
             }
         }
-        // parçanın son kelimesi ayet sonu değilse vakıf okunuşu farklıdır: tecvid notu verilmez
-        val ayiklanmis = notlar.mapIndexed { w, l ->
-            if (w == k - 1 && !p.ayetSonu[w]) l.filter { it.kural == "word" } else l
+        // ayet ortasında durulan kelimenin (parçanın sonu ya da arkasından uzun sessizlik gelen) vakıf okunuşu
+        // farklıdır: harf ve tecvid notu verilmez
+        val durak = BooleanArray(k) { w ->
+            if (p.ayetSonu[w]) false
+            else if (w == k - 1) true
+            else {
+                val j = sinir[p.aralik[w][1]]
+                j in 1 until m && j < d.zaman.size && d.zaman[j] - d.zaman[j - 1] >= DURAK
+            }
         }
-        if (k >= 1 && !p.ayetSonu[k - 1] && durum[k - 1] == 2) durum[k - 1] = 1
+        val ayiklanmis = notlar.mapIndexed { w, l -> if (durak[w]) l.filter { it.kural == "word" } else l }
+        for (w in 0 until k) if (durak[w] && durum[w] == 2) durum[w] = 1
         val parca = (0 until k).map { w -> h.substring(sinir[p.aralik[w][0]].coerceIn(0, m), sinir[p.aralik[w][1]].coerceIn(0, m)) }
         return Sonuc(k, durum, ayiklanmis, parca)
     }
