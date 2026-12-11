@@ -1,6 +1,6 @@
 name: Kur'an modeli deneme derlemesi
 
-# Yalnız kuran-model dalında çalışır: yayın yapmaz, güncelleme sinyali göndermez; APK'yı iş çıktısı olarak bırakır.
+# Küçük ORT (app/libs) ile uygulamayı derler. Yalnız kuran-model dalında çalışır: yayın yapmaz, güncelleme sinyali göndermez; APK'yı iş çıktısı olarak bırakır.
 on:
   push:
     branches: [ kuran-model ]
