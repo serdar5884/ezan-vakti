@@ -176,12 +176,26 @@ object Ezber {
     }
 
     /** Tanıyıcıya ipucu: sıradaki kelimeler ve ayet parçaları (harekesiz). */
-    fun ipuclari(kelimeler: List<String>): ArrayList<String> {
+    fun ipuclari(kelimeler: List<String>, parca: Int = 10, tek: Int = 40, enFazla: Int = 50): ArrayList<String> {
         val l = LinkedHashSet<String>()
         val nk = kelimeler.map { normal(it) }.filter { it.isNotEmpty() }
-        nk.chunked(4).take(10).forEach { l.add(it.joinToString(" ")) }
-        nk.take(40).forEach { l.add(it) }
-        return ArrayList(l.take(50))
+        nk.chunked(4).take(parca).forEach { l.add(it.joinToString(" ")) }
+        nk.take(tek).forEach { l.add(it) }
+        return ArrayList(l.take(enFazla))
+    }
+
+    /**
+     * Tanıyıcı yeniden açılırken okunan ilk 1-2 kelime çoğu zaman hiç duyulmaz.
+     * Yeni dinlemenin ilk sonucunda baştaki "atlandı" kelimeleri, ardından doğru bir kelime geliyorsa,
+     * hata yerine "duyulmadı" (5) sayılır.
+     */
+    fun basKayipAyikla(d: IntArray, son: Int): IntArray {
+        var n = 0
+        while (n < son && n < d.size && d[n] == 3) n++
+        if (n !in 1..2 || n >= son || d[n] != 1) return d
+        val y = d.copyOf()
+        for (i in 0 until n) y[i] = 5
+        return y
     }
 
     // ---- Program ve ilerleme
@@ -243,6 +257,36 @@ object Ezber {
         }.sortedByDescending { it.sayi }.take(n).toList()
     }
     fun hataGecmisiSil(ctx: Context) = sp(ctx).edit().remove("hg").apply()
+
+    /** Aralıklı tekrar durumunun anlık kopyası (hatalı sayılan okumayı geri almak için) */
+    data class TekrarDurum(val seviye: Int?, val zaman: Long?)
+    fun tekrarDurumu(ctx: Context, sure: Int, ayet: Int): TekrarDurum {
+        val p = sp(ctx)
+        return TekrarDurum(if (p.contains("l_${sure}_$ayet")) p.getInt("l_${sure}_$ayet", -1) else null,
+            if (p.contains("n_${sure}_$ayet")) p.getLong("n_${sure}_$ayet", -1) else null)
+    }
+
+    /**
+     * Kullanıcı "doğru okudum" dedi. Kelimenin hata geçmişi kaydı geri alınır (kayitli ise).
+     * Ayetin başka hatası kalmadıysa (ayetTemiz) hatalı okuma sayımı ve tekrar takvimi eski hâline döner,
+     * okuma doğru sayılır.
+     */
+    fun hataDuzelt(ctx: Context, sure: Int, ayet: Int, kelime: String, kayitli: Boolean, ayetTemiz: Boolean, onceki: TekrarDurum?) {
+        if (kayitli) {
+            val j = JSONObject(sp(ctx).getString("hg", "{}")!!)
+            val k = "$sure:$ayet:$kelime"
+            val v = j.optInt(k, 0) - 1
+            if (v <= 0) j.remove(k) else j.put(k, v)
+            sp(ctx).edit().putString("hg", j.toString()).apply()
+        }
+        if (ayetTemiz && onceki != null) {
+            val e = sp(ctx).edit().putInt("h_${sure}_$ayet", (hataSayisi(ctx, sure, ayet) - 1).coerceAtLeast(0))
+            if (onceki.seviye == null) e.remove("l_${sure}_$ayet") else e.putInt("l_${sure}_$ayet", onceki.seviye)
+            if (onceki.zaman == null) e.remove("n_${sure}_$ayet") else e.putLong("n_${sure}_$ayet", onceki.zaman)
+            e.commit()
+            dogruOkundu(ctx, sure, ayet)
+        }
+    }
 
     // ---- Oturum geçmişi
     data class Oturum(val sure: Int, val tarih: String, val sn: Int, val dogruluk: Int, val kelime: Int)

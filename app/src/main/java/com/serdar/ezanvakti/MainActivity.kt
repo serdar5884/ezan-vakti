@@ -5886,6 +5886,18 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezBaslangic = 0L
     private var ezSonGosterilen = -1
     private var ezKismi: Karsilastirma? = null
+    private var ezYeniOturum = true          // tanıyıcı yeni açıldı: ilk sonuçta baştaki duyulmayan kelimeler hata sayılmaz
+    private var ezHataDenemesi = 0           // art arda gelen tanıma hatası (yeniden deneme için)
+    private var ezCihazUstu = false          // telefondaki (internetsiz) tanıyıcı kullanılıyor
+    private var ezCihazUstuYok = false       // telefonda Arapça çevrimdışı paket yok / desteklenmiyor
+    private var ezOturumImlec = 0            // dinleme oturumunun başladığı kelime
+    private var ezOnceki = arrayOfNulls<Ezber.TekrarDurum>(0)   // hatalı sayılmadan önceki tekrar durumu
+    private var ezHataKayitli = BooleanArray(0)
+    private var ezHataliSayildi = BooleanArray(0)
+    private var ezDokunX = 0f
+    private var ezDokunY = 0f
+    private var googleTanima: android.content.ComponentName? = null
+    private var googleTanimaArandi = false
     private val ezSayac = object : Runnable {
         override fun run() {
             if (!dinliyor) return
@@ -5987,6 +5999,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezGozAtildi = BooleanArray(ezberAyetler.size); ezKirli = 0
         ezDurum = IntArray(k.size); ezOkunan = arrayOfNulls(k.size)
         ezDegerlendi = BooleanArray(ezberAyetler.size)
+        ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
     }
 
@@ -6031,7 +6044,9 @@ class MainActivity : Activity(), SensorEventListener {
             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL; setLineSpacing(dpf(14), 1f)
             setText(sb, TextView.BufferType.SPANNABLE)
             // Dokun: sıradaki kelimeyi silik göster (ipucu). Basılı tut: tüm metne göz at.
+            setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { ezDokunX = e.x; ezDokunY = e.y }; false }
             setOnClickListener {
+                ezDokunulanKelime(this)?.let { w -> if (ezDurum[w] == 2 || ezDurum[w] == 3 || ezDurum[w] == 5) { ezDogruOkudumSor(w); return@setOnClickListener } }
                 if (!ezGizli) return@setOnClickListener
                 if (gozAt) { gozAt = false; ezKirli = 0; ezBoya(emptyMap()); return@setOnClickListener }
                 if (ezImlec >= ezKelime.size) return@setOnClickListener
@@ -6063,11 +6078,12 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(tv)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(16)) }
         ic.addView(c)
-        ic.addView(yazi(if (ezGizli) "Kelimeler okudukça açılır · takılınca metne dokunun: sıradaki kelime silik görünür · basılı tutun: tümüne göz atın" else "Okuyacağınız kelime renkli zeminle gösterilir, okudukça ilerler",
+        ic.addView(yazi((if (ezGizli) "Kelimeler okudukça açılır · takılınca metne dokunun: sıradaki kelime silik görünür · basılı tutun: tümüne göz atın" else "Okuyacağınız kelime renkli zeminle gösterilir, okudukça ilerler") +
+            "\nSarı kelimeler duyulamadı, hata sayılmaz · Yanlış işaretlenen kelimeye dokunup \"Doğru okudum\" diyebilirsiniz",
             11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         ezberCanliTv = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
         ic.addView(ezberCanliTv, lp(ust = 6))
-        ic.addView(yazi("Ses tanıma telefonun Google ses hizmetiyle yapılır; internet gerekir. Kelime hataları kontrol edilir, tecvid değil.",
+        ic.addView(yazi("Ses tanıma telefonun Google ses hizmetiyle yapılır. İnternet yoksa telefondaki Arapça paket denenir. Kelime hataları kontrol edilir, tecvid değil.",
             10.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         ezScroll = kaydirma(ic).apply {
             setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) ezSonDokunma = SystemClock.uptimeMillis(); false }
@@ -6133,6 +6149,7 @@ class MainActivity : Activity(), SensorEventListener {
             val d = gecici[i] ?: ezDurum[i]
             // görünüm kodu: 0 gizli, 1 normal, 2 hata, 5 son okunan, 6 açık bekleyen
             val g = when {
+                d == 5 -> 9
                 !ezGizli && (d == 2 || d == 3) -> 12
                 !ezGizli && d == 1 && i == sonAcik -> 15
                 !ezGizli && (d == 1 || d == 4) -> 11
@@ -6156,6 +6173,7 @@ class MainActivity : Activity(), SensorEventListener {
                 12 -> arrayOf(android.text.style.ForegroundColorSpan(kirmizi), android.text.style.UnderlineSpan())
                 17 -> arrayOf(android.text.style.ForegroundColorSpan(Color.WHITE), android.text.style.BackgroundColorSpan(VURGU))
                 8 -> arrayOf(android.text.style.ForegroundColorSpan((YAZI and 0x00FFFFFF) or 0x55000000))
+                9 -> arrayOf(android.text.style.ForegroundColorSpan(Color.parseColor("#E0A21B")))
                 6 -> arrayOf(android.text.style.ForegroundColorSpan(if (ezGizli) YAZI2 else YAZI))
                 else -> arrayOf(android.text.style.ForegroundColorSpan(YAZI))
             }
@@ -6213,10 +6231,13 @@ class MainActivity : Activity(), SensorEventListener {
             addView(yazi("Ayet", 12.5f, Color.GRAY, true), LinearLayout.LayoutParams(dp(56), -2))
             addView(yazi("Beklenen  ←  Okunan", 12.5f, Color.GRAY, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         })
+        var dlg: AlertDialog? = null
         ezKelime.indices.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.forEach {
             val a = ezberAyetler[ezAyetIdx[it]]
+            val w = it
             k.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
+                setOnClickListener { dlg?.dismiss(); ezDogruOkudumSor(w) }
                 addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
                 addView(TextView(this@MainActivity).apply {
                     val ok = if (ezDurum[it] == 3) "atlandı" else ezOkunan[it] ?: "?"
@@ -6229,7 +6250,8 @@ class MainActivity : Activity(), SensorEventListener {
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
         }
-        AlertDialog.Builder(this, diyalogTema()).setTitle("Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
+        k.addView(yazi("Ses tanıma yanlış işaretlediyse kelimeye dokunup \"Doğru okudum\" diyebilirsiniz.", 12f, Color.GRAY), lp(ust = 8))
+        dlg = AlertDialog.Builder(this, diyalogTema()).setTitle("Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
             .setPositiveButton("Tamam", null).show()
     }
 
@@ -6238,13 +6260,14 @@ class MainActivity : Activity(), SensorEventListener {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 5); return
         }
-        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this) && googleTanimaServisi() == null && !cihazUstuMumkun()) {
             toast("Telefonunuzda ses tanıma hizmeti yok (Google uygulaması gerekli)"); return
         }
         if (ezKelime.isEmpty()) return
         if (ezImlec >= ezKelime.size) { ezSifirla(); (ezScroll?.parent as? LinearLayout)?.let { ezberCiz(it) } }
         medyaDurdur()
         dinliyor = true
+        ezHataDenemesi = 0
         ezBaslangic = System.currentTimeMillis(); ezDinlemeBas = ezBaslangic
         ezSayacTv?.visibility = View.VISIBLE
         handler.post(ezSayac)
@@ -6263,12 +6286,40 @@ class MainActivity : Activity(), SensorEventListener {
         if (ezDurum.size == ezKelime.size && ezImlec + k.son <= ezKelime.size && k.son > 0) ezIslendi(k)
     }
 
+    /** Yüklü Google ses tanıma hizmeti (varsayılan hizmet başka bir üreticininki olsa da Arapça için Google tercih edilir) */
+    private fun googleTanimaServisi(): android.content.ComponentName? {
+        if (googleTanimaArandi) return googleTanima
+        googleTanimaArandi = true
+        val l = runCatching { packageManager.queryIntentServices(Intent(android.speech.RecognitionService.SERVICE_INTERFACE), 0) }.getOrNull().orEmpty()
+        val s = l.firstOrNull { it.serviceInfo?.packageName == "com.google.android.googlequicksearchbox" }
+            ?: l.firstOrNull { it.serviceInfo?.packageName == "com.google.android.tts" }
+            ?: l.firstOrNull { it.serviceInfo?.packageName?.startsWith("com.google.") == true }
+        googleTanima = s?.serviceInfo?.let { android.content.ComponentName(it.packageName, it.name) }
+        return googleTanima
+    }
+
+    /** Telefondaki (internetsiz) tanıyıcı kullanılabilir mi */
+    private fun cihazUstuMumkun() = Build.VERSION.SDK_INT >= 33 && !ezCihazUstuYok &&
+        runCatching { android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this) }.getOrDefault(false)
+
+    private fun tanimaOlustur(): android.speech.SpeechRecognizer {
+        if (Build.VERSION.SDK_INT >= 33 && ezCihazUstu && cihazUstuMumkun())
+            runCatching { return android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this) }
+        ezCihazUstu = false
+        return googleTanimaServisi()?.let { runCatching { android.speech.SpeechRecognizer.createSpeechRecognizer(this, it) }.getOrNull() }
+            ?: android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+    }
+
     private fun tanimaAc() {
         if (!dinliyor) return
         ezKismi = null
-        tanima?.destroy()
-        val t = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+        ezYeniOturum = true
+        ezOturumImlec = ezImlec
+        tanima?.let { runCatching { it.destroy() } }
+        val t = runCatching { tanimaOlustur() }.getOrElse { toast("Ses tanıma başlatılamadı"); tanimaDurdur(); return }
         tanima = t
+        // Android 13+: tek oturumda kesintisiz dinleme (duraklamalarda kapanıp açılmaz, kelime kaçmaz)
+        val bolumlu = Build.VERSION.SDK_INT >= 33
         t.setRecognitionListener(object : android.speech.RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() {}
@@ -6279,6 +6330,7 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onPartialResults(p: Bundle?) {
                 if (tanima !== t || !dinliyor) return
                 val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                ezHataDenemesi = 0
                 ezberCanliTv?.text = m
                 val mt = ezTemiz(m)
                 val yeni = Ezber.karsilastir(pencere(Ezber.kelimeler(mt).size), mt, false)
@@ -6286,15 +6338,15 @@ class MainActivity : Activity(), SensorEventListener {
                 val onceki = ezKismi
                 if (onceki == null || yeni.son >= onceki.son) ezKismi = yeni
                 val kars = ezKismi ?: return
+                val d = if (ezYeniOturum) Ezber.basKayipAyikla(kars.durumlar, kars.son) else kars.durumlar
                 val g = HashMap<Int, Int>()
-                for (k in 0 until kars.son) g[ezImlec + k] = kars.durumlar[k]
+                for (k in 0 until kars.son) g[ezImlec + k] = d[k]
                 ezBoya(g)
                 if (kars.son > 0) ezKaydir(ezImlec + kars.son - 1)
             }
-            override fun onResults(p: Bundle?) {
-                if (tanima !== t) return
+            /** Kesinleşen sonucu işler: en çok doğru kelimeyi veren aday ya da canlı sonuç */
+            fun sonucIsle(p: Bundle?) {
                 val adaylar = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
-                // en çok doğru kelimeyi veren aday; eşitse daha ileri gideni
                 fun puan(k: Karsilastirma) = k.durumlar.take(k.son).count { it == 1 }
                 val en = adaylar.map { ezTemiz(it) }.map { Ezber.karsilastir(pencere(Ezber.kelimeler(it).size), it, false) }
                     .maxWithOrNull(compareBy<Karsilastirma>({ puan(it) }, { it.son }))
@@ -6302,23 +6354,56 @@ class MainActivity : Activity(), SensorEventListener {
                 // en ileri giden sonucu işle; eşitse daha çok doğru kelimesi olanı
                 val sec = listOfNotNull(en, kismi).maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
                 if (sec != null) ezIslendi(sec)
+                if (adaylar.isNotEmpty()) ezHataDenemesi = 0
+                ezberCanliTv?.text = ""
+            }
+            override fun onResults(p: Bundle?) {
+                if (tanima !== t) return
+                sonucIsle(p)
                 if (dinliyor && ezImlec < ezKelime.size) tanimaAc() else if (ezImlec >= ezKelime.size) sureBitti()
+            }
+            override fun onSegmentResults(p: Bundle) {
+                if (tanima !== t || !dinliyor) return
+                sonucIsle(p)
+                if (ezImlec >= ezKelime.size) { sureBitti(); return }
+                // ipuçları oturum başında verilir; çok ilerlendiyse bu duraklamada oturumu tazele
+                if (ezImlec - ezOturumImlec > 80) tanimaAc()
+            }
+            override fun onEndOfSegmentedSession() {
+                if (tanima !== t || !dinliyor) return
+                kismiIsle()
+                if (ezImlec >= ezKelime.size) sureBitti() else tanimaAc()
             }
             override fun onError(e: Int) {
                 if (tanima !== t || !dinliyor) return
                 kismiIsle()
                 if (ezImlec >= ezKelime.size) { sureBitti(); return }
+                fun tekrarDene(ms: Long) = handler.postDelayed({ if (dinliyor && tanima === t) tanimaAc() }, ms)
                 when (e) {
                     android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tanimaAc()
-                    android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT ->
-                        handler.postDelayed({ if (dinliyor && tanima === t) tanimaAc() }, 400)
+                    android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT -> tekrarDene(400)
+                    // Telefonda Arapça paket yoksa Google'ın internetli tanımasına dön
+                    android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                        if (ezCihazUstu) { ezCihazUstu = false; ezCihazUstuYok = true; tekrarDene(300) }
+                        else { tanimaDurdur(); toast("Ses tanıma hizmeti Arapçayı desteklemiyor. Google uygulamasını güncelleyin.") }
+                    }
                     else -> {
-                        tanimaDurdur()
-                        toast(when (e) {
-                            android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "İnternet bağlantısı gerekli"
-                            android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli"
-                            else -> "Ses tanıma hatası ($e)"
-                        })
+                        val ag = e == android.speech.SpeechRecognizer.ERROR_NETWORK || e == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == android.speech.SpeechRecognizer.ERROR_SERVER || e == android.speech.SpeechRecognizer.ERROR_SERVER_DISCONNECTED
+                        val gecici = ag || e == android.speech.SpeechRecognizer.ERROR_TOO_MANY_REQUESTS || e == android.speech.SpeechRecognizer.ERROR_AUDIO
+                        when {
+                            // İnternet sorununda telefondaki Arapça tanıyıcıya geç
+                            ag && !ezCihazUstu && cihazUstuMumkun() -> { ezCihazUstu = true; ezHataDenemesi = 0; tekrarDene(300) }
+                            gecici && ezHataDenemesi < 3 -> { ezHataDenemesi++; tekrarDene(500L shl (ezHataDenemesi - 1)) }
+                            else -> {
+                                tanimaDurdur()
+                                toast(when {
+                                    ag -> "İnternet bağlantısı gerekli"
+                                    e == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli"
+                                    e == android.speech.SpeechRecognizer.ERROR_AUDIO -> "Mikrofon kullanılamıyor. Başka bir uygulama kullanıyor olabilir."
+                                    else -> "Ses tanıma hatası ($e). Mikrofona tekrar basın."
+                                })
+                            }
+                        }
                     }
                 }
             }
@@ -6330,22 +6415,63 @@ class MainActivity : Activity(), SensorEventListener {
             putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000)
             putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000)
-            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)
+            if (ezCihazUstu) putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (bolumlu) {
+                // Oturum en az 10 dakika sürer; sonuçlar duraklamalarda parça parça gelir
+                putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 600_000)
+                putExtra(android.speech.RecognizerIntent.EXTRA_SEGMENTED_SESSION, android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS)
+            } else putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000)
             // Tanıyıcıya okunacak ayetleri ipucu olarak ver (Android 13+); sure başında Eûzü ve besmele de
-            val sira = ezKelime.subList(ezImlec.coerceIn(0, ezKelime.size), minOf(ezKelime.size, ezImlec + 40))
+            val sira = ezKelime.subList(ezImlec.coerceIn(0, ezKelime.size), minOf(ezKelime.size, ezImlec + if (bolumlu) 100 else 40))
             val bas = if (ezImlec == 0) Ezber.kelimeler("أعوذ بالله من الشيطان الرجيم" + (if (ezberSure != 1 && ezberSure != 9) " " + Ezber.BESMELE_METIN else "")) else emptyList()
-            putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", Ezber.ipuclari(bas + sira))
+            putStringArrayListExtra("android.speech.extra.BIASING_STRINGS",
+                if (bolumlu) Ezber.ipuclari(bas + sira, parca = 25, tek = 35, enFazla = 60) else Ezber.ipuclari(bas + sira))
         }
         runCatching { t.startListening(i) }.onFailure { toast("Ses tanıma başlatılamadı"); tanimaDurdur() }
+    }
+
+    /** Dokunulan noktadaki kelimenin sırası (yoksa null) */
+    private fun ezDokunulanKelime(tv: TextView): Int? {
+        val lay = tv.layout ?: return null
+        if (ezBas.size != ezKelime.size || ezDurum.size != ezKelime.size) return null
+        val satir = lay.getLineForVertical((ezDokunY - tv.totalPaddingTop + tv.scrollY).toInt())
+        val ofs = lay.getOffsetForHorizontal(satir, ezDokunX - tv.totalPaddingLeft + tv.scrollX)
+        val w = ezBas.indices.lastOrNull { ezBas[it] <= ofs } ?: return null
+        return if (ofs <= ezBit[w]) w else null
+    }
+
+    /** Ses tanımanın yanlış işaretlediği kelimeyi kullanıcı doğru sayar */
+    private fun ezDogruOkudumSor(w: Int) {
+        val ok = when (ezDurum[w]) { 3 -> "atlandı"; 5 -> "duyulamadı"; else -> ezOkunan[w] ?: "?" }
+        AlertDialog.Builder(this, diyalogTema()).setTitle(ezKelime[w])
+            .setMessage("Ses tanıma bu kelimeyi \"$ok\" olarak algıladı. Doğru okuduysanız hata sayılmasın.")
+            .setPositiveButton("Doğru okudum") { _, _ -> ezDogruSay(w) }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun ezDogruSay(w: Int) {
+        if (w !in ezDurum.indices) return
+        ezDurum[w] = 1
+        val a = ezAyetIdx[w]
+        if (ezDegerlendi[a] && ezAyetBas[a] >= 0) {
+            val kel = ezAyetBas[a]..ezAyetSon[a]
+            val temiz = kel.none { ezDurum[it] == 2 || ezDurum[it] == 3 || ezDurum[it] == 4 || ezDurum[it] == 5 }
+            Ezber.hataDuzelt(this, ezberSure, ezberAyetler[a].no, ezKelime[w], ezHataKayitli[a], temiz && ezHataliSayildi[a], ezOnceki[a])
+            if (temiz) ezHataliSayildi[a] = false
+        }
+        ezKirli = 0; ezGorunen.fill(-1); ezBoya(emptyMap()); hataSayisiGuncelle()
     }
 
     /** Kesinleşen tanıma sonucunu imlece işler, biten ayetleri değerlendirir. */
     private fun ezIslendi(k: Karsilastirma) {
         if (k.son <= 0) { ezBoya(emptyMap()); return }
+        // yeni açılan dinlemenin baştaki duyulmayan kelimeleri hata sayılmaz
+        val dur = if (ezYeniOturum) Ezber.basKayipAyikla(k.durumlar, k.son) else k.durumlar
+        ezYeniOturum = false
         var hata = false
         for (x in 0 until k.son) {
             val i = ezImlec + x
-            ezDurum[i] = k.durumlar[x]; ezOkunan[i] = k.eslesen.getOrNull(x)
+            ezDurum[i] = dur[x]; ezOkunan[i] = k.eslesen.getOrNull(x)
             if (ezDurum[i] == 2 || ezDurum[i] == 3) hata = true
         }
         ezImlec += k.son
@@ -6358,10 +6484,16 @@ class MainActivity : Activity(), SensorEventListener {
             if (kel.any { ezDurum[it] == 4 }) continue
             val no = ezberAyetler[a].no
             val hatali = kel.any { ezDurum[it] == 2 || ezDurum[it] == 3 }
+            val duyulmadi = kel.any { ezDurum[it] == 5 }
             if (ezGizli) kel.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.forEach { Ezber.hataKaydet(this, ezberSure, no, ezKelime[it]) }
+            ezHataKayitli[a] = ezGizli
             when {
                 !ezGizli || ezGozAtildi[a] -> Ezber.calisildi(this, ezberSure, no)   // bakarak okuma ezber sayılmaz
-                hatali -> Ezber.hataliOkundu(this, ezberSure, no)
+                hatali -> {
+                    ezOnceki[a] = Ezber.tekrarDurumu(this, ezberSure, no); ezHataliSayildi[a] = true
+                    Ezber.hataliOkundu(this, ezberSure, no)
+                }
+                duyulmadi -> Ezber.calisildi(this, ezberSure, no)   // duyulmayan kelime varken ezber sayılmaz, hata da sayılmaz
                 else -> Ezber.dogruOkundu(this, ezberSure, no)
             }
         }
