@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # Play Store'a anahtarsız giriş (Workload Identity Federation) için
 
 jobs:
   build:
@@ -69,25 +70,22 @@ jobs:
             EzanVakti-PlayStore.aab
             EzanVakti-PlayStore.aab
 
-      - name: Play Store anahtarı var mı
-        id: play
+      # Play Store: JSON anahtarı yerine Google Cloud kimlik havuzuyla anahtarsız giriş.
+      - name: Google'a anahtarsız giriş (Play Store için)
+        id: play_giris
         if: env.SESSIZ != 'true'
-        env:
-          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$PLAY_JSON" ]; then echo "var=1" >> "$GITHUB_OUTPUT"; else echo "Play Store anahtarı yok, yükleme atlanıyor"; fi
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/917302348003/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-yukleme@project-edfa43bc-ac39-4519-8bf.iam.gserviceaccount.com
 
       - name: Play Store'a yükle (taslak olarak)
-        if: steps.play.outputs.var == '1'
+        if: env.SESSIZ != 'true' && steps.play_giris.outcome == 'success'
         continue-on-error: true
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.serdar.ezanvakti
-          releaseFiles: EzanVakti-PlayStore.aab
-          releaseName: 1.0.${{ github.run_number }}
-          track: production
-          status: draft
+        run: |
+          pip install -q google-auth requests
+          python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab 1.0.${{ github.run_number }}
 
       - name: Yeni sürüm sinyali gönder (eski sürümdekilere güncelleme uyarısı)
         if: env.SESSIZ != 'true'
