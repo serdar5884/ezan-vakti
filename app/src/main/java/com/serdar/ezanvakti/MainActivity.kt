@@ -6789,7 +6789,7 @@ class MainActivity : Activity(), SensorEventListener {
             var en: Pair<Int, Int>? = null; var enD = Int.MAX_VALUE
             for ((s2, a2) in adaylar) {
                 val t = runCatching {
-                    if (model) KuranHakem.sure(this, s2)?.get(a2)?.ph
+                    if (model) Fonetik.sure(this, s2)?.get(a2)?.ph
                     else Ezber.sure(this, s2).firstOrNull { it.no == a2 }?.metin?.let { Ezber.normal(it) }
                 }.getOrNull() ?: continue
                 val d = KuranHakem.iskeletMesafe(t, h)
