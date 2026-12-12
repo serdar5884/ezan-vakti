@@ -5,15 +5,17 @@ Kimlik bilgisi google-github-actions/auth adımının yazdığı dosyadan gelir
 
 Kullanım:
   python play_yukle.py dene                      # yalnız bağlantı ve izin denemesi, hiçbir şey yüklemez
-  python play_yukle.py yukle DOSYA.aab AD        # AAB'yi üretim kanalına taslak olarak yükler
+  python play_yukle.py yukle DOSYA.aab AD        # AAB'yi kapalı test kanalına taslak olarak yükler
 """
 import sys
+from urllib.parse import quote
 
 import google.auth
 from google.auth.transport.requests import AuthorizedSession
 
 PAKET = "com.serdar.ezanvakti"
-KANAL = "production"
+# Kapalı test kanalı. Play'deki adı "Ezanvaktim " (sonunda boşluk olabilir), bu yüzden adı boşluksuz karşılaştırılır.
+KANAL = "Ezanvaktim"
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PAKET
 YUKLEME = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/" + PAKET
 
@@ -30,14 +32,25 @@ def kontrol(yanit, ne):
     return yanit.json() if yanit.content else {}
 
 
+def kanal_bul(s, eid):
+    kanallar = kontrol(s.get(f"{API}/edits/{eid}/tracks"), "kanalları oku").get("tracks", [])
+    for k in kanallar:
+        if k["track"].strip().lower() == KANAL.lower():
+            return k["track"], kanallar
+    print(f"HATA: Play'de '{KANAL}' adlı kanal bulunamadı. Kanallar: {[k['track'] for k in kanallar]}")
+    s.delete(f"{API}/edits/{eid}")
+    sys.exit(1)
+
+
 def dene():
     s = oturum()
     duzen = kontrol(s.post(f"{API}/edits", json={}), "düzenleme aç")
     eid = duzen["id"]
     print("Play bağlantısı tamam, düzenleme açıldı:", eid)
     try:
-        kanallar = kontrol(s.get(f"{API}/edits/{eid}/tracks"), "kanalları oku")
-        for k in kanallar.get("tracks", []):
+        hedef, kanallar = kanal_bul(s, eid)
+        print(f"Hedef kanal bulundu: '{hedef}'")
+        for k in kanallar:
             surumler = [f"{r.get('name', '?')} ({r.get('status')})" for r in k.get("releases", [])]
             print(f"  {k['track']}: {', '.join(surumler) or 'boş'}")
     finally:
@@ -48,6 +61,7 @@ def dene():
 def yukle(dosya, ad):
     s = oturum()
     eid = kontrol(s.post(f"{API}/edits", json={}), "düzenleme aç")["id"]
+    hedef, _ = kanal_bul(s, eid)
     with open(dosya, "rb") as f:
         paket = kontrol(
             s.post(
@@ -62,8 +76,8 @@ def yukle(dosya, ad):
     print("AAB yüklendi, sürüm kodu:", kod)
     kontrol(
         s.put(
-            f"{API}/edits/{eid}/tracks/{KANAL}",
-            json={"track": KANAL, "releases": [{"name": ad, "versionCodes": [kod], "status": "draft"}]},
+            f"{API}/edits/{eid}/tracks/{quote(hedef, safe='')}",
+            json={"track": hedef, "releases": [{"name": ad, "versionCodes": [kod], "status": "draft"}]},
         ),
         "kanala taslak ekle",
     )
@@ -71,7 +85,7 @@ def yukle(dosya, ad):
     if y.status_code >= 300 and "changesNotSentForReview" in y.text:
         y = s.post(f"{API}/edits/{eid}:commit?changesNotSentForReview=true")
     kontrol(y, "kaydet")
-    print(f"Tamam: {ad} ({kod}) Play Console'da {KANAL} kanalına taslak olarak eklendi.")
+    print(f"Tamam: {ad} ({kod}) Play Console'da '{hedef}' kanalına taslak olarak eklendi.")
 
 
 if __name__ == "__main__":
