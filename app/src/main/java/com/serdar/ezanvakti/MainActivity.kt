@@ -7137,7 +7137,7 @@ class MainActivity : Activity(), SensorEventListener {
                     if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli) return@runOnUiThread
                     val isaretli = m?.get(ayetNo)
                     if (isaretli == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
-                    val sb = Tecvid.boya(isaretli) { k ->
+                    val sb = Tecvid.duzMetneBoya(isaretli, a.metin) { k ->
                         AlertDialog.Builder(this, diyalogTema()).setTitle(k.ad).setMessage(k.aciklama)
                             .setPositiveButton("Tamam", null).setNeutralButton("Tüm kurallar") { _, _ -> mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }.show()
                     }

@@ -103,4 +103,67 @@ object Tecvid {
         while (sb.isNotEmpty() && sb.last().isWhitespace()) sb.delete(sb.length - 1, sb.length)
         return sb
     }
+
+    private fun temelMi(c: Char) = (c in 'ء'..'غ') || (c in 'ف'..'ي') || c == 'ٱ' || c == 'ک' || c == 'ی' || c == 'ہ'
+    private fun normal(c: Char) = when (c) {
+        'ٱ', 'أ', 'إ', 'آ' -> 'ا'
+        'ى', 'ی', 'ئ' -> 'ي'
+        'ؤ' -> 'و'
+        'ک' -> 'ك'
+        'ہ' -> 'ه'
+        else -> c
+    }
+
+    /**
+     * Tecvid renklerini düz (Türkiye hattı) metnin üzerine taşır: işaretli Osmanlı (Medine) metnin
+     * harfleri düz metnin harfleriyle eşleştirilir, renkli harfin karşılığı aynı renge boyanır.
+     */
+    fun duzMetneBoya(isaretli: String, duz: String, dokun: (TecvidKurali) -> Unit): SpannableStringBuilder {
+        // 1) İşaretli metni çöz: her karakterin kuralı
+        val u = StringBuilder(); val kural = ArrayList<TecvidKurali?>()
+        var i = 0
+        for (m in ETIKET.findAll(isaretli)) {
+            isaretli.substring(i, m.range.first).forEach { u.append(it); kural.add(null) }
+            val sinif = m.groups[1]?.value; val ic = m.groups[2]?.value
+            if (sinif != null && ic != null) { val k = KURALLAR[sinif]; ic.forEach { u.append(it); kural.add(k) } }
+            i = m.range.last + 1
+        }
+        isaretli.substring(i).forEach { u.append(it); kural.add(null) }
+        // 2) Temel harfler ve her temel harfin kuralı (harekedeki kural önceki harfe yazılır)
+        val uT = ArrayList<Int>(); val uK = ArrayList<TecvidKurali?>()
+        for (x in u.indices) {
+            if (temelMi(u[x])) { uT.add(x); uK.add(kural[x]) }
+            else if (kural[x] != null && uK.isNotEmpty() && uK[uK.size - 1] == null) uK[uK.size - 1] = kural[x]
+        }
+        val dT = duz.indices.filter { temelMi(duz[it]) }
+        val a = uT.map { normal(u[it]) }; val b = dT.map { normal(duz[it]) }
+        // 3) En uzun ortak dizi ile eşleştir
+        val n = a.size; val mm = b.size
+        val dp = Array(n + 1) { IntArray(mm + 1) }
+        for (x in n - 1 downTo 0) for (y in mm - 1 downTo 0)
+            dp[x][y] = if (a[x] == b[y]) dp[x + 1][y + 1] + 1 else maxOf(dp[x + 1][y], dp[x][y + 1])
+        val renkli = arrayOfNulls<TecvidKurali>(mm)
+        var x = 0; var y = 0
+        while (x < n && y < mm) {
+            when {
+                a[x] == b[y] -> { renkli[y] = uK[x]; x++; y++ }
+                dp[x + 1][y] >= dp[x][y + 1] -> x++
+                else -> y++
+            }
+        }
+        // 4) Düz metni boya: temel harf ve ardındaki harekeler birlikte
+        val sb = SpannableStringBuilder(duz.trimEnd())
+        for (j in 0 until mm) {
+            val k = renkli[j] ?: continue
+            val bas = dT[j]
+            var son = bas + 1
+            while (son < sb.length && !temelMi(sb[son]) && !sb[son].isWhitespace()) son++
+            sb.setSpan(ForegroundColorSpan(k.renk), bas, son, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(object : ClickableSpan() {
+                override fun onClick(widget: View) = dokun(k)
+                override fun updateDrawState(ds: TextPaint) { ds.isUnderlineText = false; ds.color = k.renk }
+            }, bas, son, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
 }
