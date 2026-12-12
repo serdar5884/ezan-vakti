@@ -5934,6 +5934,8 @@ class MainActivity : Activity(), SensorEventListener {
         hk.addView(yazi("Ayet kaç kez hatasız okununca ezberlendi sayılsın", 14f, YAZI, true), lp(ust = 14, alt = 8))
         val th = listOf(1, 3, 5, 7)
         hk.addView(secimSeridi(th.map { "$it kez" }, th.indexOf(Ezber.tekrarHedefi(this)).coerceAtLeast(1)) { Ezber.setTekrarHedefi(this, th[it]); goster(Sayfa.EZBER) })
+        hk.addView(anahtar("Hatada titreşim", "Yanlış, atlanan ya da fazladan okunan kelimede kısa titreşim", Ezber.hataTitresim(this)) { Ezber.setHataTitresim(this, it) }, lp(ust = 10))
+        hk.addView(anahtar("Hatada sesli uyarı", "Aynı anda kısa bir uyarı sesi çalar", Ezber.hataSesi(this)) { Ezber.setHataSesi(this, it) }, lp(ust = 4))
         k.addView(hk)
 
         // Aralıklı tekrar: bugün tekrar edilmesi gerekenler
@@ -5974,6 +5976,21 @@ class MainActivity : Activity(), SensorEventListener {
             })
             hc.addView(yazi("Dokunarak o ayeti tekrar çalışabilirsiniz.", 11.5f, YAZI2), lp(ust = 6))
             k.addView(hc)
+        }
+
+        // Karıştırılan benzer ayetler
+        val kar = Ezber.karismalar(this)
+        if (kar.isNotEmpty()) {
+            val kc = kart(14)
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(yazi("Karıştırdığınız benzer ayetler", 16f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi("Temizle", 12.5f, YAZI2).apply { setOnClickListener { Ezber.karismaSil(this@MainActivity); goster(Sayfa.EZBER) } })
+            kc.addView(ust)
+            for (x in kar) kc.addView(yazi("${Kuran.sureler[x.sure - 1].ad} ${x.ayet}  ↔  ${Kuran.sureler[x.sure2 - 1].ad} ${x.ayet2}  ·  ${x.sayi} kez", 13.5f, YAZI2).apply {
+                setPadding(0, dp(6), 0, dp(2)); setOnClickListener { benzerGoster(x.sure, x.ayet, x.sure2, x.ayet2) }
+            })
+            kc.addView(yazi("Dokunarak iki ayetin farkını görebilirsiniz.", 11.5f, YAZI2), lp(ust = 6))
+            k.addView(kc)
         }
 
         // Son oturumlar
@@ -6035,6 +6052,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezBit = IntArray(0)
     private var ezDurum = IntArray(0)        // 0 gizli, 1 doğru, 2 yanlış, 3 eksik, 4 atlandı (gösterilir)
     private var ezOkunan = arrayOfNulls<String>(0)
+    private var ezFazla = arrayOfNulls<String>(0)              // kelimeden sonra fazladan okunan (metinde olmayan)
+    private var ezKarisma = arrayOfNulls<Pair<Int, Int>>(0)    // ayetin karıştırıldığı benzer ayet
+    private var ezSonModel = false                             // son sonuç Kur'an modelinden mi (duyulan fonetik)
     private var ezAyetBas = IntArray(0)
     private var ezAyetSon = IntArray(0)
     private var ezKirli = 0
@@ -6167,7 +6187,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezAyetBas = IntArray(ezberAyetler.size) { -1 }; ezAyetSon = IntArray(ezberAyetler.size) { -1 }
         for (w in k.indices) { val a = ai[w]; if (ezAyetBas[a] < 0) ezAyetBas[a] = w; ezAyetSon[a] = w }
         ezGozAtildi = BooleanArray(ezberAyetler.size); ezKirli = 0
-        ezDurum = IntArray(k.size); ezOkunan = arrayOfNulls(k.size)
+        ezDurum = IntArray(k.size); ezOkunan = arrayOfNulls(k.size); ezFazla = arrayOfNulls(k.size); ezKarisma = arrayOfNulls(ezberAyetler.size)
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
@@ -6394,9 +6414,11 @@ class MainActivity : Activity(), SensorEventListener {
         if (restart && !modelle) tanimaAc()
     }
 
-    private fun ezHatalar(): List<String> = ezKelime.indices.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.map {
-        val a = ezberAyetler[ezAyetIdx[it]]
-        "${ezberSure}:${a.no}   ${ezKelime[it]}  ←  " + (if (ezDurum[it] == 3) "(atlandı)" else ezOkunan[it] ?: "?")
+    private fun ezHatalar(): List<String> = ezKelime.indices.flatMap { w ->
+        val a = ezberAyetler[ezAyetIdx[w]]; val l = ArrayList<String>()
+        if (ezDurum[w] == 2 || ezDurum[w] == 3) l.add("${ezberSure}:${a.no}   ${ezKelime[w]}  ←  " + (if (ezDurum[w] == 3) "(atlandı)" else ezOkunan[w] ?: "?"))
+        ezFazla.getOrNull(w)?.let { l.add("${ezberSure}:${a.no}   (fazladan)  ←  $it") }
+        l
     }
 
     private fun hataSayisiGuncelle() { val n = ezHatalar().size; ezHataTv?.text = if (n > 0) "✗$n" else "✗"; ezHataTv?.setTextColor(if (n > 0) Color.parseColor("#E5484D") else YAZI) }
@@ -6428,6 +6450,42 @@ class MainActivity : Activity(), SensorEventListener {
                     typeface = trHat; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
+        }
+        val fazlalar = ezKelime.indices.filter { ezFazla.getOrNull(it) != null }
+        if (fazlalar.isNotEmpty()) {
+            k.addView(yazi("Fazladan okunanlar", 14f, Color.parseColor("#E5484D"), true), lp(ust = 14))
+            fazlalar.forEach { w ->
+                val a = ezberAyetler[ezAyetIdx[w]]
+                k.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
+                    setOnClickListener {
+                        dlg?.dismiss()
+                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Fazladan okunan")
+                            .setMessage("\"${ezKelime[w]}\" kelimesinden sonra metinde olmayan bir şey duyuldu. Fazladan okumadıysanız hata sayılmasın.")
+                            .setPositiveButton("Fazladan okumadım") { _, _ -> ezFazla[w] = null; hataSayisiGuncelle() }
+                            .setNegativeButton("Vazgeç", null).show()
+                    }
+                    addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
+                    addView(TextView(this@MainActivity).apply {
+                        text = SpannableStringBuilder().apply {
+                            append(ezKelime[w]); append("  +  ")
+                            val b = length; append(ezFazla[w] ?: "")
+                            setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
+                        }
+                        typeface = trHat; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                })
+            }
+        }
+        val karisan = ezKarisma.indices.filter { ezKarisma[it] != null }
+        if (karisan.isNotEmpty()) {
+            k.addView(yazi("Benzer ayetle karıştırma", 14f, Color.parseColor("#E5484D"), true), lp(ust = 14))
+            karisan.forEach { a ->
+                val b = ezKarisma[a]!!; val no = ezberAyetler[a].no
+                k.addView(yazi("${Kuran.sureler[ezberSure - 1].ad} $no. ayeti ${Kuran.sureler[b.first - 1].ad} ${b.second}. ayetle karıştırmış olabilirsiniz ›", 14f, YAZI).apply {
+                    setPadding(0, dp(8), 0, dp(8)); setOnClickListener { dlg?.dismiss(); benzerGoster(ezberSure, no, b.first, b.second) }
+                })
+            }
         }
         if (l.isEmpty()) k.addView(yazi("Kelime hatası yok.", 14f, YAZI2), lp(ust = 4))
         if (notlu.isNotEmpty()) {
@@ -6479,7 +6537,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun kismiIsle() {
         val k = ezKismi ?: return
         ezKismi = null
-        if (ezDurum.size == ezKelime.size && ezImlec + k.son <= ezKelime.size && k.son > 0) ezIslendi(k)
+        if (ezDurum.size == ezKelime.size && ezImlec + k.son <= ezKelime.size && k.son > 0) { ezSonModel = false; ezIslendi(k) }
     }
 
     /** Yüklü Google ses tanıma hizmeti (varsayılan hizmet başka bir üreticininki olsa da Arapça için Google tercih edilir) */
@@ -6549,7 +6607,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val kismi = ezKismi; ezKismi = null
                 // en ileri giden sonucu işle; eşitse daha çok doğru kelimesi olanı
                 val sec = listOfNotNull(en, kismi).maxWithOrNull(compareBy<Karsilastirma>({ it.son }, { puan(it) }))
-                if (sec != null) ezIslendi(sec)
+                if (sec != null) { ezSonModel = false; ezIslendi(sec) }
                 if (adaylar.isNotEmpty()) ezHataDenemesi = 0
                 ezberCanliTv?.text = ""
             }
@@ -6668,7 +6726,7 @@ class MainActivity : Activity(), SensorEventListener {
         for (x in 0 until k.son) {
             val i = ezImlec + x
             ezDurum[i] = dur[x]; ezOkunan[i] = k.eslesen.getOrNull(x)
-            if (ezDurum[i] == 2 || ezDurum[i] == 3) hata = true
+            if (ezDurum[i] == 2 || ezDurum[i] == 3 || ezFazla.getOrNull(i) != null) hata = true
         }
         ezImlec += k.son
         // tamamlanan ayetler
@@ -6679,7 +6737,8 @@ class MainActivity : Activity(), SensorEventListener {
             val kel = ezAyetBas[a]..ezAyetSon[a]
             if (kel.any { ezDurum[it] == 4 }) continue
             val no = ezberAyetler[a].no
-            val hatali = kel.any { ezDurum[it] == 2 || ezDurum[it] == 3 }
+            val hatali = kel.any { ezDurum[it] == 2 || ezDurum[it] == 3 || ezFazla.getOrNull(it) != null }
+            if (hatali && ezGizli && !ezGozAtildi[a]) ezKarismaBak(a)
             val duyulmadi = kel.any { ezDurum[it] == 5 }
             if (ezGizli) kel.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.forEach { Ezber.hataKaydet(this, ezberSure, no, ezKelime[it]) }
             ezHataKayitli[a] = ezGizli
@@ -6695,7 +6754,91 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (ezImlec < ezKelime.size) ezberAyet = ezAyetIdx[ezImlec]
         ezBoya(emptyMap()); hataSayisiGuncelle(); ezKaydir(ezImlec - 1)
-        if (hata) titret(120)
+        if (hata) ezUyar()
+    }
+
+    /** Hatalı kelimede (ayarlara göre) titreşim ve kısa uyarı sesi */
+    private fun ezUyar() {
+        if (Ezber.hataTitresim(this)) runCatching {
+            val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
+            else getSystemService(Vibrator::class.java)
+            v?.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+        if (Ezber.hataSesi(this)) runCatching {
+            val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 45)
+            t.startTone(android.media.ToneGenerator.TONE_PROP_NACK, 180)
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { t.release() } }, 500)
+        }
+    }
+
+    /** Hatalı okunan ayetin, duyulana göre benzer (müteşabih) bir ayetle karıştırılıp karıştırılmadığına bakar */
+    private fun ezKarismaBak(a: Int) {
+        val s = ezberSure; val no = ezberAyetler[a].no
+        val adaylar = Ezber.benzerler(this, s, no)
+        if (adaylar.isEmpty()) return
+        val model = ezSonModel
+        val kel = ezAyetBas[a]..ezAyetSon[a]
+        val duy = kel.mapNotNull { if (ezDurum[it] == 3) null else ezOkunan[it] }.toMutableList()
+        kel.forEach { w -> ezFazla.getOrNull(w)?.let { duy.add(it) } }
+        if (duy.isEmpty()) return
+        val bek = (if (model) ezModelRef?.get(no)?.ph else Ezber.normal(ezberAyetler[a].metin)) ?: return
+        val h = if (model) duy.joinToString("") else Ezber.normal(duy.joinToString(" "))
+        val sira = ezModelSira
+        Thread {
+            val dA = KuranHakem.iskeletMesafe(bek, h)
+            var en: Pair<Int, Int>? = null; var enD = Int.MAX_VALUE
+            for ((s2, a2) in adaylar) {
+                val t = runCatching {
+                    if (model) KuranHakem.sure(this, s2)?.get(a2)?.ph
+                    else Ezber.sure(this, s2).firstOrNull { it.no == a2 }?.metin?.let { Ezber.normal(it) }
+                }.getOrNull() ?: continue
+                val d = KuranHakem.iskeletMesafe(t, h)
+                if (d < enD) { enD = d; en = s2 to a2 }
+            }
+            val b = en ?: return@Thread
+            if (enD + 2 > dA || enD * 3 > KuranHakem.iskelet(h).length) return@Thread
+            runOnUiThread {
+                if (sira != ezModelSira || a >= ezKarisma.size || ezberSure != s) return@runOnUiThread
+                ezKarisma[a] = b
+                Ezber.karismaKaydet(this, s, no, b.first, b.second)
+                if (dinliyor) ezberCanliTv?.text = "${Kuran.sureler[b.first - 1].ad} ${b.second}. ayetle karıştırmış olabilirsiniz (✗ listesinde)"
+                hataSayisiGuncelle()
+            }
+        }.start()
+    }
+
+    /** İki benzer ayeti alt alta gösterir; farklı kelimeler renkli */
+    private fun benzerGoster(s1: Int, a1: Int, s2: Int, a2: Int) {
+        Thread {
+            val m1 = runCatching { Ezber.sure(this, s1).firstOrNull { it.no == a1 } }.getOrNull()
+            val m2 = runCatching { Ezber.sure(this, s2).firstOrNull { it.no == a2 } }.getOrNull()
+            runOnUiThread {
+                if (m1 == null || m2 == null) { toast("Ayetler yüklenemedi. İnternet bağlantısını kontrol edin."); return@runOnUiThread }
+                val k1 = Ezber.kelimeler(m1.metin); val k2 = Ezber.kelimeler(m2.metin)
+                val o1 = Ezber.ortakKelimeler(k1, k2); val o2 = Ezber.ortakKelimeler(k2, k1)
+                val kutu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+                fun ekle(s: Int, a: Int, k: List<String>, o: BooleanArray, renk: Int) {
+                    kutu.addView(yazi("${Kuran.sureler[s - 1].ad} $a. ayet", 13.5f, renk, true), lp(ust = 10))
+                    kutu.addView(TextView(this).apply {
+                        text = SpannableStringBuilder().apply {
+                            k.forEachIndexed { i, w ->
+                                if (i > 0) append(" ")
+                                val b = length; append(w)
+                                if (!o[i]) setSpan(android.text.style.ForegroundColorSpan(renk), b, length, 0)
+                            }
+                        }
+                        typeface = trHat; textSize = 24f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
+                        gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.3f)
+                    }, lp(ust = 4))
+                }
+                ekle(s1, a1, k1, o1, Color.parseColor("#2E9E6A"))
+                ekle(s2, a2, k2, o2, Color.parseColor("#E5484D"))
+                kutu.addView(yazi("Renkli kelimeler iki ayette farklı olan yerlerdir.", 12f, YAZI2), lp(ust = 12))
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Benzer ayetler")
+                    .setView(ScrollView(this).apply { addView(kutu) })
+                    .setPositiveButton("Tamam", null).show()
+            }
+        }.start()
     }
 
     private fun sureBitti() {
@@ -6844,6 +6987,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
         for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
         val notSayisi = u.notlar.sumOf { it.size }
+        for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
+        ezSonModel = true
         ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
         if (dinliyor) ezberCanliTv?.text = if (notSayisi > 0) "Tecvid notu: $notSayisi (mor kelimelere dokunun)" else ""
         if (ezImlec >= ezKelime.size && dinliyor) sureBitti()

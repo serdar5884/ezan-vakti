@@ -258,6 +258,58 @@ object Ezber {
     }
     fun hataGecmisiSil(ctx: Context) = sp(ctx).edit().remove("hg").apply()
 
+    // ---- Hata uyarıları
+    fun hataTitresim(ctx: Context) = sp(ctx).getBoolean("uyariTitresim", true)
+    fun setHataTitresim(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("uyariTitresim", v).apply()
+    fun hataSesi(ctx: Context) = sp(ctx).getBoolean("uyariSes", false)
+    fun setHataSesi(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("uyariSes", v).apply()
+
+    // ---- Benzer ayetler (müteşabihat): ortak ifadesi çok olan ayetler, assets/benzer.tsv
+    @Volatile private var benzerHarita: Map<String, List<Pair<Int, Int>>>? = null
+    fun benzerler(ctx: Context, sure: Int, ayet: Int): List<Pair<Int, Int>> {
+        val m = benzerHarita ?: runCatching {
+            val h = HashMap<String, List<Pair<Int, Int>>>()
+            ctx.assets.open("benzer.tsv").bufferedReader(Charsets.UTF_8).forEachLine { l ->
+                val p = l.split('\t'); if (p.size < 2) return@forEachLine
+                h[p[0]] = p[1].split(',').mapNotNull { x -> val q = x.split(':'); val a = q.getOrNull(0)?.toIntOrNull(); val b = q.getOrNull(1)?.toIntOrNull(); if (a != null && b != null) a to b else null }
+            }
+            h
+        }.getOrElse { emptyMap() }.also { benzerHarita = it }
+        return m["$sure:$ayet"] ?: emptyList()
+    }
+
+    /** Okurken bir ayeti benzer bir ayetle karıştırma kaydı */
+    data class Karisma(val sure: Int, val ayet: Int, val sure2: Int, val ayet2: Int, val sayi: Int)
+    fun karismaKaydet(ctx: Context, sure: Int, ayet: Int, sure2: Int, ayet2: Int) {
+        val j = JSONObject(sp(ctx).getString("kr", "{}")!!)
+        val k = "$sure:$ayet>$sure2:$ayet2"
+        j.put(k, j.optInt(k, 0) + 1)
+        sp(ctx).edit().putString("kr", j.toString()).apply()
+    }
+    fun karismalar(ctx: Context, n: Int = 8): List<Karisma> {
+        val j = JSONObject(sp(ctx).getString("kr", "{}")!!)
+        return j.keys().asSequence().mapNotNull { k ->
+            val p = k.split(">"); val a = p.getOrNull(0)?.split(":"); val b = p.getOrNull(1)?.split(":")
+            val s1 = a?.getOrNull(0)?.toIntOrNull(); val a1 = a?.getOrNull(1)?.toIntOrNull()
+            val s2 = b?.getOrNull(0)?.toIntOrNull(); val a2 = b?.getOrNull(1)?.toIntOrNull()
+            if (s1 == null || a1 == null || s2 == null || a2 == null) null else Karisma(s1, a1, s2, a2, j.optInt(k))
+        }.sortedByDescending { it.sayi }.take(n).toList()
+    }
+    fun karismaSil(ctx: Context) = sp(ctx).edit().remove("kr").apply()
+
+    /** İki metnin kelime farkları: her kelime için ortak mı (true) */
+    fun ortakKelimeler(a: List<String>, b: List<String>): BooleanArray {
+        val x = a.map { normal(it) }; val y = b.map { normal(it) }
+        val d = Array(x.size + 1) { IntArray(y.size + 1) }
+        for (i in x.indices.reversed()) for (j in y.indices.reversed())
+            d[i][j] = if (x[i] == y[j]) d[i + 1][j + 1] + 1 else maxOf(d[i + 1][j], d[i][j + 1])
+        val o = BooleanArray(x.size); var i = 0; var j = 0
+        while (i < x.size && j < y.size) {
+            if (x[i] == y[j]) { o[i] = true; i++; j++ } else if (d[i + 1][j] >= d[i][j + 1]) i++ else j++
+        }
+        return o
+    }
+
     /** Aralıklı tekrar durumunun anlık kopyası (hatalı sayılan okumayı geri almak için) */
     data class TekrarDurum(val seviye: Int?, val zaman: Long?)
     fun tekrarDurumu(ctx: Context, sure: Int, ayet: Int): TekrarDurum {
