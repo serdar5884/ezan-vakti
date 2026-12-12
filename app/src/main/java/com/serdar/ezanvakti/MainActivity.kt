@@ -272,6 +272,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
+        EzberKayit.durdur()
         onPlanda = false
         Duyurular.dinleyici = null
         // Arka plana geçince ders anlatımı ve sıralı dinleme sussun
@@ -5936,6 +5937,18 @@ class MainActivity : Activity(), SensorEventListener {
         hk.addView(secimSeridi(th.map { "$it kez" }, th.indexOf(Ezber.tekrarHedefi(this)).coerceAtLeast(1)) { Ezber.setTekrarHedefi(this, th[it]); goster(Sayfa.EZBER) })
         hk.addView(anahtar("Hatada titreşim", "Yanlış, atlanan ya da fazladan okunan kelimede kısa titreşim", Ezber.hataTitresim(this)) { Ezber.setHataTitresim(this, it) }, lp(ust = 10))
         hk.addView(anahtar("Hatada sesli uyarı", "Aynı anda kısa bir uyarı sesi çalar", Ezber.hataSesi(this)) { Ezber.setHataSesi(this, it) }, lp(ust = 4))
+        hk.addView(anahtar("Okumamı telefonda sakla", "Hatalı yerleri sonradan kendi sesinizden dinlemek için (Kur'an'a özel dinleme açıkken). Kayıtlar yalnız bu telefonda kalır, hiçbir yere gönderilmez; 30 günden eskiler silinir.",
+            EzberKayit.acik(this)) { EzberKayit.setAcik(this, it) }, lp(ust = 4))
+        val kb = EzberKayit.boyut(this)
+        if (kb > 0) hk.addView(yazi("Kayıtları sil (%.1f MB)".format(kb / 1048576f), 13.5f, VURGU, true).apply {
+            setPadding(0, dp(6), 0, dp(6))
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Ses kayıtları silinsin mi?")
+                    .setMessage("Ezberde sakladığınız tüm okuma kayıtları bu telefondan silinir. Hata listeleri ve ilerlemeniz kalır.")
+                    .setPositiveButton("Sil") { _, _ -> EzberKayit.durdur(); EzberKayit.hepsiniSil(this@MainActivity); ezKayitDir = null; ezSes.fill(null); ezFazlaSes.fill(null); toast("Kayıtlar silindi"); goster(Sayfa.EZBER) }
+                    .setNegativeButton("Vazgeç", null).show()
+            }
+        })
         k.addView(hk)
 
         // Aralıklı tekrar: bugün tekrar edilmesi gerekenler
@@ -5968,13 +5981,14 @@ class MainActivity : Activity(), SensorEventListener {
             for (t in tak) hc.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(2))
                 addView(yazi("${Kuran.sureler[t.sure - 1].ad} ${t.ayet}. ayet · ${t.sayi} kez", 13.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
+                EzberKayit.bul(this@MainActivity, t.sure, t.ayet, t.kelime)?.let { p -> addView(calDugmesi { p }) }
                 addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = trHat; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
                 setOnClickListener {
                     Ezber.setAralik(this@MainActivity, t.sure, t.ayet..t.ayet)
                     ezberSure = t.sure; ezberAyet = 0; ezberMod = 2; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                 }
             })
-            hc.addView(yazi("Dokunarak o ayeti tekrar çalışabilirsiniz.", 11.5f, YAZI2), lp(ust = 6))
+            hc.addView(yazi("Dokunarak o ayeti tekrar çalışabilirsiniz. ▶ ile o kelimeyi kendi sesinizden dinlersiniz.", 11.5f, YAZI2), lp(ust = 6))
             k.addView(hc)
         }
 
@@ -6055,6 +6069,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezFazla = arrayOfNulls<String>(0)              // kelimeden sonra fazladan okunan (metinde olmayan)
     private var ezKarisma = arrayOfNulls<Pair<Int, Int>>(0)    // ayetin karıştırıldığı benzer ayet
     private var ezSonModel = false                             // son sonuç Kur'an modelinden mi (duyulan fonetik)
+    private var ezSes = arrayOfNulls<SesParca>(0)              // kelimenin kendi sesindeki yeri (telefonda saklanan)
+    private var ezFazlaSes = arrayOfNulls<SesParca>(0)
+    private var ezKayitDir: java.io.File? = null; private var ezKayitSira = 0
     private var ezAyetBas = IntArray(0)
     private var ezAyetSon = IntArray(0)
     private var ezKirli = 0
@@ -6188,6 +6205,7 @@ class MainActivity : Activity(), SensorEventListener {
         for (w in k.indices) { val a = ai[w]; if (ezAyetBas[a] < 0) ezAyetBas[a] = w; ezAyetSon[a] = w }
         ezGozAtildi = BooleanArray(ezberAyetler.size); ezKirli = 0
         ezDurum = IntArray(k.size); ezOkunan = arrayOfNulls(k.size); ezFazla = arrayOfNulls(k.size); ezKarisma = arrayOfNulls(ezberAyetler.size)
+        ezSes = arrayOfNulls(k.size); ezFazlaSes = arrayOfNulls(k.size); ezKayitDir = null; ezKayitSira = 0
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
@@ -6439,6 +6457,7 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
                 setOnClickListener { dlg?.dismiss(); ezDogruOkudumSor(w) }
+                if (kelimeSesi(w) != null) addView(calDugmesi { kelimeSesi(w) })
                 addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
                 addView(TextView(this@MainActivity).apply {
                     val ok = if (ezDurum[it] == 3) "atlandı" else ezOkunan[it] ?: "?"
@@ -6465,6 +6484,7 @@ class MainActivity : Activity(), SensorEventListener {
                             .setPositiveButton("Fazladan okumadım") { _, _ -> ezFazla[w] = null; hataSayisiGuncelle() }
                             .setNegativeButton("Vazgeç", null).show()
                     }
+                    ezFazlaSes.getOrNull(w)?.let { p -> addView(calDugmesi { p }) }
                     addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
                     addView(TextView(this@MainActivity).apply {
                         text = SpannableStringBuilder().apply {
@@ -6503,9 +6523,12 @@ class MainActivity : Activity(), SensorEventListener {
                 })
             }
         }
-        k.addView(yazi("Ses tanıma yanlış işaretlediyse kelimeye dokunup \"Doğru okudum\" diyebilirsiniz.", 12f, Color.GRAY), lp(ust = 8))
-        dlg = AlertDialog.Builder(this, diyalogTema()).setTitle(if (l.isEmpty()) "Tecvid notları (${notlu.size})" else "Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
-            .setPositiveButton("Tamam", null).show()
+        k.addView(yazi("Ses tanıma yanlış işaretlediyse kelimeye dokunup \"Doğru okudum\" diyebilirsiniz." +
+            (if (ezSes.any { it != null }) " ▶ ile o yeri kendi sesinizden dinleyebilirsiniz." else ""), 12f, Color.GRAY), lp(ust = 8))
+        val b = AlertDialog.Builder(this, diyalogTema()).setTitle(if (l.isEmpty()) "Tecvid notları (${notlu.size})" else "Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
+            .setPositiveButton("Tamam") { _, _ -> EzberKayit.durdur() }
+        ezKayitDir?.let { d -> b.setNeutralButton("Okumamı dinle") { _, _ -> sesCal(EzberKayit.hepsi(d)) } }
+        dlg = b.show()
     }
 
     // ---- Ses tanıma (sürekli dinleme)
@@ -6989,7 +7012,9 @@ class MainActivity : Activity(), SensorEventListener {
         val notSayisi = u.notlar.sumOf { it.size }
         for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
         ezSonModel = true
+        val bas0 = ezImlec
         ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
+        sesSakla(bas0, u, ses)
         if (dinliyor) ezberCanliTv?.text = if (notSayisi > 0) "Tecvid notu: $notSayisi (mor kelimelere dokunun)" else ""
         if (ezImlec >= ezKelime.size && dinliyor) sureBitti()
     }
@@ -7005,6 +7030,46 @@ class MainActivity : Activity(), SensorEventListener {
         val a = ((t - 0.05f).coerceAtLeast(0f) * Mel.SR).toInt().coerceIn(0, ses.size)
         val b = maxOf(a, ses.size - Mel.SR * 8)
         return ses.copyOfRange(b, ses.size)
+    }
+
+    /** Okunan sesi telefonda saklar ve kelimelerin sesteki yerini not eder (hatayı kendi sesinden dinlemek için) */
+    private fun sesSakla(bas0: Int, u: KuranHakem.UygulamaSonucu, ses: FloatArray) {
+        if (!EzberKayit.acik(this) || u.zamanlar.size < u.son || bas0 + u.son > ezSes.size) return
+        val dir = ezKayitDir ?: EzberKayit.yeniOturum(this, ezberSure).also { ezKayitDir = it }
+        val f = EzberKayit.parcaYaz(dir, ezKayitSira++, ses)
+        for (x in 0 until u.son) {
+            val w = bas0 + x; val z = u.zamanlar[x]
+            if (z[0] < 0f || z[1] < z[0]) continue
+            val p = SesParca(f, z[0], z[1]); ezSes[w] = p
+            EzberKayit.kelimeYaz(dir, ezberAyetler[ezAyetIdx[w]].no, ezKelime[w], ezDurum[w], p)
+            if (ezFazla[w] != null && x + 1 < u.son) {
+                val z2 = u.zamanlar[x + 1]
+                if (z2[0] > z[1]) ezFazlaSes[w] = SesParca(f, z[1], z2[0])
+            }
+        }
+    }
+
+    /** Kelimenin (atlandıysa çevresinin) kendi sesinden kaydı */
+    private fun kelimeSesi(w: Int): SesParca? {
+        ezSes.getOrNull(w)?.let { if (ezDurum[w] != 3) return it }
+        val o = ezSes.getOrNull(w - 1); val s = ezSes.getOrNull(w + 1)
+        return when {
+            o != null && s != null && o.dosya == s.dosya -> SesParca(o.dosya, o.bas, s.bit)
+            o != null -> o
+            else -> s
+        }
+    }
+
+    private fun sesCal(l: List<SesParca>) {
+        if (l.isEmpty()) { toast("Bu yerin kaydı yok"); return }
+        if (dinliyor) tanimaDurdur()
+        EzberKayit.cal(l)
+    }
+
+    /** ▶ düğmesi: dokununca verilen kaydı çalar */
+    private fun calDugmesi(p: () -> SesParca?): TextView = TextView(this).apply {
+        text = "▶"; textSize = 16f; setTextColor(VURGU); setPadding(dp(4), dp(4), dp(10), dp(4))
+        setOnClickListener { sesCal(listOfNotNull(p())) }
     }
 
     /** Okuma sürerken o ana kadarki sesle kelimeleri geçici olarak açar */

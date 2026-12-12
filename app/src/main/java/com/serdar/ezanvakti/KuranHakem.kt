@@ -152,7 +152,8 @@ object KuranHakem {
                 val notlar: List<List<OkumaNotu>>, // her okunan kelimenin notları
                 val duyulanParca: List<String>,    // her kelimede duyulan fonetik parça
                 val bitis: FloatArray = FloatArray(0),   // her okunan kelimenin seste bittiği an (sn)
-                val fazla: Map<Int, String> = emptyMap()) // w kelimesinden sonra fazladan okunan (metinde olmayan) kelime
+                val fazla: Map<Int, String> = emptyMap(), // w kelimesinden sonra fazladan okunan (metinde olmayan) kelime
+                val baslangic: FloatArray = FloatArray(0))  // her okunan kelimenin seste başladığı an (sn)
 
     /**
      * Duyulanın pencerenin başından nereye kadar okunduğunu bulur ve değerlendirir.
@@ -229,7 +230,8 @@ object KuranHakem {
         val ayiklanmis = notlar.mapIndexed { w, l -> if (durak[w]) l.filter { it.kural == "word" } else l }
         for (w in 0 until k) if (durak[w] && durum[w] == 2) durum[w] = 1
         val bit = FloatArray(k) { w -> val j = sinir[p.aralik[w][1]].coerceIn(0, d.zaman.size - 1); d.zaman[j] }
-        return Sonuc(k, durum, ayiklanmis, parca, bit, fazlaKelimeler(p, ref, h, k, parca))
+        val bas = FloatArray(k) { w -> val j = sinir[p.aralik[w][0]].coerceIn(0, d.zaman.size - 1); d.zaman[j] }
+        return Sonuc(k, durum, ayiklanmis, parca, bit, fazlaKelimeler(p, ref, h, k, parca), bas)
     }
 
     var FAZLA_EN_AZ = 3   // fazladan kelime sayılması için gereken ünsüz sayısı
@@ -532,7 +534,8 @@ object KuranHakem {
     /** Pencere sonucunun uygulama kelimelerine (quran-simple) çevrilmiş hâli */
     class UygulamaSonucu(val son: Int, val durum: IntArray, val notlar: List<List<OkumaNotu>>, val duyulan: Array<String?>,
                          val bitis: Float = -1f,   // açılan son kelimenin seste bittiği an (sn), yoksa -1
-                         val fazla: Map<Int, String> = emptyMap())   // uygulama kelimesinden (0'dan) sonra fazladan okunan
+                         val fazla: Map<Int, String> = emptyMap(),   // uygulama kelimesinden (0'dan) sonra fazladan okunan
+                         val zamanlar: List<FloatArray> = emptyList())   // her uygulama kelimesinin seste [başı, sonu] (sn)
 
     /**
      * @param esle pencerenin ilk ayetinden başlayarak her ayet için uygulama kelimesi → uthmani [ilk, son]
@@ -542,7 +545,7 @@ object KuranHakem {
         val yer = HashMap<Int, Int>()
         for ((wp, k) in p.kaynak.withIndex()) yer[k[0] * 10000 + k[1]] = wp
         val durum = ArrayList<Int>(); val notlar = ArrayList<List<OkumaNotu>>(); val duy = ArrayList<String?>()
-        val verildi = HashSet<Int>(); val fazla = HashMap<Int, String>()
+        val verildi = HashSet<Int>(); val fazla = HashMap<Int, String>(); val zm = ArrayList<FloatArray>()
         var enSon = -1
         dis@ for ((ai, l) in esle.withIndex()) {
             for (x in (if (ai == 0) ilkKelime else 0) until l.size) {
@@ -551,6 +554,7 @@ object KuranHakem {
                 for (u in r[0]..r[1]) wps.add(yer[ai * 10000 + u] ?: break@dis)
                 if (wps.isEmpty() || wps.max() >= s.okunanKelime) break@dis
                 enSon = max(enSon, wps.max())
+                zm.add(floatArrayOf(s.baslangic.getOrElse(wps.min()) { -1f }, s.bitis.getOrElse(wps.max()) { -1f }))
                 s.fazla[wps.max()]?.let { fazla[durum.size] = it }
                 val d = wps.map { s.durum[it] }.distinct()
                 durum.add(if (d.size == 1) d[0] else 2)
@@ -561,7 +565,7 @@ object KuranHakem {
             }
         }
         return UygulamaSonucu(durum.size, durum.toIntArray(), notlar, duy.toTypedArray(), if (enSon >= 0) s.bitis.getOrElse(enSon) { -1f } else -1f,
-            fazla.filterKeys { it < durum.size - 1 })
+            fazla.filterKeys { it < durum.size - 1 }, zm)
     }
 
     private const val ISTIAZE = "ءَعُۥۥذُبِللَااهِمِنَششَيطَاانِررَجِۦۦم"

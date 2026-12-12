@@ -3,4 +3,5 @@
     <exclude domain="file" path="mushaf/" />
     <exclude domain="file" path="kuran/" />
     <exclude domain="file" path="ezber/" />
+    <exclude domain="file" path="ezber_ses/" />
 </full-backup-content>
