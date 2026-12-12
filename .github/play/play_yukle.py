@@ -5,7 +5,7 @@ Kimlik bilgisi google-github-actions/auth adımının yazdığı dosyadan gelir
 
 Kullanım:
   python play_yukle.py dene                      # yalnız bağlantı ve izin denemesi, hiçbir şey yüklemez
-  python play_yukle.py yukle DOSYA.aab AD        # AAB'yi kapalı test kanalına taslak olarak yükler
+  python play_yukle.py yukle DOSYA.aab AD [draft|completed]   # AAB'yi kapalı test kanalına yükler (varsayılan: taslak)
 """
 import sys
 from urllib.parse import quote
@@ -58,7 +58,7 @@ def dene():
         print("Düzenleme silindi, Play'de hiçbir şey değişmedi.")
 
 
-def yukle(dosya, ad):
+def yukle(dosya, ad, durum="draft"):
     s = oturum()
     eid = kontrol(s.post(f"{API}/edits", json={}), "düzenleme aç")["id"]
     hedef, _ = kanal_bul(s, eid)
@@ -77,7 +77,7 @@ def yukle(dosya, ad):
     kontrol(
         s.put(
             f"{API}/edits/{eid}/tracks/{quote(hedef, safe='')}",
-            json={"track": hedef, "releases": [{"name": ad, "versionCodes": [kod], "status": "draft"}]},
+            json={"track": hedef, "releases": [{"name": ad, "versionCodes": [kod], "status": durum}]},
         ),
         "kanala taslak ekle",
     )
@@ -85,14 +85,14 @@ def yukle(dosya, ad):
     if y.status_code >= 300 and "changesNotSentForReview" in y.text:
         y = s.post(f"{API}/edits/{eid}:commit?changesNotSentForReview=true")
     kontrol(y, "kaydet")
-    print(f"Tamam: {ad} ({kod}) Play Console'da '{hedef}' kanalına taslak olarak eklendi.")
+    print(f"Tamam: {ad} ({kod}) Play Console'da '{hedef}' kanalına eklendi (durum: {durum}).")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["dene"]:
         dene()
-    elif sys.argv[1:2] == ["yukle"] and len(sys.argv) == 4:
-        yukle(sys.argv[2], sys.argv[3])
+    elif sys.argv[1:2] == ["yukle"] and len(sys.argv) in (4, 5) and (len(sys.argv) == 4 or sys.argv[4] in ("draft", "completed")):
+        yukle(*sys.argv[2:])
     else:
         print(__doc__)
         sys.exit(2)

@@ -5,24 +5,19 @@ on:
     branches: [ main ]
     paths-ignore: [ 'duyuru/**', 'docs/**', '.github/workflows/duyuru.yml' ]
   workflow_dispatch:
-    inputs:
-      sessiz:
-        description: "Sessiz yayın: ön sürüm olarak çıkar, telefonlara güncelleme bildirimi gitmez"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
-  id-token: write   # Play Store'a anahtarsız giriş (Workload Identity Federation) için
 
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Sessiz yayın: elle başlatırken "sessiz" seçilirse ya da commit mesajında [sessiz] varsa.
-      # Ön sürüm (prerelease) olarak çıkar: uygulamanın baktığı releases/latest değişmez, FCM sinyali gitmez.
-      # Sonra duyurmak için: "Sürümü duyur" iş akışı.
-      SESSIZ: ${{ (github.event_name == 'workflow_dispatch' && inputs.sessiz) || contains(github.event.head_commit.message, '[sessiz]') }}
+      # Her derleme sessiz çıkar: ön sürüm (prerelease) olur, uygulamanın baktığı releases/latest değişmez,
+      # telefonlara güncelleme bildirimi gitmez, Play'e yüklenmez.
+      # Serdar "Play'e gönder, yayınla" dediğinde: "Sürümü duyur" iş akışı (surum-duyur.yml) o sürümü
+      # Play'de kapalı teste yükler, son sürüm yapar ve güncelleme bildirimini gönderir.
+      SESSIZ: 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -69,29 +64,3 @@ jobs:
             EzanVakti.apk
             EzanVakti-PlayStore.aab
             EzanVakti-PlayStore.aab
-
-      # Play Store: JSON anahtarı yerine Google Cloud kimlik havuzuyla anahtarsız giriş.
-      - name: Google'a anahtarsız giriş (Play Store için)
-        id: play_giris
-        if: env.SESSIZ != 'true'
-        continue-on-error: true
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: projects/917302348003/locations/global/workloadIdentityPools/github/providers/github-actions
-          service_account: play-yukleme@project-edfa43bc-ac39-4519-8bf.iam.gserviceaccount.com
-
-      - name: Play Store'a yükle (taslak olarak)
-        if: env.SESSIZ != 'true' && steps.play_giris.outcome == 'success'
-        continue-on-error: true
-        run: |
-          pip install -q google-auth requests
-          python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab 1.0.${{ github.run_number }}
-
-      - name: Yeni sürüm sinyali gönder (eski sürümdekilere güncelleme uyarısı)
-        if: env.SESSIZ != 'true'
-        continue-on-error: true
-        env:
-          FCM_ANAHTAR: ${{ secrets.FCM_ANAHTAR }}
-        run: |
-          pip install -q google-auth requests
-          python duyuru/surum.py ${{ github.run_number }}

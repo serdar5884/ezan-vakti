@@ -1,6 +1,9 @@
-name: Sürümü duyur
+name: Sürümü duyur (Play'e gönder, yayınla)
 
-# Sessiz çıkan (ön sürüm) bir sürümü herkese açar: GitHub'da "son sürüm" yapar ve telefonlara güncelleme sinyali gönderir.
+# Sessiz çıkan (ön sürüm) bir sürümü herkese açar:
+#  1) O sürümün AAB'sini Play'de kapalı test kanalına (Ezanvaktim) yükler (anahtarsız giriş, Workload Identity Federation).
+#  2) GitHub'da "son sürüm" yapar.
+#  3) Telefonlara güncelleme sinyali gönderir.
 on:
   workflow_dispatch:
     inputs:
@@ -11,20 +14,51 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # Play Store'a anahtarsız giriş için
+
+env:
+  # Play'deki durum: draft = taslak (Play Console'da yayınlamak sende), completed = kapalı testte doğrudan yayınla.
+  PLAY_DURUM: draft
 
 jobs:
   duyur:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Sürüm numarasını kontrol et
+        env:
+          SURUM: ${{ inputs.surum }}
+        run: |
+          case "$SURUM" in ''|*[!0-9]*) echo "Sürüm yalnız rakam olmalı"; exit 1;; esac
+
+      - name: Sürümün AAB dosyasını indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ inputs.surum }}
+        run: gh release download "v1.0.$SURUM" -p EzanVakti-PlayStore.aab -R "${{ github.repository }}"
+
+      - name: Google'a anahtarsız giriş (Play Store için)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/917302348003/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-yukleme@project-edfa43bc-ac39-4519-8bf.iam.gserviceaccount.com
+
+      - name: Play Store'a yükle (kapalı test)
+        env:
+          SURUM: ${{ inputs.surum }}
+        run: |
+          pip install -q google-auth requests
+          python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab "1.0.$SURUM" "$PLAY_DURUM"
+
       - name: Ön sürümü son sürüm yap
         env:
           GH_TOKEN: ${{ github.token }}
           SURUM: ${{ inputs.surum }}
         run: |
-          case "$SURUM" in ''|*[!0-9]*) echo "Sürüm yalnız rakam olmalı"; exit 1;; esac
           id=$(gh api "repos/${{ github.repository }}/releases/tags/v1.0.$SURUM" --jq .id)
           gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -F prerelease=false -f make_latest=true --jq '.tag_name + " prerelease=" + (.prerelease|tostring)'
+
       - name: Yeni sürüm sinyali gönder
         env:
           FCM_ANAHTAR: ${{ secrets.FCM_ANAHTAR }}
