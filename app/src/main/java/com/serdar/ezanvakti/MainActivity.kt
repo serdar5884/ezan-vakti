@@ -5889,7 +5889,7 @@ class MainActivity : Activity(), SensorEventListener {
         sk.addView(hafta, lp(ust = 12))
         val prog = Ezber.program(this)
         val siradaki = prog.firstOrNull { Ezber.ezberlenenSayi(this, it, Kuran.sureler[it - 1].ayetSayisi) < Kuran.sureler[it - 1].ayetSayisi }
-        val due = Ezber.bugunTekrar(this)
+        val due = Ezber.bugunTekrar(this).toList()
         when {
             due.isNotEmpty() -> {
                 val (no, ayetler) = due.first()
