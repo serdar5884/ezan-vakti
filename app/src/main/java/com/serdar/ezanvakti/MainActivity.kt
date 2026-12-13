@@ -8667,11 +8667,11 @@ class MainActivity : Activity(), SensorEventListener {
     /** Türkçe okuma bitince çağrılır (namaz oynatıcısı için) */
     @Volatile private var trBitti: ((String?) -> Unit)? = null
 
-    /** Harekeli heceler elif-bâ usulü Türkçe okunur ("be, bi, bü"); kelime ve ayetleri Arapça ses okur */
-    private fun seslendir(metin: String, tr: String? = Ogren.turkce(metin)) {
-        // Kısa hareke uzatılmaz (بَ "bâ" değil "be"). Türkçe ses açıksa önce elif-bâ usulü "be üstün be",
-        // ardından Arapça hece okunur. Tenvin, sesin daha net çıkması için nun ile yazılır.
-        seslendirArapca(Ogren.arapcaHece(metin) ?: metin, tr)
+    /** Harf, hece, kelime ve ayetleri yalnız Arapça ses okur (Türkçe "be üstün be" anlatımı yok).
+     *  Tek harfte harfin Arapça adı okunur (ب → باء). Tenvin, sesin daha net çıkması için nun ile yazılır. */
+    private fun seslendir(metin: String, tr: String? = null) {
+        val arap = Ogren.harf(metin.trim())?.arapcaAd ?: Ogren.arapcaHece(metin) ?: metin
+        seslendirArapca(arap, tr)
     }
 
     private fun seslendirArapca(metin: String, tr: String?) {
@@ -8852,8 +8852,11 @@ class MainActivity : Activity(), SensorEventListener {
     /** Harf/hece kutusu; dokununca kısa süre altın renkte yanar. koyu = yeşil-altın harf penceresi için */
     /** Arapça harfi kutunun tam ortasına çizer. Yazı tipinin satır yüksekliğine ve telefonun yazı boyutu
      *  ayarına bakmadan harfin kendi sınırlarını ölçer; harf kutuya sığmazsa küçültür. */
-    private fun harfRozet(metin: String, boyutDp: Float, renk: Int, tf: Typeface): View = object : View(this) {
-        private val boya = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = renk; typeface = tf }
+    private fun harfRozet(metin: String, boyutDp: Float, renk: Int, tf: Typeface, golge: Int? = null): View = object : View(this) {
+        private val boya = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = renk; typeface = tf
+            if (golge != null) setShadowLayer(14 * resources.displayMetrics.density, 0f, 0f, golge)
+        }
         private val sinir = android.graphics.Rect()
         init { contentDescription = metin }
         override fun onDraw(c: Canvas) {
@@ -8902,7 +8905,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun harfAdiOku(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
     /** Harf penceresinin üstündeki harf: Türkçe sesle adı ("Se") */
-    private fun harfAdiTurkce(h: ElifHarf) = anlatimOku(h.ad)
+    /** Harfin adını Arapça ses okur (ب → باء) */
+    private fun harfAdiTurkce(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
     private fun harfDetay(h: ElifHarf) {
         harfAdiTurkce(h)
@@ -8911,9 +8915,7 @@ class MainActivity : Activity(), SensorEventListener {
         fun baslikYaz(m: String) = yazi(m.uppercase(java.util.Locale("tr")), 12.5f, altin, true).apply { letterSpacing = 0.12f }
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(8)) }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        ust.addView(yazi(h.harf, 56f, altin, true).apply {
-            typeface = trHat; gravity = Gravity.CENTER
-            setShadowLayer(dpf(14), 0f, 0f, (altin and 0x00FFFFFF) or 0x88000000.toInt())
+        ust.addView(harfRozet(h.harf, 52f, altin, trHat, (altin and 0x00FFFFFF) or 0x88000000.toInt()).apply {
             background = yuvarlak(Color.parseColor("#14FFFFFF"), dpf(22), dp(1), Color.parseColor("#66F2CC6B"))
             setOnClickListener { harfAdiTurkce(h) }
         }, LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginEnd = dp(16) })
