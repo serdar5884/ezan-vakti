@@ -5776,6 +5776,10 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ------------------------------------------------------------------ KUR'AN EZBER
+    /** Ezberde Arapça yazı: Kur'an okuma bölümünde seçilen Türkiye hattı (Medine seçiliyse normal Türkiye hattı) */
+    private val ezYazi: Typeface
+        get() = when (ayar.kuranYazi) { 2 -> bilgisayarKalin; 3 -> nesihYazi; else -> bilgisayarYazi } ?: trHat
+
 
     private var ezberSure = 112
     private var ezberAyet = 0
@@ -5987,7 +5991,7 @@ class MainActivity : Activity(), SensorEventListener {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(2))
                 addView(yazi("${Kuran.sureler[t.sure - 1].ad} ${t.ayet}. ayet · ${t.sayi} kez", 13.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
                 EzberKayit.bul(this@MainActivity, t.sure, t.ayet, t.kelime)?.let { p -> addView(calDugmesi { p }) }
-                addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = trHat; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
+                addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = ezYazi; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
                 setOnClickListener {
                     Ezber.setAralik(this@MainActivity, t.sure, t.ayet..t.ayet)
                     ezberSure = t.sure; ezberAyet = 0; ezberMod = 2; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
@@ -6261,7 +6265,7 @@ class MainActivity : Activity(), SensorEventListener {
             val m = sb.length; sb.append("○"); sb.setSpan(AyetSpan(a.no, VURGU), m, sb.length, 0); sb.append("  ")
         }
         val tv = TextView(this).apply {
-            typeface = trHat; textSize = 27f; setTextColor(YAZI)
+            typeface = ezYazi; textSize = 27f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL; setLineSpacing(dpf(14), 1f)
             setText(sb, TextView.BufferType.SPANNABLE)
             // Dokun: siradaki kelimeyi silik göster (ipucu). Basılı tut: tüm metne göz at.
@@ -6294,7 +6298,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Fâtiha ve Tevbe dışında sure başına besmele (okunacak kelimelere sayılmaz, hep görünür)
         if (ezberSure != 1 && ezberSure != 9 && ezberAyetler.firstOrNull()?.no == 1) {
             c.addView(TextView(this).apply {
-                typeface = trHat; textSize = 25f; setTextColor(VURGU)
+                typeface = ezYazi; textSize = 25f; setTextColor(VURGU)
                 textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL
                 text = Ezber.BESMELE_METIN
             }, lp(alt = 6))
@@ -6478,7 +6482,7 @@ class MainActivity : Activity(), SensorEventListener {
                         val b = length; append(ok)
                         setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
                     }
-                    typeface = trHat; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
+                    typeface = ezYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
         }
@@ -6504,7 +6508,7 @@ class MainActivity : Activity(), SensorEventListener {
                             val b = length; append(ezFazla[w] ?: "")
                             setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
                         }
-                        typeface = trHat; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
+                        typeface = ezYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                 })
             }
@@ -6528,7 +6532,7 @@ class MainActivity : Activity(), SensorEventListener {
                     orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6))
                     setOnClickListener { dlg?.dismiss(); ezNotGoster(w) }
                     addView(TextView(this@MainActivity).apply {
-                        text = ezKelime[w]; typeface = trHat; textSize = 20f; gravity = Gravity.END
+                        text = ezKelime[w]; typeface = ezYazi; textSize = 20f; gravity = Gravity.END
                         setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
                     })
                     addView(yazi("${ezberSure}:${a.no}  ·  " + ezTecvidNot[w]!!.joinToString("  ·  ") { it.mesaj }, 12.5f, YAZI2))
@@ -6862,7 +6866,7 @@ class MainActivity : Activity(), SensorEventListener {
                                 if (!o[i]) setSpan(android.text.style.ForegroundColorSpan(renk), b, length, 0)
                             }
                         }
-                        typeface = trHat; textSize = 24f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
+                        typeface = ezYazi; textSize = 24f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
                         gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.3f)
                     }, lp(ust = 4))
                 }
@@ -7121,7 +7125,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
         val c = kart(16)
         val ayetTv = TextView(this).apply {
-            typeface = trHat; textSize = 30f; setTextColor(YAZI)
+            typeface = ezYazi; textSize = 30f; setTextColor(YAZI)
             textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
             text = SpannableStringBuilder(a.metin + "  ").apply { val m = length; append("○"); setSpan(AyetSpan(a.no, VURGU), m, length, 0) }
             highlightColor = Color.TRANSPARENT
@@ -7368,7 +7372,7 @@ class MainActivity : Activity(), SensorEventListener {
         val d = NamazRehberi.DUALAR[anahtar] ?: return
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         c.addView(yazi(d.arapca, 24f, YAZI).apply {
-            typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
+            typeface = ezYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
         }, lp(alt = 14))
         c.addView(etiket("Okunuşu"), lp(alt = 4))
         c.addView(yazi(d.okunus, 15f, YAZI).apply { setLineSpacing(0f, 1.2f) }, lp(alt = 12))

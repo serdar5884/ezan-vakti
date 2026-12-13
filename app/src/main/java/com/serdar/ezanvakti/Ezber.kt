@@ -43,7 +43,12 @@ object Ezber {
                 val k = t.split(" ")
                 if (k.size > 4 && normal(k[0]) == "بسم") t = k.drop(4).joinToString(" ")
             }
-            EzberAyet(a.getInt("numberInSurah"), t, tr?.optJSONObject(i)?.optString("text") ?: "")
+            val an = a.getInt("numberInSurah")
+            // Kur'an okuma bölümüyle aynı Türkiye hattı (Diyanet) metni; yoksa internetten gelen metin
+            Kuran.diyanetMetin(ctx, no, an)?.let { dt ->
+                dt.replace("\u06DE", "").replace("\u06E9", "").replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }?.let { t = it }
+            }
+            EzberAyet(an, t, tr?.optJSONObject(i)?.optString("text") ?: "")
         }
     }
 
