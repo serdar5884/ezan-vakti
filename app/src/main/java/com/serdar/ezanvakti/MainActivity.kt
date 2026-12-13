@@ -8669,9 +8669,9 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var trBitti: ((String?) -> Unit)? = null
 
     /** Harf, hece, kelime ve ayetleri yalnız Arapça ses okur (Türkçe "be üstün be" anlatımı yok).
-     *  Tek harfte harfin Arapça adı okunur (ب → باء). Tenvin, sesin daha net çıkması için nun ile yazılır. */
+     *  Harekesiz tek harf üstünlü okunur (ش → شَ). Tenvin, sesin daha net çıkması için nun ile yazılır. */
     private fun seslendir(metin: String, tr: String? = null) {
-        val arap = Ogren.harf(metin.trim())?.arapcaAd ?: Ogren.arapcaHece(metin) ?: metin
+        val arap = Ogren.harf(metin.trim())?.let { ustunlu(it) } ?: Ogren.arapcaHece(metin) ?: metin
         seslendirArapca(arap, tr)
     }
 
@@ -8928,12 +8928,16 @@ class MainActivity : Activity(), SensorEventListener {
     /** Harfin adı Arapça sesle */
     private fun harfAdiOku(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
+    /** Harekesiz harfin üstünlü yazılışı (ش → شَ, ا → أَ); Öğren bölümünde harekesiz harfler böyle okunur */
+    private fun ustunlu(h: ElifHarf) = (if (h.harf == "ا") "أ" else h.harf) + "\u064E"
+    private fun harfUstunOku(h: ElifHarf) = seslendirArapca(ustunlu(h), null)
+
     /** Harf penceresinin üstündeki harf: Türkçe sesle adı ("Se") */
     /** Harfin adını Arapça ses okur (ب → باء) */
     private fun harfAdiTurkce(h: ElifHarf) = seslendirArapca(h.arapcaAd, null)
 
     private fun harfDetay(h: ElifHarf) {
-        harfAdiTurkce(h)
+        harfUstunOku(h)
         // Yeşil zemin, altın vurgular
         val altin = HARF_ALTIN; val beyaz = Color.WHITE; val soluk = Color.parseColor("#CCFFFFFF")
         fun baslikYaz(m: String) = yazi(m.uppercase(java.util.Locale("tr")), 12.5f, altin, true).apply { letterSpacing = 0.12f }
@@ -8941,7 +8945,7 @@ class MainActivity : Activity(), SensorEventListener {
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(harfRozet(h.harf, 52f, altin, trHat, (altin and 0x00FFFFFF) or 0x88000000.toInt()).apply {
             background = yuvarlak(Color.parseColor("#14FFFFFF"), dpf(22), dp(1), Color.parseColor("#66F2CC6B"))
-            setOnClickListener { harfAdiTurkce(h) }
+            setOnClickListener { harfUstunOku(h) }
         }, LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginEnd = dp(16) })
         val ad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ad.addView(yazi(h.ad, 26f, beyaz, true))
@@ -8973,7 +8977,7 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(hk)
         ic.addView(baslikYaz("Yazılışı"), lp(ust = 16, alt = 8))
         val yk = KelimeAkis(this, dp(6))
-        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f, true) { seslendirArapca(h.arapcaAd, null) })
+        for ((yer, sekil) in Ogren.yazilislar(h)) yk.addView(harfKutu(sekil, yer, 28f, true) { harfUstunOku(h) })
         ic.addView(yk)
         if (!h.birlesir) ic.addView(yazi("Bu harf kendinden sonraki harfle birleşmez.", 12.5f, soluk), lp(ust = 8))
         val d = AlertDialog.Builder(this, diyalogTema()).setView(ScrollView(this).apply { addView(ic) }).setPositiveButton("Kapat", null).show()
@@ -9002,9 +9006,9 @@ class MainActivity : Activity(), SensorEventListener {
                 val hedefler = (harfler.shuffled() + harfler.shuffled()).take(5)
                 hedefler.forEachIndexed { i, h ->
                     if (i % 2 == 0) liste.add(OgrenSoru("", false, secenekUret(h.harf, harfler.map { it.harf }), true, h.harf, h.ad,
-                        { harfAdiOku(h) }, { harfAdiOku(h) }))
+                        { harfUstunOku(h) }, { harfUstunOku(h) }))
                     else liste.add(OgrenSoru(h.harf, true, secenekUret(h.ad, harfler.map { it.ad }), false, h.ad, h.ad,
-                        null, { harfAdiOku(h) }))
+                        null, { harfUstunOku(h) }))
                 }
             }
             1 -> {
@@ -9013,7 +9017,7 @@ class MainActivity : Activity(), SensorEventListener {
                     val sekiller = Ogren.yazilislar(h).filter { it.first != "Tek" }
                     val (yer, sekil) = sekiller.random()
                     liste.add(OgrenSoru(sekil, true, secenekUret(h.harf, Ogren.HARFLER.map { it.harf }), true, h.harf, "${h.ad} · ${yer.lowercase(java.util.Locale("tr"))}",
-                        null, { harfAdiOku(h) }))
+                        null, { harfUstunOku(h) }))
                 }
             }
             else -> {
@@ -9147,7 +9151,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(ac)
         when (d.tur) {
             0 -> {
-                k.addView(yazi("Harfe dokunun: adını dinleyin, mahrecini görün", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 8))
+                k.addView(yazi("Harfe dokunun: üstünlü okunuşunu dinleyin, mahrecini görün", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4, alt = 8))
                 val ak = KelimeAkis(this, dp(8))
                 for (hs in d.ogeler) Ogren.harf(hs)?.let { h -> ak.addView(harfKutu(h.harf, h.ad, 40f) { harfDetay(h) }) }
                 k.addView(ak)
