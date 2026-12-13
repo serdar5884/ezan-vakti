@@ -1,1 +1,1 @@
-ar-XA-Chirp3-HD-Charon 0.85 0.7 v3
+ar-XA-Wavenet-B 0.85 0.7 v3
