@@ -8585,8 +8585,7 @@ class MainActivity : Activity(), SensorEventListener {
                 for (h in Mahrec.HARFLER.filter { it.bolge == bolge }) {
                     val c = kart(14)
                     val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                    r.addView(yazi(h.harf, if (h.harf.length > 2) 22f else 34f, VURGU, true).apply {
-                        typeface = arapYazi; gravity = Gravity.CENTER
+                    r.addView(harfRozet(h.harf, if (h.harf.length > 2) 22f else 32f, VURGU, arapYazi).apply {
                         background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1E000000, dpf(14))
                     }, LinearLayout.LayoutParams(dp(62), dp(62)).apply { marginEnd = dp(12) })
                     val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -8851,6 +8850,23 @@ class MainActivity : Activity(), SensorEventListener {
     private val HARF_ALTIN = Color.parseColor("#F2CC6B")
 
     /** Harf/hece kutusu; dokununca kısa süre altın renkte yanar. koyu = yeşil-altın harf penceresi için */
+    /** Arapça harfi kutunun tam ortasına çizer. Yazı tipinin satır yüksekliğine ve telefonun yazı boyutu
+     *  ayarına bakmadan harfin kendi sınırlarını ölçer; harf kutuya sığmazsa küçültür. */
+    private fun harfRozet(metin: String, boyutDp: Float, renk: Int, tf: Typeface): View = object : View(this) {
+        private val boya = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = renk; typeface = tf }
+        private val sinir = android.graphics.Rect()
+        init { contentDescription = metin }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            boya.textSize = boyutDp * resources.displayMetrics.density
+            boya.getTextBounds(metin, 0, metin.length, sinir)
+            val sigdir = minOf(1f, w * 0.78f / maxOf(1, sinir.width()), h * 0.78f / maxOf(1, sinir.height()))
+            if (sigdir < 1f) { boya.textSize = boya.textSize * sigdir; boya.getTextBounds(metin, 0, metin.length, sinir) }
+            c.drawText(metin, (w - sinir.width()) / 2f - sinir.left, (h - sinir.height()) / 2f - sinir.top, boya)
+        }
+    }
+
     private fun harfKutu(metin: String, alt: String?, boyut: Float, koyu: Boolean = false, tikla: () -> Unit): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
         val zemin = if (koyu) yuvarlak(Color.parseColor("#1AFFFFFF"), dpf(16), dp(1), Color.parseColor("#55F2CC6B")) else yuvarlak(KART, dpf(16), dp(1), CIZGI)
