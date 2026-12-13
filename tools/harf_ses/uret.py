@@ -6,10 +6,10 @@ import base64, json, os, re, subprocess, sys, tempfile, time, urllib.request, ur
 KOK = os.path.dirname(os.path.abspath(__file__))
 HEDEF = os.path.join(KOK, "..", "..", "app", "src", "main", "assets", "harf_ses")
 ANAHTAR = os.environ.get("GOOGLE_TTS_API_KEY", "").strip()
-SES = os.environ.get("SES", "").strip() or "ar-XA-Chirp3-HD-Charon"
+SES = os.environ.get("SES", "").strip() or "ar-XA-Wavenet-B"
 HIZ = float(os.environ.get("HIZ", "") or "0.85")
 YENIDEN = os.environ.get("YENIDEN", "") == "evet"
-YEDEK_SES = "ar-XA-Wavenet-B"  # ana ses tek heceyi bazen sessiz döndürüyor; o zaman bu denenir
+YEDEK_SES = "ar-XA-Wavenet-C"  # ana ses tek heceyi bazen sessiz döndürüyor; o zaman bu denenir
 SURUM = "v3"  # v3: Türkiye hattı işaretleri (dik esre, ٰ) standart yazıma çevrilir, kısa metinler yavaş ve uzun okunur
 KISA_HIZ = float(os.environ.get("KISA_HIZ", "") or "0.7")  # harf, hece ve tek kelimelik med örnekleri
 

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ses:
-        description: "Google ses adı (boş: ar-XA-Chirp3-HD-Charon)"
+        description: "Google ses adı (boş: ar-XA-Wavenet-B)"
         required: false
       hiz:
         description: "Okuma hızı (boş: 0.85)"
