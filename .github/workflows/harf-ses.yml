@@ -1,0 +1,47 @@
+name: Harf seslerini üret
+
+# Kur'an Öğreniyorum'daki harf, hece ve kelimelerin Arapça seslerini Google Text-to-Speech ile
+# bir kez üretip uygulamaya ekler. Repo secret'ı: GOOGLE_TTS_API_KEY
+on:
+  workflow_dispatch:
+    inputs:
+      ses:
+        description: "Google ses adı (boş: ar-XA-Chirp3-HD-Charon)"
+        required: false
+      hiz:
+        description: "Okuma hızı (boş: 0.85)"
+        required: false
+      yeniden:
+        description: "Hepsini yeniden üret (evet/hayır)"
+        required: false
+        default: "hayır"
+  push:
+    branches: [ harf-ses-arapca ]
+    paths: [ 'tools/harf_ses/**', '.github/workflows/harf-ses.yml' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: harf-ses-${{ github.ref }}
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sesleri üret
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          SES: ${{ github.event.inputs.ses }}
+          HIZ: ${{ github.event.inputs.hiz }}
+          YENIDEN: ${{ github.event.inputs.yeniden }}
+        run: python3 tools/harf_ses/uret.py
+      - name: Sesleri kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app/src/main/assets/harf_ses
+          if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
+          git commit -m "Harf sesleri üretildi (Google Text-to-Speech)"
+          git push

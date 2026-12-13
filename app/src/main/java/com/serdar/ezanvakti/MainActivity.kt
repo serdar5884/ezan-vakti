@@ -260,6 +260,7 @@ class MainActivity : Activity(), SensorEventListener {
         handler.removeCallbacksAndMessages(null)
         medyaDurdur(); hutbeSesDurdur()
         tts?.shutdown(); tts = null; trTts?.shutdown(); trTts = null
+        hazirOynatici?.release(); hazirOynatici = null
         tanima?.let { runCatching { it.destroy() } }; tanima = null
         ezKayit?.durdur(); ezKayit = null
         ezModelIsV?.let { e -> ezCozucu?.let { c -> e.execute { c.kapat() } }; e.shutdown() }
@@ -8674,7 +8675,30 @@ class MainActivity : Activity(), SensorEventListener {
         seslendirArapca(arap, tr)
     }
 
+    /** Google sesiyle önceden üretilmiş kayıtlar (assets/harf_ses/<md5>.mp3, tools/harf_ses/uret.py) */
+    private val hazirSesler: Set<String> by lazy { runCatching { assets.list("harf_ses")?.toSet() }.getOrNull().orEmpty() }
+    private var hazirOynatici: android.media.MediaPlayer? = null
+
+    /** Metnin hazır kaydı varsa onu çalar ve true döner; yoksa telefonun Arapça sesine bırakır */
+    private fun hazirSesCal(metin: String): Boolean {
+        if (metin.isBlank() || hazirSesler.isEmpty()) return false
+        val ad = java.security.MessageDigest.getInstance("MD5").digest(metin.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) } + ".mp3"
+        if (ad !in hazirSesler) return false
+        return runCatching {
+            tts?.stop(); trTts?.stop(); arapSonra = null
+            hazirOynatici?.release(); hazirOynatici = null
+            val mp = android.media.MediaPlayer()
+            assets.openFd("harf_ses/$ad").use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+            mp.setOnCompletionListener { m -> m.release(); if (hazirOynatici === m) hazirOynatici = null }
+            mp.prepare(); mp.start(); hazirOynatici = mp
+            true
+        }.getOrDefault(false)
+    }
+
     private fun seslendirArapca(metin: String, tr: String?) {
+        if (tr == null && hazirSesCal(metin)) return
+        hazirOynatici?.let { runCatching { it.stop() }; it.release(); hazirOynatici = null }
         if (tr != null && turkceAcik()) trHazirla()
         if (tr != null && turkceAcik() && trDurum == 2 && ttsDurum == 2) {
             tts?.stop(); arapSonra = metin
