@@ -10,15 +10,45 @@ SES = os.environ.get("SES", "").strip() or "ar-XA-Chirp3-HD-Charon"
 HIZ = float(os.environ.get("HIZ", "") or "0.85")
 YENIDEN = os.environ.get("YENIDEN", "") == "evet"
 YEDEK_SES = "ar-XA-Wavenet-B"  # ana ses tek heceyi bazen sessiz döndürüyor; o zaman bu denenir
-SURUM = "v2"  # v2: sessizlik denetimi, baştaki/sondaki sessizliği kırpma, küçük dosya (16 kHz mono 24 kbps)
+SURUM = "v3"  # v3: Türkiye hattı işaretleri (dik esre, ٰ) standart yazıma çevrilir, kısa metinler yavaş ve uzun okunur
+KISA_HIZ = float(os.environ.get("KISA_HIZ", "") or "0.7")  # harf, hece ve tek kelimelik med örnekleri
 
 if not ANAHTAR:
     sys.exit("GOOGLE_TTS_API_KEY yok: repo ayarlarına secret olarak ekleyin.")
 os.makedirs(HEDEF, exist_ok=True)
 isaret = os.path.join(HEDEF, "ses.txt")
 eski = open(isaret).read().strip() if os.path.exists(isaret) else ""
-if eski != f"{SES} {HIZ} {SURUM}":
+if eski != f"{SES} {HIZ} {KISA_HIZ} {SURUM}":
     YENIDEN = True  # ses değişti: hepsi aynı sesle yeniden üretilsin
+
+
+HAREKE = set("\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655\u0656\u0670")
+
+
+def tts_metni(metin):
+    """Türkiye hattındaki işaretleri Google'ın doğru okuyacağı standart yazıma çevirir.
+    Dik esre (ٖ) → esre; ardından ye yoksa (بِهٖ) uzun i için ye eklenir. Ötre/üstün sonrası harekesiz
+    med harfi zaten uzatma olarak okunur. ٰ (kısa elif) → üstün + elif, اٰ → آ, Allah lafzı standart yazılır."""
+    t = metin.replace("\u0653", "")  # uzatma işareti: Google kullanmıyor
+    t = re.sub("لّٰه", "لَّه", t)  # Allah lafzı
+    t = t.replace("اٰ", "آ")
+    t = re.sub("\u0670ى", "\u064Eى", t)  # عَلٰى, هُدٰى
+    t = re.sub("\u0670و(?=[\u064B-\u0652]*ة)", "\u064Eا", t)  # صَلٰوةَ → صَلَاة
+    t = t.replace("\u0670", "\u064Eا")  # هٰذَا → هَاذَا
+    t = re.sub("\u0656(?!ي)", "\u0650ي", t)  # بِهٖ → بِهِي
+    t = t.replace("\u0656", "\u0650")  # قٖيلَ → قِيلَ
+    t = re.sub("\u0657(?!و)", "\u064Fو", t)  # إِنَّهٗ → إِنَّهُو (uzun u)
+    t = t.replace("\u0657", "\u064F")
+    t = re.sub("(^|\\s)اَل", "\\1ال", t)  # harf-i tarif: hemzesiz yazılır
+    # harekeli elif hemzedir: اَ → أَ, اُ → أُ, اِ → إِ
+    t = re.sub("ا(?=[\u064E\u064F])", "أ", t)
+    t = re.sub("ا(?=\u0650)", "إ", t)
+    t = re.sub("ا(?=\u0652)", "أ", t)  # اِقْرَاْ → اِقْرَأْ
+    return t
+
+
+def harf_sayisi(metin):
+    return sum(1 for c in metin if c not in HAREKE and not c.isspace())
 
 
 def uret(metin, hiz, ad=None):
@@ -42,15 +72,17 @@ def en_yuksek_db(yol):
 
 def kucult(ham, yol):
     """Baştaki ve sondaki sessizliği kırpar, 16 kHz mono 24 kbps MP3 olarak yazar."""
-    kirp = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05"
+    bas = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05"
+    son = "silenceremove=start_periods=1:start_threshold=-60dB:start_silence=0.25"  # sesin sönümü kesilmesin
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", ham, "-af",
-                    f"{kirp},areverse,{kirp},areverse", "-ac", "1", "-ar", "16000", "-b:a", "24k", yol], check=True)
+                    f"{bas},areverse,{son},areverse,apad=pad_dur=0.1", "-ac", "1", "-ar", "16000", "-b:a", "24k", yol],
+                   check=True)
 
 
 def sesli_uret(metin, hiz):
     """Duyulur bir kayıt dönene kadar sırayla dener: ana ses, ana ses + nokta, yedek ses, yedek ses + nokta."""
     for ad, girdi in ((None, metin), (None, metin + "."), (YEDEK_SES, metin), (YEDEK_SES, metin + ".")):
-        veri = uret(girdi, hiz if ad is None else 0.85, ad)
+        veri = uret(girdi, hiz if ad is None else (hiz or 0.85), ad)
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as g:
             g.write(veri)
         if en_yuksek_db(g.name) > -30:
@@ -70,12 +102,14 @@ for h, metin in satirlar:
         continue
     for deneme in range(4):
         try:
+            okunacak = tts_metni(metin)
+            hiz = KISA_HIZ if harf_sayisi(metin) <= 3 else HIZ
             try:
-                ham, kullanilan = sesli_uret(metin, HIZ if hiz_destek else None)
+                ham, kullanilan = sesli_uret(okunacak, hiz if hiz_destek else None)
             except urllib.error.HTTPError as e:
                 if e.code == 400 and hiz_destek:  # bu ses hız ayarını desteklemiyorsa hızsız dene
                     hiz_destek = False
-                    ham, kullanilan = sesli_uret(metin, None)
+                    ham, kullanilan = sesli_uret(okunacak, None)
                 else:
                     raise
             if ham is None:
@@ -102,7 +136,7 @@ for h, metin in satirlar:
 for f in os.listdir(HEDEF):
     if f.endswith(".mp3") and f[:-4] not in gecerli:
         os.remove(os.path.join(HEDEF, f))
-open(isaret, "w").write(f"{SES} {HIZ} {SURUM}\n")
+open(isaret, "w").write(f"{SES} {HIZ} {KISA_HIZ} {SURUM}\n")
 boyut = sum(os.path.getsize(os.path.join(HEDEF, f)) for f in os.listdir(HEDEF) if f.endswith(".mp3"))
 print(f"{yeni} yeni ses üretildi, {hata} hata, toplam {len(satirlar)} metin, {boyut // 1024} KB, ses: {SES}, hız desteği: {hiz_destek}")
 if yedek:

@@ -16,7 +16,7 @@ on:
         required: false
         default: "hayır"
   push:
-    branches: [ harf-ses-arapca ]
+    branches: [ harf-ses-arapca, harf-ses-med ]
     paths: [ 'tools/harf_ses/**', '.github/workflows/harf-ses.yml' ]
 
 permissions:
