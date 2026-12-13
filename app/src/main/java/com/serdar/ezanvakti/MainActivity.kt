@@ -7372,7 +7372,7 @@ class MainActivity : Activity(), SensorEventListener {
         val d = NamazRehberi.DUALAR[anahtar] ?: return
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         c.addView(yazi(d.arapca, 24f, YAZI).apply {
-            typeface = ezYazi; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
+            typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
         }, lp(alt = 14))
         c.addView(etiket("Okunuşu"), lp(alt = 4))
         c.addView(yazi(d.okunus, 15f, YAZI).apply { setLineSpacing(0f, 1.2f) }, lp(alt = 12))
