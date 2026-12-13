@@ -1,0 +1,29 @@
+name: Harf sesi örnekleri
+
+# Farklı Google Arapça seslerle karşılaştırma örnekleri üretir; uygulamaya girmez.
+on:
+  push:
+    branches: [ harf-ses-ornek ]
+    paths: [ 'tools/harf_ses_ornek/ornek.py', '.github/workflows/harf-ses-ornek.yml' ]
+
+permissions:
+  contents: write
+
+jobs:
+  ornek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Örnekleri üret
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+        run: python3 tools/harf_ses_ornek/ornek.py
+      - name: Kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/harf_ses_ornek/cikti
+          git commit -m "Ses örnekleri" || exit 0
+          git push
