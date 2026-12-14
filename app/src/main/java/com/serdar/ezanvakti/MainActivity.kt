@@ -1710,52 +1710,59 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         bolum["vakitler"] = {
-            // Bugünün vakitleri (3×2 ızgara)
+            // Bugünün vakitleri: altı vakit tek satırda, sade bir şerit
             val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             bas.addView(yazi(if (bugunMu) "Bugünün Vakitleri" else "Vakitler", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
             bas.addView(yazi("İmsakiye ›", 13f, VURGU, true).apply { setOnClickListener { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) } })
             k.addView(bas, lp(ust = 2, alt = 6))
-            for (sira in 0 until 2) {
-                val s = LinearLayout(this)
-                for (j in 0 until 3) {
-                    val i = sira * 3 + j
-                    val aktif = bugunMu && durum.simdikiIndex == i
-                    val siradaki = bugunMu && durum.sonrakiIndex == i && !aktif
-                    val hucre = LinearLayout(this).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        val v2 = tema.vurgu2
-                        background = if (v2 != null && aktif) yuvarlak(Color.parseColor("#EEF6F1"), dpf(16), dp(2), VURGU)
-                        else if (v2 != null && siradaki) yuvarlak(Color.parseColor("#FFFDF7"), dpf(16), dp(1) + dp(1) / 2, Color.parseColor("#DFC98A"))
-                        else if (aktif && tema.resim != null) yuvarlak(KART, dpf(16), dp(2), VURGU)
-                        else if (aktif) yuvarlak((VURGU and 0x00FFFFFF) or 0x26000000, dpf(16), dp(2), VURGU)
-                        else yuvarlak(KART, dpf(16), dp(1), CIZGI)
-                        setPadding(dp(8), dp(7), dp(6), dp(7))
-                        if (!tema.koyu && !aktif) elevation = dpf(2)
-                    }
-                    if (aktif && tema.resim == null) {
-                        // içinde bulunulan vakit yavaşça yanıp söner (fotoğraflı temada zemin opak kalır)
-                        val bg = hucre.background
-                        val anim = android.animation.ValueAnimator.ofInt(255, 70).apply {
-                            duration = 1300; repeatCount = android.animation.ValueAnimator.INFINITE; repeatMode = android.animation.ValueAnimator.REVERSE
-                            addUpdateListener { bg.alpha = it.animatedValue as Int }
-                        }
-                        hucre.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                            override fun onViewAttachedToWindow(v: View) { anim.start() }
-                            override fun onViewDetachedFromWindow(v: View) { anim.cancel() }
-                        })
-                    }
-                    hucre.addView(yazi(IKONLAR[i], 14f, VURGU), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-                    val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                    c.addView(yazi(VakitHesap.ADLAR[i], 10.5f, if (aktif) VURGU else YAZI2, aktif).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    c.addView(yazi(Alarmlar.saat(vakitler[i]), 16f, if (aktif) VURGU else YAZI, true).apply { fontFeatureSettings = "tnum" }, lp(ust = 1))
-                    // Durum etiketi ayrı satırda: dar ekranda "Güneş •" gibi kesilmesin
-                    if (aktif || siradaki) c.addView(yazi(if (aktif) "şimdi" else "siradaki", 9.5f,
-                        if (siradaki && tema.vurgu2 != null) Color.parseColor("#8A6514") else VURGU, true).apply { maxLines = 1 })
-                    hucre.addView(c)
-                    s.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { if (j < 2) marginEnd = dp(6) })
-                }
-                k.addView(s, lp(alt = 6))
+            val serit = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = yuvarlak(KART, dpf(18), dp(1), CIZGI)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                if (!tema.koyu) elevation = dpf(2)
             }
+            val sariCizgi = Color.parseColor("#DFC98A")
+            for (i in 0 until 6) {
+                val aktif = bugunMu && durum.simdikiIndex == i
+                val siradaki = bugunMu && durum.sonrakiIndex == i && !aktif
+                val adRenk = when { aktif -> VURGU_YAZI; siradaki && tema.vurgu2 != null -> Color.parseColor("#8A6514"); siradaki -> VURGU; else -> YAZI2 }
+                val saatRenk = if (aktif) VURGU_YAZI else YAZI
+                val hucre = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(2), dp(7), dp(2), dp(7))
+                    background = when {
+                        aktif -> yuvarlak(VURGU, dpf(14))
+                        siradaki -> yuvarlak(Color.TRANSPARENT, dpf(14), dp(1) + dp(1) / 2, if (tema.vurgu2 != null) sariCizgi else VURGU)
+                        else -> null
+                    }
+                    contentDescription = "${VakitHesap.ADLAR[i]} ${Alarmlar.saat(vakitler[i])}" +
+                        (if (aktif) ", şimdi" else if (siradaki) ", sıradaki" else "")
+                }
+                if (aktif && tema.resim == null) {
+                    // içinde bulunulan vakit yavaşça nefes alır (fotoğraflı temada zemin opak kalır)
+                    val bg = hucre.background
+                    val anim = android.animation.ValueAnimator.ofInt(255, 150).apply {
+                        duration = 1300; repeatCount = android.animation.ValueAnimator.INFINITE; repeatMode = android.animation.ValueAnimator.REVERSE
+                        addUpdateListener { bg.alpha = it.animatedValue as Int }
+                    }
+                    hucre.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) { anim.start() }
+                        override fun onViewDetachedFromWindow(v: View) { anim.cancel() }
+                    })
+                }
+                // Büyük yazıda dar ekranda taşmasın: yazı kendi kutusuna sığacak kadar küçülür
+                fun sigdir(t: TextView) = t.apply {
+                    maxLines = 1; gravity = Gravity.CENTER_HORIZONTAL
+                    val enAz = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 8f, resources.displayMetrics).toInt()
+                    setAutoSizeTextTypeUniformWithConfiguration(enAz, maxOf(enAz + 1, textSize.toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_PX)
+                }
+                hucre.addView(sigdir(yazi(VakitHesap.ADLAR[i], 10.5f, adRenk, aktif || siradaki)), LinearLayout.LayoutParams(-1, -2))
+                hucre.addView(sigdir(yazi(Alarmlar.saat(vakitler[i]), 15f, saatRenk, true).apply { fontFeatureSettings = "tnum" }),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+                serit.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i < 5) marginEnd = dp(2) })
+            }
+            k.addView(serit, lp(alt = 10))
         }
         bolum["kisayol"] = {
             // Keşfet kısayolları: vakitlerin altında kendiliğinden kayan yuvarlak menü
