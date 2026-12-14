@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -299,6 +299,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN, Sayfa.FIHRIST -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
+            Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
             Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
@@ -411,6 +412,7 @@ class MainActivity : Activity(), SensorEventListener {
             "hatme" in b || "ortak hatim" in b || b == "hatim" -> R.drawable.bolum_hatim
             "kadınlara" in b -> R.drawable.bolum_kadin
             "okuma planı" in b -> R.drawable.bolum_okuma
+            "kütüphane" in b -> R.drawable.bolum_okuma
             "öğreniyorum" in b -> R.drawable.bolum_ogren
             b.startsWith("kur'an") || b.startsWith("kuran") -> R.drawable.bolum_kuran
             "tebrik" in b -> R.drawable.bolum_tebrik
@@ -907,6 +909,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ORTAK -> ortakSayfasi()
             Sayfa.TAKVIM -> takvimSayfasi()
             Sayfa.HADISLER -> hadislerSayfasi()
+            Sayfa.KUTUPHANE -> kutuphaneSayfasi()
+            Sayfa.ESER -> eserSayfasi()
             Sayfa.MEKANLAR -> mekanlarSayfasi()
             Sayfa.DUYURULAR -> duyurularSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
@@ -1119,6 +1123,7 @@ class MainActivity : Activity(), SensorEventListener {
         bolum("Daha fazla", listOf(
             O("❁", "Dualar") { altSayfa(Sayfa.DUALAR) },
             O("☙", "Hadisler") { hadisKonu = null; altSayfa(Sayfa.HADISLER) },
+            O("📚\uFE0E", "Kütüphane") { altSayfa(Sayfa.KUTUPHANE) },
             O("☪", "Esmâ-ül Hüsnâ") { altSayfa(Sayfa.ESMA) },
             O("◎", "Zikirmatik") { goster(Sayfa.ZIKIR) },
             O("🌧\uFE0E", "Hâlime göre") { halimeGore() },
@@ -1353,6 +1358,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (ayar.cinsiyet == 2) l.add(KesfetOge("🌸", "Kadınlara Özel", "Adet takvimi ve takip") { altSayfa(Sayfa.KADIN_TAKVIM) })
             l.add(KesfetOge("🎙\uFE0E", "Ezber", "Sesli oku, hatanı gör") { altSayfa(Sayfa.EZBER) })
             l.add(KesfetOge("☙", "Hadisler", "${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) })
+            l.add(KesfetOge("📚\uFE0E", "Kütüphane", "İndir, internetsiz oku ve ara") { altSayfa(Sayfa.KUTUPHANE) })
             l.add(KesfetOge("◎", "Zikirmatik", "Tesbih ve hedefler") { goster(Sayfa.ZIKIR) })
             l.add(KesfetOge("☪", "Esmâ-ül Hüsnâ", "99 isim ve anlamları") { altSayfa(Sayfa.ESMA) })
             l.add(KesfetOge("🧎\uFE0E", "Namaz Rehberi", "Adım adım kılınış") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) })
@@ -1893,6 +1899,7 @@ class MainActivity : Activity(), SensorEventListener {
             ks("⏰", "Ezan ve vakit alarmları", "Vakit girince ezan okunsun") { altSayfa(Sayfa.EZAN) }
             ks("✒\uFE0E", "Fıkıh & İlmihal", "Fıkıhtan Bir Mesele · WhatsApp kanalı") { fikihAc() }
             ks("☙", "Hadisler", "Riyâzü's-Sâlihîn'den ${Hadisler.LISTE.size} hadis, ${Hadisler.KONULAR.size} konu") { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
+            ks("📚\uFE0E", "Kütüphane", "Riyâzü's-Sâlihîn ve diğer eserler: indir, internetsiz oku ve ara") { altSayfa(Sayfa.KUTUPHANE) }
             ks("♪", "Hafız seçimi", hafizAdi()) { hafizSec { goster(Sayfa.VAKIT) } }
             ks("🌧\uFE0E", "Hâlime göre", "Üzgün, endişeli, şükreden… hâline uygun ayet ve dualar") { halimeGore() }
             ks("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) }
@@ -9652,6 +9659,7 @@ class MainActivity : Activity(), SensorEventListener {
             "hutbe" -> altSayfa(Sayfa.HUTBE)
             "mekanlar", "mekânlar" -> altSayfa(Sayfa.MEKANLAR)
             "hadis", "hadisler" -> { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
+            "kutuphane", "kütüphane" -> altSayfa(Sayfa.KUTUPHANE)
             "dua", "dualar" -> altSayfa(Sayfa.DUALAR)
             "takvim" -> { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
             "hatim" -> { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
@@ -10056,6 +10064,257 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
     private var hadisArama = ""
+
+    // ---------- Kütüphane ----------
+    private var acikEser: String? = null
+    private var eserArama = ""
+    private var eserBolum: String? = null
+    private var eserSinir = 40
+
+    private fun kutuphaneSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Kütüphane", "İndir, internetsiz oku ve ara", geri = true))
+        for (e in Kutuphane.ESERLER) {
+            val durum = when {
+                e.gomulu -> "✓ Hazır, indirme gerekmez"
+                Kutuphane.inen == e.id -> "İndiriliyor…"
+                Kutuphane.eski(this, e) -> "Güncelleme var"
+                Kutuphane.indi(this, e) -> "✓ İndirildi"
+                else -> "İndir · ${boyutYazi(e.boyut)}"
+            }
+            val c = kart(14)
+            val sat = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            sat.addView(eserGorseli(e), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
+            val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sag.addView(yazi(e.ad, 17f, YAZI, true))
+            sag.addView(yazi(e.yazar, 13f, YAZI2), lp(ust = 2))
+            sag.addView(yazi(e.kisa, 12.5f, YAZI2), lp(ust = 4))
+            sag.addView(yazi(durum, 12.5f, VURGU, true), lp(ust = 6))
+            sat.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+            sat.addView(yazi("›", 24f, YAZI2))
+            c.addView(sat)
+            c.setOnClickListener { eserAc(e.id) }
+            k.addView(c)
+        }
+        k.addView(yazi("Kütüphanedeki eserler yalnız telif sorunu olmayan ya da yayıncısının izin verdiği metinlerdir. Her eserin kaynağı kendi sayfasında yazar.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+        return kaydirma(k)
+    }
+
+    private fun eserAc(id: String) {
+        if (acikEser != id) { eserArama = ""; eserBolum = Kutuphane.bul(id)?.let { Kutuphane.sonBolum(this, it) }; eserSinir = 40 }
+        acikEser = id
+        altSayfa(Sayfa.ESER)
+    }
+
+    private fun boyutYazi(b: Long) = if (b < 1024 * 1024) "%d KB".format(java.util.Locale("tr"), (b + 1023) / 1024) else "%.1f MB".format(java.util.Locale("tr"), b / 1048576.0)
+
+    private fun eserGorseli(e: Kutuphane.Eser): View = FrameLayout(this).apply {
+        background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(16))
+        val res = when (e.birim) { "hadis" -> R.drawable.bolum_hadis; "ayet" -> R.drawable.bolum_kuran; else -> R.drawable.bolum_okuma }
+        addView(bolumGorsel(res), FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+    }
+
+    private fun eserSayfasi(): View {
+        val e = Kutuphane.bul(acikEser) ?: return kutuphaneSayfasi()
+        val k = kolon()
+        k.addView(baslik(e.ad, e.yazar, geri = true))
+        val indi = Kutuphane.indi(this, e)
+        k.addView(eserDurumKarti(e))
+        if (!indi) { k.addView(eserBilgiKarti(e)); return kaydirma(k) }
+        eserOkuyucu(e, k)
+        k.addView(eserBilgiKarti(e), lp(ust = 14))
+        return kaydirma(k)
+    }
+
+    /** Hazır → İndir → Tamam adımları ve İndir düğmesi; indikten sonra küçük bir durum satırı */
+    private fun eserDurumKarti(e: Kutuphane.Eser): View {
+        val c = kart(16)
+        val iniyor = Kutuphane.inen == e.id
+        val indi = Kutuphane.indi(this, e)
+        if (indi && !iniyor) {
+            val sat = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            sat.addView(yazi("✓", 16f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(15)) }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(12) })
+            val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            orta.addView(yazi(if (Kutuphane.eski(this, e)) "Yeni sürümü var" else if (e.gomulu) "Hazır, internetsiz okunur" else "İndirildi, internetsiz okunur", 14.5f, YAZI, true))
+            orta.addView(yazi(if (e.gomulu) "Uygulamayla birlikte gelir, indirme gerekmez" else "Telefonda ${boyutYazi(Kutuphane.kaplanan(this, e))} yer kaplıyor", 12f, YAZI2), lp(ust = 2))
+            sat.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+            if (Kutuphane.eski(this, e)) sat.addView(yazi("Güncelle", 13.5f, VURGU, true).apply { setPadding(dp(10), dp(8), dp(4), dp(8)); setOnClickListener { eserIndir(e) } })
+            if (!e.gomulu) sat.addView(yazi("Sil", 13.5f, HATA, true).apply {
+                setPadding(dp(12), dp(8), dp(4), dp(8))
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("${e.ad} telefondan silinsin mi? İstediğiniz zaman yeniden indirebilirsiniz.")
+                        .setPositiveButton("Sil") { _, _ -> Kutuphane.sil(this@MainActivity, e); goster(Sayfa.ESER) }
+                        .setNegativeButton("Vazgeç", null).show()
+                }
+            })
+            c.addView(sat)
+            return c
+        }
+        // Üst: simge + başlık ve açıklama
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi("⬇", 30f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1F000000, dpf(18)) },
+            LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginEnd = dp(14) })
+        val ustSag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ustSag.addView(yazi(if (iniyor) "İndiriliyor" else "İndirmeye Hazır", 20f, YAZI, true))
+        val aciklama = yazi(if (iniyor) "Lütfen bekleyin…" else "${e.ad} verilerini indirin. Bu işlem yalnızca bir kez yapılır (${boyutYazi(e.boyut)}).", 13.5f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }
+        ustSag.addView(aciklama, lp(ust = 4))
+        ust.addView(ustSag, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(ust)
+        // Adımlar
+        val adim = if (iniyor) 1 else 0
+        val adimlar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        listOf("⬚" to "Hazır", "⬇" to "İndir", "✓" to "Tamam").forEachIndexed { i, (ikon, ad) ->
+            if (i > 0) adimlar.addView(View(this).apply { setBackgroundColor(if (i <= adim) VURGU else CIZGI) }, LinearLayout.LayoutParams(0, dp(2), 1f).apply { bottomMargin = dp(22) })
+            val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val aktif = i == adim
+            s.addView(yazi(ikon, 15f, if (i <= adim) VURGU else YAZI2, true).apply {
+                gravity = Gravity.CENTER
+                background = yuvarlak(KART, dpf(19), dp(if (aktif) 2 else 1), if (i <= adim) VURGU else CIZGI)
+            }, LinearLayout.LayoutParams(dp(38), dp(38)))
+            s.addView(yazi(ad, 12.5f, if (aktif) YAZI else YAZI2, aktif).apply {
+                gravity = Gravity.CENTER
+                if (aktif) { background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1F000000, dpf(10)); setPadding(dp(10), dp(3), dp(10), dp(3)) }
+            }, lp(-2, -2, ust = 6))
+            adimlar.addView(s, LinearLayout.LayoutParams(-2, -2))
+        }
+        c.addView(adimlar, lp(ust = 18))
+        val cubuk = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000; visibility = if (iniyor) View.VISIBLE else View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(VURGU)
+        }
+        c.addView(cubuk, lp(-1, dp(8), ust = 14))
+        eserCubuk = cubuk; eserAciklama = aciklama
+        c.addView(if (iniyor) ikinciButon("Durdur") { Kutuphane.iptalEt() } else anaButon("⬇  İndir") { eserIndir(e) }, lp(ust = 14))
+        return c
+    }
+    private var eserCubuk: android.widget.ProgressBar? = null
+    private var eserAciklama: TextView? = null
+
+    private fun eserIndir(e: Kutuphane.Eser) {
+        if (Kutuphane.inen != null) { toast("Başka bir indirme sürüyor"); return }
+        val uc = applicationContext
+        Thread {
+            var son = 0L
+            val hata = Kutuphane.indir(uc, e) { inen, toplam ->
+                val simdi = System.currentTimeMillis()
+                if (simdi - son > 150 || inen == toplam) {
+                    son = simdi
+                    runOnUiThread {
+                        eserCubuk?.progress = (inen * 1000 / maxOf(1L, toplam)).toInt()
+                        eserAciklama?.text = "${boyutYazi(inen)} / ${boyutYazi(toplam)}"
+                    }
+                }
+            }
+            runOnUiThread {
+                if (hata != null) toast(hata) else toast("${e.ad} indirildi")
+                if (sayfa == Sayfa.ESER || sayfa == Sayfa.KUTUPHANE) goster(sayfa)
+            }
+        }.start()
+        handler.postDelayed({ if (sayfa == Sayfa.ESER && Kutuphane.inen == e.id) goster(Sayfa.ESER) }, 80)
+    }
+
+    private fun eserBilgiKarti(e: Kutuphane.Eser): View {
+        val c = kart(18)
+        c.addView(yazi("Bu içerikte ne var?", 20f, YAZI, true))
+        c.addView(yazi(e.tanitim, 15f, YAZI).apply { setLineSpacing(dpf(4), 1f) }, lp(ust = 10))
+        for (m in e.maddeler) {
+            val s = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            s.addView(yazi("✓", 12f, VURGU_YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(11)) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+            s.addView(yazi(m, 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(s, lp(ust = 12))
+        }
+        c.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, dp(1), ust = 16, alt = 12))
+        c.addView(yazi("Kaynak: ${e.kaynak}", 12f, YAZI2).apply { setLineSpacing(dpf(2), 1f) })
+        if (e.lisans.isNotEmpty()) c.addView(yazi(e.lisans, 12f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
+        c.addView(yazi("Sürüm ${e.surum}", 12f, YAZI2), lp(ust = 6))
+        return c
+    }
+
+    /** İndirilmiş eseri aynı sayfada okutur: arama, bölümler ve sayfa sayfa liste */
+    private fun eserOkuyucu(e: Kutuphane.Eser, k: LinearLayout) {
+        val hepsi = Kutuphane.maddeler(this, e)
+        val bolumler = Kutuphane.bolumler(hepsi)
+        if (eserBolum != null && eserBolum !in bolumler) eserBolum = null
+        k.addView(etiket("Oku ve ara"), lp(ust = 6, alt = 8))
+        val ara = girdiKutusu("🔍  ${e.ad} içinde ara", false).apply {
+            setText(eserArama); setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        k.addView(ara, lp(alt = 10))
+        val cipler = LinearLayout(this)
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }
+        if (bolumler.size > 1) k.addView(hs, lp(alt = 12))
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(liste)
+
+        fun doldur() {
+            liste.removeAllViews()
+            val q = eserArama.trim()
+            val sonuc = if (q.isNotEmpty()) Kutuphane.ara(hepsi, q) else if (eserBolum == null) hepsi else hepsi.filter { it.bolum == eserBolum }
+            if (q.isNotEmpty()) liste.addView(yazi(if (sonuc.isEmpty()) "\"$q\" için sonuç bulunamadı." else "${sonuc.size} sonuç", 13f, YAZI2), lp(alt = 8))
+            var sonBolum: String? = null
+            for (m in sonuc.take(eserSinir)) {
+                if ((eserBolum == null || q.isNotEmpty()) && m.bolum.isNotEmpty() && m.bolum != sonBolum) { liste.addView(etiket(m.bolum), lp(ust = 8, alt = 8)); sonBolum = m.bolum }
+                val c = kart(16)
+                if (m.baslik.isNotEmpty()) c.addView(yazi(m.baslik, 12.5f, VURGU, true), lp(alt = 8))
+                if (m.arapca.isNotEmpty()) c.addView(TextView(this).apply {
+                    text = m.arapca; textSize = 25f; setTextColor(YAZI); typeface = trHat
+                    gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
+                    setLineSpacing(dpf(8), 1f); setTextIsSelectable(true)
+                }, lp(alt = 10))
+                c.addView(TextView(this).apply {
+                    text = if (e.birim == "hadis") "“${m.metin}”" else m.metin
+                    textSize = 17f; setTextColor(YAZI)
+                    setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f); setTextIsSelectable(true)
+                })
+                if (m.aciklama.isNotEmpty()) {
+                    val ac = yazi(m.aciklama, 14.5f, YAZI2).apply { setLineSpacing(dpf(3), 1f); visibility = View.GONE; setTextIsSelectable(true) }
+                    c.addView(yazi("Açıklama ›", 13f, VURGU, true).apply {
+                        setPadding(0, dp(10), 0, dp(4))
+                        setOnClickListener { val a = ac.visibility == View.VISIBLE; ac.visibility = if (a) View.GONE else View.VISIBLE; text = if (a) "Açıklama ›" else "Açıklamayı gizle" }
+                    })
+                    c.addView(ac, lp(ust = 4))
+                }
+                val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                alt.addView(yazi(if (m.kaynak.isNotEmpty()) "— ${m.kaynak}" else "", 12f, VURGU), LinearLayout.LayoutParams(0, -2, 1f))
+                alt.addView(yazi("➦ Paylaş", 13f, VURGU, true).apply {
+                    setPadding(dp(10), dp(6), dp(4), dp(6))
+                    setOnClickListener { hikayeGoster(when (e.birim) { "hadis" -> "HADİS-İ ŞERİF"; "ayet" -> "AYET-İ KERİME"; else -> e.ad.uppercase(java.util.Locale("tr")) }, m.metin, m.arapca.ifEmpty { null }, null, listOf(m.kaynak, e.ad).filter { it.isNotEmpty() }.distinct().joinToString(" · ")) }
+                })
+                c.addView(alt, lp(ust = 10))
+                liste.addView(c)
+            }
+            if (sonuc.size > eserSinir) liste.addView(ikinciButon("Daha fazla göster (${sonuc.size - eserSinir} kaldı)") { eserSinir += 40; doldur() }, lp(ust = 4))
+        }
+        fun cipleriCiz() {
+            cipler.removeAllViews()
+            fun cip(ad: String, b: String?) {
+                val sec = eserBolum == b && eserArama.isBlank()
+                cipler.addView(yazi(ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                    background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    setOnClickListener {
+                        eserBolum = b; eserSinir = 40; Kutuphane.setSonBolum(this@MainActivity, e, b)
+                        if (eserArama.isNotEmpty()) { eserArama = ""; ara.setText("") }
+                        cipleriCiz(); doldur()
+                    }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            cip("Tümü", null)
+            bolumler.forEach { cip(it, it) }
+        }
+        cipleriCiz(); doldur()
+        eserBolum?.let { secili -> hs.post { (0 until cipler.childCount).map { cipler.getChildAt(it) }.firstOrNull { (it as? TextView)?.text == secili }?.let { hs.scrollTo(maxOf(0, it.left - dp(16)), 0) } } }
+        ara.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(x: android.text.Editable?) {
+                val yeni = x?.toString() ?: ""
+                if (yeni == eserArama) return
+                eserArama = yeni; eserSinir = 40; cipleriCiz(); doldur()
+            }
+        })
+    }
 
     // ---------- Takvim ----------
     private var takvimHicri = false
