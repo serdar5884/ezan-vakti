@@ -4222,7 +4222,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Alt çubuktaki "Diğer" menüsü */
     private fun kuranDiger() {
         val imVar = Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }
-        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "☰  Sûreye / sayfaya git")
+        val hafizAdi = Mushaf.HAFIZLAR.firstOrNull { it.third == ayar.hafiz }?.first ?: Mushaf.HAFIZLAR.first().first
+        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⇄  Hafız: $hafizAdi", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "☰  Sûreye / sayfaya git")
         secenekPenceresi("Diğer", null, sec) { w ->
             when (w) {
                 0 -> {
@@ -4230,12 +4231,63 @@ class MainActivity : Activity(), SensorEventListener {
                     else { val a = sayfaAyetleri.firstOrNull(); Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a?.sure ?: Mushaf.sureOf(okunanSayfa), 0, System.currentTimeMillis())); toast("Yer imlerine eklendi") }
                     barGuncelle()
                 }
-                1 -> kuranAyarlari()
-                2 -> yatayAc()
-                3 -> sureBilgiKarti(Mushaf.sureOf(okunanSayfa))
-                4 -> sayfayaGit()
+                1 -> hafizSec { barGuncelle() }
+                2 -> kuranAyarlari()
+                3 -> yatayAc()
+                4 -> sureBilgiKarti(Mushaf.sureOf(okunanSayfa))
+                5 -> sayfayaGit()
             }
         }
+    }
+
+    /** Alt çubuktaki "Yer imleri": kayıtlı yer imlerini listeler, dokununca oraya gider. */
+    private fun yerImleriPenceresi() {
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val yaziRenk = if (tema.koyu) Color.WHITE else Color.parseColor("#1E2622")
+        val ikincil = if (tema.koyu) Color.parseColor("#B3FFFFFF") else Color.parseColor("#66706B")
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = yuvarlak(if (tema.koyu) tema.orta else Color.WHITE, dpf(22))
+            setPadding(dp(18), dp(18), dp(18), dp(12))
+        }
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val tarih = java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale("tr"))
+        fun doldur() {
+            liste.removeAllViews()
+            val l = Mushaf.yerImleri(this)
+            if (l.isEmpty()) liste.addView(yazi("Henüz yer imi yok. Diğer menüsünden bu sayfaya ya da bir ayete dokunarak o ayete yer imi koyabilirsiniz.",
+                14f, ikincil).apply { gravity = Gravity.CENTER; setPadding(dp(6), dp(18), dp(6), dp(18)) })
+            for (y in l) {
+                val satir = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(10), 0, dp(10))
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((VURGU and 0x00FFFFFF) or 0x33000000), null,
+                        android.graphics.drawable.ColorDrawable(Color.WHITE))
+                    setOnClickListener { dlg.dismiss(); okuAc(y.sayfa, y.sure, y.ayet) }
+                }
+                satir.addView(yazi("🔖", 18f, yaziRenk), lp(-2, -2))
+                val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
+                orta.addView(yazi("${Kuran.sureler[y.sure - 1].ad} Sûresi${if (y.ayet > 0) ", ${y.ayet}. ayet" else ""}", 16f, yaziRenk, true))
+                orta.addView(yazi("Cüz ${Mushaf.cuzOf(y.sayfa)} · Sayfa ${y.sayfa} · ${tarih.format(y.zaman)}", 12.5f, ikincil), lp(ust = 2))
+                satir.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+                satir.addView(yazi("✕", 15f, ikincil, true).apply {
+                    gravity = Gravity.CENTER; contentDescription = "Yer imini sil"
+                    setOnClickListener { Mushaf.yerImiSil(this@MainActivity, y); barGuncelle(); doldur() }
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                liste.addView(satir)
+            }
+        }
+        k.addView(yazi("Yer imleri", 18f, yaziRenk, true))
+        k.addView(View(this).apply { setBackgroundColor((yaziRenk and 0x00FFFFFF) or 0x22000000) }, lp(-1, dp(1), ust = 12, alt = 4))
+        doldur()
+        k.addView(liste)
+        k.addView(yazi("Kapat", 15f, VURGU, true).apply {
+            gravity = Gravity.END; setPadding(dp(6), dp(12), dp(6), dp(6)); setOnClickListener { dlg.dismiss() }
+        })
+        dlg.setContentView(ScrollView(this).apply { addView(k) })
+        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dlg.window?.setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), -2)
+        dlg.show()
     }
 
     private fun kuranAyarlari() {
@@ -5213,7 +5265,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (otoKaydirAcik) otoKaydirBaslat(sv)
         kok.addView(sv, FrameLayout.LayoutParams(-1, -1))
 
-        // Alt çubuk: Okuyucu · Yazı tipi · ▶ Oku · Hafız · Diğer
+        // Alt çubuk: Okuyucu · Yazı tipi · ▶ Oku · Yer imleri · Diğer (hafız seçimi Diğer menüsünde)
         val bar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply { setColor(zemin); setStroke(dp(1), (yaziR and 0x00FFFFFF) or 0x1F000000) }
@@ -5238,7 +5290,12 @@ class MainActivity : Activity(), SensorEventListener {
         orta.addView(dinleBar, LinearLayout.LayoutParams(dp(56), dp(56)))
         orta.addView(yazi("Oku", 12f, yaziR, true).apply { gravity = Gravity.CENTER }, lp(ust = 2))
         bar.addView(orta, LinearLayout.LayoutParams(0, -2, 1.1f))
-        bar.addView(altDugme("⇄", "Hafız") { hafizSec { barGuncelle() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(2))
+            addView(View(this@MainActivity).apply { background = YerImiSimge(yazi2R) }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            addView(yazi("Yer imleri", 12f, yazi2R, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 2))
+            contentDescription = "Yer imleri"; setOnClickListener { yerImleriPenceresi() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(altDugme("⋯", "Diğer") { kuranDiger() }, LinearLayout.LayoutParams(0, -2, 1f))
         imBar = null
         kok.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
