@@ -940,6 +940,7 @@ class MainActivity : Activity(), SensorEventListener {
         altMenu.visibility = if (s == Sayfa.SURE) View.GONE else View.VISIBLE
         if (Build.VERSION.SDK_INT >= 35) boslukUygula()
         if (s != Sayfa.SURE) window.decorView.keepScreenOn = false
+        if (s == Sayfa.EZBER_CALIS && ayar.ezberEkranAcik) window.decorView.keepScreenOn = true
         if (ayniSayfa) {
             // Aynı sayfa yenileniyor (ör. işaretleme): solma efekti yok, kaydırma yeri ilk çizimden önce ayarlanır
             if (eskiKaydirma > 0) ilkKaydirma(v)?.let { sv ->
@@ -6106,6 +6107,7 @@ class MainActivity : Activity(), SensorEventListener {
             hk.addView(secimSeridi(th.map { "$it kez" }, th.indexOf(Ezber.tekrarHedefi(this)).coerceAtLeast(1)) { Ezber.setTekrarHedefi(this, th[it]); goster(Sayfa.EZBER) })
             hk.addView(anahtar("Hatada titreşim", "Yanlış, atlanan ya da fazladan okunan kelimede", Ezber.hataTitresim(this)) { Ezber.setHataTitresim(this, it) }, lp(ust = 10))
             hk.addView(anahtar("Hatada sesli uyarı", "Kısa bir uyarı sesi", Ezber.hataSesi(this)) { Ezber.setHataSesi(this, it) }, lp(ust = 4))
+            hk.addView(anahtar("Ekran açık kalsın", "Ezber çalışırken ekran kararmaz", ayar.ezberEkranAcik) { ayar.ezberEkranAcik = it; if (sayfa == Sayfa.EZBER_CALIS) window.decorView.keepScreenOn = it }, lp(ust = 4))
             hk.addView(anahtar("Okumamı telefonda sakla", "Hatalı yeri kendi sesinizden dinlemek için. Kayıtlar yalnız bu telefonda kalır.",
                 EzberKayit.acik(this)) { EzberKayit.setAcik(this, it) }, lp(ust = 4))
             val kb = EzberKayit.boyut(this)
@@ -6590,7 +6592,7 @@ class MainActivity : Activity(), SensorEventListener {
                         text = ezKelime[w]; typeface = ezYazi; textSize = 20f; gravity = Gravity.END
                         setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
                     })
-                    addView(yazi("${ezberSure}:${a.no}  ·  " + ezTecvidNot[w]!!.joinToString("  ·  ") { it.mesaj }, 12.5f, YAZI2))
+                    addView(yazi("${ezberSure}:${a.no}  ·  " + ezTecvidNot[w]!!.joinToString("  ·  ") { it.mesaj.replace("\n", ", ") }, 12.5f, YAZI2))
                 })
             }
         }
@@ -7160,8 +7162,8 @@ class MainActivity : Activity(), SensorEventListener {
         val notlar = ezTecvidNot.getOrNull(w).orEmpty()
         val hatali = ezDurum[w] == 2 || ezDurum[w] == 3 || ezDurum[w] == 5
         val m = StringBuilder()
-        if (hatali) m.append("Duyulan: ").append(when (ezDurum[w]) { 3 -> "atlandı"; 5 -> "duyulamadı"; else -> ezOkunan[w] ?: "?" }).append("\n\n")
-        notlar.forEach { m.append(if (it.agir) "✗ " else "• ").append(it.mesaj).append('\n') }
+        if (hatali) m.append("Duyulan: ").append(when (ezDurum[w]) { 3 -> "atlandı"; 5 -> "duyulamadı"; else -> ezOkunan[w]?.let { "\u2068$it\u2069" } ?: "?" }).append("\n\n")
+        notlar.forEach { m.append(if (it.agir) "✗ " else "• ").append(it.mesaj.replace("\n", "\n     ")).append("\n\n") }
         if (notlar.isNotEmpty()) m.append("\nNotlar Kur'an'a özel modelin tahminidir; bir hocaya danışarak kontrol edin.")
         val b = AlertDialog.Builder(this, diyalogTema()).setTitle(ezKelime[w]).setMessage(m.toString().trim())
         if (hatali) b.setPositiveButton("Doğru okudum") { _, _ -> ezDogruSay(w) }.setNegativeButton("Kapat", null)
