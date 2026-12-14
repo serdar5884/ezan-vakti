@@ -369,6 +369,21 @@ object KuranHakem {
         return max(0f, z[min(e, z.size - 1)] - a)
     }
 
+    /** Model harflerini ekranda okunur hâle getirir ve Türkçe cümle içinde yönü karışmasın diye yalıtır */
+    fun ar(s: String): String {
+        val o = StringBuilder()
+        for (c in s) {
+            val d = when (c) { 'ۥ' -> 'و'; 'ۦ' -> 'ي'; 'ٲ' -> 'ا'; '۪' -> 'ِ'; else -> c }
+            if (d in "ںڇ۾ؙۜـ") continue
+            if (o.isNotEmpty() && o.last() == d) continue
+            o.append(d)
+        }
+        var t = o.toString()
+        if (t.isEmpty()) return "—"
+        if (t[0] in HAREKE || t[0] == 'ْ' || t[0] == 'ّ') t = "\u25CC" + t
+        return "\u2068" + t + "\u2069"
+    }
+
     private fun sade(s: String): String {
         val o = StringBuilder()
         for (c in s) if (o.isEmpty() || o.last() != c) o.append(c)
@@ -478,15 +493,15 @@ object KuranHakem {
             if (!emin(o.j1, o.j2, enAzCeli)) continue
             when {
                 o.tur == 'r' && ec.length == 1 && gc.length == 1 && ec[0] in HAREKE && gc[0] in HAREKE ->
-                    notlar[w].add(OkumaNotu(w, "vowel", true, "Hareke: ${HAREKE_ADI[ec[0]]} yerine ${HAREKE_ADI[gc[0]]} okundu"))
-                o.tur == 'r' -> notlar[w].add(OkumaNotu(w, "letter", true, "$bek yerine $got okundu"))
+                    notlar[w].add(OkumaNotu(w, "vowel", true, "Hareke yanlış\nOlması gereken: ${HAREKE_ADI[ec[0]]}\nSenin okuduğun: ${HAREKE_ADI[gc[0]]}"))
+                o.tur == 'r' -> notlar[w].add(OkumaNotu(w, "letter", true, "Yanlış okundu\nOlması gereken: ${ar(bek)}\nSenin okuduğun: ${ar(got)}"))
                 o.tur == 'd' -> { if (bek.length == 1 && (bek[0] in UZUN || bek[0] in HAREKE)) continue
-                    notlar[w].add(OkumaNotu(w, "dropped", true, "Bir ses düştü: $bek")) }
+                    notlar[w].add(OkumaNotu(w, "dropped", true, "Okunmayan ses: ${ar(bek)}")) }
                 o.tur == 'i' -> {
                     if (o.i1 == 0 || o.i1 == ref.length) continue
                     if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı")); continue }
                     if (got.length == 1 && got[0] in HAREKE) continue
-                    notlar[w].add(OkumaNotu(w, "added", true, "Fazladan ses: $got"))
+                    notlar[w].add(OkumaNotu(w, "added", true, "Fazladan okunan ses: ${ar(got)}"))
                 }
             }
         }

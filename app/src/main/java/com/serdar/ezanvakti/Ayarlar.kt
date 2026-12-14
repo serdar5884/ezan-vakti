@@ -295,6 +295,10 @@ class Ayarlar(ctx: Context) {
     var ekranAcik: Boolean
         get() = sp.getBoolean("ekranAcik", true)
         set(v) = sp.edit().putBoolean("ekranAcik", v).apply()
+    /** Ezber çalışırken ekran kararmasın (varsayılan açık) */
+    var ezberEkranAcik: Boolean
+        get() = sp.getBoolean("ezberEkranAcik", true)
+        set(v) = sp.edit().putBoolean("ezberEkranAcik", v).apply()
 
     var tecvidRenk: Boolean
         get() = sp.getBoolean("tecvidRenk", true)
