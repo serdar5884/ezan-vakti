@@ -10070,6 +10070,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var eserArama = ""
     private var eserBolum: String? = null
     private var eserSinir = 40
+    private var eserAraIs = Runnable {}
 
     private fun kutuphaneSayfasi(): View {
         val k = kolon()
@@ -10121,6 +10122,16 @@ class MainActivity : Activity(), SensorEventListener {
         val indi = Kutuphane.indi(this, e)
         k.addView(eserDurumKarti(e))
         if (!indi) { k.addView(eserBilgiKarti(e)); return kaydirma(k) }
+        if (!Kutuphane.bellekte(e)) {
+            k.addView(yazi("Açılıyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 16, alt = 16))
+            val uc = applicationContext
+            Thread {
+                runCatching { Kutuphane.maddeler(uc, e).forEach { it.ara } }
+                runOnUiThread { if (sayfa == Sayfa.ESER && acikEser == e.id) goster(Sayfa.ESER) }
+            }.start()
+            k.addView(eserBilgiKarti(e), lp(ust = 14))
+            return kaydirma(k)
+        }
         eserOkuyucu(e, k)
         k.addView(eserBilgiKarti(e), lp(ust = 14))
         return kaydirma(k)
@@ -10258,12 +10269,12 @@ class MainActivity : Activity(), SensorEventListener {
                 val c = kart(16)
                 if (m.baslik.isNotEmpty()) c.addView(yazi(m.baslik, 12.5f, VURGU, true), lp(alt = 8))
                 if (m.arapca.isNotEmpty()) c.addView(TextView(this).apply {
-                    text = m.arapca; textSize = 25f; setTextColor(YAZI); typeface = trHat
+                    text = m.arapca; textSize = if (e.birim == "ayet") 25f else 20f; setTextColor(YAZI); typeface = trHat
                     gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
                     setLineSpacing(dpf(8), 1f); setTextIsSelectable(true)
                 }, lp(alt = 10))
                 c.addView(TextView(this).apply {
-                    text = if (e.birim == "hadis") "“${m.metin}”" else m.metin
+                    text = if (e.id == "riyazussalihin") "“${m.metin}”" else m.metin
                     textSize = 17f; setTextColor(YAZI)
                     setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f); setTextIsSelectable(true)
                 })
@@ -10311,7 +10322,10 @@ class MainActivity : Activity(), SensorEventListener {
             override fun afterTextChanged(x: android.text.Editable?) {
                 val yeni = x?.toString() ?: ""
                 if (yeni == eserArama) return
-                eserArama = yeni; eserSinir = 40; cipleriCiz(); doldur()
+                eserArama = yeni; eserSinir = 40
+                handler.removeCallbacks(eserAraIs)
+                eserAraIs = Runnable { cipleriCiz(); doldur() }
+                handler.postDelayed(eserAraIs, 250)
             }
         })
     }

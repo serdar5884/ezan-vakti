@@ -10,7 +10,7 @@ import java.util.Locale
 /**
  * Kütüphane: uygulamaya gömülü olmayan, istenince indirilen ve çevrimdışı okunup aranan eserler.
  * Her eserin verisi repo içindeki veri/kutuphane/<id>.tsv.gz dosyasıdır (gzip'li, UTF-8).
- * Satır biçimi: bölüm \t başlık \t metin \t açıklama \t kaynak   ("#" ile başlayan satırlar yok sayılır)
+ * Satır biçimi: bölüm \t başlık \t metin \t açıklama \t kaynak \t arapça (isteğe bağlı)   ("#" ile başlayan satırlar yok sayılır)
  */
 object Kutuphane {
     private const val VERI = "https://raw.githubusercontent.com/serdar5884/ezan-vakti/main/veri/kutuphane"
@@ -52,6 +52,21 @@ object Kutuphane {
             kaynak = "Kur'an-ı Kerîm (Türkiye hattı) ve Kur'an-ı Kerîm Meali, Diyanet İşleri Başkanlığı",
             lisans = "Uygulamanın Kur'an bölümündeki metin ve mealle aynıdır; uygulamayla birlikte gelir.",
             surum = "1", boyut = 0L, sha256 = "", acikBoyut = 0L, birim = "ayet", gomulu = true,
+        ),
+        Eser(
+            id = "hadis_ansiklopedisi",
+            ad = "Hadis Ansiklopedisi",
+            yazar = "HadeethEnc.com",
+            kisa = "2.150 hadis · Arapça aslı, Türkçe çevirisi ve açıklaması",
+            tanitim = "Tercümeli Nebevî Hadisler Ansiklopedisi'nin Türkçesi. Sahih hadisler Arapça asıllarıyla, Türkçe çevirileri, " +
+                "kısa açıklamaları ve hadisten çıkan faydalarla birlikte konularına göre sıralanmıştır.",
+            maddeler = listOf("Konularına göre sıralanmış hadisler", "Arapça asıl metin + Türkçe çeviri ve açıklama", "Çevrimdışı arama ve okuma"),
+            kaynak = "Tercümeli Nebevî Hadisler Ansiklopedisi, HadeethEnc.com (Türkçe), 14.12.2026 tarihli veri",
+            lisans = "HadeethEnc.com'un kullanım şartlarına göre metinler değiştirilmeden, kaynağı belirtilerek ve ücretsiz sunulur.",
+            surum = "1",
+            boyut = 1_637_626L,
+            sha256 = "dabd476a0ef3974b5d17e17da60eb7da23e472a7093c801eaddf64c2ec1ba3ff",
+            acikBoyut = 5_645_397L,
         ),
         Eser(
             id = "riyazussalihin",
@@ -176,6 +191,8 @@ object Kutuphane {
 
     private val onbellek = HashMap<String, List<Madde>>()
 
+    fun bellekte(e: Eser) = synchronized(onbellek) { onbellek.containsKey(e.id) }
+
     /** İnmiş eserin maddeleri (ilk okumada dosyadan yüklenir, sonra bellekte tutulur). */
     fun maddeler(ctx: Context, e: Eser): List<Madde> {
         synchronized(onbellek) { onbellek[e.id]?.let { return it } }
@@ -191,7 +208,7 @@ object Kutuphane {
                 if (s.isBlank() || s.startsWith("#")) continue
                 val p = s.split('\t')
                 fun al(i: Int) = p.getOrElse(i) { "" }.replace("\\n", "\n").trim()
-                l.add(Madde(al(0), al(1), al(2), al(3), al(4)))
+                l.add(Madde(al(0), al(1), al(2), al(3), al(4), al(5)))
             }
         }
         synchronized(onbellek) { onbellek[e.id] = l }
