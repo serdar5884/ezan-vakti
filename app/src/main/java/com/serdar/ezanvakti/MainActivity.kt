@@ -10532,7 +10532,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val hb = Takvim.hicri(bitis, fark)
                 (if (bitis.month == dg.tarih.month) "${dg.tarih.dayOfMonth}–${bitis.dayOfMonth} ${ayYazi(bitis)}"
                     else "${dg.tarih.dayOfMonth} ${ayYazi(dg.tarih)} – ${bitis.dayOfMonth} ${ayYazi(bitis)}") + " · ${hg.gun}–${hb.gun} ${hb.ayAdi}"
-            } else "${gunYazi(dg)} · ${hg.gun} ${hg.ayAdi}"
+            } else (if (dg.gece) Takvim.GUNLER_KISA[dg.tarih.dayOfWeek.value - 1] + " akşamı" else gunYazi(dg)) + " · ${hg.gun} ${hg.ayAdi}"
             orta.addView(yazi(altYazi, 12f, YAZI2).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             }, lp(ust = 3))
