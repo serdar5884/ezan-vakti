@@ -31,6 +31,8 @@ object Kutuphane {
         val birim: String = "hadis",
         /** Uygulamanın içinde gelen veriden okunur, indirme gerekmez */
         val gomulu: Boolean = false,
+        /** Arşivde: veri ve kod durur ama kütüphanede gösterilmez. Geri açmak için false yapın. */
+        val arsivde: Boolean = false,
     ) {
         val adres get() = "$VERI/$id.tsv.gz"
     }
@@ -40,7 +42,8 @@ object Kutuphane {
         val ara: String by lazy { sade("$bolum $baslik $metin $aciklama $kaynak") + " " + harekesiz(arapca) }
     }
 
-    val ESERLER = listOf(
+    /** Tüm eserler (arşivdekiler dahil) */
+    val TUM_ESERLER = listOf(
         Eser(
             id = "kuran_diyanet",
             ad = "Kur'an-ı Kerîm ve Meali",
@@ -67,6 +70,7 @@ object Kutuphane {
             boyut = 1_637_626L,
             sha256 = "dabd476a0ef3974b5d17e17da60eb7da23e472a7093c801eaddf64c2ec1ba3ff",
             acikBoyut = 5_645_397L,
+            arsivde = true, // 14.12.2026: kullanıcı isteğiyle şimdilik kaldırıldı, arşivde duruyor
         ),
         Eser(
             id = "riyazussalihin",
@@ -78,13 +82,17 @@ object Kutuphane {
                 "Bu seçki kitabın tamamı değildir; hadis numaraları kitaptaki gibidir.",
             maddeler = listOf("Konularına göre sıralanmış 317 hadis", "Her hadisin kaynağı ve kitaptaki numarası", "Çevrimdışı arama ve okuma"),
             kaynak = "Riyâzü's-Sâlihîn, Metin ve Çeviri (Diyanet İşleri Başkanlığı Yayınları, 3 cilt) çevirisinden seçki",
-            lisans = "Uygulamadaki Hadisler bölümüyle aynı seçkidir.",
+            lisans = "Uygulamadaki Hadisler bölümüyle aynı seçkidir. Uygulamayla birlikte gelir.",
             surum = "1",
             boyut = 21_228L,
             sha256 = "d483106ec8235472490fdc449bf0d9f783f69c7e3df8ca06d2f254ca864f5f90",
             acikBoyut = 62_399L,
+            gomulu = true, // 14.12.2026: küçük olduğu için uygulamaya gömüldü (assets/kutuphane)
         ),
     )
+
+    /** Kütüphanede görünen eserler */
+    val ESERLER get() = TUM_ESERLER.filter { !it.arsivde }
 
     fun bul(id: String?) = ESERLER.firstOrNull { it.id == id }
 
@@ -197,13 +205,18 @@ object Kutuphane {
     fun maddeler(ctx: Context, e: Eser): List<Madde> {
         synchronized(onbellek) { onbellek[e.id]?.let { return it } }
         if (!indi(ctx, e)) return emptyList()
-        if (e.gomulu) {
+        if (e.gomulu && e.id == "kuran_diyanet") {
             val l = kuranMaddeleri(ctx)
             synchronized(onbellek) { onbellek[e.id] = l }
             return l
         }
+        val okuyucu = if (e.gomulu) {
+            // Önceki sürümde indirilmiş kopya artık gereksiz
+            runCatching { dosya(ctx, e).delete(); isaret(ctx, e).delete() }
+            java.util.zip.GZIPInputStream(ctx.assets.open("kutuphane/${e.id}.tsv.gz")).bufferedReader(Charsets.UTF_8)
+        } else dosya(ctx, e).bufferedReader(Charsets.UTF_8)
         val l = ArrayList<Madde>()
-        dosya(ctx, e).bufferedReader(Charsets.UTF_8).useLines { satirlar ->
+        okuyucu.useLines { satirlar ->
             for (s in satirlar) {
                 if (s.isBlank() || s.startsWith("#")) continue
                 val p = s.split('\t')
