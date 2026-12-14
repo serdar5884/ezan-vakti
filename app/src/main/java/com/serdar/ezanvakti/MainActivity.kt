@@ -379,12 +379,8 @@ class MainActivity : Activity(), SensorEventListener {
         val ust = FrameLayout(this)
         ust.addView(yazi(metin, 22f, YAZI, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         if (geri) {
-            ust.addView(yazi("‹", 34f, YAZI).apply {
-                gravity = Gravity.CENTER
-                background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
-                setPadding(0, 0, 0, dp(4))
-                setOnClickListener { onBackPressed() }
-            }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
+            ust.addView(okDaire(YAZI, yuvarlak(KART, dpf(20), dp(1), CIZGI), "Geri") { onBackPressed() },
+                FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         }
         satir.addView(ust)
         if (alt.isNotEmpty()) satir.addView(yazi(alt, 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
@@ -1162,7 +1158,19 @@ class MainActivity : Activity(), SensorEventListener {
         kokM.animate().alpha(1f).setDuration(200).start()
     }
 
-    private fun yuvarlakIkon(m: String, tikla: () -> Unit) = yazi(m, 18f, YAZI, true).apply {
+    /** Yuvarlak geri / ileri butonu: ok yazı karakteri değil çizim, böylece daireye tam ortalı sığar. */
+    private fun okDaire(renk: Int, zemin: android.graphics.drawable.Drawable?, aciklama: String, sol: Boolean = true,
+                        golge: Boolean = false, tikla: () -> Unit): View = ImageView(this).apply {
+        background = zemin
+        setImageDrawable(OkSimge(renk, sol, golge))
+        scaleType = ImageView.ScaleType.FIT_XY
+        contentDescription = aciklama
+        setOnClickListener { tikla() }
+    }
+
+    private fun yuvarlakIkon(m: String, tikla: () -> Unit): View =
+        if (m == "‹" || m == "›") okDaire(YAZI, yuvarlak(KART, dpf(22), dp(1), CIZGI), simgeAciklama(m), m == "‹", tikla = tikla)
+        else yazi(m, 18f, YAZI, true).apply {
         gravity = Gravity.CENTER
         background = yuvarlak(KART, dpf(22), dp(1), CIZGI)
         contentDescription = simgeAciklama(m)
@@ -1212,7 +1220,8 @@ class MainActivity : Activity(), SensorEventListener {
             setOnClickListener { tikla() }
         }
         val baslik = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        baslik.addView(daire("‹", "Geri") { d.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        baslik.addView(okDaire(beyaz, yuvarlak(0x30FFFFFF, dpf(22), dp(1), 0x55FFFFFF), "Geri", golge = true) { d.dismiss() },
+            LinearLayout.LayoutParams(dp(44), dp(44)))
         baslik.addView(gokYazi("Hava Durumu", 20f, beyaz, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
         baslik.addView(daire("⟳", "Yenile") {
             Hava.temizle(); d.dismiss()
@@ -3992,10 +4001,8 @@ class MainActivity : Activity(), SensorEventListener {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(22), dp(16), dp(22))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#1E3A2F"), Color.parseColor("#3B2E1E"))).apply { cornerRadius = dpf(24) }
         }
-        bas.addView(yazi("‹", 26f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = yuvarlak(0x33FFFFFF, dpf(22), dp(1), 0x66FFFFFF); setPadding(0, 0, 0, dp(4))
-            contentDescription = "Geri"; setOnClickListener { onBackPressed() }
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        bas.addView(okDaire(Color.WHITE, yuvarlak(0x33FFFFFF, dpf(22), dp(1), 0x66FFFFFF), "Geri") { onBackPressed() },
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
         val bk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         bk.addView(yazi("Konu Fihristi", 24f, Color.WHITE, true).apply { typeface = yaziBaslik })
         bk.addView(yazi("${Fihrist.KONULAR.size} konu · ${Fihrist.KONULAR.sumOf { it.basliklar.size }} başlık", 12.5f, 0xCCFFFFFF.toInt()))
@@ -4395,7 +4402,8 @@ class MainActivity : Activity(), SensorEventListener {
         fun ikon(m: String, ac: String, f: () -> Unit) = yazi(m, 20f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; contentDescription = ac; background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(22)); setOnClickListener { f() }
         }
-        ust.addView(ikon("‹", "Kapat") { oynaticiKapat() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        ust.addView(okDaire(Color.WHITE, yuvarlak(Color.parseColor("#22FFFFFF"), dpf(22)), "Kapat") { oynaticiKapat() },
+            LinearLayout.LayoutParams(dp(44), dp(44)))
         oHafiz = yazi("", 14f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(14), dp(9), dp(14), dp(9)); maxLines = 1
             background = yuvarlak(Color.parseColor("#22FFFFFF"), dpf(20)); setOnClickListener { hafizSec { oynaticiGuncelle() } }
@@ -8310,7 +8318,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
             ic.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }, LinearLayout.LayoutParams(-1, 0, 1f))
             val alt = LinearLayout(this).apply { gravity = Gravity.CENTER }
-            if (i > 0) alt.addView(yazi("‹", 22f, YAZI, true).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(26), dp(1), CIZGI); setOnClickListener { i--; ciz() } },
+            if (i > 0) alt.addView(okDaire(YAZI, yuvarlak(KART, dpf(26), dp(1), CIZGI), "Geri") { i--; ciz() },
                 LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
             val soruBekliyor = kartlar[i] is HayirKapisi.Kart.Soru && soruCevap == -1
             alt.addView(anaButon(if (i == kartlar.size - 1) "Tamamla" else "Devam") { if (!soruBekliyor) { if (i < kartlar.size - 1) { i++; ciz() } else bitis() } }.apply { alpha = if (soruBekliyor) 0.4f else 1f },
