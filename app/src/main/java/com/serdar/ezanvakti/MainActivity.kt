@@ -50,6 +50,25 @@ class MainActivity : Activity(), SensorEventListener {
     private var sistemUst = 0
     private var sistemAlt = 0
 
+    /**
+     * Android 15+ (hedef API 35+) tam ekran pencereler ve örtüler sistem çubuklarının altına uzanır;
+     * alt gezinme tuşları olan telefonlarda alttaki düğmeler tuşların altında kalır. Bu, görünümün
+     * kendi dolgusuna sistem çubuğu boşluğunu ekler (arka plan yine tüm ekranı kaplar).
+     */
+    private fun sistemBoslugu(v: View, ust: Boolean = true) {
+        if (Build.VERSION.SDK_INT < 35) return
+        val l = v.paddingLeft; val t = v.paddingTop; val r = v.paddingRight; val b = v.paddingBottom
+        v.setOnApplyWindowInsetsListener { w, ins ->
+            val s = ins.getInsets(android.view.WindowInsets.Type.systemBars())
+            w.setPadding(l + s.left, t + (if (ust) s.top else 0), r + s.right, b + s.bottom)
+            ins
+        }
+        if (v.isAttachedToWindow) v.requestApplyInsets()
+        else v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(x: View) { x.removeOnAttachStateChangeListener(this); x.requestApplyInsets() }
+            override fun onViewDetachedFromWindow(x: View) {}
+        })
+    }
     private fun boslukUygula() {
         val menuVar = altMenu.visibility == View.VISIBLE
         icerik.setPadding(0, sistemUst, 0, if (menuVar) 0 else sistemAlt)
@@ -1145,6 +1164,7 @@ class MainActivity : Activity(), SensorEventListener {
         Ceviri.uygula(this, ic)
         panel.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(ic) }, LinearLayout.LayoutParams(-1, 0, 1f))
         kokM.addView(panel, FrameLayout.LayoutParams((g * 0.88f).toInt(), -1, Gravity.END))
+        sistemBoslugu(panel, ust = false)
         d.setContentView(kokM)
         d.window?.setLayout(-1, -1)
         d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -1345,6 +1365,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         icerik.addView(yazi("Kaynak: Meteoroloji Genel Müdürlüğü", 11f, t.yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
+        sistemBoslugu(kaydir)
         d.setContentView(kok)
         d.window?.setLayout(-1, -1)
         d.show()
@@ -2385,6 +2406,7 @@ class MainActivity : Activity(), SensorEventListener {
             contentDescription = "Kapat"
             setOnClickListener { hikayeKapat() }
         }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(16), 0) })
+        sistemBoslugu(ortu)
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         ortu.alpha = 0f; ortu.animate().alpha(1f).setDuration(200).start()
         hikayeOrtu = ortu
@@ -3984,6 +4006,7 @@ class MainActivity : Activity(), SensorEventListener {
             satir("⚙", "Okuma ve ses ayarları", "Hafız, okuma hızı, sesleri indir/sil", tikla = { kapatVe { kuranAyarlari() } })
         }
         ciz()
+        sistemBoslugu(kap, ust = false)
         d.setContentView(kok)
         d.window?.setLayout(-1, -1)
         d.show()
@@ -4489,6 +4512,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(ust = 12))
         k.addView(yazi("Sesli meal: Açık Kuran (acikkuran.com)", 10.5f, Color.parseColor("#80FFFFFF")).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         ortu.addView(k, FrameLayout.LayoutParams(-1, -1))
+        sistemBoslugu(ortu)
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         ortu.translationY = resources.displayMetrics.heightPixels * 0.3f; ortu.alpha = 0f
         ortu.animate().translationY(0f).alpha(1f).setDuration(250).start()
@@ -7527,6 +7551,7 @@ class MainActivity : Activity(), SensorEventListener {
         govde(k, d)
         Ceviri.uygula(this, k)
         d.setContentView(FrameLayout(this).apply {
+            sistemBoslugu(this)
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
             addView(ScrollView(this@MainActivity).apply { addView(k) })
         })
@@ -7878,6 +7903,7 @@ class MainActivity : Activity(), SensorEventListener {
             Ceviri.uygula(this, k)
         }
         ciz()
+        sistemBoslugu(kok)
         d.setContentView(kok)
         d.setOnDismissListener { tik.removeCallbacksAndMessages(null) }
         d.show()
@@ -8113,6 +8139,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi("Puanlar ve rozetler sadece sana özeldir; düzen kurmana yardımcı olmak içindir, sevabın ölçüsü değildir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
         Ceviri.uygula(this, k)
         d.setContentView(FrameLayout(this).apply {
+            sistemBoslugu(this)
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(tema.ust, tema.orta))
             addView(ScrollView(this@MainActivity).apply { addView(k) })
         })
@@ -8327,6 +8354,7 @@ class MainActivity : Activity(), SensorEventListener {
             Ceviri.uygula(this, ic)
             ic.alpha = 0f; ic.animate().alpha(1f).setDuration(250).start()
         }
+        sistemBoslugu(kok)
         d.setContentView(kok)
         d.setOnDismissListener { medyaDurdur(); if (sayfa == Sayfa.VAKIT) goster(Sayfa.VAKIT) }
         d.show(); ciz()
@@ -8407,6 +8435,7 @@ class MainActivity : Activity(), SensorEventListener {
                 else { zamanlayici = Runnable { sonraki() }; handler.postDelayed(zamanlayici, 4000L + metin.length * 55L) }
             }
         }
+        sistemBoslugu(kok)
         d.setContentView(kok)
         d.setOnDismissListener { bitti = true; durdur(); trBitti = null; medyaDurdur() }
         d.show()
@@ -9896,6 +9925,7 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { if (panel === d && d.isShowing && (degisti || Guncelleme.yeniVar(uc))) panelCiz?.invoke() }
         }.start()
 
+        sistemBoslugu(kap, ust = false)
         d.setContentView(kok)
         d.window?.setLayout(-1, -1)
         d.setOnDismissListener {
