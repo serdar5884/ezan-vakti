@@ -1495,7 +1495,15 @@ class MainActivity : Activity(), SensorEventListener {
             }, FrameLayout.LayoutParams(-2, dp(18), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
         ust.clipChildren = false; ust.clipToPadding = false
-        ust.addView(yuvarlakIkon(Ceviri.bayrak(this)) { dilSec() }.apply { contentDescription = "Dil" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        // Dil (bayrak) butonu: diğer üst butonlarla aynı çerçeve, bayrak emojisi olduğu gibi ortada
+        ust.addView(FrameLayout(this).apply {
+            addView(ustIkon(R.drawable.ust_ikon_cerceve), FrameLayout.LayoutParams(-1, -1))
+            addView(yazi(Ceviri.bayrak(this@MainActivity), 18f, YAZI, true).apply {
+                gravity = Gravity.CENTER; includeFontPadding = false
+            }, FrameLayout.LayoutParams(-1, -1))
+            contentDescription = "Dil"
+            setOnClickListener { dilSec() }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(ustIkon(R.drawable.ust_ikon_menu).apply {
             contentDescription = "Menü"
             setOnClickListener { anaMenu() }
