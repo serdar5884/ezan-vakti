@@ -63,6 +63,67 @@ object NamazRehberi {
             "قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلٰهِ النَّاسِ ۝ مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ",
             "Kul eûzü bi-rabbin-nâs. Melikin-nâs. İlâhin-nâs. Min şerril-vesvâsil-hannâs. Ellezî yüvesvisü fî sudûrin-nâs. Minel-cinneti ven-nâs.",
             "De ki: İnsanların kalplerine vesvese veren, sinsi vesvesecinin şerrinden; cinlerden ve insanlardan olan bütün kötülerden insanların Rabbine, Melikine ve İlahına sığınırım."),
+        // Zamm-ı sûreler: Arapça ve meal uygulamadaki Diyanet Kur'an verisinden (assets/diyanet_kuran.txt, meal_diyanet.txt)
+        "duha" to Dua("Duhâ Sûresi",
+            "وَالضُّحٰىۙ ۝ وَالَّيْلِ اِذَا سَجٰىۙ ۝ مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰىؕ ۝ وَلَلْاٰخِرَةُ خَيْرٌ لَكَ مِنَ الْاُو𐻿لٰىؕ ۝ وَلَسَوْفَ يُعْطٖيكَ رَبُّكَ فَتَرْضٰىؕ ۝ اَلَمْ يَجِدْكَ يَتٖيمًا فَاٰوٰىࣕ ۝ وَوَجَدَكَ ضَٓالًّا فَهَدٰىࣕ ۝ وَوَجَدَكَ عَٓائِلًا فَاَغْنٰىؕ ۝ فَاَمَّا الْيَتٖيمَ فَلَا تَقْهَرْؕ ۝ وَاَمَّا السَّٓائِلَ فَلَا تَنْهَرْؕ ۝ وَاَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ",
+            "Ved-duhâ. Vel-leyli izâ secâ. Mâ veddeake rabbüke ve mâ kalâ. Ve lel-âhiratü hayrun leke minel-ûlâ. Ve le-sevfe yu'tîke rabbüke fe-terdâ. E lem yecidke yetîmen fe-âvâ. Ve vecedeke dâllen fe-hedâ. Ve vecedeke âilen fe-ağnâ. Fe-emmel-yetîme fe-lâ takhar. Ve emmes-sâile fe-lâ tenher. Ve emmâ bi-ni'meti rabbike fe-haddis.",
+            "Kuşluk vaktine and olsun. Sükun erdiği zaman geceye and olsun ki. Rabbin seni ne bıraktı ve ne de sana darıldı. Doğrusu ahiret senin için dünyadan daha hayırlıdır. Rabbin şüphesiz sana verecek ve sen de hoşnut olacaksın. Seni öksüz bulup da barındırmadı mı. Seni şaşırmış bulup, doğru yola eriştirmedi mi. Seni fakir bulup zenginleştirmedi mi. Öyleyse sakın öksüze kötü muamele etme. Ve sakın bir şey isteyeni azarlama. Yalnızca Rabbinin nimetini anlat."),
+        "insirah" to Dua("İnşirâh Sûresi",
+            "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَۙ ۝ وَوَضَعْنَا عَنْكَ وِزْرَكَۙ ۝ اَلَّذٖيٓ اَنْقَضَ ظَهْرَكَۙ ۝ وَرَفَعْنَا لَكَ ذِكْرَكَؕ ۝ فَاِنَّ مَعَ الْعُسْرِ يُسْرًاۙ ۝ اِنَّ مَعَ الْعُسْرِ يُسْرًاؕ ۝ فَاِذَا فَرَغْتَ فَانْصَبْۙ ۝ وَاِلٰى رَبِّكَ فَارْغَبْ",
+            "E lem neşrah leke sadrek. Ve vada'nâ anke vizrek. Ellezî enkada zahrek. Ve refa'nâ leke zikrek. Fe-inne meal-usri yüsrâ. İnne meal-usri yüsrâ. Fe-izâ ferağte fensab. Ve ilâ rabbike ferğab.",
+            "Senin gönlünü açmadık mı. Belini büken yükünü üzerinden almadık mı. Senin şanını yükseltmedik mi. Elbette güçlükle beraber şüphesiz bir kolaylık vardır. Gerçekten, güçlükle beraber bir kolaylık vardır. Öyleyse, bir işi bitirince diğerine giriş. Ve ümit edeceğini yalnız Rabbinden iste."),
+        "tin" to Dua("Tîn Sûresi",
+            "وَالتّٖينِ وَالزَّيْتُونِۙ ۝ وَطُورِ سٖينٖينَۙ ۝ وَهٰذَا الْبَلَدِ الْاَمٖينِۙ ۝ لَقَدْ خَلَقْنَا الْاِنْسَانَ فٖيٓ اَحْسَنِ تَقْوٖيمٍؗ ۝ ثُمَّ رَدَدْنَاهُ اَسْفَلَ سَافِلٖينَۙ ۝ اِلَّا الَّذٖينَ اٰمَنُوا وَعَمِلُوا الصَّالِحَاتِ فَلَهُمْ اَجْرٌ غَيْرُ مَمْنُونٍؕ ۝ فَمَا يُكَذِّبُكَ بَعْدُ بِالدّٖينِؕ ۝ اَلَيْسَ اللّٰهُ بِاَحْكَمِ الْحَاكِمٖينَ",
+            "Vet-tîni vez-zeytûn. Ve tûri sînîn. Ve hâzel-beledil-emîn. Lekad halaknel-insâne fî ahseni takvîm. Sümme radednâhü esfele sâfilîn. İllellezîne âmenû ve amilüs-sâlihâti fe-lehüm ecrun ğayru memnûn. Fe-mâ yükezzibüke ba'dü bid-dîn. E leysallâhü bi-ahkemil-hâkimîn.",
+            "İncir ve zeytine and olsun. And olsun Sina dağına. And olsun bu güvenli Mekke şehrine ki. Biz insanı en güzel şekilde yarattık. Sonra onu aşağıların en aşağısı kıldık. Yalnız, inanıp yararlı iş işleyenler bunun dışındadır. Onlara kesintisiz ecir vardır. Öyleyken, sana dini yalan saydırtan nedir. Allah, hükmedenlerin en iyi hükmedeni değil midir."),
+        "kadr" to Dua("Kadr Sûresi",
+            "اِنَّٓا اَنْزَلْنَاهُ فٖي لَيْلَةِ الْقَدْرِۚ ۝ وَمَٓا اَدْرٰىكَ مَا لَيْلَةُ الْقَدْرِؕ ۝ لَيْلَةُ الْقَدْرِ خَيْرٌ مِنْ اَلْفِ شَهْرٍؕ ۝ تَنَزَّلُ الْمَلٰٓئِكَةُ وَالرُّوحُ فٖيهَا بِاِذْنِ رَبِّهِمْۚ مِنْ كُلِّ اَمْرٍۙۛ ۝ سَلَامٌࣞۛ هِيَ حَتّٰى مَطْلَعِ الْفَجْرِ",
+            "İnnâ enzelnâhü fî leyletil-kadr. Ve mâ edrâke mâ leyletül-kadr. Leyletül-kadri hayrun min elfi şehr. Tenezzelül-melâiketü ver-rûhu fîhâ bi-izni rabbihim min külli emr. Selâmün hiye hattâ matla'il-fecr.",
+            "Doğrusu, Biz, Kuran'ı kadir gecesinde indirmişizdir. Kadir gecesinin ne olduğunu sen bilir misin. Kadir gecesi bin aydan hayırlıdır. Melekler ve Cebrail o gecede Rablerinin izniyle her türlü iş için inerler. O gece, tan yerinin ağarmasına kadar bir esenliktir."),
+        "zilzal" to Dua("Zilzâl Sûresi",
+            "اِذَا زُلْزِلَتِ الْاَرْضُ زِلْزَالَهَاۙ ۝ وَاَخْرَجَتِ الْاَرْضُ اَثْقَالَهَاۙ ۝ وَقَالَ الْاِنْسَانُ مَا لَهَاۚ ۝ يَوْمَئِذٍ تُحَدِّثُ اَخْبَارَهَاۙ ۝ بِاَنَّ رَبَّكَ اَوْحٰى لَهَاؕ ۝ يَوْمَئِذٍ يَصْدُرُ النَّاسُ اَشْتَاتًا لِيُرَوْا اَعْمَالَهُمْؕ ۝ فَمَنْ يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُؕ ۝ وَمَنْ يَعْمَلْ مِثْقَالَ ذَرَّةٍ شَرًّا يَرَهُ",
+            "İzâ zülziletil-ardu zilzâlehâ. Ve ahracetil-ardu eskâlehâ. Ve kâlel-insânü mâ lehâ. Yevmeizin tühaddisü ahbârehâ. Bi-enne rabbeke evhâ lehâ. Yevmeizin yasdürün-nâsü eştâten li-yürav a'mâlehüm. Fe-men ya'mel miskâle zerratin hayran yerah. Ve men ya'mel miskâle zerratin şerran yerah.",
+            "Yer dehşetle sarsıldıkça sarsıldığı, yeryüzü ağırlıklarını dışarıya çıkardığı ve insanın: \"Buna ne oluyor?\" dediği zaman. İşte o gün, yer, Rabbinin ona vahyetmesiyle kendi haberlerini anlatır. O gün insanlar işlerinin kendilerine gösterilmesi için bölük bölük dönerler. Kim zerre kadar iyilik yapmışsa onu görür. Kim de zerre kadar kötülük yapmışsa onu görür."),
+        "adiyat" to Dua("Âdiyât Sûresi",
+            "وَالْعَادِيَاتِ ضَبْحًاۙ ۝ فَالْمُورِيَاتِ قَدْحًاۙ ۝ فَالْمُغٖيرَاتِ صُبْحًاۙ ۝ فَاَثَرْنَ بِهٖ نَقْعًاۙ ۝ فَوَسَطْنَ بِهٖ جَمْعًاۙ ۝ اِنَّ الْاِنْسَانَ لِرَبِّهٖ لَكَنُودٌۚ ۝ وَاِنَّهُ عَلٰى ذٰلِكَ لَشَهٖيدٌۚ ۝ وَاِنَّهُ لِحُبِّ الْخَيْرِ لَشَدٖيدٌؕ ۝ اَفَلَا يَعْلَمُ اِذَا بُعْثِرَ مَا فِي الْقُبُورِۙ ۝ وَحُصِّلَ مَا فِي الصُّدُورِۙ ۝ اِنَّ رَبَّهُمْ بِهِمْ يَوْمَئِذٍ لَخَبٖيرٌ",
+            "Vel-âdiyâti dabhâ. Fel-mûriyâti kadhâ. Fel-muğîrâti subhâ. Fe-eserne bihî nak'â. Fe-vasatne bihî cem'â. İnnel-insâne li-rabbihî le-kenûd. Ve innehû alâ zâlike le-şehîd. Ve innehû li-hubbil-hayri le-şedîd. E fe-lâ ya'lemü izâ bu'sira mâ fil-kubûr. Ve hussıle mâ fis-sudûr. İnne rabbehüm bihim yevmeizin le-habîr.",
+            "And olsun Allah yolunda koştukça koşanlara. And olsun kıvılcımlar saçanlara. Sabah sabah akına çıkanlara. Ve tozu dumana katanlara. Düşman topluluğunun içine dalanlara ki. İnsan gerçekten Rabbine karşı pek nankördür. Doğrusu kendisi de bunların hepsine şahittir. Gerçekten mala da pek düşkündür. İnsan, kabirlerde bulunanların çıkarılacağı ve kalblerde olanların ortaya konulacağı bir zamanın geleceğini bilmez mi. Doğrusu Rableri o gün onların her şeyinden haberdardır."),
+        "karia" to Dua("Kâria Sûresi",
+            "اَلْقَارِعَةُۙ ۝ مَا الْقَارِعَةُۚ ۝ وَمَٓا اَدْرٰىكَ مَا الْقَارِعَةُؕ ۝ يَوْمَ يَكُونُ النَّاسُ كَالْفَرَاشِ الْمَبْثُوثِۙ ۝ وَتَكُونُ الْجِبَالُ كَالْعِهْنِ الْمَنْفُوشِؕ ۝ فَاَمَّا مَنْ ثَقُلَتْ مَوَازٖينُهُۙ ۝ فَهُوَ فٖي عٖيشَةٍ رَاضِيَةٍؕ ۝ وَاَمَّا مَنْ خَفَّتْ مَوَازٖينُهُۙ ۝ فَاُمُّهُ هَاوِيَةٌؕ ۝ وَمَٓا اَدْرٰىكَ مَا هِيَهْؕ ۝ نَارٌ حَامِيَةٌ",
+            "El-kâria. Mel-kâria. Ve mâ edrâke mel-kâria. Yevme yekûnün-nâsü kel-ferâşil-mebsûs. Ve tekûnül-cibâlü kel-ıhnil-menfûş. Fe-emmâ men sekulet mevâzînüh. Fe-hüve fî îşetin râdıyeh. Ve emmâ men haffet mevâzînüh. Fe-ümmühû hâviyeh. Ve mâ edrâke mâ hiyeh. Nârun hâmiyeh.",
+            "Gürültü koparacak olan. Nedir o gürültü koparacak olan. O gürültü koparacak olanın ne olduğunu sen bilir misin. O gün insanlar, ateş etrafında çırpınıp dökülen pervaneye dönecekler. Dağlar, atılmış renkli yüne benzeyecekler. Ama tartıları ağır gelen kimse hoş bir hayat içinde olacaktır. Tartıları hafif gelenler ise. Onların yeri bir çukurdur. O çukurun ne olduğunu sen bilir misin. O, kızgın bir ateştir."),
+        "tekasur" to Dua("Tekâsür Sûresi",
+            "اَلْهٰىكُمُ التَّكَاثُرُۙ ۝ حَتّٰى زُرْتُمُ الْمَقَابِرَؕ ۝ كَلَّا سَوْفَ تَعْلَمُونَۙ ۝ ثُمَّ كَلَّا سَوْفَ تَعْلَمُونَؕ ۝ كَلَّا لَوْ تَعْلَمُونَ عِلْمَ الْيَقٖينِؕ ۝ لَتَرَوُنَّ الْجَحٖيمَۙ ۝ ثُمَّ لَتَرَوُنَّهَا عَيْنَ الْيَقٖينِۙ ۝ ثُمَّ لَتُسْـَٔلُنَّ يَوْمَئِذٍ عَنِ النَّعٖيمِ",
+            "Elhâkümüt-tekâsür. Hattâ zürtümül-makâbir. Kellâ sevfe ta'lemûn. Sümme kellâ sevfe ta'lemûn. Kellâ lev ta'lemûne ılmel-yakîn. Le-teravünnel-cahîm. Sümme le-teravünnehâ aynel-yakîn. Sümme le-tüs'elünne yevmeizin anin-naîm.",
+            "Çoğunluk olmak iddianız sizi o kadar meşgul etti ki, mezarları ziyaretle oradakileri de sayacak kadar oldunuz. Hayır; öyle olmayın; yakında bileceksiniz. Hayır; gözünüzü açın; yakında bileceksiniz. Dikkat edin, şayet yaptığınızın sonucunu kesin olarak bir bilseniz. And olsun ki, cehennemi göreceksiniz. And olsun ki, onu gözünüzle kesin olarak göreceksiniz. Sonra o gün, size verilmiş olan her nimetten sorguya çekileceksiniz."),
+        "humeze" to Dua("Hümeze Sûresi",
+            "وَيْلٌ لِكُلِّ هُمَزَةٍ لُمَزَةٍۙ ۝ اَلَّذٖي جَمَعَ مَالًا وَعَدَّدَهُۙ ۝ يَحْسَبُ اَنَّ مَالَهُٓ اَخْلَدَهُۚ ۝ كَلَّا لَيُنْبَذَنَّ فِي الْحُطَمَةِؗ ۝ وَمَٓا اَدْرٰىكَ مَا الْحُطَمَةُؕ ۝ نَارُ اللّٰهِ الْمُوقَدَةُۙ ۝ اَلَّتٖي تَطَّلِعُ عَلَى الْاَفْــِٔدَةِؕ ۝ اِنَّهَا عَلَيْهِمْ مُؤْصَدَةٌۙ ۝ فٖي عَمَدٍ مُمَدَّدَةٍ",
+            "Veylün li-külli hümezetin lümezeh. Ellezî cemea mâlen ve addedeh. Yahsebü enne mâlehû ahledeh. Kellâ le-yünbezenne fil-hutameh. Ve mâ edrâke mel-hutameh. Nârullâhil-mûkadeh. Elletî tettali'u alel-ef'ideh. İnnehâ aleyhim mü'sadeh. Fî amedin mümeddedeh.",
+            "Mal toplayarak onu tekrar tekrar sayan, diliyle çekiştirip alay eden kimsenin vay haline. Malının kendisini ölümsüz kılacağını sanır. Hayır; o, and olsun ki, Hutame'ye atılacaktır. Hutame'nin ne olduğunu sen bilir misin. O, yüreklere çökecek olan, Allah'ın tutuşturulmuş ateşidir. Onlar, uzun sütunlar arasında, her yönden o ateşle kapatılmışlardır."),
+        "fil" to Dua("Fîl Sûresi",
+            "اَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِاَصْحَابِ الْفٖيلِؕ ۝ اَلَمْ يَجْعَلْ كَيْدَهُمْ فٖي تَضْلٖيلٍۙ ۝ وَاَرْسَلَ عَلَيْهِمْ طَيْرًا اَبَابٖيلَۙ ۝ تَرْمٖيهِمْ بِحِجَارَةٍ مِنْ سِجّٖيلٍࣕۙ ۝ فَجَعَلَهُمْ كَعَصْفٍ مَاْكُولٍ",
+            "E lem tera keyfe feale rabbüke bi-ashâbil-fîl. E lem yec'al keydehüm fî tadlîl. Ve ersele aleyhim tayran ebâbîl. Termîhim bi-hıcâratin min siccîl. Fe-cealehüm ke-asfin me'kûl.",
+            "Fil sahiplerine Rabbinin ne ettiğini görmedin mi. Onların düzenlerini boşa çıkarmadı mı. Onların üzerine, sert taşlar atan sürülerle kuşlar gönderdi. Sonunda onları, yenilmiş ekin gibi yaptı."),
+        "kureys" to Dua("Kureyş Sûresi",
+            "لِاٖيلَافِ قُرَيْشٍۙ ۝ اٖيلَافِهِمْ رِحْلَةَ الشِّتَٓاءِ وَالصَّيْفِۚ ۝ فَلْيَعْبُدُوا رَبَّ هٰذَا الْبَيْتِۙ ۝ اَلَّذٖيٓ اَطْعَمَهُمْ مِنْ جُوعٍ وَاٰمَنَهُمْ مِنْ خَوْفٍ",
+            "Li-îlâfi kureyş. Îlâfihim rıhleteş-şitâi ves-sayf. Fel-ya'büdû rabbe hâzel-beyt. Ellezî at'amehüm min cûin ve âmenehüm min havf.",
+            "Kureyş kabilesinin yaz ve kış yolculuklarında uzlaşması ve anlaşması sağlanmıştır. Öyleyse kendilerini açken doyuran ve korku içindeyken güven veren bu Ev'in (Kabe'nin) Rabbine kulluk etsinler."),
+        "maun" to Dua("Mâûn Sûresi",
+            "اَرَاَيْتَ الَّذٖي يُكَذِّبُ بِالدّٖينِؕ ۝ فَذٰلِكَ الَّذٖي يَدُعُّ الْيَتٖيمَۙ ۝ وَلَا يَحُضُّ عَلٰى طَعَامِ الْمِسْكٖينِؕ ۝ فَوَيْلٌ لِلْمُصَلّٖينَۙ ۝ اَلَّذٖينَ هُمْ عَنْ صَلَاتِهِمْ سَاهُونَۙ ۝ اَلَّذٖينَ هُمْ يُرَٓاؤُ𐻿نَۙ ۝ وَيَمْنَعُونَ الْمَاعُونَ",
+            "E raeytellezî yükezzibü bid-dîn. Fe-zâlikellezî yedu'ul-yetîm. Ve lâ yehuddu alâ taâmil-miskîn. Fe-veylün lil-musallîn. Ellezîne hüm an salâtihim sâhûn. Ellezîne hüm yürâûn. Ve yemneûnel-mâûn.",
+            "Dini yalan sayanı gördün mü. Öksüzü kakıştıran, yoksulu doyurmaya yanaşmayan kimse işte odur. Vay o namaz kılanların haline ki. Onlar kıldıkları namazdan gafildirler. Onlar gösteriş yaparlar. Onlar basit şeyleri dahi vermezler."),
+        "kafirun" to Dua("Kâfirûn Sûresi",
+            "قُلْ يَٓا اَيُّهَا الْكَافِرُونَۙ ۝ لَٓا اَعْبُدُ مَا تَعْبُدُونَۙ ۝ وَلَٓا اَنْتُمْ عَابِدُونَ مَٓا اَعْبُدُۚ ۝ وَلَٓا اَنَا𐻾 عَابِدٌ مَا عَبَدْتُمْۙ ۝ وَلَٓا اَنْتُمْ عَابِدُونَ مَٓا اَعْبُدُؕ ۝ لَكُمْ دٖينُكُمْ وَلِيَ دٖينِ",
+            "Kul yâ eyyühel-kâfirûn. Lâ a'büdü mâ ta'büdûn. Ve lâ entüm âbidûne mâ a'büd. Ve lâ ene âbidün mâ abedtüm. Ve lâ entüm âbidûne mâ a'büd. Leküm dînüküm ve liye dîn.",
+            "De ki: \"Ey inkarcılar. Ben sizin taptıklarınıza tapmam. Benim taptığıma da sizler tapmazsınız. Ben de sizin taptığınıza tapacak değilim. Benim taptığıma da sizler tapmıyorsunuz. Sizin dininiz size, benim dinim banadır."),
+        "nasr" to Dua("Nasr Sûresi",
+            "اِذَا جَٓاءَ نَصْرُ اللّٰهِ وَالْفَتْحُۙ ۝ وَرَاَيْتَ النَّاسَ يَدْخُلُونَ فٖي دٖينِ اللّٰهِ اَفْوَاجًاۙ ۝ فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُؕ اِنَّهُ كَانَ تَوَّابًا",
+            "İzâ câe nasrullâhi vel-feth. Ve raeyten-nâse yedhulûne fî dînillâhi efvâcâ. Fe-sebbih bi-hamdi rabbike vestağfirh, innehû kâne tevvâbâ.",
+            "Allah'ın yardımı ve zafer günü gelip, insanların Allah'ın dinine akın akın girdiklerini görünce, Rabbini överek tesbih et; O'ndan bağışlama dile, çünkü O, tevbeleri daima kabul edendir."),
+        "tebbet" to Dua("Tebbet (Mesed) Sûresi",
+            "تَبَّتْ يَدَٓا اَبٖي لَهَبٍ وَتَبَّؕ ۝ مَٓا اَغْنٰى عَنْهُ مَالُهُ وَمَا كَسَبَؕ ۝ سَيَصْلٰى نَارًا ذَاتَ لَهَبٍۚ ۝ وَامْرَاَتُهُؕ حَمَّالَةَ الْحَطَبِۚ ۝ فٖي جٖيدِهَا حَبْلٌ مِنْ مَسَدٍ",
+            "Tebbet yedâ ebî lehebin ve tebb. Mâ ağnâ anhü mâlühû ve mâ keseb. Se-yaslâ nâran zâte leheb. Vemraetühû hammâletel-hatab. Fî cîdihâ hablün min mesed.",
+            "Ebu Leheb'in elleri kurusun; kurudu da. Malı ve kazandığı kendisine fayda vermedi. Alevli ateşe yaslanacaktır. Karısı da, boynunda bir ip olduğu halde ona odun taşıyacaktır."),
         "ruku" to Dua("Rükû tesbihi", "سُبْحَانَ رَبِّيَ الْعَظِيمِ", "Sübhâne rabbiyel-azîm (3 kez)", "Yüce Rabbimi her türlü eksiklikten uzak tutarım."),
         "kavme" to Dua("Rükûdan doğrulurken", "سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ ۞ رَبَّنَا لَكَ الْحَمْدُ",
             "Semiallâhü limen hamideh. (Doğrulunca) Rabbenâ lekel-hamd.", "Allah kendisine hamd edeni işitir. Rabbimiz, hamd yalnız sanadır."),
@@ -99,12 +160,47 @@ object NamazRehberi {
         "kevser" to (1..3).map { 108 to it },
         "asr" to (1..3).map { 103 to it },
         "felak" to (1..5).map { 113 to it },
-        "nas" to (1..6).map { 114 to it }
+        "nas" to (1..6).map { 114 to it },
+        "duha" to (1..11).map { 93 to it },
+        "insirah" to (1..8).map { 94 to it },
+        "tin" to (1..8).map { 95 to it },
+        "kadr" to (1..5).map { 97 to it },
+        "zilzal" to (1..8).map { 99 to it },
+        "adiyat" to (1..11).map { 100 to it },
+        "karia" to (1..11).map { 101 to it },
+        "tekasur" to (1..8).map { 102 to it },
+        "humeze" to (1..9).map { 104 to it },
+        "fil" to (1..5).map { 105 to it },
+        "kureys" to (1..4).map { 106 to it },
+        "maun" to (1..7).map { 107 to it },
+        "kafirun" to (1..6).map { 109 to it },
+        "nasr" to (1..3).map { 110 to it },
+        "tebbet" to (1..5).map { 111 to it }
     )
 
-    /** "Namaz Sûreleri ve Duaları" listesinin sırası */
-    val SURE_SIRASI = listOf("subhaneke", "euzu", "fatiha", "ihlas", "kevser", "asr", "felak", "nas",
-        "ruku", "kavme", "secde", "tahiyyat", "salli", "barik", "rabbena", "kunut", "selam")
+    /** "Namaz Sûreleri ve Duaları" listesinin grupları ve sırası */
+    data class SureGrubu(val ad: String, val anahtarlar: List<String>)
+    val SURE_GRUPLARI = listOf(
+        SureGrubu("Namaza başlarken", listOf("subhaneke", "euzu")),
+        SureGrubu("Her rekâtta", listOf("fatiha")),
+        SureGrubu("Zamm-ı sûre", listOf("duha", "insirah", "tin", "kadr", "zilzal", "adiyat", "karia", "tekasur", "asr", "humeze",
+            "fil", "kureys", "maun", "kevser", "kafirun", "nasr", "tebbet", "ihlas", "felak", "nas")),
+        SureGrubu("Namaz duaları", listOf("ruku", "kavme", "secde", "tahiyyat", "salli", "barik", "rabbena", "kunut", "selam"))
+    )
+    val SURE_SIRASI = SURE_GRUPLARI.flatMap { it.anahtarlar }
+
+    /** Listede adın altında görünen kısa açıklama */
+    fun sureAlt(anahtar: String): String {
+        val d = DUALAR[anahtar] ?: return ""
+        val ayet = AYETLER[anahtar]?.size
+        return when {
+            anahtar == "subhaneke" -> "İlk rekâtın başında"
+            anahtar == "euzu" -> "Fâtiha'dan önce"
+            anahtar == "fatiha" -> "Her rekâtın kıyamında · $ayet âyet"
+            ayet != null -> "Fâtiha'dan sonra · $ayet âyet"
+            else -> d.okunus.take(42) + if (d.okunus.length > 42) "…" else ""
+        }
+    }
 
     // ---------------------------------------------------------------- namazlar
     val NAMAZLAR = listOf(

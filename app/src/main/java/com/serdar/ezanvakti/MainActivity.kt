@@ -8568,10 +8568,43 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun surelerSayfasi(k: LinearLayout) {
         k.addView(baslik("Namaz Sûreleri", "Namazda okunan sûre ve dualar", geri = true))
-        for (key in NamazRehberi.SURE_SIRASI) {
-            val d = NamazRehberi.DUALAR[key] ?: continue
-            k.addView(namazMenuSatiri("۞", d.ad, d.okunus.take(42) + if (d.okunus.length > 42) "…" else "") { duaGoster(key) })
+        val ara = EditText(this).apply {
+            hint = "🔍︎  Sûre veya dua ara…"; setSingleLine(); textSize = 15.5f
+            setTextColor(YAZI); setHintTextColor(YAZI2)
+            background = yuvarlak((Color.WHITE and 0x00FFFFFF) or (if (tema.koyu) 0x14000000 else 0x0A000000), dpf(16), dp(1), CIZGI)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
+        k.addView(ara, lp(alt = 6))
+        val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        k.addView(liste)
+        fun sade(x: String) = x.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ö', 'o').replace('ü', 'u').replace('ş', 's')
+            .replace('ç', 'c').replace('ğ', 'g').replace('â', 'a').replace('î', 'i').replace('û', 'u')
+            .filter { it.isLetterOrDigit() || it == ' ' }
+        fun doldur(q: String) {
+            liste.removeAllViews()
+            var no = 0
+            for (g in NamazRehberi.SURE_GRUPLARI) {
+                val uyan = g.anahtarlar.mapNotNull { key ->
+                    no++
+                    val d = NamazRehberi.DUALAR[key] ?: return@mapNotNull null
+                    if (q.isEmpty() || sade(d.ad).contains(q) || sade(d.okunus).contains(q) || sade(d.anlam).contains(q)) Triple(no, key, d) else null
+                }
+                if (uyan.isEmpty()) continue
+                val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                bas.addView(etiket(g.ad), LinearLayout.LayoutParams(0, -2, 1f))
+                bas.addView(yazi("${uyan.size}", 12f, YAZI2, true))
+                liste.addView(bas, lp(ust = 12, alt = 8))
+                for ((n, key, d) in uyan) liste.addView(namazMenuSatiri("$n", d.ad, NamazRehberi.sureAlt(key)) { duaGoster(key) })
+            }
+            if (liste.childCount == 0) liste.addView(yazi("Sonuç yok", 14f, YAZI2).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
+        }
+        ara.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) = doldur(sade(e?.toString()?.trim() ?: "").trim())
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, e: Int) {}
+        })
+        doldur("")
+        k.addView(yazi("Sûre metni ve meali: Diyanet İşleri Başkanlığı. Sesli okuma: Saad el-Gâmidî.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
     }
 
     private fun mahrecSayfasi(): View {
