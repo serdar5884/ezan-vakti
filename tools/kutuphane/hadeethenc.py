@@ -38,7 +38,16 @@ print("kategori:", len(kat), "kök:", len(kokler), file=sys.stderr)
 
 # her hadisin ilk görüldüğü en alt kategori
 hadis_kat = {}
-for kid in sorted(kat, key=lambda x: (kokler.index(str(kok(x)["id"])) if str(kok(x)["id"]) in kokler else 99, int(x))):
+def derinlik(kid):
+    n, k = 0, kat[kid]
+    while k.get("parent_id"):
+        k = kat[str(k["parent_id"])]; n += 1
+    return n
+def kok_sira(kid):
+    r = str(kok(kid)["id"])
+    return kokler.index(r) if r in kokler else 99
+# en alt kategoriler önce: hadis en özel konusuna yazılır
+for kid in sorted(kat, key=lambda x: (kok_sira(x), -derinlik(x), int(x))):
     sayfa = 1
     while True:
         d = al(f"/hadeeths/list/?language={DIL}&category_id={kid}&page={sayfa}&per_page=100")
@@ -60,8 +69,7 @@ with cf.ThreadPoolExecutor(4) as ex:
 
 satirlar = []
 def sira(hid):
-    k = kok(hadis_kat[hid]); kid = str(k["id"])
-    return (kokler.index(kid) if kid in kokler else 99, int(hadis_kat[hid]), int(hid))
+    return (kok_sira(hadis_kat[hid]), int(hadis_kat[hid]), int(hid))
 for hid in sorted(veri, key=sira):
     h = veri[hid]
     metin = temiz(h.get("hadeeth"))
