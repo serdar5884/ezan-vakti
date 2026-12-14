@@ -1159,7 +1159,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Yuvarlak geri / ileri butonu: ok yazı karakteri değil çizim, böylece daireye tam ortalı sığar. */
-    private fun okDaire(renk: Int, zemin: android.graphics.drawable.Drawable?, aciklama: String, sol: Boolean = true,
+    private fun okDaire(renk: Int, zemin: android.graphics.drawable.Drawable?, aciklama: String?, sol: Boolean = true,
                         golge: Boolean = false, tikla: () -> Unit): View = ImageView(this).apply {
         background = zemin
         setImageDrawable(OkSimge(renk, sol, golge))
