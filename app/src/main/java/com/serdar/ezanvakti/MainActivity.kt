@@ -3471,7 +3471,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Seçili Kur'an yazısı: Medine mushafı ya da bilgisayar yazısı */
     private val mushafYazi: Typeface?
         get() = when (ayar.kuranYazi) { 1 -> bilgisayarYazi; 2 -> bilgisayarKalin; 3 -> nesihYazi ?: bilgisayarYazi; else -> medineYazi }
-    /** Kur'an okuyucu dışındaki tüm Arapça yazılar: Türkiye hattı (Scheherazade) */
+    /** Kur'an okuyucu dışındaki tüm Arapça yazılar: Türkiye hattı (Scheherazade New temelli, değiştirilmiş) */
     private val trHat: Typeface by lazy { bilgisayarYazi ?: Typeface.DEFAULT }
     private val nesihYazi: Typeface? by lazy { runCatching { resources.getFont(R.font.noto_nesih) }.getOrNull() }
 
@@ -4044,8 +4044,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Kur'an yazı tipleri: (ad, açıklama) — sıra ayar.kuranYazi değeridir */
     private val YAZI_TIPLERI = listOf(
         "Medine hattı" to "Osmanî imla · tecvid renkleri kullanılabilir",
-        "Türkiye hattı" to "Diyanet metni · Scheherazade",
-        "Türkiye hattı (kalın)" to "Diyanet metni · Scheherazade kalın",
+        "Türkiye hattı" to "Diyanet metni",
+        "Türkiye hattı (kalın)" to "Diyanet metni · kalın",
         "Nesih" to "Diyanet metni · Noto Naskh"
     )
 
