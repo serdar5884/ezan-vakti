@@ -67,6 +67,10 @@ with cf.ThreadPoolExecutor(4) as ex:
         veri[hid] = h
         if i % 200 == 0: print(i, file=sys.stderr)
 
+import re
+def ingilizce(t):
+    return bool(re.search(r"\b(of|the|and|on|for|in|Leasing|Rulings|Virtue|Merit)\b|'s\b", t or ""))
+
 satirlar = []
 def sira(hid):
     return (kok_sira(hadis_kat[hid]), int(hadis_kat[hid]), int(hid))
@@ -79,6 +83,9 @@ for hid in sorted(veri, key=sira):
     ip = [temiz(x) for x in (h.get("hints") or []) if temiz(x)]
     if ip: aciklama = (aciklama + "\\n\\n" if aciklama else "") + "Hadisten çıkan faydalar:\\n" + "\\n".join("• " + x for x in ip)
     kaynak = " · ".join(x for x in [temiz(h.get("attribution")), temiz(h.get("grade"))] if x)
+    # Türkçeye çevrilmemiş (İngilizce kalmış) alt konu adlarında bir üst konunun adı kullanılır
+    while ingilizce(alt["title"]) and alt.get("parent_id"):
+        alt = kat[str(alt["parent_id"])]
     baslik = temiz(alt["title"]) if str(alt["id"]) != str(kok(hadis_kat[hid])["id"]) else ""
     satirlar.append("\t".join([temiz(kok(hadis_kat[hid])["title"]), baslik, metin, aciklama, kaynak, temiz(h.get("hadeeth_ar"))]))
 
