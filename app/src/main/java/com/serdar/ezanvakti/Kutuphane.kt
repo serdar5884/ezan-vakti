@@ -76,17 +76,17 @@ object Kutuphane {
             id = "riyazussalihin",
             ad = "Riyâzü's-Sâlihîn",
             yazar = "İmam Nevevî",
-            kisa = "Seçme hadisler · 317 hadis, 33 konu",
-            tanitim = "İmam Nevevî'nin meşhur hadis kitabı Riyâzü's-Sâlihîn'den seçilmiş kısa ve orta uzunlukta hadisler. " +
+            kisa = "Seçme hadisler · 370 hadis, 33 konu",
+            tanitim = "İmam Nevevî'nin meşhur hadis kitabı Riyâzü's-Sâlihîn'den seçilmiş kısa, orta ve uzun hadisler. " +
                 "Hz. Peygamber'in (s.a.v.) hayatın her alanına dair sözleri konularına göre sıralanmıştır. " +
                 "Bu seçki kitabın tamamı değildir; hadis numaraları kitaptaki gibidir.",
-            maddeler = listOf("Konularına göre sıralanmış 317 hadis", "Her hadisin kaynağı ve kitaptaki numarası", "Çevrimdışı arama ve okuma"),
+            maddeler = listOf("Konularına göre sıralanmış 370 hadis", "Her hadisin kaynağı ve kitaptaki numarası", "Çevrimdışı arama ve okuma"),
             kaynak = "Riyâzü's-Sâlihîn, Metin ve Çeviri (Diyanet İşleri Başkanlığı Yayınları, 3 cilt) çevirisinden seçki",
-            lisans = "Uygulamadaki Hadisler bölümüyle aynı seçkidir. Uygulamayla birlikte gelir.",
-            surum = "1",
-            boyut = 21_228L,
-            sha256 = "d483106ec8235472490fdc449bf0d9f783f69c7e3df8ca06d2f254ca864f5f90",
-            acikBoyut = 62_399L,
+            lisans = "Uygulamadaki Hadisler bölümündeki seçkiye ek olarak 53 uzun hadis içerir. Uygulamayla birlikte gelir.",
+            surum = "2",
+            boyut = 27_622L,
+            sha256 = "f499385baf898eae12c4e63dbf671d42a5faac5175ceb4c9797f937a60645a2a",
+            acikBoyut = 82_172L,
             gomulu = true, // 14.12.2026: küçük olduğu için uygulamaya gömüldü (assets/kutuphane)
         ),
     )
