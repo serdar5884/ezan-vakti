@@ -69,7 +69,7 @@ with cf.ThreadPoolExecutor(4) as ex:
 
 import re
 def ingilizce(t):
-    return bool(re.search(r"\b(of|the|and|on|for|in|Leasing|Rulings|Virtue|Merit)\b|'s\b", t or ""))
+    return bool(re.search(r"\b(of|the|and|on|for|Leasing|Rulings|Virtue|Merit)\b|'s\b", t or ""))
 
 satirlar = []
 def sira(hid):
