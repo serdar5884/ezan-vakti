@@ -5,6 +5,9 @@ on:
   push:
     branches: [ takvim-yeni ]
 
+permissions:
+  contents: write
+
 jobs:
   onizleme:
     runs-on: ubuntu-latest
@@ -41,8 +44,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash .github/takvim-ekran.sh
-      - uses: actions/upload-artifact@v4
+      - name: Görüntüleri takvim-ekran dalına yükle
         if: always()
-        with:
-          name: takvim-ekranlar
-          path: ekranlar
+        run: |
+          cd ekranlar
+          git init -q -b takvim-ekran
+          git config user.email ci@example.com; git config user.name ci
+          git add -A; git commit -qm "takvim ekranlar ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" takvim-ekran
