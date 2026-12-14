@@ -67,6 +67,11 @@ object WidgetGuncelle {
     val HL = intArrayOf(R.id.w_hl0, R.id.w_hl1, R.id.w_hl2, R.id.w_hl3, R.id.w_hl4, R.id.w_hl5)
     val AD = intArrayOf(R.id.w_ad0, R.id.w_ad1, R.id.w_ad2, R.id.w_ad3, R.id.w_ad4, R.id.w_ad5)
     val SAAT = intArrayOf(R.id.w_saat0, R.id.w_saat1, R.id.w_saat2, R.id.w_saat3, R.id.w_saat4, R.id.w_saat5)
+    /** İçinde bulunulan vaktin kutusunu çevreleyen çerçeveler */
+    val CR = intArrayOf(R.id.w_cr0, R.id.w_cr1, R.id.w_cr2, R.id.w_cr3, R.id.w_cr4, R.id.w_cr5)
+
+    /** İçinde bulunulan vakit (imsaktan önce: dünün yatsısı) */
+    fun bulunulan(d: Durum) = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
 
     private fun acPi(ctx: Context) = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -108,7 +113,7 @@ object WidgetGuncelle {
         rv.setInt(R.id.w_cami, "setColorFilter", Color.WHITE)
         rv.setInt(R.id.w_cami, "setImageAlpha", 18)
         rv.setInt(R.id.w_cerceve, "setColorFilter", vurgu)
-        rv.setInt(R.id.w_cerceve, "setImageAlpha", 120)
+        rv.setInt(R.id.w_cerceve, "setImageAlpha", 230)
         rv.setTextColor(R.id.w_etiket, vurgu)
         rv.setTextColor(R.id.w_sonraki_ad, Color.WHITE)
         rv.setTextColor(R.id.w_sonraki_saat, vurgu)
@@ -127,6 +132,9 @@ object WidgetGuncelle {
                 rv.setTextColor(SAAT[i], if (aktif) koyuYazi else Color.WHITE)
                 rv.setTextViewText(AD[i], VakitHesap.ADLAR[i])
                 rv.setTextViewText(SAAT[i], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[i]))
+                // İçinde bulunulan vakit vurgu renginde çerçeveli
+                rv.setViewVisibility(CR[i], if (i == bulunulan(d)) View.VISIBLE else View.GONE)
+                rv.setInt(CR[i], "setColorFilter", vurgu)
             }
             rv.setTextColor(R.id.w_hicri, Color.parseColor("#B3FFFFFF"))
             rv.setTextColor(R.id.w_soz, Color.parseColor("#DDFFFFFF"))
@@ -249,6 +257,8 @@ object WidgetGuncelle {
             rv.setInt(R.id.s_zemin, "setImageAlpha", 242)
             rv.setInt(R.id.s_cami, "setColorFilter", Color.WHITE)
             rv.setInt(R.id.s_cami, "setImageAlpha", 16)
+            rv.setInt(R.id.s_cerceve, "setColorFilter", sVurgu)
+            rv.setInt(R.id.s_cerceve, "setImageAlpha", 230)
             rv.setInt(R.id.s_konum_ik, "setColorFilter", sVurgu)
             rv.setTextColor(R.id.s_konum, sVurgu)
             rv.setTextColor(R.id.s_sayac, Color.WHITE)
@@ -260,11 +270,14 @@ object WidgetGuncelle {
             val sSaat = intArrayOf(R.id.s_saat0, R.id.s_saat1, R.id.s_saat2, R.id.s_saat3, R.id.s_saat4, R.id.s_saat5)
             val sHl = intArrayOf(R.id.s_hl0, R.id.s_hl1, R.id.s_hl2, R.id.s_hl3, R.id.s_hl4, R.id.s_hl5)
             val sIk = intArrayOf(R.id.s_ik0, R.id.s_ik1, R.id.s_ik2, R.id.s_ik3, R.id.s_ik4, R.id.s_ik5)
+            val sCr = intArrayOf(R.id.s_cr0, R.id.s_cr1, R.id.s_cr2, R.id.s_cr3, R.id.s_cr4, R.id.s_cr5)
             for (j in 0 until 6) {
                 val aktif = j == d.sonrakiIndex
                 rv.setTextViewText(sSaat[j], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[j]))
                 rv.setInt(sHl[j], "setColorFilter", if (aktif) sVurgu else Color.WHITE)
                 rv.setInt(sHl[j], "setImageAlpha", if (aktif) 240 else 34)
+                rv.setViewVisibility(sCr[j], if (j == bulunulan(d)) View.VISIBLE else View.GONE)
+                rv.setInt(sCr[j], "setColorFilter", sVurgu)
                 val koyuYazi = koyulas(sZemin, 0.45f)
                 rv.setInt(sIk[j], "setColorFilter", if (aktif) koyuYazi else sVurgu)
                 rv.setTextColor(sSaat[j], if (aktif) koyuYazi else Color.WHITE)
@@ -293,6 +306,8 @@ object WidgetGuncelle {
                 rv.setInt(R.id.c_zemin, "setImageAlpha", 242)
                 rv.setInt(R.id.c_cami, "setColorFilter", Color.WHITE)
                 rv.setInt(R.id.c_cami, "setImageAlpha", 16)
+                rv.setInt(R.id.c_cerceve, "setColorFilter", vurgu)
+                rv.setInt(R.id.c_cerceve, "setImageAlpha", 230)
                 val tr = java.util.Locale("tr")
                 rv.setTextViewText(R.id.c_etiket, "SIRADAKİ · " + VakitHesap.ADLAR[d.sonrakiIndex].uppercase(tr) + " " + Alarmlar.saat(d.sonrakiZaman))
                 rv.setTextColor(R.id.c_etiket, vurgu)
@@ -356,11 +371,14 @@ object WidgetGuncelle {
             val ID_HL = intArrayOf(R.id.h_hl0, R.id.h_hl1, R.id.h_hl2, R.id.h_hl3, R.id.h_hl4, R.id.h_hl5)
             val ID_AD = intArrayOf(R.id.h_ad0, R.id.h_ad1, R.id.h_ad2, R.id.h_ad3, R.id.h_ad4, R.id.h_ad5)
             val ID_SAAT = intArrayOf(R.id.h_saat0, R.id.h_saat1, R.id.h_saat2, R.id.h_saat3, R.id.h_saat4, R.id.h_saat5)
+            val ID_CR = intArrayOf(R.id.h_cr0, R.id.h_cr1, R.id.h_cr2, R.id.h_cr3, R.id.h_cr4, R.id.h_cr5)
             val koyuYazi = koyulas(zemin, 0.4f)
             for (id in halkaIds) {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_halka)
                 rv.setInt(R.id.h_zemin, "setColorFilter", zemin)
                 rv.setInt(R.id.h_zemin, "setImageAlpha", 242)
+                rv.setInt(R.id.h_cerceve, "setColorFilter", vurgu)
+                rv.setInt(R.id.h_cerceve, "setImageAlpha", 230)
                 rv.setImageViewBitmap(R.id.h_halka, bmp)
                 rv.setTextViewText(R.id.h_kalan, kalan)
                 rv.setTextColor(R.id.h_kalan, if (uyari) Color.parseColor("#FFD866") else Color.WHITE)
@@ -372,6 +390,8 @@ object WidgetGuncelle {
                     val aktif = i == d.sonrakiIndex
                     rv.setInt(ID_HL[i], "setColorFilter", if (aktif) vurgu else Color.WHITE)
                     rv.setInt(ID_HL[i], "setImageAlpha", if (aktif) 240 else 30)
+                    rv.setViewVisibility(ID_CR[i], if (i == bulunulan(d)) View.VISIBLE else View.GONE)
+                    rv.setInt(ID_CR[i], "setColorFilter", vurgu)
                     rv.setTextViewText(ID_SAAT[i], Alarmlar.saat(if (aktif) d.sonrakiZaman else d.bugun[i]))
                     rv.setTextColor(ID_AD[i], if (aktif) koyuYazi else Color.parseColor("#C8FFFFFF"))
                     rv.setTextColor(ID_SAAT[i], if (aktif) koyuYazi else Color.WHITE)
