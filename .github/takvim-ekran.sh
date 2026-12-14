@@ -12,6 +12,7 @@ snap() { adb exec-out screencap -p > ekranlar/$1.png; }
 snap 0_acilis
 for i in 1 2 3 4 5; do adb shell input tap 540 2090; sleep 2; done
 snap 1_karsilama_sonrasi
+adb shell input keyevent 4; sleep 2
 adb shell am start -n $P/.MainActivity --es ac takvim > /dev/null 2>&1; sleep 5
 snap 2_takvim_ust
 adb shell input swipe 540 1800 540 700 600; sleep 2
