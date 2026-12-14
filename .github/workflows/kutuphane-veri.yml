@@ -1,0 +1,27 @@
+name: Kütüphane verisi
+
+# Kütüphane eserlerinin verisini kaynağından çeker ve dala yazar (yalnız kutuphane dalında, betik değişince).
+on:
+  push:
+    branches: [ kutuphane ]
+    paths: [ 'tools/kutuphane/**', '.github/workflows/kutuphane-veri.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  hadis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: HadeethEnc Türkçe hadis ansiklopedisi
+        run: python3 tools/kutuphane/hadeethenc.py veri/kutuphane/hadis_ansiklopedisi.tsv.gz | tee veri/kutuphane/hadis_ansiklopedisi.json
+      - name: Dala yaz
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add veri/kutuphane/
+          git commit -m "Kütüphane: Hadis Ansiklopedisi verisi (HadeethEnc, Türkçe)" || exit 0
+          git push
