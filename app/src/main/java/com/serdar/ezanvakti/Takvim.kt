@@ -116,15 +116,16 @@ object Takvim {
     }
 
     /** Önümüzdeki ~13 ayın dini gün ve geceleri. */
-    private var onbellekAnahtar = ""
-    private var onbellek: List<DiniGun> = emptyList()
+    private val onbellek = object : LinkedHashMap<String, List<DiniGun>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<DiniGun>>?) = size > 6
+    }
 
     /** Sonuç gün ve farka göre önbelleğe alınır (alarm her kurulduğunda yeniden hesaplanmasın). */
     fun diniGunler(baslangic: LocalDate, fark: Int): List<DiniGun> {
         val k = "$baslangic/$fark"
-        synchronized(this) { if (k == onbellekAnahtar) return onbellek }
+        synchronized(this) { onbellek[k]?.let { return it } }
         val l = diniGunlerHesapla(baslangic, fark)
-        synchronized(this) { onbellekAnahtar = k; onbellek = l }
+        synchronized(this) { onbellek[k] = l }
         return l
     }
 

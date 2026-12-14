@@ -148,6 +148,9 @@ class Ayarlar(ctx: Context) {
     var duyuru: Boolean
         get() = sp.getBoolean("duyuru", true)
         set(v) = sp.edit().putBoolean("duyuru", v).apply()
+    var takvimListe: Boolean
+        get() = sp.getBoolean("takvim_liste", true)
+        set(v) = sp.edit().putBoolean("takvim_liste", v).apply()
 
     // Sessize alma
     var cumaSessiz: Boolean

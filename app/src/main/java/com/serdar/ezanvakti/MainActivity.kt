@@ -155,6 +155,10 @@ class MainActivity : Activity(), SensorEventListener {
     private fun okumaIsle(i: Intent?) {
         val ac = i?.getStringExtra("ac") ?: return
         if (ac == "guncelle") { i.removeExtra("ac"); Guncelleme.ac(this); return }
+        if (ac == "takvim" || ac == "takvim_ay") {
+            i.removeExtra("ac"); ayar.takvimListe = ac == "takvim"
+            takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM); return
+        }
         if (ac != "okuma" && ac != "ramazan") return
         i.removeExtra("ac")
         if (ac == "ramazan") ramazanKosesi() else okuAc(Hatim.ilkOkunmamis(this))
@@ -10357,9 +10361,225 @@ class MainActivity : Activity(), SensorEventListener {
         return g
     }
 
-    private fun takvimSayfasi(): View {
+    // ---------- Takvim: liste görünümü (Hicrî kart, sıradaki gün, Üç Aylar, aylara göre günler) ----------
+    private var takvimSekme = 0
+
+    private fun takvimBaslik(): View {
+        val ust = FrameLayout(this)
+        ust.addView(yazi("Takvim", 22f, YAZI, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        ust.addView(okDaire(YAZI, yuvarlak(KART, dpf(20), dp(1), CIZGI), "Geri") { onBackPressed() },
+            FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
+        val sec = LinearLayout(this).apply {
+            background = yuvarlak(if (tema.koyu) Color.parseColor("#1FFFFFFF") else Color.parseColor("#12000000"), dpf(14))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        listOf("☰" to "Liste görünümü", "▦" to "Aylık takvim görünümü").forEachIndexed { i, (simge, ac) ->
+            val secili = (i == 0) == ayar.takvimListe
+            sec.addView(yazi(simge, 17f, if (secili) VURGU else YAZI2, true).apply {
+                gravity = Gravity.CENTER; contentDescription = ac
+                background = if (secili) yuvarlak(if (tema.koyu) Color.parseColor("#33FFFFFF") else Color.WHITE, dpf(11)) else null
+                setOnClickListener { if (!secili) { ayar.takvimListe = i == 0; goster(Sayfa.TAKVIM) } }
+            }, LinearLayout.LayoutParams(dp(42), dp(36)))
+        }
+        ust.addView(sec, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+        ust.layoutParams = lp(ust = 4, alt = 16)
+        return ust
+    }
+
+    /** Liste görünümünden bir güne dokunulunca aylık takvimde o günü aç */
+    private fun takvimGunAc(t: LocalDate) {
+        ayar.takvimListe = false
+        takvimSecili = t
+        if (takvimHicri) takvimHicriBas = hicriAyBasi(t) else takvimAy = YearMonth.from(t)
+        goster(Sayfa.TAKVIM)
+    }
+
+    private fun takvimAltin() = tema.vurgu2 ?: Color.parseColor("#D8B55B")
+
+    private fun diniHicri(dg: DiniGun) = Takvim.hicri(if (dg.gece) dg.tarih.plusDays(1) else dg.tarih, ayar.hicriFark)
+
+    private fun takvimListeSayfasi(): View {
         val k = kolon()
-        k.addView(baslik("Takvim", "", geri = true))
+        k.addView(takvimBaslik())
+        val bugun = LocalDate.now()
+        val fark = ayar.hicriFark
+        val h = Takvim.hicri(bugun, fark)
+        val yaklasan = Takvim.diniGunler(bugun, fark)
+        val siradaki = yaklasan.firstOrNull()
+        val altin = takvimAltin()
+        val tr = java.util.Locale("tr")
+        fun gunYazi(dg: DiniGun) = Takvim.GUNLER[dg.tarih.dayOfWeek.value - 1] + if (dg.gece) " akşamı" else ""
+
+        // ---- Hicrî tarih kartı
+        val zemin = tema.basKutu ?: if (tema.koyu) intArrayOf(karisRenk(tema.ust, Color.BLACK, 0.2f), karisRenk(tema.orta, Color.BLACK, 0.3f), karisRenk(tema.alt, Color.BLACK, 0.45f))
+            else intArrayOf(karisRenk(VURGU, Color.BLACK, 0.42f), karisRenk(VURGU, Color.BLACK, 0.58f), karisRenk(VURGU, Color.BLACK, 0.72f))
+        val kahraman = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, zemin).apply {
+                cornerRadius = dpf(26); if (tema.koyu) setStroke(dp(1), CIZGI)
+            }
+            elevation = dpf(6); clipToOutline = true
+            setOnClickListener { siradaki?.let { takvimGunAc(it.tarih) } }
+        }
+        kahraman.addView(TakvimSusView(this), FrameLayout.LayoutParams(-1, -1))
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(16)) }
+        val ustSatir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val evre = AyEvresi.oran(bugun)
+        val ayKaranlik = Color.parseColor("#1E2747"); val ayAydinlik = Color.parseColor("#F1E2AE")
+        ustSatir.addView(AyView(this, evre, ayKaranlik, ayAydinlik).apply { contentDescription = AyEvresi.ad(evre) },
+            LinearLayout.LayoutParams(dp(88), dp(88)).apply { marginEnd = dp(14) })
+        val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sag.addView(yazi("${h.gun} ${h.ayAdi} ${h.yil}", 26f, Color.WHITE, true).apply {
+            typeface = yaziCokKalin; maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(15, 27, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+        sag.addView(yazi(Takvim.uzunTarih(bugun), 13.5f, Color.parseColor("#DDFFFFFF")), lp(ust = 4))
+        sag.addView(yazi(AyEvresi.ad(evre), 12.5f, altin, true).apply {
+            background = yuvarlak(Color.TRANSPARENT, dpf(14), dp(1), altin); setPadding(dp(12), dp(5), dp(12), dp(5))
+        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+        ustSatir.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+        ic.addView(ustSatir)
+
+        // ayın evreleri
+        val ayBas = bugun.minusDays((h.gun - 1).toLong())
+        var ayGun = 29
+        if (Takvim.hicri(ayBas.plusDays(29), fark).gun != 1) ayGun = 30
+        val hedef = siradaki?.let { s -> diniHicri(s).takeIf { it.ay == h.ay && it.yil == h.yil }?.let { it.gun - 1 } }
+        ic.addView(EvreSeridiView(this, (0 until ayGun).map { AyEvresi.oran(ayBas.plusDays(it.toLong())) }, h.gun - 1, hedef,
+            ayKaranlik, ayAydinlik, altin), LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
+
+        if (siradaki != null) {
+            val alt = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+            val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sol.addView(yazi("SIRADAKİ", 11f, altin, true).apply { letterSpacing = 0.18f })
+            sol.addView(yazi(siradaki.ad, 21f, Color.WHITE, true).apply { maxLines = 2 }, lp(ust = 4))
+            val sh = diniHicri(siradaki)
+            sol.addView(yazi("${siradaki.tarih.dayOfMonth} ${Takvim.AYLAR[siradaki.tarih.monthValue - 1]} ${gunYazi(siradaki)} · ${sh.gun} ${sh.ayAdi}",
+                12.5f, Color.parseColor("#B8FFFFFF")), lp(ust = 4))
+            alt.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+            val n = ChronoUnit.DAYS.between(bugun, siradaki.tarih)
+            val sayi = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+            if (n > 0) {
+                sayi.addView(yazi("$n", 44f, Color.WHITE, true).apply { typeface = yaziCokKalin; textSize = 46f })
+                sayi.addView(yazi(" gün", 15f, Color.parseColor("#CCFFFFFF")), LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8) })
+            } else sayi.addView(yazi(if (siradaki.gece) "Bu gece" else "Bugün", 20f, altin, true), LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(4) })
+            alt.addView(sayi, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            ic.addView(alt, lp(ust = 4))
+        }
+        kahraman.addView(ic, FrameLayout.LayoutParams(-1, -2))
+        k.addView(kahraman, lp(alt = 14))
+
+        // ---- sekmeler
+        val yil = bugun.year
+        k.addView(secimSeridi(listOf("Yaklaşanlar", "$yil", "${yil + 1}", "${yil + 2}"), takvimSekme) { takvimSekme = it; goster(Sayfa.TAKVIM) }, lp(alt = 14))
+
+        if (takvimSekme == 0) ucAylarKarti(bugun, altin)?.let { k.addView(it, lp(alt = 8)) }
+
+        val liste = if (takvimSekme == 0) yaklasan
+            else (yil + takvimSekme).let { y -> Takvim.diniGunler(LocalDate.of(y, 1, 1), fark).filter { it.tarih.year == y } }
+        val vurgulu = liste.firstOrNull { !it.tarih.isBefore(bugun) }
+        val rozetZemin = (altin and 0x00FFFFFF) or 0x33000000
+        val rozetYazi = if (tema.koyu) altin else karisRenk(altin, Color.BLACK, 0.48f)
+        val dugumZemin = if (Color.alpha(KART) > 200) KART else karisRenk(tema.orta, Color.WHITE, Color.alpha(KART) / 255f)
+        var sonAy = ""
+        liste.forEachIndexed { i, dg ->
+            val hg = diniHicri(dg)
+            val ayAnahtar = "${hg.ayAdi} ${hg.yil}"
+            if (ayAnahtar != sonAy) {
+                sonAy = ayAnahtar
+                k.addView(yazi(ayAnahtar.uppercase(tr), 12f, YAZI2, true).apply { letterSpacing = 0.18f },
+                    LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(42); topMargin = dp(12); bottomMargin = dp(8) })
+            }
+            val gecti = dg.tarih.isBefore(bugun)
+            val oneCikan = dg === vurgulu
+            val satir = LinearLayout(this).apply { if (gecti) alpha = 0.55f }
+            satir.addView(ZamanDugumView(this, oneCikan, i > 0, i < liste.size - 1, if (gecti) YAZI2 else altin, dugumZemin),
+                LinearLayout.LayoutParams(dp(34), -1).apply { marginEnd = dp(8) })
+            val kartV = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = yuvarlak(KART, dpf(20), dp(if (oneCikan) 2 else 1), if (oneCikan) (altin and 0x00FFFFFF) or 0xB3000000.toInt() else CIZGI)
+                setPadding(dp(10), dp(10), dp(6), dp(10))
+                if (!tema.koyu) elevation = dpf(2)
+                setOnClickListener { takvimGunAc(dg.tarih) }
+            }
+            val kutu = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1F000000, dpf(14))
+            }
+            kutu.addView(yazi("${dg.tarih.dayOfMonth}", 21f, VURGU, true).apply { gravity = Gravity.CENTER; typeface = yaziCokKalin })
+            kutu.addView(yazi(Takvim.AYLAR_KISA[dg.tarih.monthValue - 1].uppercase(tr), 10.5f, VURGU, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.12f }, lp(ust = 2))
+            kartV.addView(kutu, LinearLayout.LayoutParams(dp(52), dp(58)).apply { marginEnd = dp(10) })
+            val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            orta.addView(yazi(dg.ad, 15.5f, YAZI, true).apply { maxLines = 2 })
+            orta.addView(yazi("${gunYazi(dg)} · ${hg.gun} ${hg.ayAdi}", 12f, YAZI2).apply {
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, lp(ust = 3))
+            kartV.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+            val n = ChronoUnit.DAYS.between(bugun, dg.tarih)
+            val kalan = when { n < 0 -> "Geçti"; n == 0L -> if (dg.gece) "Bu gece" else "Bugün"; else -> "$n gün" }
+            kartV.addView(yazi(kalan, 12.5f, if (gecti) YAZI2 else rozetYazi, true).apply {
+                gravity = Gravity.CENTER; maxLines = 1
+                background = yuvarlak(if (gecti) Color.parseColor(if (tema.koyu) "#1FFFFFFF" else "#12000000") else rozetZemin, dpf(14))
+                setPadding(dp(9), dp(6), dp(9), dp(6))
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+            kartV.addView(ZilView(this, ayar.duyuru, if (ayar.duyuru) altin else YAZI2).apply {
+                contentDescription = if (ayar.duyuru) "Dini gün bildirimleri açık" else "Dini gün bildirimleri kapalı"
+                setOnClickListener {
+                    ayar.duyuru = !ayar.duyuru; degisti()
+                    toast(if (ayar.duyuru) "Dini gün bildirimleri açıldı (o gün saat 10:00)" else "Dini gün bildirimleri kapatıldı")
+                    goster(Sayfa.TAKVIM)
+                }
+            }, LinearLayout.LayoutParams(dp(32), dp(36)))
+            satir.addView(kartV, LinearLayout.LayoutParams(0, -2, 1f).apply { topMargin = dp(4); bottomMargin = dp(4) })
+            k.addView(satir, lp())
+        }
+        if (liste.isEmpty()) k.addView(yazi("Bu yılda gösterilecek dini gün yok.", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 16))
+        k.addView(menuSatiri("▦", "İmsakiye", "Bu ayın tüm vakitleri") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) }, lp(ust = 14))
+        k.addView(reklamAlani("takvim"))
+        return kaydirma(k)
+    }
+
+    /** Üç Aylar zaman çizelgesi kartı: içinde bulunulan ya da sıradaki Recep–Ramazan dönemi */
+    private fun ucAylarKarti(bugun: LocalDate, altin: Int): View? {
+        val fark = ayar.hicriFark
+        fun hc(t: LocalDate) = Takvim.hicri(t, fark)
+        val h = hc(bugun)
+        var r = bugun
+        var g = 0
+        if (h.ay in 6..8) { while (!(hc(r).ay == 6 && hc(r).gun == 1) && g++ < 100) r = r.minusDays(1) }
+        else { while (!(hc(r).ay == 6 && hc(r).gun == 1) && g++ < 370) r = r.plusDays(1) }
+        if (g >= 370) return null
+        fun ilkGun(bas: LocalDate, ay: Int): LocalDate { var t = bas; var s = 0; while (hc(t).ay != ay && s++ < 40) t = t.plusDays(1); return t }
+        val saban = ilkGun(r.plusDays(27), 7)
+        val ramazan = ilkGun(saban.plusDays(27), 8)
+        val bayram = ilkGun(ramazan.plusDays(27), 9)
+        val toplam = ChronoUnit.DAYS.between(r, bayram).toFloat().coerceAtLeast(1f)
+        val gunler = Takvim.diniGunler(r.minusDays(1), fark).filter { it.tarih.isBefore(bayram) }
+        val isaretler = listOf("Regaib", "Miraç", "Berat", "Kadir").mapNotNull { ad ->
+            gunler.firstOrNull { it.ad.startsWith(ad) }?.let { dg ->
+                UcAylarView.Isaret(ad, "${dg.tarih.dayOfMonth} ${Takvim.AYLAR_KISA[dg.tarih.monthValue - 1]}",
+                    (ChronoUnit.DAYS.between(r, dg.tarih) + if (dg.gece) 0.75f else 0.5f) / toplam,
+                    dg.tarih.isBefore(bugun), ad == "Kadir")
+            }
+        }
+        val basladi = !bugun.isBefore(r)
+        val c = kart(16)
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi("Üç Aylar", 20f, VURGU, true), LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi(if (basladi) "Bayrama ${ChronoUnit.DAYS.between(bugun, bayram)} gün" else "Üç aylara ${ChronoUnit.DAYS.between(bugun, r)} gün", 13.5f, YAZI2))
+        c.addView(ust)
+        val zemin = if (Color.alpha(KART) > 200) KART else karisRenk(tema.orta, Color.WHITE, Color.alpha(KART) / 255f)
+        c.addView(UcAylarView(this, listOf(ChronoUnit.DAYS.between(r, saban) / toplam, ChronoUnit.DAYS.between(r, ramazan) / toplam), isaretler,
+            if (basladi) (ChronoUnit.DAYS.between(r, bugun) + 0.5f) / toplam else null,
+            UcAylarView.Renkler(YAZI, YAZI2, (VURGU and 0x00FFFFFF) or 0x2E000000, (VURGU and 0x00FFFFFF) or 0x73000000,
+                (altin and 0x00FFFFFF) or 0x47000000, altin, if (tema.koyu) Color.WHITE else karisRenk(VURGU, Color.BLACK, 0.3f), zemin),
+            yaziNormal, yaziKalin), lp(ust = 6))
+        return c
+    }
+
+    private fun takvimSayfasi(): View {
+        if (ayar.takvimListe) return takvimListeSayfasi()
+        val k = kolon()
+        k.addView(takvimBaslik())
         val bugun = LocalDate.now()
         // görünen aralık
         val bas: LocalDate; val son: LocalDate; val ustBaslik: String; val altBaslik: String
