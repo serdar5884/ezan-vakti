@@ -238,9 +238,10 @@ class Ayarlar(ctx: Context) {
         get() = sp.getFloat("ezberHiz", 1f)
         set(v) = sp.edit().putFloat("ezberHiz", v).apply()
 
-    var mealGoster: Boolean
-        get() = sp.getBoolean("mealGoster", true)
-        set(v) = sp.edit().putBoolean("mealGoster", v).apply()
+    /** Ezber (Dinle & Tekrar) sayfasında meal: varsayılan kapalı, sayfanın altındaki seçenekle açılır */
+    var ezberMeal: Boolean
+        get() = sp.getBoolean("ezberMeal", false)
+        set(v) = sp.edit().putBoolean("ezberMeal", v).apply()
     var kaldigiSure: Int
         get() = sp.getInt("kaldigiSure", 0)
         set(v) = sp.edit().putInt("kaldigiSure", v).apply()

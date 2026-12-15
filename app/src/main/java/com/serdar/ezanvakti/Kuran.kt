@@ -155,6 +155,13 @@ object Mushaf {
         return SURE_SAYFA.getOrElse(sure - 1) { 1 }
     }
 
+    /** Sûrenin ayetlerinin mushaf sayfaları (ayet no → sayfa), gömülü sayfa haritasından */
+    fun sureSayfalari(ctx: Context, sure: Int): Map<Int, Int> {
+        val h = harita(ctx); val m = HashMap<Int, Int>()
+        for (sayfa in 1..SAYFA_SAYISI) for (x in h[sayfa]) if (x[0] == sure && x[1] !in m) m[x[1]] = sayfa
+        return m
+    }
+
     private var haritaOn: Array<MutableList<IntArray>>? = null
     private fun harita(ctx: Context): Array<MutableList<IntArray>> = haritaOn ?: synchronized(this) {
         haritaOn ?: run {

@@ -5991,6 +5991,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezberAyet = 0
     private var ezberMod = 2
     private var ezberAyetler: List<EzberAyet> = emptyList()
+    private var ezSayfa: Map<Int, Int> = emptyMap()   // ezberdeki sûrenin ayetleri → mushaf sayfası
     private var tanima: android.speech.SpeechRecognizer? = null
     private var dinliyor = false
     private var birikmis = ""
@@ -6349,6 +6350,7 @@ class MainActivity : Activity(), SensorEventListener {
         val no = ezberSure
         Thread {
             val l = runCatching { Ezber.sure(applicationContext, no) }.getOrNull()
+            val sh = runCatching { Mushaf.sureSayfalari(applicationContext, no) }.getOrDefault(emptyMap())
             runOnUiThread {
                 if (sayfa != Sayfa.EZBER_CALIS || ezberSure != no) return@runOnUiThread
                 if (l == null) {
@@ -6361,6 +6363,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val secili = if (r != null) l.filter { it.no in r }.ifEmpty { l } else l
                 val degisti = ezberAyetler.size != secili.size || ezberAyetler.firstOrNull()?.no != secili.firstOrNull()?.no
                 ezberAyetler = secili
+                ezSayfa = sh
                 ezberAyet = ezberAyet.coerceIn(0, secili.size - 1)
                 if (ezSureDurumu != no || degisti || ezKelime.isEmpty()) ezSifirla()
                 val bi = if (basla > 0) secili.indexOfFirst { it.no == basla } else -1
@@ -6371,8 +6374,12 @@ class MainActivity : Activity(), SensorEventListener {
                     for (w in 0 until yeni) if (ezDurum[w] == 0) ezDurum[w] = 4
                     ezImlec = yeni
                 }
-                ((bas as? LinearLayout)?.getChildAt(1) as? TextView)?.text = "${Ezber.ezberlenenSayi(this, no, l.size)} / ${l.size} ayet ezberlendi" +
-                    if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no}" else ""
+                // Ayet aralığı artık başlığın altındaki bu satırdan değiştirilir (sayfadaki ayrı satır kaldırıldı)
+                ((bas as? LinearLayout)?.getChildAt(1) as? TextView)?.apply {
+                    text = "${Ezber.ezberlenenSayi(this@MainActivity, no, l.size)} / ${l.size} ayet ezberlendi" +
+                        if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no} ✎" else "  ·  ✎ Aralık"
+                    setOnClickListener { aralikSec(l.size) }
+                }
                 ezberCiz(alan)
             }
         }.start()
@@ -6465,12 +6472,6 @@ class MainActivity : Activity(), SensorEventListener {
             })
             alan.addView(b, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
         }
-        val toplamAyet = Kuran.sureler[ezberSure - 1].ayetSayisi
-        val ar = Ezber.aralik(this, ezberSure)
-        alan.addView(yazi((if (ar != null) "Ayet aralığı: ${ar.first}–${ar.last}" else "Ayet aralığı: tüm sure (1–$toplamAyet)") + "   ✎ Değiştir", 13f, VURGU, true).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(6))
-            setOnClickListener { aralikSec(toplamAyet) }
-        })
         if (ezberMod == 2) { dinleCiz(alan); return }
 
         // --- Sure metni: tüm ayetler tek akışta
@@ -7331,25 +7332,100 @@ class MainActivity : Activity(), SensorEventListener {
         b.show()
     }
 
-    // ---- Dinle & Tekrar ekranı (ayet ayet)
+    // ---- Dinle & Tekrar ekranı: tam mushaf sayfası (kısa sûrede sûrenin tamamı), çalışılan ayet vurgulu
     private fun dinleCiz(alan: LinearLayout) {
-        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(20)) }
         val a = ezberAyetler[ezberAyet]
-        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        nav.addView(yuvarlakIkon("‹") { if (ezberAyet > 0) { ezberAyet--; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        nav.addView(yazi("${ezberSure}:${a.no}  ·  Ayet ${ezberAyet + 1} / ${ezberAyetler.size}", 15f, YAZI, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
-        nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
-        val c = kart(16)
-        val ayetTv = TextView(this).apply {
-            typeface = ezYazi; textSize = 30f; setTextColor(YAZI)
-            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
-            text = SpannableStringBuilder(a.metin + "  ").apply { val m = length; append("○"); setSpan(AyetSpan(a.no, VURGU), m, length, 0) }
-            highlightColor = Color.TRANSPARENT
-            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        dinleAralik = null
+        // Üstte (eski "Ayet aralığı" satırının yerinde): tekrar sayısı ve okuma hızı
+        val ts = listOf(1, 3, 5, 10)
+        val hz = listOf(0.5f, 0.75f, 1f); val hzAd = listOf("Yavaş 0.5×", "0.75×", "Normal")
+        fun hizNo() = hz.indexOf(ayar.ezberHiz).let { if (it < 0) 2 else it }
+        fun cip(m: String) = yazi(m, 13.5f, VURGU, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(16), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        dinleTv = ayetTv; dinleSpan = null
-        c.addView(ayetTv)
+        fun secDiyalog(baslik: String, l: List<String>, secili: Int, sec: (Int) -> Unit) {
+            var d: AlertDialog? = null
+            d = AlertDialog.Builder(this, diyalogTema()).setTitle(baslik)
+                .setSingleChoiceItems(l.toTypedArray(), secili) { _, i -> d?.dismiss(); sec(i) }
+                .setNegativeButton("Vazgeç", null).show()
+        }
+        val ayarSatir = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        ayarSatir.addView(cip("↻︎  Tekrar: ${ezberTekrar} kez  ⌄").apply {
+            contentDescription = "Tekrar sayısı: $ezberTekrar"
+            setOnClickListener { secDiyalog("Tekrar sayısı", ts.map { "$it kez" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) } }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        ayarSatir.addView(cip("Hız: ${hzAd[hizNo()]}  ⌄").apply {
+            contentDescription = "Okuma hızı: ${hzAd[hizNo()]}"
+            setOnClickListener {
+                val bu = this
+                secDiyalog("Okuma hızı", hzAd, hizNo()) { i ->
+                    ayar.ezberHiz = hz[i]
+                    medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(hz[i]) } }
+                    bu.text = "Hız: ${hzAd[i]}  ⌄"
+                }
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
+        alan.addView(ayarSatir, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
+
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(20)) }
+        ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
+
+        // Gösterilecek ayetler: kısa sûrede (en çok 2 mushaf sayfası) hepsi, uzun sûrede çalışılan ayetin sayfası
+        val sayfalar = ezberAyetler.map { ezSayfa[it.no] ?: 0 }
+        val kisa = sayfalar.distinct().size <= 2
+        val gosterilen = ezberAyetler.indices.filter { kisa || sayfalar[it] == sayfalar[ezberAyet] }
+        val ilkS = gosterilen.minOf { sayfalar[it] }; val sonS = gosterilen.maxOf { sayfalar[it] }
+
+        val c = kart(16)
+        c.addView(yazi(Kuran.sureler[ezberSure - 1].ad + " Sûresi", 15f, VURGU, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(Color.TRANSPARENT, dpf(10), dp(1), VURGU); setPadding(dp(8), dp(6), dp(8), dp(6))
+        }, lp(alt = 4))
+        if (ilkS > 0) c.addView(yazi(if (ilkS == sonS) Mushaf.sayfaYazi(ilkS) else "${Mushaf.sayfaYazi(ilkS)}–${Mushaf.etiket(sonS)}", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 8))
+        // Fâtiha ve Tevbe dışında sûre başında besmele
+        if (ezberSure != 1 && ezberSure != 9 && ezberAyetler[gosterilen.first()].no == 1) {
+            c.addView(TextView(this).apply {
+                typeface = ezYazi; textSize = 25f; setTextColor(VURGU)
+                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL
+                text = Ezber.BESMELE_METIN
+            }, lp(alt = 6))
+        }
+        val sayfaTv = TextView(this).apply {
+            typeface = ezYazi; textSize = 27f; setTextColor(YAZI)
+            textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER_HORIZONTAL; setLineSpacing(dpf(14), 1f)
+            highlightColor = Color.TRANSPARENT
+        }
+        /** Sayfa metni: ayetler tek akışta; çalışılan ayet zeminli. Ayete dokununca o ayet seçilir, renkli harfe dokununca tecvid kuralı açılır. */
+        fun metinKur(tecvid: Map<Int, String>?): SpannableStringBuilder {
+            val sb = SpannableStringBuilder()
+            for (i in gosterilen) {
+                val ay = ezberAyetler[i]
+                val bas = sb.length
+                val isaretli = tecvid?.get(ay.no)
+                if (isaretli != null) sb.append(Tecvid.duzMetneBoya(isaretli, ay.metin) { k ->
+                    AlertDialog.Builder(this, diyalogTema()).setTitle(k.ad).setMessage(k.aciklama)
+                        .setPositiveButton("Tamam", null).setNeutralButton("Tüm kurallar") { _, _ -> mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }.show()
+                }) else sb.append(ay.metin)
+                val son = sb.length
+                sb.append("  "); val m = sb.length; sb.append("○"); sb.setSpan(AyetSpan(ay.no, VURGU), m, sb.length, 0)
+                if (i == ezberAyet) {
+                    sb.setSpan(android.text.style.BackgroundColorSpan((VURGU and 0x00FFFFFF) or 0x24000000), bas, son, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    dinleAralik = bas until son
+                }
+                // Tecvid dokunuşları önce eklendiği için renkli harfte kural açılır; metnin geri kalanında ayet seçilir
+                sb.setSpan(object : android.text.style.ClickableSpan() {
+                    override fun onClick(v: View) { if (ezberAyet != i) { ezberAyet = i; medyaDurdur(); ezberCiz(alan) } }
+                    override fun updateDrawState(ds: android.text.TextPaint) {}
+                }, bas, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.append("  ")
+            }
+            return sb
+        }
+        sayfaTv.text = metinKur(null)
+        sayfaTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        dinleTv = sayfaTv; dinleSpan = null
+        c.addView(sayfaTv)
         if (ayar.tecvidli) {
             val sureNo = ezberSure; val ayetNo = a.no; val uc = applicationContext
             val tecvidBilgi = yazi(if (Tecvid.hazir(this, sureNo)) "" else "Tecvidli metin yükleniyor…", 12f, YAZI2).apply { gravity = Gravity.CENTER }
@@ -7357,55 +7433,56 @@ class MainActivity : Activity(), SensorEventListener {
             Thread {
                 val m = Tecvid.sure(uc, sureNo)
                 runOnUiThread {
-                    if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli) return@runOnUiThread
-                    val isaretli = m?.get(ayetNo)
-                    if (isaretli == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
-                    val sb = Tecvid.duzMetneBoya(isaretli, a.metin) { k ->
-                        AlertDialog.Builder(this, diyalogTema()).setTitle(k.ad).setMessage(k.aciklama)
-                            .setPositiveButton("Tamam", null).setNeutralButton("Tüm kurallar") { _, _ -> mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }.show()
-                    }
-                    sb.append(" \u00a0"); val mm = sb.length; sb.append("○"); sb.setSpan(AyetSpan(ayetNo, VURGU), mm, sb.length, 0)
-                    ayetTv.text = sb
-                    ayetTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                    if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli || dinleTv !== sayfaTv) return@runOnUiThread
+                    if (m == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
+                    dinleVurguTemizle()
+                    sayfaTv.text = metinKur(m)
+                    sayfaTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
                     tecvidBilgi.text = "Renkli harflere dokunun: tecvid kuralını görün"
                 }
             }.start()
         }
-        if (ayar.mealGoster && a.meal.isNotEmpty()) c.addView(yazi(a.meal, 13.5f, YAZI2), lp(ust = 10))
         ic.addView(c)
-        // Önceki / sonraki ayet: ayetin hemen altında
-        ic.addView(nav, lp(ust = 10))
-        ic.addView(yazi("Tekrar sayısı", 15f, YAZI, true), lp(ust = 12, alt = 8))
-        val ts = listOf(1, 3, 5, 10)
-        ic.addView(secimSeridi(ts.map { "${it}×" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) })
-        ic.addView(yazi("Okuma hızı", 15f, YAZI, true), lp(ust = 12, alt = 8))
-        val hz = listOf(0.5f, 0.75f, 1f)
-        ic.addView(secimSeridi(listOf("Yavaş 0.5×", "0.75×", "Normal"), hz.indexOf(ayar.ezberHiz).let { if (it < 0) 2 else it }) {
-            ayar.ezberHiz = hz[it]
-            medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(hz[it]) } }
+        // Meal: varsayılan kapalı; açılınca çalışılan ayetin meali sayfanın altında görünür
+        if (ayar.ezberMeal && a.meal.isNotEmpty()) ic.addView(kart(14).apply {
+            addView(yazi("${ezberSure}:${a.no} meali", 12.5f, VURGU, true))
+            addView(yazi(a.meal, 13.5f, YAZI2), lp(ust = 6))
         })
+        ic.addView(kart(14).apply {
+            addView(anahtar("Meali göster", "Çalışılan ayetin Türkçe meali sayfanın altında görünür", ayar.ezberMeal) { ayar.ezberMeal = it; ezberCiz(alan) })
+        })
+        ic.addView(yazi("Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun. Başka bir ayete dokunarak onu seçebilirsiniz.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+
         mikDugme = yazi(if (medya != null) "■" else "▶", 34f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#5BE3A0"), VURGU)).apply { shape = GradientDrawable.OVAL }
             elevation = dpf(8)
             setOnClickListener { if (medya != null) { medyaDurdur(); text = "▶" } else { tekrarKalan = ezberTekrar; ezberSesCal(alan) } }
         }
-        // Başlat düğmesi her zaman görünür: kaydırma alanının altında sabit durur
-        alan.addView(kaydirma(ic), LinearLayout.LayoutParams(-1, 0, 1f))
+        val sc = kaydirma(ic)
+        alan.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Çalışılan ayet ekranda görünsün
+        sayfaTv.post { dinleAralik?.let { r -> gorunureKaydir(sayfaTv, r.first) } }
+
+        // Alt çubuk (sabit): önceki/sonraki ayet, hafız seçimi ve başlat düğmesi
         val altBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(10))
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(tema.alt, (tema.alt and 0x00FFFFFF) or 0xE6000000.toInt(), tema.alt and 0x00FFFFFF))
         }
         val solB = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        nav.addView(yuvarlakIkon("‹") { if (ezberAyet > 0) { ezberAyet--; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        nav.addView(yazi("${ezberSure}:${a.no}  ·  Ayet ${ezberAyet + 1} / ${ezberAyetler.size}", 14f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        solB.addView(nav, LinearLayout.LayoutParams(-1, -2))
         // Hafız seçimi: dokununca hafız listesi açılır
-        solB.addView(yazi("🎙\uFE0E  ${hafizAdi()}  ⌄", 14f, VURGU, true).apply {
+        solB.addView(yazi("🎙︎  ${hafizAdi()}  ⌄", 14f, VURGU, true).apply {
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(16), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
             setPadding(dp(12), dp(7), dp(12), dp(7))
             contentDescription = "Hafız seç"
             setOnClickListener { medyaDurdur(); hafizSec { ezberCiz(alan) } }
-        }, LinearLayout.LayoutParams(-2, -2))
-        solB.addView(yazi("Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun", 12f, YAZI2), lp(ust = 6))
+        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
         altBar.addView(solB, LinearLayout.LayoutParams(0, -2, 1f))
         altBar.addView(mikDugme, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(12) })
         alan.addView(altBar, LinearLayout.LayoutParams(-1, -2))
@@ -9572,6 +9649,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var dinleSpan: Any? = null
     private var dinleSonMetin: CharSequence? = null
     private var dinleSonKelime = -1
+    private var dinleAralik: IntRange? = null   // tam sayfada çalan ayetin metindeki yeri: kelime takibi yalnız bu aralıkta
 
     private fun dinleVurguTemizle() {
         dinleSpan?.let { sp -> (dinleTv?.text as? android.text.Spannable)?.removeSpan(sp) }
@@ -9605,7 +9683,8 @@ class MainActivity : Activity(), SensorEventListener {
                         if (i >= n) break
                         val b = i
                         while (i < n && metin[i] != ' ' && metin[i] != '\u00a0') i++
-                        if (metin.subSequence(b, i).any { arapHarfMi(it) }) kel.add(b until i)
+                        val ar = dinleAralik
+                        if ((ar == null || (b >= ar.first && i <= ar.last + 1)) && metin.subSequence(b, i).any { arapHarfMi(it) }) kel.add(b until i)
                     }
                     val sure = mp.duration
                     if (kel.isNotEmpty() && sure > 0) {
