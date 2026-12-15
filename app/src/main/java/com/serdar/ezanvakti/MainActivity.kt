@@ -11229,7 +11229,8 @@ class MainActivity : Activity(), SensorEventListener {
                     val r = runCatching { if (h == null) OrtakHatim.olustur(ad, tur, kisi, serbest, sure) else { OrtakHatim.ayarla(h, tur, kisi, serbest, ad, sure); h.kod } }
                     runOnUiThread {
                         r.onSuccess { k -> OrtakHatim.ekle(uc, k, ad); HatimHatirlatici.planla(uc); ortakKod = k; ortakVeri = null; goster(Sayfa.ORTAK)
-                            if (h == null && tur == OrtakHatim.ATAMA) toast("Şimdi \"Kişi ekle\" ile okuyacakları ve cüzlerini belirleyin") }
+                            if (OrtakHatim.sureKaydedilemedi) toast("Bitirme süresi şu an kaydedilemedi, halkanın diğer ayarları kaydedildi")
+                            else if (h == null && tur == OrtakHatim.ATAMA) toast("Şimdi \"Kişi ekle\" ile okuyacakları ve cüzlerini belirleyin") }
                             .onFailure { toast(if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Hata")) }
                     }
                 }.start()
