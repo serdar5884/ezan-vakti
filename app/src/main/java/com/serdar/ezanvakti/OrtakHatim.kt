@@ -85,6 +85,23 @@ object OrtakHatim {
         sp(ctx).edit().putString("liste", l.joinToString("\n") { "${it.first}|${it.second}" }).apply()
     }
 
+    /** Listedeki halkaları sunucuda yoklar: silinmiş olanları listeden çıkarır, adı değişenleri günceller.
+     *  İnternet yoksa ya da bir istek başarısızsa o halkaya dokunmaz. Değişiklik olduysa true döner. */
+    fun listeyiYokla(ctx: Context): Boolean {
+        var degisti = false
+        for ((kod, ad) in halkalar(ctx)) {
+            val yeniAd = runCatching { istek("GET", "halkalar/$kod/ad").trim() }.getOrNull() ?: continue
+            if (yeniAd == "null") {
+                val tum = runCatching { istek("GET", "halkalar/$kod").trim() }.getOrNull() ?: continue
+                if (tum == "null") { cik(ctx, kod); degisti = true }
+                continue
+            }
+            val a = runCatching { org.json.JSONTokener(yeniAd).nextValue() as? String }.getOrNull()?.replace("\n", " ")
+            if (!a.isNullOrBlank() && a != ad) { ekle(ctx, kod, a); degisti = true }
+        }
+        return degisti
+    }
+
     // ---------- Veritabanı ----------
     private lateinit var uygulama: Context
     fun baslat(ctx: Context) { uygulama = ctx.applicationContext }
@@ -387,7 +404,9 @@ object HatimHatirlatici {
     fun kontrol(ctx: Context) {
         OrtakHatim.baslat(ctx)
         OrtakHatim.halkalar(ctx).forEachIndexed { i, (kod, _) ->
-            val h = runCatching { OrtakHatim.getir(kod) }.getOrNull() ?: return@forEachIndexed
+            val r = runCatching { OrtakHatim.getir(kod) }
+            if (r.isSuccess && r.getOrNull() == null) { OrtakHatim.cik(ctx, kod); return@forEachIndexed }
+            val h = r.getOrNull() ?: return@forEachIndexed
             val kalan = OrtakHatim.kalanGun(h) ?: return@forEachIndexed
             if (kalan !in 0..UYARI_GUN.toLong()) return@forEachIndexed
             val (cuzler, sayfa) = OrtakHatim.kalanSayfa(ctx, h)

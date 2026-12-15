@@ -11104,6 +11104,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var ortakKod: String? = null
     private var ortakVeri: Halka? = null
     private var ortakYukleniyor = false
+    /** Halkalarım listesi bu açılışta sunucuda yoklandı mı (silinen halkalar listeden çıkarılır) */
+    private var halkalarYoklandi = false
 
     private fun ortakIs(mesaj: String? = null, yenile: Boolean = true, is_: () -> Unit) {
         val uc = applicationContext
@@ -11127,7 +11129,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ortakYukleniyor = false
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
-                    if (it == null) { toast("Halka bulunamadı"); OrtakHatim.cik(this, kod); ortakKod = null }
+                    if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null }
                     else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }
@@ -11425,6 +11427,14 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
         k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
         val benim = OrtakHatim.halkalar(this)
+        if (benim.isNotEmpty() && !halkalarYoklandi) {
+            halkalarYoklandi = true
+            val uc = applicationContext
+            Thread {
+                val degisti = runCatching { OrtakHatim.listeyiYokla(uc) }.getOrDefault(false)
+                if (degisti) runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE || (sayfa == Sayfa.ORTAK && ortakKod == null)) goster(sayfa) }
+            }.start()
+        }
         if (benim.isNotEmpty()) {
             k.addView(etiket("Halkalarım (${benim.size})"), lp(ust = 10, alt = 8))
             for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) })
