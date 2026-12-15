@@ -1,0 +1,16 @@
+name: Firebase kural denemesi (geçici)
+on:
+  push:
+    branches: [ kural-deneme ]
+    paths: [ '.github/kural-deneme.sh' ]
+permissions:
+  contents: write
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/kural-deneme.sh
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add sonuc.txt; git commit -qm "kural denemesi sonucu"; git push origin HEAD:kural-deneme
