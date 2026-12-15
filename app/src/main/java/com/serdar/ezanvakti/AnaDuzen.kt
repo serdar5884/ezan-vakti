@@ -21,9 +21,12 @@ object AnaDuzen {
         Bolum("uyku", "Uyumadan önce"),
         Bolum("kesfet", "Keşfet"),
         Bolum("dinigun", "Yaklaşan özel gün"),
-        Bolum("diger", "Diğer bölümler ve ayarlar"),
+        Bolum("diger", "Diğer bölümler ve ayarlar", "Hepsi Menü'de ve Ayarlar'da da var"),
     )
     private val varsayilan = BOLUMLER.map { it.anahtar }
+
+    /** Sade ana sayfa için baştan kapalı gelen bölümler; kullanıcı açarsa "acik" listesinde saklanır */
+    val VARSAYILAN_GIZLI = setOf("diger")
 
     fun bolum(anahtar: String) = BOLUMLER.firstOrNull { it.anahtar == anahtar }
 
@@ -44,11 +47,15 @@ object AnaDuzen {
         return sonuc
     }
 
-    /** Yalnız kullanıcının kapattıkları saklanır; böylece yeni bölümler açık gelir */
-    fun gizli(c: Context): Set<String> = (sp(c).getString("gizli", "") ?: "").split(',').filter { it in varsayilan }.toSet()
+    private fun liste(c: Context, ad: String) = (sp(c).getString(ad, "") ?: "").split(',').filter { it in varsayilan }.toSet()
+
+    /** Kullanıcının kapattıkları + baştan kapalı olup açılmamış olanlar; yeni bölümler açık gelir */
+    fun gizli(c: Context): Set<String> = liste(c, "gizli") + (VARSAYILAN_GIZLI - liste(c, "acik"))
 
     fun kaydet(c: Context, sira: List<String>, gizli: Set<String>) {
-        sp(c).edit().putString("sira", sira.joinToString(",")).putString("gizli", gizli.joinToString(",")).apply()
+        sp(c).edit().putString("sira", sira.joinToString(","))
+            .putString("gizli", (gizli - VARSAYILAN_GIZLI).joinToString(","))
+            .putString("acik", (VARSAYILAN_GIZLI - gizli).joinToString(",")).apply()
     }
 
     fun sifirla(c: Context) { sp(c).edit().clear().apply() }
