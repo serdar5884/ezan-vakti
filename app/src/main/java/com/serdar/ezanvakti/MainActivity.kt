@@ -4487,6 +4487,7 @@ class MainActivity : Activity(), SensorEventListener {
         val span = android.text.style.BackgroundColorSpan((kt(4) and 0x00FFFFFF) or 0x33000000)
         sp.setSpan(span, yer.second, yer.third, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         vurguSpan = span; vurguMetin = yer.first
+        yer.first.post { gorunureKaydir(yer.first, yer.second) }
     }
 
     private fun sayfaDinle(i: Int) {
@@ -7345,7 +7346,9 @@ class MainActivity : Activity(), SensorEventListener {
             textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(12), 1f)
             text = SpannableStringBuilder(a.metin + "  ").apply { val m = length; append("○"); setSpan(AyetSpan(a.no, VURGU), m, length, 0) }
             highlightColor = Color.TRANSPARENT
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
         }
+        dinleTv = ayetTv; dinleSpan = null
         c.addView(ayetTv)
         if (ayar.tecvidli) {
             val sureNo = ezberSure; val ayetNo = a.no; val uc = applicationContext
@@ -9384,6 +9387,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (jeton != siraliJeton || sayfa != Sayfa.DERS || dersNo != d.no) { kartlar.forEach { it.alpha = 1f }; return }
         if (i >= kartlar.size) { kartlar.forEach { it.alpha = 1f }; return }
         kartlar.forEachIndexed { j, v -> v.alpha = if (j == i) 1f else 0.5f }
+        kartlar[i].post { gorunureKaydir(kartlar[i]) }
         ayetCal(d.sure, i + 1) { sureSirali(d, kartlar, i + 1, jeton) }
     }
 
@@ -9563,6 +9567,94 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(ikinciButon("Testi bitir") { kelimeTest = null; goster(Sayfa.KELIME) }, lp(ust = 12))
     }
 
+    // ---- Dinle & Tekrar: kelime kelime takip
+    private var dinleTv: TextView? = null
+    private var dinleSpan: Any? = null
+    private var dinleSonMetin: CharSequence? = null
+    private var dinleSonKelime = -1
+
+    private fun dinleVurguTemizle() {
+        dinleSpan?.let { sp -> (dinleTv?.text as? android.text.Spannable)?.removeSpan(sp) }
+        dinleSpan = null; dinleSonKelime = -1; dinleSonMetin = null
+    }
+
+    private fun arapHarfMi(c: Char) = c in '\u0621'..'\u064A' || c in '\u0671'..'\u06D3'
+
+    /** Kelimenin söylenme süresi için ağırlık: harf sayısı, şedde ve med işaretleri ağırlığı artırır */
+    private fun kelimeAgirlik(k: CharSequence): Float {
+        var w = 0.4f
+        for (ch in k) when {
+            arapHarfMi(ch) -> w += 1f
+            ch == '\u0651' -> w += 0.8f
+            ch == '\u0653' || ch == '\u0670' || ch == '\u06E4' -> w += 1.4f
+        }
+        return w
+    }
+
+    /** Çalan ayetin kelimelerini ses ilerledikçe işaretler ve gerekirse ekranı kaydırır (süreler kelime uzunluğundan tahmin edilir) */
+    private fun dinleIzle(mp: android.media.MediaPlayer) {
+        val adim = object : Runnable {
+            override fun run() {
+                if (medya !== mp) { dinleVurguTemizle(); return }
+                val tv = dinleTv
+                if (tv != null && tv.isAttachedToWindow) runCatching {
+                    val metin = tv.text
+                    val kel = ArrayList<IntRange>(); var i = 0; val n = metin.length
+                    while (i < n) {
+                        while (i < n && (metin[i] == ' ' || metin[i] == '\u00a0')) i++
+                        if (i >= n) break
+                        val b = i
+                        while (i < n && metin[i] != ' ' && metin[i] != '\u00a0') i++
+                        if (metin.subSequence(b, i).any { arapHarfMi(it) }) kel.add(b until i)
+                    }
+                    val sure = mp.duration
+                    if (kel.isNotEmpty() && sure > 0) {
+                        val ag = kel.mapIndexed { j, r -> kelimeAgirlik(metin.subSequence(r.first, r.last + 1)) * (if (j == kel.size - 1) 1.6f else 1f) }
+                        val toplam = ag.sum()
+                        val t = mp.currentPosition.toFloat() / sure
+                        val u = ((t - 0.04f) / 0.92f).coerceIn(0f, 1f) * toplam
+                        var kum = 0f; var idx = kel.size - 1
+                        for (j in ag.indices) { kum += ag[j]; if (u < kum) { idx = j; break } }
+                        if (idx != dinleSonKelime || metin !== dinleSonMetin) {
+                            dinleSpan?.let { sp -> (metin as? android.text.Spannable)?.removeSpan(sp) }
+                            val sp = metin as? android.text.Spannable
+                            if (sp != null) {
+                                val span = android.text.style.BackgroundColorSpan((VURGU and 0x00FFFFFF) or 0x55000000)
+                                sp.setSpan(span, kel[idx].first, kel[idx].last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                                dinleSpan = span
+                            }
+                            dinleSonKelime = idx; dinleSonMetin = metin
+                            gorunureKaydir(tv, kel[idx].first)
+                        }
+                    }
+                }
+                handler.postDelayed(this, 60)
+            }
+        }
+        dinleVurguTemizle()
+        handler.post(adim)
+    }
+
+    /** Çalan yer ekran dışına çıktıysa onu içeren kaydırma alanını o yere kaydırır (metin verilirse ilgili satıra) */
+    private fun gorunureKaydir(v: View, ofset: Int = -1) {
+        var y = 0; var cur: View = v; var sv: ScrollView? = null
+        while (true) {
+            y += cur.top
+            val par = cur.parent as? View ?: return
+            if (par is ScrollView) { sv = par; break }
+            cur = par
+        }
+        val kaydir = sv ?: return
+        var ust = y; var alt = y + v.height
+        val lay = (v as? TextView)?.layout
+        if (ofset >= 0 && lay != null) {
+            val satir = lay.getLineForOffset(ofset.coerceAtMost(lay.text.length))
+            ust = y + lay.getLineTop(satir); alt = y + lay.getLineBottom(satir)
+        }
+        if (ust < kaydir.scrollY + dp(48) || alt > kaydir.scrollY + kaydir.height - dp(110))
+            kaydir.smoothScrollTo(0, (ust - kaydir.height / 3).coerceAtLeast(0))
+    }
+
     // ---- Dinle & Tekrar
     private fun ezberSesCal(alan: LinearLayout) {
         val a = ezberAyetler.getOrNull(ezberAyet) ?: return
@@ -9575,9 +9667,10 @@ class MainActivity : Activity(), SensorEventListener {
             val kaynak = SesOnbellek.kaynak(this, ayar.hafiz, ezberSure, a.no)
             mp.setDataSource(kaynak)
             if (kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ezberSure, a.no)
-            mp.setOnPreparedListener { p -> runCatching { if (ayar.ezberHiz != 1f) p.playbackParams = p.playbackParams.setSpeed(ayar.ezberHiz) }; p.start() }
+            mp.setOnPreparedListener { p -> runCatching { if (ayar.ezberHiz != 1f) p.playbackParams = p.playbackParams.setSpeed(ayar.ezberHiz) }; p.start(); dinleIzle(mp) }
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
+                dinleVurguTemizle()
                 tekrarKalan--
                 if (tekrarKalan > 0) ezberSesCal(alan) else { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
             }
