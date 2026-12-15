@@ -74,15 +74,30 @@ object OrtakHatim {
     // ---------- Yerel liste ----------
     fun isim(ctx: Context) = sp(ctx).getString("isim", "") ?: ""
     fun setIsim(ctx: Context, v: String) = sp(ctx).edit().putString("isim", v.take(40)).apply()
-    fun halkalar(ctx: Context): List<Pair<String, String>> =
-        (sp(ctx).getString("liste", "") ?: "").split("\n").filter { it.contains('|') }.map { it.substringBefore('|') to it.substringAfter('|') }
-    fun ekle(ctx: Context, kod: String, ad: String) {
-        val l = halkalar(ctx).filter { it.first != kod } + (kod to ad)
-        sp(ctx).edit().putString("liste", l.joinToString("\n") { "${it.first}|${it.second.replace("\n", " ")}" }).apply()
+    /** Listeden çıkarılan halka kodları: başka bir yazım listeyi eski haliyle geri yazsa bile bunlar görünmez */
+    private fun silinenler(ctx: Context): Set<String> = sp(ctx).getStringSet("silinen", emptySet()) ?: emptySet()
+    fun halkalar(ctx: Context): List<Pair<String, String>> {
+        val sil = silinenler(ctx)
+        return (sp(ctx).getString("liste", "") ?: "").split("\n").filter { it.contains('|') }
+            .map { normalKod(it.substringBefore('|')) to it.substringAfter('|').trim() }
+            .filter { it.first.length == 6 && it.first !in sil }.distinctBy { it.first }
     }
+    private fun listeYaz(ctx: Context, l: List<Pair<String, String>>, sil: Set<String>) {
+        sp(ctx).edit().putString("liste", l.joinToString("\n") { "${it.first}|${it.second.replace("\n", " ")}" })
+            .putStringSet("silinen", HashSet(sil)).commit()
+    }
+    @Synchronized
+    fun ekle(ctx: Context, kod: String, ad: String) {
+        val k = normalKod(kod)
+        val sil = silinenler(ctx) - k
+        val l = halkalar(ctx).filter { it.first != k } + (k to ad)
+        listeYaz(ctx, l, sil)
+    }
+    @Synchronized
     fun cik(ctx: Context, kod: String) {
-        val l = halkalar(ctx).filter { it.first != kod }
-        sp(ctx).edit().putString("liste", l.joinToString("\n") { "${it.first}|${it.second}" }).apply()
+        val k = normalKod(kod)
+        val l = halkalar(ctx).filter { it.first != k }
+        listeYaz(ctx, l, silinenler(ctx) + k)
     }
 
     /** Listedeki halkaları sunucuda yoklar: silinmiş olanları listeden çıkarır, adı değişenleri günceller.

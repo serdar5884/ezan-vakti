@@ -11437,7 +11437,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (benim.isNotEmpty()) {
             k.addView(etiket("Halkalarım (${benim.size})"), lp(ust = 10, alt = 8))
-            for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) })
+            for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }.apply {
+                // Basılı tutunca halka yalnız bu telefondaki listeden kaldırılır (sunucudaki halkaya dokunulmaz)
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“$ad” listeden kaldırılsın mı?")
+                        .setMessage("Halka yalnız Halkalarım listenizden kalkar. Kodla yeniden katılabilirsiniz.")
+                        .setPositiveButton("Kaldır") { _, _ -> OrtakHatim.cik(this@MainActivity, kd); goster(sayfa) }
+                        .setNegativeButton("Vazgeç", null).show()
+                    true
+                }
+            })
         }
         val l = acikListe
         if (l == null) { k.post { acikYukle() }; k.addView(yazi("Hatimler yükleniyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 24)); return kaydirma(k) }
