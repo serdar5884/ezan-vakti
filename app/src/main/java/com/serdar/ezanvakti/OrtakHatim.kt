@@ -92,8 +92,8 @@ object OrtakHatim {
         for ((kod, ad) in halkalar(ctx)) {
             val yeniAd = runCatching { istek("GET", "halkalar/$kod/ad").trim() }.getOrNull() ?: continue
             if (yeniAd == "null") {
-                val tum = runCatching { istek("GET", "halkalar/$kod").trim() }.getOrNull() ?: continue
-                if (tum == "null") { cik(ctx, kod); degisti = true }
+                val r = runCatching { getir(kod) }
+                if (r.isSuccess && r.getOrNull() == null) { cik(ctx, kod); degisti = true }
                 continue
             }
             val a = runCatching { org.json.JSONTokener(yeniAd).nextValue() as? String }.getOrNull()?.replace("\n", " ")
@@ -132,6 +132,7 @@ object OrtakHatim {
         val m = istek("GET", "halkalar/$kod")
         if (m.trim() == "null") return null
         val o = JSONObject(m)
+        if (!o.has("yonetici") && !o.has("ad") && !o.has("cuzler")) return null  // silinmiş (yalnız kalıntı alan kalmış)
         val cz = HashMap<Int, HalkaCuz>()
         o.optJSONObject("cuzler")?.let { j -> for (k in j.keys()) { val c = j.optJSONObject(k) ?: continue; k.toIntOrNull()?.let { cz[it] = cuzOku(c) } } }
         o.optJSONArray("cuzler")?.let { a -> for (i in 0 until a.length()) { val c = a.optJSONObject(i) ?: continue; cz[i] = cuzOku(c) } }
@@ -207,6 +208,18 @@ object OrtakHatim {
         istek("PUT", "halkalar/${h.kod}/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
         istek("PUT", "halkalar/${h.kod}/serbest", serbest.toString())
         if (tur == ACIK) getir(h.kod)?.let { acikGuncelle(it, adDa = true) } else runCatching { istek("DELETE", "acik/${h.kod}") }
+    }
+    /** Yönetici halkayı herkes için siler. Kurallar tüm halkayı silmeye izin vermiyorsa alan alan siler. */
+    fun halkaSil(ctx: Context, h: Halka) {
+        runCatching { istek("DELETE", "acik/${h.kod}") }
+        if (runCatching { istek("DELETE", "halkalar/${h.kod}") }.isFailure) {
+            for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
+            for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
+            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
+            istek("DELETE", "halkalar/${h.kod}/yonetici")
+        }
+        cik(ctx, h.kod)
+        runCatching { HatimHatirlatici.planla(ctx) }
     }
     fun yoneticiDevret(kod: String, uid: String) { istek("PUT", "halkalar/$kod/yonetici", JSONObject.quote(uid)) }
 

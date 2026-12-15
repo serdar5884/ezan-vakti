@@ -11669,6 +11669,25 @@ class MainActivity : Activity(), SensorEventListener {
                         .setPositiveButton("Başlat") { _, _ -> ortakIs("Yeni hatim başladı") { OrtakHatim.yeniHatim(h) } }.setNegativeButton("Vazgeç", null).show()
                 }
             })
+            yk.addView(yazi("🗑  Halkayı sil", 13f, 0xFFC0392B.toInt()).apply {
+                setPadding(0, dp(14), 0, 0)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“${h.ad}” silinsin mi?")
+                        .setMessage("Halka herkes için silinir: cüzler, kişiler ve okuma durumu kaybolur, davet bağlantısı da çalışmaz. Bu işlem geri alınamaz.")
+                        .setPositiveButton("Sil") { _, _ ->
+                            val uc = applicationContext
+                            Thread {
+                                val r = runCatching { OrtakHatim.halkaSil(uc, h) }
+                                runOnUiThread {
+                                    r.onSuccess {
+                                        toast("Halka silindi")
+                                        if (ortakKod == kod) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; acikListe = null; goster(d ?: Sayfa.HATIM_LISTE) }
+                                    }.onFailure { toast(if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Silinemedi")) }
+                                }
+                            }.start()
+                        }.setNegativeButton("Vazgeç", null).show()
+                }
+            })
             k.addView(yk)
         } else if (h.tur == OrtakHatim.ACIK) k.addView(yazi("⚐ Bu hatmi bildir", 12.5f, YAZI2).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0)
