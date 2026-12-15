@@ -1,0 +1,60 @@
+12-15 14:15:48.629   286   286 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-15 14:15:48.650   379   379 I ServiceManager: Waiting for service 'media.metrics' on '/dev/binder'...
+12-15 14:15:48.693   286   286 I AndroidRuntime: Using default boot image
+12-15 14:15:48.693   286   286 I AndroidRuntime: Leaving lock profiling enabled
+12-15 14:15:48.704   284   284 I ServiceManager: Waiting for service 'statscompanion' on '/dev/binder'...
+12-15 14:15:48.946     0     0 I init    : Service 'boringssl_self_test_apex64' (pid 394) exited with status 0 waiting took 0.088000 seconds
+12-15 14:15:48.951     0     0 I init    : Sending signal 9 to service 'boringssl_self_test_apex64' (pid 394) process group...
+12-15 14:15:48.713   286   286 I zygote64: option[0]=-Xzygote
+12-15 14:15:48.713   286   286 I zygote64: option[1]=exit
+12-15 14:15:48.713   286   286 I zygote64: option[2]=vfprintf
+12-15 14:15:48.713   286   286 I zygote64: option[3]=sensitiveThread
+12-15 14:15:48.713   286   286 I zygote64: option[4]=-verbose:gc
+--
+12-15 14:15:48.846   287   287 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-15 14:15:49.089     0     0 I init    : processing action (vendor.qemu.android.bootanim=0) from (/vendor/etc/init/hw/init.ranchu.rc:102)
+12-15 14:15:48.852   379   379 I ServiceManager: Waiting for service 'media.metrics' on '/dev/binder'...
+12-15 14:15:49.093     0     0 I init    : processing action (qemu.networknamespace=ready) from (/vendor/etc/init/hw/init.ranchu.rc:109)
+12-15 14:15:49.098     0     0 I init    : starting service 'ranchu-net'...
+12-15 14:15:49.104     0     0 I init    : processing action (init.svc.audioserver=running) from (/system/etc/init/audioserver.rc:32)
+12-15 14:15:49.109     0     0 I init    : Command 'start vendor.audio-hal-4-0-msd' action=init.svc.audioserver=running (/system/etc/init/audioserver.rc:34) took 0ms and failed: service vendor.audio-hal-4-0-msd not found
+12-15 14:15:48.869   287   287 I AndroidRuntime: Using default boot image
+12-15 14:15:48.869   287   287 I AndroidRuntime: Leaving lock profiling enabled
+12-15 14:15:48.875   287   287 I zygote  : option[0]=-Xzygote
+12-15 14:15:48.875   287   287 I zygote  : option[1]=exit
+12-15 14:15:48.875   287   287 I zygote  : option[2]=vfprintf
+12-15 14:15:48.875   287   287 I zygote  : option[3]=sensitiveThread
+12-15 14:15:48.875   287   287 I zygote  : option[4]=-verbose:gc
+12-15 14:15:48.875   287   287 I zygote  : option[5]=-XX:PerfettoHprof=true
+12-15 14:15:48.875   287   287 I zygote  : option[6]=-Xms8m
+12-15 14:15:48.875   287   287 I zygote  : option[7]=-Xmx512m
+--
+12-15 14:15:57.208   856   856 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-15 14:15:57.210   498   945 I CCodec  : Created component [c2.android.vorbis.decoder]
+12-15 14:15:57.210   498   945 D CCodecConfig: read media type: audio/vorbis
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+12-15 14:15:57.210   498   945 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+--
+12-15 14:15:57.333   863   863 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-15 14:15:57.333   498   538 I ActivityManager: Start proc 987:com.android.networkstack.process/1073 for service {com.google.android.networkstack/com.android.server.NetworkStackService}
+12-15 14:15:57.335   498   498 D ConnectivityService: requestNetwork for uid/pid:1000/498 NetworkRequest [ TRACK_DEFAULT id=9, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 1000 AdministratorUids: [] RequestorUid: 1000 RequestorPackageName: android] ]
+12-15 14:15:57.335   498   649 D ConnectivityService: NetReassign [no changes]
+12-15 14:15:57.336   498   582 I ActivityManager: Process WebViewLoader-x86_64 (pid 863) has died: psvc PER 
+12-15 14:15:57.336   498   963 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+12-15 14:15:57.336   458   458 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+12-15 14:15:57.336   458   458 V C2Store : in ~ComponentModule
+12-15 14:15:57.336   458   458 V C2Store : unloading dll
+--
+12-15 14:16:07.002  1601  1601 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-15 14:16:07.015   694   694 D AvrcpMediaPlayerList: Name of package changed: com.google.android.permissioncontroller
+12-15 14:16:07.020   498   498 I Telecom : DefaultDialerCache: Refreshing default dialer for user 0: now com.android.dialer: DDC.oR@AEk
+12-15 14:16:07.021  1047  1047 D CarrierSvcBindHelper: No carrier app for: 0
+12-15 14:16:07.022   498   593 I InputReader: Reconfiguring input devices, changes=KEYBOARD_LAYOUTS | 
+12-15 14:16:07.035   694   694 V AvrcpMediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-15 14:16:07.035   694   694 D AvrcpMediaPlayerList: Name of package changed: com.google.android.setupwizard
+12-15 14:16:07.036   498   593 I InputReader: Reconfiguring input devices, changes=KEYBOARD_LAYOUTS | 
+12-15 14:16:07.045  1556  1556 I GoogleInputMethodService: GoogleInputMethodService.initializeKeyboardTheme():1171 Apply keyboard theme: theme_border_stylesheet_googleblue_materiallight_assets:theme_package_metadata_google_blue_light.binarypb_port

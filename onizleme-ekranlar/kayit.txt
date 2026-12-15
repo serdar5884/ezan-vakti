@@ -1,0 +1,40 @@
+KOD TSTKBF
+200 PUT halkalar/TSTKBF/yonetici
+200 PUT halkalar/TSTKBF/ad
+200 PUT halkalar/TSTKBF/olusturma
+200 PUT halkalar/TSTKBF/hatim
+200 PUT halkalar/TSTKBF/tur
+200 PUT halkalar/TSTKBF/kisiBasi
+200 PUT halkalar/TSTKBF/serbest
+== yeni alanlar (yönetici) ==
+401 PUT halkalar/TSTKBF/sure
+401 PUT halkalar/TSTKBF/baslangic
+401 PUT halkalar/TSTKBF/bitis
+200 PUT halkalar/TSTKBF/ad
+== yönetici olmayan (B) ad/süre değiştirmeyi dener: 401 beklenir ==
+401 PUT halkalar/TSTKBF/ad
+401 PUT halkalar/TSTKBF/sure
+== üyeler ==
+200 PUT halkalar/TSTKBF/uyeler/2Sg5LOazvAgsz8dAijQWv5x0sYQ2
+200 PUT halkalar/TSTKBF/cuzler/1
+200 PUT halkalar/TSTKBF/cuzler/2
+200 PUT halkalar/TSTKBF/uyeler/XPGITh4fcJSa78l2bsMh7RmAFGq1
+200 PUT halkalar/TSTKBF/cuzler/5
+200 PUT halkalar/TSTKBF/cuzler/6
+200 PUT halkalar/TSTKBF/cuzler/7
+200 PATCH halkalar/TSTKBF/uyeler/2Sg5LOazvAgsz8dAijQWv5x0sYQ2
+BULUNAMADI 'Tamam'
+BULUNAMADI '9'
+BULUNAMADI '10'
+BULUNAMADI '11'
+BULUNAMADI 'Cüzleri al'
+emülatör uid yok
+Broadcasting: Intent { act=HATIM_HATIRLAT flg=0x400000 cmp=com.serdar.ezanvakti/.HatimAlarmReceiver }
+Broadcast completed: result=0
+200 PUT halkalar/TSTKBF/yonetici
+BULUNAMADI '⚙ Ayarlar'
+BULUNAMADI 'Hatmi şimdi yenile'
+BULUNAMADI 'Başlat'
+== temizlik ==
+401 DELETE halkalar/TSTKBF
+{"ad":"Annem için hatim","cuzler":[null,{"cihaz":"2Sg5LOazvAgsz8dAijQWv5x0sYQ2","durum":1,"isim":"Ayşe","t":1797344172000,"uye":"2Sg5LOazvAgsz8dAijQWv5x0sYQ2"},{"cihaz":"2Sg5LOazvAgsz8dAijQWv5x0sYQ2","durum":0,"isim":"Ayşe","t":1797344172000,"uye":"2Sg5LOazvAgsz8dAijQWv5x0sYQ2"},null,null,{"cihaz":"XPGITh4fcJSa78l2bsMh7RmAFGq1","durum":0,"isim":"Mehmet","t":1797344172000,"uye":"XPGITh4fcJSa78l2bsMh7RmAFGq1"},{"cihaz":"XPGITh4fcJSa78l2bsMh7RmAFGq1","durum":0,"isim":"Mehmet","t":1797344172000,"uye":"XPGITh4fcJSa78l2bsMh7RmAFGq1"},{"cihaz":"XPGITh4fcJSa78l2bsMh7RmAFGq1","durum":0,"isim":"Mehmet","t":1797344172000,"uye":"XPGITh4fcJSa78l2bsMh7RmAFGq1"}],"hatim":0,"kisiBasi":1,"olusturma":1797344172000,"serbest":true,"tur":"davet","uyeler":{"2Sg5LOazvAgsz8dAijQWv5x0sYQ2":{"cuzler":"1,2","isim":"Ayşe","t":1797344172000,"uid":"2Sg5LOazvAgsz8dAijQWv5x0sYQ2"},"XPGITh4fcJSa78l2bsMh7RmAFGq1":{"cuzler":"5,6,7","isim":"Mehmet","t":1797344172000,"uid":"XPGITh4fcJSa78l2bsMh7RmAFGq1"}},"yonetici":""}

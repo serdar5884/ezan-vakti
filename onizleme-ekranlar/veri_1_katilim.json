@@ -1,0 +1,22 @@
+{
+  "ad": "Annem için hatim",
+  "tur": "davet",
+  "sure": null,
+  "baslangic": null,
+  "bitis": null,
+  "uyeler": {
+    "2Sg5LOazvAgsz8dAijQWv5x0sYQ2": {
+      "cuzler": "1,2",
+      "isim": "Ayşe",
+      "t": 1797344172000,
+      "uid": "2Sg5LOazvAgsz8dAijQWv5x0sYQ2"
+    },
+    "XPGITh4fcJSa78l2bsMh7RmAFGq1": {
+      "cuzler": "5,6,7",
+      "isim": "Mehmet",
+      "t": 1797344172000,
+      "uid": "XPGITh4fcJSa78l2bsMh7RmAFGq1"
+    }
+  },
+  "cuzler": "[null,{\"cihaz\":\"2Sg5LOazvAgsz8dAijQWv5x0sYQ2\",\"durum\":1,\"isim\":\"Ayşe\",\"t\":1797344172000,\"uye\":\"2Sg5LOazvAgsz8dAijQWv5x0sYQ2\"},{\"cihaz\":\"2Sg5LOazvAgsz8dAijQWv5x0sYQ2\",\"durum\":0,\"isim\":\"Ayşe\",\"t\":1797344172000,\"uye\":\"2Sg5LOazvAgsz8dAijQWv5x0sYQ2\"},null,null,{\"cihaz\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\",\"durum\":0,\"isim\":\"Mehmet\",\"t\":1797344172000,\"uye\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\"},{\"cihaz\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\",\"durum\":0,\"isim\":\"Mehmet\",\"t\":1797344172000,\"uye\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\"},{\"cihaz\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\",\"durum\":0,\"isim\":\"Mehmet\",\"t\":1797344172000,\"uye\":\"XPGITh4fcJSa78l2bsMh7RmAFGq1\"}]"
+}
