@@ -3160,7 +3160,7 @@ class MainActivity : Activity(), SensorEventListener {
         ZIKIRLER.firstOrNull { it.first == secili && it.second.isNotEmpty() }?.let { (_, ar, ok) ->
             val c = kart(14)
             c.addView(TextView(this).apply {
-                text = ar; textSize = 22f; setTextColor(YAZI); gravity = Gravity.CENTER
+                text = ar; typeface = trHat; textSize = 22f; setTextColor(YAZI); gravity = Gravity.CENTER
                 textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(5), 1f)
             })
             c.addView(yazi(ok, 13.5f, YAZI2).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
@@ -5951,7 +5951,13 @@ class MainActivity : Activity(), SensorEventListener {
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity, diyalogTema())
                         .setTitle("${e.no}. ${e.ad}")
-                        .setMessage("${e.arapca}\n\n${e.anlam}")
+                        .setMessage(android.text.SpannableString("${e.arapca}\n\n${e.anlam}").apply {
+                            val tf = trHat
+                            setSpan(object : android.text.style.MetricAffectingSpan() {
+                                override fun updateDrawState(t: android.text.TextPaint) { t.typeface = tf }
+                                override fun updateMeasureState(t: android.text.TextPaint) { t.typeface = tf }
+                            }, 0, e.arapca.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        })
                         .setPositiveButton("Resim paylaş") { _, _ -> hikayeGoster("ESMÂÜ'L-HÜSNÂ", e.anlam, e.arapca, e.ad, "${e.no}. Esma") }
                         .setNeutralButton("Yazı paylaş") { _, _ -> esmaYaziPaylas(e) }
                         .setNegativeButton("Kapat", null).show()
