@@ -34,6 +34,9 @@ input:focus{border-color:var(--yesil)}
 .c.alindi{background:#d6e9df}.c.okundu{background:#efd9ad}.c.okundu small{color:#6b4c12}
 .c.benim{border-color:var(--yesil);background:#fff;box-shadow:0 0 0 3px rgba(31,107,74,.15)}
 .c.kilit{cursor:default}
+.c.sec{background:var(--yesil);color:#fff}.c.sec small{color:#e4f2ea}
+.sure{font-size:13.5px;margin-top:6px;color:var(--yazi2)}.sure.yakin{color:#b03a2e;font-weight:700}
+.bc a.oku{color:var(--yesil);font-weight:700;font-size:14px;text-decoration:none;padding:10px 6px}
 .lej{display:flex;gap:14px;justify-content:center;font-size:12.5px;color:var(--yazi2);margin-top:10px}
 .lej i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .btn{display:block;width:100%;margin-top:14px;padding:16px;border:0;border-radius:16px;background:var(--yesil);color:#fff;font-size:17px;font-weight:700;cursor:pointer;
@@ -72,6 +75,7 @@ input:focus{border-color:var(--yesil)}
     <div class="alt" id="durum">Halka bilgileri yükleniyor…</div>
     <div class="bar"><i id="bar"></i></div>
     <div class="alt" id="ilerleme"></div>
+    <div class="sure" id="sure" style="display:none"></div>
   </div>
 
   <div class="kart" id="adKart" style="display:none">
@@ -120,9 +124,13 @@ const q = new URLSearchParams(location.search);
 const kod = (q.get('kod') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let istenenCuz = parseInt(q.get('cuz') || '0', 10) || 0;
 let h = null, uid = '', jeton = '', seciliUye = null;
+const secim = new Set();
+const AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const uygLink = ek => 'intent://hatim?kod=' + kod + (ek || '') + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(PLAY || APK) + ';end';
+const cuzSayfa = n => { const b = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]; return b[n] - b[n - 1]; };
 
 $('indir').href = PLAY || APK;
-$('uygAc').href = 'intent://hatim?kod=' + kod + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(PLAY || APK) + ';end';
+$('uygAc').href = uygLink('');
 
 function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('goster'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('goster'), 2600); }
 const ls = { al: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, koy: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -188,12 +196,26 @@ function ciz() {
   const biten = Object.values(c).filter(x => x.durum === 1).length;
   $('bar').style.width = (biten / 30 * 100) + '%';
   $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
-  $('durum').textContent = tur === 'davet' ? 'Davetli halka: kabul edince sana sıradaki boş cüz verilir.'
+  sureCiz(c);
+  $('durum').textContent = tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
     : tur === 'atama' ? 'Adını seç, sana ayrılan cüzleri kabul et.' : 'Boş bir cüze dokunup al; okuyunca "Okudum" de.';
   $('adKart').style.display = tur === 'atama' ? 'none' : 'block';
   benimCiz(c);
   islemCiz(c, tur);
   izgaraCiz(c, tur);
+}
+function sureCiz(c) {
+  const e = $('sure'); const b = +h.bitis || 0;
+  if (!b) { e.style.display = 'none'; return; }
+  const d = new Date(b), bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+  const g = new Date(d); g.setHours(0, 0, 0, 0);
+  const kalan = Math.round((g - bugun) / 864e5), tarih = d.getDate() + ' ' + AYLAR[d.getMonth()];
+  const mine = Object.entries(c).filter(([, v]) => uid && v.cihaz === uid && v.durum !== 1);
+  const sayfa = mine.reduce((t, [n, v]) => t + Math.max(0, cuzSayfa(+n) - (v.s || 0)), 0);
+  e.style.display = 'block';
+  e.className = 'sure' + (Date.now() > b || kalan <= 3 ? ' yakin' : '');
+  e.textContent = '⏱ ' + (Date.now() > b ? 'Süre doldu (' + tarih + ')' : kalan <= 0 ? 'Bugün son gün (' + tarih + ')' : 'Son gün ' + tarih + ' · ' + kalan + ' gün kaldı')
+    + (mine.length && Date.now() <= b ? ' · Senin ' + sayfa + ' sayfan var' : '');
 }
 function benimCiz(c) {
   const mine = Object.entries(c).filter(([, v]) => uid && v.cihaz === uid).map(([n, v]) => [parseInt(n, 10), v]).sort((a, b) => a[0] - b[0]);
@@ -203,9 +225,10 @@ function benimCiz(c) {
     const d = document.createElement('div'); d.className = 'bc' + (v.durum === 1 ? ' ok' : '');
     d.innerHTML = '<div class="no">' + n + '</div><div class="bilgi"><b>' + n + '. cüz</b><small></small></div>';
     d.querySelector('small').textContent = v.durum === 1 ? 'Okundu · Allah kabul etsin' : 'Okuyunca "Okudum"a dokun';
+    const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; ok.href = uygLink('&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; d.appendChild(ok);
     if (v.durum !== 1) {
       const b = document.createElement('button'); b.textContent = 'Okudum'; b.onclick = () => okudum(n, v); d.appendChild(b);
-      if (!v.uye) { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n); d.appendChild(b2); }
+      if (!v.uye || (h.tur === 'davet' && v.uye === uid)) { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
     } else {
       const b = document.createElement('button'); b.className = 'bos'; b.textContent = 'Geri al'; b.onclick = () => geriAl(n, v); d.appendChild(b);
     }
@@ -215,15 +238,17 @@ function benimCiz(c) {
 function islemCiz(c, tur) {
   const k = $('islemKart'); k.innerHTML = ''; k.style.display = 'none';
   if (tur === 'davet') {
-    const ben = uid && (h.uyeler || {})[uid];
-    if (ben) return;
-    const n = Math.max(1, Math.min(5, h.kisiBasi || 1));
-    const bos = []; for (let i = 1; i <= 30 && bos.length < n; i++) if (!c[i]) bos.push(i);
+    const benim = Object.values(c).filter(v => uid && v.cihaz === uid).length;
+    const hak = EN_FAZLA - benim;
+    const bosVar = Object.keys(c).length < 30;
+    for (const n of [...secim]) if (c[n]) secim.delete(n);
+    if (hak <= 0 || (!bosVar && benim)) return;
     k.style.display = 'block';
     k.innerHTML = '<h2></h2><div class="alt"></div>';
-    k.querySelector('h2').textContent = bos.length ? 'Sana ayrılacak: ' + bos.join(', ') + '. cüz' : 'Boş cüz kalmadı';
-    k.querySelector('.alt').textContent = bos.length ? 'Adını yazıp kabul et. Okuyunca bu sayfayı yeniden açıp "Okudum" demen yeterli.' : 'Hatim tamamlanmak üzere. Yeni hatim başlayınca sana da cüz verilir.';
-    if (bos.length) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Cüzümü kabul et'; b.onclick = () => davetKabul(); k.appendChild(b); }
+    k.querySelector('h2').textContent = !bosVar ? 'Boş cüz kalmadı' : benim ? 'Cüz ekle' : 'Cüzlerini seç';
+    k.querySelector('.alt').textContent = !bosVar ? 'Hatim tamamlanmak üzere. Yeni hatim başlayınca yine bu bağlantıdan katılabilirsin.'
+      : 'Aşağıdaki tablodan okumak istediğin boş cüzlere dokun (' + (benim ? 'sende ' + benim + ' cüz var, ' : '') + 'en çok ' + hak + ' cüz daha). Okuyunca bu sayfayı yeniden açıp "Okudum" demen yeterli.';
+    if (bosVar) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'secBtn'; b.onclick = () => davetSec(); k.appendChild(b); secBtn(); }
   }
   if (tur === 'atama') {
     const uy = uyeler().sort((a, b) => (a.cuzler[0] || 99) - (b.cuzler[0] || 99));
@@ -246,19 +271,35 @@ function islemCiz(c, tur) {
     k.appendChild(kb);
   }
 }
+function secBtn() {
+  const b = $('secBtn'); if (!b) return;
+  b.disabled = !secim.size;
+  b.textContent = secim.size ? 'Seçtiğim cüzleri al (' + [...secim].sort((a, b) => a - b).join(', ') + ')' : 'Önce cüz seç';
+}
 function izgaraCiz(c, tur) {
+  const davet = tur === 'davet';
+  const benimSay = Object.values(c).filter(v => uid && v.cihaz === uid).length;
   const serbest = tur === 'acik' || (tur === 'atama' && h.serbest !== false);
   $('izgaraKart').style.display = 'block';
-  $('izgaraNot').textContent = serbest ? 'Boş bir cüze dokunarak alabilirsin (en fazla ' + EN_FAZLA + ').' : 'Cüzlerin dağılımı';
+  $('izgaraNot').textContent = serbest ? 'Boş bir cüze dokunarak alabilirsin (en fazla ' + EN_FAZLA + ').'
+    : davet && benimSay < EN_FAZLA ? 'Boş cüzlere dokunarak seç, sonra yukarıdaki düğmeyle al.' : 'Cüzlerin dağılımı';
   const k = $('izgara'); k.innerHTML = '';
   for (let n = 1; n <= 30; n++) {
     const v = c[n]; const d = document.createElement('div');
-    d.className = 'c' + (v ? (v.durum === 1 ? ' okundu' : ' alindi') : '') + (v && uid && v.cihaz === uid ? ' benim' : '') + (!v && serbest ? '' : ' kilit');
+    const secilir = davet && !v && benimSay < EN_FAZLA;
+    d.className = 'c' + (v ? (v.durum === 1 ? ' okundu' : ' alindi') : '') + (v && uid && v.cihaz === uid ? ' benim' : '') + (!v && (serbest || secilir) ? '' : ' kilit') + (secilir && secim.has(n) ? ' sec' : '');
     d.innerHTML = '<b>' + n + '</b><small></small>';
-    d.querySelector('small').textContent = v ? (v.cihaz === uid && uid ? 'senin' : (v.isim || '')) : (serbest ? 'al' : '');
+    d.querySelector('small').textContent = v ? (v.cihaz === uid && uid ? 'senin' : (v.isim || '')) : (serbest ? 'al' : secilir ? (secim.has(n) ? 'seçildi' : 'seç') : '');
     if (!v && serbest) d.onclick = () => cuzAl(n);
+    if (secilir) d.onclick = () => {
+      if (secim.has(n)) secim.delete(n);
+      else if (secim.size >= EN_FAZLA - benimSay) { mesaj('En fazla ' + EN_FAZLA + ' cüz alabilirsin.'); return; }
+      else secim.add(n);
+      const on = secim.has(n); d.classList.toggle('sec', on); d.querySelector('small').textContent = on ? 'seçildi' : 'seç'; secBtn();
+    };
     k.appendChild(d);
   }
+  if (istenenCuz && davet && !c[istenenCuz] && benimSay < EN_FAZLA) { secim.add(istenenCuz); istenenCuz = 0; izgaraCiz(c, tur); secBtn(); return; }
   if (istenenCuz && serbest && !c[istenenCuz]) { const i = istenenCuz; istenenCuz = 0; setTimeout(() => { if (confirm(i + '. cüz senin için ayrıldı. Almak ister misin?')) cuzAl(i); }, 400); }
 }
 
@@ -281,22 +322,37 @@ async function okudum(n, v) {
 async function geriAl(n, v) {
   try { await istek('PUT', 'halkalar/' + kod + '/cuzler/' + n, cuzJson(v.isim || isim(), 0, v.uye)); await acikGuncelle(); yukle(); } catch (e) { hata(e); }
 }
-async function birak(n) {
+async function birak(n, uye) {
   if (!confirm(n + '. cüzü bırakmak istiyor musun?')) return;
-  try { await istek('DELETE', 'halkalar/' + kod + '/cuzler/' + n); await acikGuncelle(); mesaj('Cüz bırakıldı'); yukle(); } catch (e) { hata(e); }
+  try {
+    await istek('DELETE', 'halkalar/' + kod + '/cuzler/' + n);
+    if (uye && h.tur === 'davet') await uyeListe();
+    await acikGuncelle(); mesaj('Cüz bırakıldı'); yukle();
+  } catch (e) { hata(e); }
 }
-async function davetKabul() {
+// Davetli üyenin kayıtlı cüz listesi (eski sürümler yeni hatimde bunu kullanır)
+async function uyeListe() {
+  const c = await istek('GET', 'halkalar/' + kod + '/cuzler') || {};
+  const l = []; for (let i = 1; i <= 30; i++) if (c[i] && c[i].uye === uid) l.push(i);
+  await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { cuzler: l.join(',') });
+}
+async function davetSec() {
   if (!$('isim').value.trim()) { $('isim').focus(); mesaj('Önce adını yaz'); return; }
+  if (!secim.size) { mesaj('Önce boş bir cüz seç'); return; }
   try {
     await giris();
     const g = await istek('GET', 'halkalar/' + kod); h = g || h;
-    const c = cuzler(); const n = Math.max(1, Math.min(5, h.kisiBasi || 1));
-    const bos = []; for (let i = 1; i <= 30 && bos.length < n; i++) if (!c[i]) bos.push(i);
-    await istek('PUT', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: bos.join(','), uid, t: Date.now() });
+    const c = cuzler();
+    const mevcut = []; for (let i = 1; i <= 30; i++) if (c[i] && (c[i].uye === uid || c[i].cihaz === uid)) mevcut.push(i);
+    const hak = Math.max(0, EN_FAZLA - mevcut.length);
+    const istenen = [...secim].sort((a, b) => a - b);
+    const bos = istenen.filter(i => !c[i]).slice(0, hak), dolu = istenen.filter(i => c[i]);
+    if (!(h.uyeler || {})[uid]) await istek('PUT', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.join(','), uid, t: Date.now() });
     const alinan = [];
     for (const i of bos) { try { await istek('PUT', 'halkalar/' + kod + '/cuzler/' + i, cuzJson(isim(), 0, uid)); alinan.push(i); } catch (e) {} }
-    if (alinan.join(',') !== bos.join(',')) await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { cuzler: alinan.join(',') });
-    mesaj(alinan.length ? alinan.join(', ') + '. cüz senin. Hayırlı okumalar!' : 'Halkaya katıldın');
+    await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.concat(alinan).sort((a, b) => a - b).join(',') });
+    secim.clear();
+    mesaj(!alinan.length ? 'Seçtiğin cüzleri az önce başkası aldı.' : alinan.join(', ') + '. cüz senin. Hayırlı okumalar!' + (dolu.length ? ' (' + dolu.join(', ') + '. cüzü başkası aldı)' : ''));
     yukle();
   } catch (e) { hata(e); }
 }
