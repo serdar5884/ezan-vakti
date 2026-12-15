@@ -130,17 +130,17 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Sade Krem", "Sade Beyaz", "Fenerli Akşam", "Sütlü Kahve", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val ERKEK_ONCE = listOf("Sütlü Kahve", "Zeytin Bahçesi", "Sade Krem", "Sade Beyaz", "Fenerli Akşam", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
     private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Sade Krem", "Sade Beyaz", "Fenerli Akşam", "Sütlü Kahve", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
-    /** Cinsiyete göre varsayılan tema: erkek Zeytin Bahçesi, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
-    fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Zeytin Bahçesi"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
+    /** Cinsiyete göre varsayılan tema: erkek Sütlü Kahve, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
+    fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Sütlü Kahve"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
     /** Koyu üst bölümün renkleri: koyu zemin üstünde beyaz yazı, altın vurgu, yarı saydam kutular */
     fun basTema(t: Tema) = t.copy(koyu = true, vurgu = c("#E8B04A"), vurguYazi = c("#2A1A06"),
         yazi = Color.WHITE, yazi2 = c("#F3E3C0"), kart = c("#66140E08"), kartCizgi = c("#38FFFFFF"), menu = c("#14281E"))
 
     /** Eski sürümlerin varsayılanları: bunlarda kalan kullanıcı cinsiyet değiştirince yeni varsayılana geçer */
-    fun eskiVarsayilanMi(ad: String) = ad == "Kabul Kapısı" || ad == "Gül Bahçesi" || ad == "Medine Şafağı"
+    fun eskiVarsayilanMi(ad: String) = ad == "Kabul Kapısı" || ad == "Gül Bahçesi" || ad == "Medine Şafağı" || ad == "Zeytin Bahçesi"
 
     /** Tema listesi: cinsiyete uygun temalar başta, kalanlar olduğu gibi */
     fun sirali(cinsiyet: Int): List<Tema> {
