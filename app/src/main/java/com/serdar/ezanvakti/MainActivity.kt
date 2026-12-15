@@ -11143,7 +11143,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ortakYukleniyor = false
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
-                    if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null }
+                    if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null; acikListe = null }
                     else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }

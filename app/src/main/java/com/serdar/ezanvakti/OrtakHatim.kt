@@ -405,7 +405,12 @@ object OrtakHatim {
             if (h.ad.isBlank() || h.bildirim >= 2 || h.bos <= 0 || h.t < sinir) continue
             l.add(h)
         }
-        return l.sortedWith(compareByDescending<AcikHalka> { it.bos }.thenByDescending { it.t })
+        // Silinmiş halkaların dizindeki artıkları: halka gerçekten var mı diye bakılır, yoksa listeden düşer ve dizinden silinmeye çalışılır
+        val var_ = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        l.map { h -> Thread { runCatching { var_[h.kod] = istek("GET", "halkalar/${h.kod}/ad").trim() != "null" } }.also { it.start() } }.forEach { it.join(15000) }
+        val temiz = l.filter { var_[it.kod] != false }
+        l.filter { var_[it.kod] == false }.forEach { h -> runCatching { istek("DELETE", "acik/${h.kod}") } }
+        return temiz.sortedWith(compareByDescending<AcikHalka> { it.bos }.thenByDescending { it.t })
     }
 
     fun bildir(ctx: Context, kod: String) { istek("PUT", "acik/$kod/bildir/${cihaz(ctx)}", "true") }
