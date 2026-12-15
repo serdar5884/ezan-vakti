@@ -85,6 +85,23 @@ object OrtakHatim {
         sp(ctx).edit().putString("liste", l.joinToString("\n") { "${it.first}|${it.second}" }).apply()
     }
 
+    /** Listedeki halkaları sunucuda yoklar: silinmiş olanları listeden çıkarır, adı değişenleri günceller.
+     *  İnternet yoksa ya da bir istek başarısızsa o halkaya dokunmaz. Değişiklik olduysa true döner. */
+    fun listeyiYokla(ctx: Context): Boolean {
+        var degisti = false
+        for ((kod, ad) in halkalar(ctx)) {
+            val yeniAd = runCatching { istek("GET", "halkalar/$kod/ad").trim() }.getOrNull() ?: continue
+            if (yeniAd == "null") {
+                val r = runCatching { getir(kod) }
+                if (r.isSuccess && r.getOrNull() == null) { cik(ctx, kod); degisti = true }
+                continue
+            }
+            val a = runCatching { org.json.JSONTokener(yeniAd).nextValue() as? String }.getOrNull()?.replace("\n", " ")
+            if (!a.isNullOrBlank() && a != ad) { ekle(ctx, kod, a); degisti = true }
+        }
+        return degisti
+    }
+
     // ---------- Veritabanı ----------
     private lateinit var uygulama: Context
     fun baslat(ctx: Context) { uygulama = ctx.applicationContext }
@@ -115,6 +132,7 @@ object OrtakHatim {
         val m = istek("GET", "halkalar/$kod")
         if (m.trim() == "null") return null
         val o = JSONObject(m)
+        if (!o.has("yonetici") && !o.has("ad") && !o.has("cuzler")) return null  // silinmiş (yalnız kalıntı alan kalmış)
         val cz = HashMap<Int, HalkaCuz>()
         o.optJSONObject("cuzler")?.let { j -> for (k in j.keys()) { val c = j.optJSONObject(k) ?: continue; k.toIntOrNull()?.let { cz[it] = cuzOku(c) } } }
         o.optJSONArray("cuzler")?.let { a -> for (i in 0 until a.length()) { val c = a.optJSONObject(i) ?: continue; cz[i] = cuzOku(c) } }
@@ -190,6 +208,18 @@ object OrtakHatim {
         istek("PUT", "halkalar/${h.kod}/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
         istek("PUT", "halkalar/${h.kod}/serbest", serbest.toString())
         if (tur == ACIK) getir(h.kod)?.let { acikGuncelle(it, adDa = true) } else runCatching { istek("DELETE", "acik/${h.kod}") }
+    }
+    /** Yönetici halkayı herkes için siler. Kurallar tüm halkayı silmeye izin vermiyorsa alan alan siler. */
+    fun halkaSil(ctx: Context, h: Halka) {
+        runCatching { istek("DELETE", "acik/${h.kod}") }
+        if (runCatching { istek("DELETE", "halkalar/${h.kod}") }.isFailure) {
+            for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
+            for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
+            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
+            istek("DELETE", "halkalar/${h.kod}/yonetici")
+        }
+        cik(ctx, h.kod)
+        runCatching { HatimHatirlatici.planla(ctx) }
     }
     fun yoneticiDevret(kod: String, uid: String) { istek("PUT", "halkalar/$kod/yonetici", JSONObject.quote(uid)) }
 
@@ -387,7 +417,9 @@ object HatimHatirlatici {
     fun kontrol(ctx: Context) {
         OrtakHatim.baslat(ctx)
         OrtakHatim.halkalar(ctx).forEachIndexed { i, (kod, _) ->
-            val h = runCatching { OrtakHatim.getir(kod) }.getOrNull() ?: return@forEachIndexed
+            val r = runCatching { OrtakHatim.getir(kod) }
+            if (r.isSuccess && r.getOrNull() == null) { OrtakHatim.cik(ctx, kod); return@forEachIndexed }
+            val h = r.getOrNull() ?: return@forEachIndexed
             val kalan = OrtakHatim.kalanGun(h) ?: return@forEachIndexed
             if (kalan !in 0..UYARI_GUN.toLong()) return@forEachIndexed
             val (cuzler, sayfa) = OrtakHatim.kalanSayfa(ctx, h)

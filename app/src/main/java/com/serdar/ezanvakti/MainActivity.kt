@@ -11104,6 +11104,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var ortakKod: String? = null
     private var ortakVeri: Halka? = null
     private var ortakYukleniyor = false
+    /** Halkalarım listesi bu açılışta sunucuda yoklandı mı (silinen halkalar listeden çıkarılır) */
+    private var halkalarYoklandi = false
 
     private fun ortakIs(mesaj: String? = null, yenile: Boolean = true, is_: () -> Unit) {
         val uc = applicationContext
@@ -11127,7 +11129,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ortakYukleniyor = false
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
-                    if (it == null) { toast("Halka bulunamadı"); OrtakHatim.cik(this, kod); ortakKod = null }
+                    if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null }
                     else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }
@@ -11425,6 +11427,14 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
         k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
         val benim = OrtakHatim.halkalar(this)
+        if (benim.isNotEmpty() && !halkalarYoklandi) {
+            halkalarYoklandi = true
+            val uc = applicationContext
+            Thread {
+                val degisti = runCatching { OrtakHatim.listeyiYokla(uc) }.getOrDefault(false)
+                if (degisti) runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE || (sayfa == Sayfa.ORTAK && ortakKod == null)) goster(sayfa) }
+            }.start()
+        }
         if (benim.isNotEmpty()) {
             k.addView(etiket("Halkalarım (${benim.size})"), lp(ust = 10, alt = 8))
             for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) })
@@ -11657,6 +11667,25 @@ class MainActivity : Activity(), SensorEventListener {
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("${30 - biten} cüz henüz okunmadı. Yine de yeni hatim başlatılsın mı?" + kaymaNotu(h))
                         .setPositiveButton("Başlat") { _, _ -> ortakIs("Yeni hatim başladı") { OrtakHatim.yeniHatim(h) } }.setNegativeButton("Vazgeç", null).show()
+                }
+            })
+            yk.addView(yazi("🗑  Halkayı sil", 13f, 0xFFC0392B.toInt()).apply {
+                setPadding(0, dp(14), 0, 0)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“${h.ad}” silinsin mi?")
+                        .setMessage("Halka herkes için silinir: cüzler, kişiler ve okuma durumu kaybolur, davet bağlantısı da çalışmaz. Bu işlem geri alınamaz.")
+                        .setPositiveButton("Sil") { _, _ ->
+                            val uc = applicationContext
+                            Thread {
+                                val r = runCatching { OrtakHatim.halkaSil(uc, h) }
+                                runOnUiThread {
+                                    r.onSuccess {
+                                        toast("Halka silindi")
+                                        if (ortakKod == kod) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; acikListe = null; goster(d ?: Sayfa.HATIM_LISTE) }
+                                    }.onFailure { toast(if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Silinemedi")) }
+                                }
+                            }.start()
+                        }.setNegativeButton("Vazgeç", null).show()
                 }
             })
             k.addView(yk)
