@@ -103,6 +103,9 @@ data class YerImi(val sayfa: Int, val sure: Int, val ayet: Int, val zaman: Long)
 /** Mushaf (604 sayfa, Medine tertibi) sayfa sayfa okuma, meal kaynakları ve yer imleri. */
 object Mushaf {
     const val SAYFA_SAYISI = 604
+    /** Ekranda görünen sayfa numarası: Fâtiha sayılmaz, Bakara 1. sayfadan başlar (içeride 2. sayfa) */
+    fun etiket(p: Int) = if (p <= 1) "Fâtiha" else (p - 1).toString()
+    fun sayfaYazi(p: Int) = if (p <= 1) "Fâtiha" else "Sayfa ${p - 1}"
     val SURE_SAYFA = intArrayOf(
         1, 2, 50, 77, 106, 128, 151, 177, 187, 208, 221, 235, 249, 255, 262, 267, 282, 293, 305, 312,
         322, 332, 342, 350, 359, 367, 377, 385, 396, 404, 411, 415, 418, 428, 434, 440, 446, 453, 458, 467,

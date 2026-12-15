@@ -3630,7 +3630,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         c.addView(ust)
         c.addView(yazi(if (tamam) "✓ Bugünkü okuman tamam" else "${Kuran.sureler[Mushaf.sureOf(sp) - 1].ad} Sûresi", 23f, if (tamam) VURGU else YAZI, true).apply { typeface = yaziBaslik }, lp(ust = 6))
-        c.addView(yazi(if (tamam) "İstersen ${sp}. sayfadan devam edebilirsin" else "Sayfa $sp · Cüz ${Mushaf.cuzOf(sp)}", 13f, YAZI2), lp(ust = 2))
+        c.addView(yazi(if (tamam) "İstersen ${if (sp <= 1) "baştan" else "${sp - 1}. sayfadan"} devam edebilirsin" else "${Mushaf.sayfaYazi(sp)} · Cüz ${Mushaf.cuzOf(sp)}", 13f, YAZI2), lp(ust = 2))
         val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(4)) }
         val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(4)) }
         bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
@@ -3643,7 +3643,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(alt, lp(ust = 6))
         c.addView(anaButon(if (tamam || okunan > 0) "📖  Okumaya devam et" else "📖  Okumaya başla") { okuAc(sp) }, lp(ust = 12))
         val ks = ayar.kaldigiSayfa
-        if (ks > 0 && ks != sp) c.addView(yazi("Son açtığın: ${Kuran.sureler[Mushaf.sureOf(ks) - 1].ad} Sûresi, sayfa $ks  ›", 13f, VURGU, true).apply {
+        if (ks > 0 && ks != sp) c.addView(yazi("Son açtığın: ${Kuran.sureler[Mushaf.sureOf(ks) - 1].ad} Sûresi, ${Mushaf.sayfaYazi(ks)}  ›", 13f, VURGU, true).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2)); setOnClickListener { okuAc(ks) }
         })
         if (!plan) c.addView(yazi("Okuma planı kur  ›", 13f, VURGU, true).apply {
@@ -3833,7 +3833,7 @@ class MainActivity : Activity(), SensorEventListener {
                         if (q.isNotEmpty() && !aramaSade(su.ad).contains(q) && su.no.toString() != q) continue
                         val sp = Mushaf.SURE_SAYFA[su.no - 1]
                         val yer = if (SureBilgi.medineMi(su.no)) "Medenî" else "Mekkî"
-                        val alt = "$yer · ${su.ayetSayisi} ayet" + if (kuranSira == 1) " · ${SureBilgi.INIS[su.no - 1]}. nüzul" else " · Sayfa $sp"
+                        val alt = "$yer · ${su.ayetSayisi} ayet" + if (kuranSira == 1) " · ${SureBilgi.INIS[su.no - 1]}. nüzul" else " · ${Mushaf.sayfaYazi(sp)}"
                         val r = satir(su.no.toString(), su.ad, alt, { okuAc(sp, su.no, 1) })
                         (r.getChildAt(0) as TextView).apply { setTextColor(VURGU_YAZI); background = yuvarlak(VURGU, dpf(12)) }
                         r.addView(yazi("سُورَةُ " + SureBilgi.ARAPCA[su.no - 1], 21f, YAZI, true).apply { typeface = trHat; setPadding(dp(8), 0, dp(4), 0) }, r.childCount - 1)
@@ -3852,7 +3852,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
             1 -> for (c in 1..30) {
                 val sp = Mushaf.CUZ_SAYFA[c - 1]
-                k.addView(satir(c.toString(), "$c. Cüz", "Sayfa $sp · ${Kuran.sureler[Mushaf.sureOf(sp) - 1].ad} Sûresi", { okuAc(sp) }))
+                k.addView(satir(c.toString(), "$c. Cüz", "${Mushaf.sayfaYazi(sp)} · ${Kuran.sureler[Mushaf.sureOf(sp) - 1].ad} Sûresi", { okuAc(sp) }))
             }
             else -> {
                 val l = Mushaf.yerImleri(this)
@@ -3861,7 +3861,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val f = java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale("tr"))
                 for (y in l) {
                     k.addView(satir("🔖", "${Kuran.sureler[y.sure - 1].ad} Sûresi${if (y.ayet > 0) ", ${y.ayet}. ayet" else ""}",
-                        "Cüz ${Mushaf.cuzOf(y.sayfa)} · Sayfa ${y.sayfa} · ${f.format(y.zaman)}",
+                        "Cüz ${Mushaf.cuzOf(y.sayfa)} · ${Mushaf.sayfaYazi(y.sayfa)} · ${f.format(y.zaman)}",
                         { okuAc(y.sayfa, y.sure, y.ayet) }) { Mushaf.yerImiSil(this, y); goster(Sayfa.KURAN) })
                 }
             }
@@ -3899,7 +3899,7 @@ class MainActivity : Activity(), SensorEventListener {
             descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
             if (Build.VERSION.SDK_INT >= 29) { textColor = yR; textSize = dpf(20) }
         }
-        val cuz = cark(1, 30, null); val sure = cark(1, 114, sureAdlari); val sayfa = cark(1, Mushaf.SAYFA_SAYISI, null)
+        val cuz = cark(1, 30, null); val sure = cark(1, 114, sureAdlari); val sayfa = cark(1, Mushaf.SAYFA_SAYISI, Array(Mushaf.SAYFA_SAYISI) { Mushaf.etiket(it + 1) })
         var kilit = false
         fun sayfadan(p: Int) { kilit = true; sayfa.value = p; cuz.value = Mushaf.cuzOf(p); sure.value = Mushaf.sureOf(p); kilit = false }
         sayfadan(okunanSayfa)
@@ -3953,7 +3953,7 @@ class MainActivity : Activity(), SensorEventListener {
             (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(ustAra, 0)
         }
         sutunlar.addView(sutun("Sûre", aramaKutusu("Sûre Ara", ara = sureAraFn), sure), LinearLayout.LayoutParams(0, -2, 1.3f))
-        sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara", true) { t -> t.toIntOrNull()?.takeIf { it in 1..Mushaf.SAYFA_SAYISI }?.let { sayfadan(it) } }, sayfa),
+        sutunlar.addView(sutun("Sayfa", aramaKutusu("Sayfa Ara", true) { t -> t.toIntOrNull()?.takeIf { it in 0 until Mushaf.SAYFA_SAYISI }?.let { sayfadan(it + 1) } }, sayfa),
             LinearLayout.LayoutParams(0, -2, 1f))
         kok.addView(sutunlar)
         kok.addView(yazi("Sayfaya Git", 17f, if (ayar.kuranTema == 2) Color.BLACK else Color.WHITE, true).apply {
@@ -4323,7 +4323,7 @@ class MainActivity : Activity(), SensorEventListener {
                 satir.addView(yazi("🔖", 18f, yaziRenk), lp(-2, -2))
                 val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0) }
                 orta.addView(yazi("${Kuran.sureler[y.sure - 1].ad} Sûresi${if (y.ayet > 0) ", ${y.ayet}. ayet" else ""}", 16f, yaziRenk, true))
-                orta.addView(yazi("Cüz ${Mushaf.cuzOf(y.sayfa)} · Sayfa ${y.sayfa} · ${tarih.format(y.zaman)}", 12.5f, ikincil), lp(ust = 2))
+                orta.addView(yazi("Cüz ${Mushaf.cuzOf(y.sayfa)} · ${Mushaf.sayfaYazi(y.sayfa)} · ${tarih.format(y.zaman)}", 12.5f, ikincil), lp(ust = 2))
                 satir.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
                 // sıralama: yukarı / aşağı
                 if (l.size > 1) for ((ok, yon) in listOf("↑" to -1, "↓" to 1)) {
@@ -4816,7 +4816,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         val a = sayfaAyetleri.firstOrNull()
-        if (a != null) yBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · Cüz ${a.cuz} · Sayfa $okunanSayfa"
+        if (a != null) yBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · Cüz ${a.cuz} · ${Mushaf.sayfaYazi(okunanSayfa)}"
         yCal?.text = if (caliyor >= 0) "■  Durdur" else "▶  Dinle"
     }
 
@@ -4897,7 +4897,7 @@ class MainActivity : Activity(), SensorEventListener {
         } else if (a != null) {
             oArap?.text = a.arapca.replace("\u06DE", "")
             oMeal?.text = a.meal
-            oBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · Sayfa $okunanSayfa"
+            oBilgi?.text = "${Kuran.sureler[a.sure - 1].ad} · ${a.ayet}. ayet · ${Mushaf.sayfaYazi(okunanSayfa)}"
         }
         oHiz?.text = if (ayar.okumaHizi == 100) "⚡ 1×" else "⚡ ${ayar.okumaHizi / 100.0}×".replace(".0×", "×")
         oTekrar?.text = "🔁\uFE0E ${ayar.ayetTekrar}×"
@@ -5000,7 +5000,7 @@ class MainActivity : Activity(), SensorEventListener {
         dinleBar?.text = if (caliyor >= 0) "■" else "▶"
         imBar?.text = if (Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }) "🔖" else "☆"
         val a = sayfaAyetleri.getOrNull(caliyor)
-        barAlt?.text = "Sayfa $okunanSayfa / Cüz ${Mushaf.cuzOf(okunanSayfa)}" + if (a != null) " · ${a.ayet}. ayet" else ""
+        barAlt?.text = "${Mushaf.sayfaYazi(okunanSayfa)} / Cüz ${Mushaf.cuzOf(okunanSayfa)}" + if (a != null) " · ${a.ayet}. ayet" else ""
         otoDugmeRef?.let { d -> d.background = yuvarlak(if (otoKaydirAcik) karisRenk(kt(4), Color.BLACK, 0.3f) else (kt(2) and 0x00FFFFFF) or 0x14000000, dpf(22)); d.setTextColor(if (otoKaydirAcik) Color.WHITE else kt(2)) }
     }
 
@@ -5200,7 +5200,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi("${su.ad} Sûresi", 22f, YAZI, true).apply { gravity = Gravity.CENTER }, lp(ust = 10))
         k.addView(yazi("${if (SureBilgi.medineMi(no)) "Medine" else "Mekke"} dönemi · ${su.ayetSayisi} ayet · ${SureBilgi.INIS[no - 1]}. sırada indi", 13.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         val sp = Mushaf.SURE_SAYFA[no - 1]
-        k.addView(yazi("Mushafta $no. sûre · Cüz ${Mushaf.cuzOf(sp)} · Sayfa $sp", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        k.addView(yazi("Mushafta $no. sûre · Cüz ${Mushaf.cuzOf(sp)} · ${Mushaf.sayfaYazi(sp)}", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
         k.addView(yazi(SureBilgi.OZET[no - 1], 16f, YAZI).apply { setLineSpacing(dpf(4), 1f) }, lp(ust = 18))
         val b = LinearLayout(this)
         b.addView(ikinciButon("Diyanet'te oku ↗") {
@@ -5344,7 +5344,7 @@ class MainActivity : Activity(), SensorEventListener {
         icerik.addView(ustYazi, lp(alt = 12))
         val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
         icerik.addView(alan)
-        alan.addView(yazi("Sayfa $okunanSayfa yükleniyor…", 15f, yazi2R).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, dp(60)) })
+        alan.addView(yazi("${Mushaf.sayfaYazi(okunanSayfa)} yükleniyor…", 15f, yazi2R).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, dp(60)) })
         val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }
         okumaSv = sv
         if (otoKaydirAcik) otoKaydirBaslat(sv)
@@ -5396,7 +5396,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         val sureAdi = Kuran.sureler[Mushaf.sureOf(okunanSayfa) - 1].ad
-        ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • Sayfa $okunanSayfa"
+        ustYazi.text = "$sureAdi • Cüz ${Mushaf.cuzOf(okunanSayfa)} • ${Mushaf.sayfaYazi(okunanSayfa)}"
         barGuncelle()
 
         kok.hedef = sv
@@ -5454,7 +5454,7 @@ class MainActivity : Activity(), SensorEventListener {
                     if (ilk != null) {
                         val ad = Kuran.sureler[ilk.sure - 1].ad
                         baslikYaz(ilk.sure, ilk.sureAdAr)
-                        ustYazi.text = "$ad • Cüz ${ilk.cuz} • Sayfa $no"
+                        ustYazi.text = "$ad • Cüz ${ilk.cuz} • ${Mushaf.sayfaYazi(no)}"
                     }
                     if (ayetler.any { it.ayet == 1 }) ustYazi.visibility = View.GONE
                     // Mushaf görünümü: sayfa, eklenen PDF'ten resim olarak çizilir
