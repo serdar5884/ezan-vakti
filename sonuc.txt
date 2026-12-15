@@ -1,23 +1,10 @@
-KOD TSTZHV
-200 beklenen 200 | PUT halkalar/TSTZHV/yonetici
-200 beklenen 200 | PUT halkalar/TSTZHV/ad
-200 beklenen 200 | PUT halkalar/TSTZHV/tur
-200 beklenen 200 | PUT halkalar/TSTZHV/hatim
-200 beklenen 200 (yeni sınır 5) | PUT halkalar/TSTZHV/kisiBasi
-200 beklenen 200 (yönetici süre) | PUT halkalar/TSTZHV/sure
-200 beklenen 200 | PUT halkalar/TSTZHV/baslangic
-200 beklenen 200 | PUT halkalar/TSTZHV/bitis
-401 beklenen 400 (365 üstü) | PUT halkalar/TSTZHV/sure
-401 beklenen 401 (yönetici değil) | PUT halkalar/TSTZHV/sure
-401 beklenen 401 (yönetici değil) | PUT halkalar/TSTZHV/bitis
-401 beklenen 401 (yönetici değil) | PUT halkalar/TSTZHV/ad
-okunan: {"ad":"Kural denemesi","tur":"davet","kisiBasi":5,"sure":7,"baslangic":1797350091000,"bitis":1797954891000}
-200 silme | DELETE halkalar/TSTZHV/sure
-200 silme | DELETE halkalar/TSTZHV/baslangic
-200 silme | DELETE halkalar/TSTZHV/bitis
-200 silme | DELETE halkalar/TSTZHV/kisiBasi
-200 silme | DELETE halkalar/TSTZHV/hatim
-200 silme | DELETE halkalar/TSTZHV/tur
-200 silme | DELETE halkalar/TSTZHV/ad
-200 silme | DELETE halkalar/TSTZHV/yonetici
-silindikten sonra: null
+== UNE9KK
+null
+null
+== T6U72N
+{"hatim":true,"kisiBasi":true,"olusturma":true,"serbest":true,"cuzler":true,"yonetici":true,"ad":true,"tur":true}
+"Hatim halkası"
+== N4D5C9
+{"hatim":true,"kisiBasi":true,"olusturma":true,"serbest":true,"cuzler":true,"yonetici":true,"ad":true,"tur":true}
+"Aile Hatmi"
+Tue Dec 15 19:01:23 UTC 2026
