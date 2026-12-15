@@ -130,6 +130,7 @@ object Alarmlar {
     fun planla(ctx: Context) {
         yedekIsPlanla(ctx)
         runCatching { KadinHatirlatici.planla(ctx) }
+        runCatching { HatimHatirlatici.planla(ctx) }
         val p = Ayarlar(ctx)
         val simdi = System.currentTimeMillis()
         val bugun = LocalDate.now()
