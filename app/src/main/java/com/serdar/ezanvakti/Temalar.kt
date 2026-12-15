@@ -78,6 +78,13 @@ object Temalar {
         c("#FFFFFF"), c("#E8DFC8"), c("#FFFFFF"), resim = R.drawable.uc_aylar_tema, vurgu2 = c("#C59B27"))
 
     val liste: List<Tema> = erkekFotolar + listOf(ucAylar) + kadinFotolar + listOf(
+        // Sade açık temalar: düz zemin, fotoğraf ve gradyan yok, beyaz kartlar
+        Tema("Sade Beyaz", c("#F6F6F3"), c("#F6F6F3"), c("#F6F6F3"), false,
+            c("#1F6F5C"), Color.WHITE, c("#1C1F1E"), c("#6B726F"),
+            c("#FFFFFF"), c("#E4E4DE"), c("#FFFFFF")),
+        Tema("Sade Krem", c("#FAF5EC"), c("#FAF5EC"), c("#FAF5EC"), false,
+            c("#9A6B1F"), Color.WHITE, c("#2A241C"), c("#7D705E"),
+            c("#FFFFFF"), c("#ECE1CC"), c("#FFFDF8")),
         Tema("Kabul Kapısı", c("#E7E4D8"), c("#F3EEDF"), c("#F8F3E6"), false,
             c("#2E7D4F"), Color.WHITE, c("#1E2622"), c("#2E7D4F"),
             c("#FFFDF8"), c("#E3DBC6"), c("#FFFDF8")),
@@ -123,8 +130,8 @@ object Temalar {
             c("#E6FFFFFF"), c("#EED6BA"), c("#FFFBF4"))
     )
 
-    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Fenerli Akşam", "Sütlü Kahve", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
-    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Fenerli Akşam", "Sütlü Kahve", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
+    private val ERKEK_ONCE = listOf("Zeytin Bahçesi", "Sade Krem", "Sade Beyaz", "Fenerli Akşam", "Sütlü Kahve", "Medine Şafağı", "Ramazan Hilali", "Üç Aylar", "Derin Mavi", "Lacivert Doku", "Kabul Kapısı", "Zümrüt Gece", "Mavi Hilal", "Medine Yeşili", "Altın Hilal", "Gece Siyahı")
+    private val KADIN_ONCE = listOf("Bugenvil", "Papatya", "Sade Krem", "Sade Beyaz", "Fenerli Akşam", "Sütlü Kahve", "Üç Aylar", "Pembe Kalpler", "Beyaz Güller", "Altın Lale", "Gül Bahçesi", "Lavanta Bahçesi", "Şakayık", "Zeytin Bahçesi", "Gül Kurusu", "Mor Şafak", "Nur Semâsı")
 
     /** Cinsiyete göre varsayılan tema: erkek Zeytin Bahçesi, kadın Papatya (cinsiyet seçilmemişse Kabul Kapısı) */
     fun varsayilan(cinsiyet: Int) = when (cinsiyet) { 1 -> "Zeytin Bahçesi"; 2 -> "Papatya"; else -> "Kabul Kapısı" }
