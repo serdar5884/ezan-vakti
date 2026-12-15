@@ -335,7 +335,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
-            Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
+            Sayfa.EZBER_CALIS -> if (ezberOkumadan) { ezberOkumadan = false; goster(Sayfa.SURE) } else goster(Sayfa.EZBER)
             Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
             Sayfa.DERS -> { siraliDur(); medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
             Sayfa.KELIME -> { siraliDur(); tts?.stop(); trTts?.stop(); kelimeTest = null; goster(Sayfa.OGREN) }
@@ -895,7 +895,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (karsilamaOrtu != null) handler.post { if (karsilamaAdim == 1) karsilamaCiz() }
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
-        if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
+        if (s != Sayfa.EZBER_CALIS) { tanimaDurdur(); ezberOkumadan = false }
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val ayniSayfa = s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS
@@ -4277,7 +4277,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun kuranDiger() {
         val imVar = Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }
         val hafizAdi = Mushaf.HAFIZLAR.firstOrNull { it.third == ayar.hafiz }?.first ?: Mushaf.HAFIZLAR.first().first
-        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⇄  Hafız: $hafizAdi", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "☰  Sûreye / sayfaya git")
+        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⇄  Hafız: $hafizAdi", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "↻  Sûreyi ezberle", "☰  Sûreye / sayfaya git")
         secenekPenceresi("Diğer", null, sec) { w ->
             when (w) {
                 0 -> {
@@ -4289,7 +4289,8 @@ class MainActivity : Activity(), SensorEventListener {
                 2 -> kuranAyarlari()
                 3 -> yatayAc()
                 4 -> sureBilgiKarti(Mushaf.sureOf(okunanSayfa))
-                5 -> sayfayaGit()
+                5 -> { ezberSure = Mushaf.sureOf(okunanSayfa); ezberAyet = 0; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
+                6 -> sayfayaGit()
             }
         }
     }
@@ -4462,7 +4463,7 @@ class MainActivity : Activity(), SensorEventListener {
         val a = sayfaAyetleri.getOrNull(i) ?: return
         val su = Kuran.sureler[a.sure - 1]
         val secenekler = listOf("▶  Bu ayetten dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle",
-            if (donguBas >= 0) "⏹  Döngüyü kapat" else "🔁  Bu ayetten sayfa sonuna döngü")
+            if (donguBas >= 0) "⏹  Döngüyü kapat" else "🔁  Bu ayetten sayfa sonuna döngü", "↻  Bu ayetten ezberle")
         secenekPenceresi("${su.ad} Sûresi, ${a.ayet}. ayet", a.meal.ifEmpty { null }, secenekler) { w ->
             when (w) {
                 0 -> sayfaDinle(i)
@@ -4472,6 +4473,7 @@ class MainActivity : Activity(), SensorEventListener {
                     Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)") }
                 4 -> if (donguBas >= 0) { donguBas = -1; toast("Döngü kapatıldı") }
                      else { donguBas = i; toast("${a.ayet}. ayetten sayfa sonuna kadar tekrar okunacak"); sayfaDinle(i) }
+                5 -> { ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
             }
         }
     }
@@ -5983,6 +5985,8 @@ class MainActivity : Activity(), SensorEventListener {
 
 
     private var ezberSure = 112
+    private var ezberBaslaAyet = 0      // ezber bu ayetten başlasın (okumada ayet menüsünden açılınca)
+    private var ezberOkumadan = false   // ezber okuma ekranından (Diğer ya da ayet menüsü) açıldı: geri dönünce okumaya döner
     private var ezberAyet = 0
     private var ezberMod = 2
     private var ezberAyetler: List<EzberAyet> = emptyList()
@@ -6350,12 +6354,22 @@ class MainActivity : Activity(), SensorEventListener {
                     alan.addView(yazi("Sure indirilemedi. İnternet bağlantınızı kontrol edin.", 15f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 12))
                     alan.addView(anaButon("Tekrar dene") { goster(Sayfa.EZBER_CALIS) }); return@runOnUiThread
                 }
-                val r = Ezber.aralik(this, no)
+                val basla = ezberBaslaAyet; ezberBaslaAyet = 0
+                // Seçilen ayet kayıtlı aralığın dışındaysa tüm sureye geçilir
+                val r = Ezber.aralik(this, no).let { if (basla > 0 && it != null && basla !in it) { Ezber.setAralik(this, no, null); null } else it }
                 val secili = if (r != null) l.filter { it.no in r }.ifEmpty { l } else l
                 val degisti = ezberAyetler.size != secili.size || ezberAyetler.firstOrNull()?.no != secili.firstOrNull()?.no
                 ezberAyetler = secili
                 ezberAyet = ezberAyet.coerceIn(0, secili.size - 1)
                 if (ezSureDurumu != no || degisti || ezKelime.isEmpty()) ezSifirla()
+                val bi = if (basla > 0) secili.indexOfFirst { it.no == basla } else -1
+                if (bi > 0) {
+                    // Önceki ayetler atlanmış sayılır, imleç seçilen ayetin başına gelir
+                    ezberAyet = bi
+                    val yeni = ezAyetBas[bi].coerceAtLeast(0)
+                    for (w in 0 until yeni) if (ezDurum[w] == 0) ezDurum[w] = 4
+                    ezImlec = yeni
+                }
                 ((bas as? LinearLayout)?.getChildAt(1) as? TextView)?.text = "${Ezber.ezberlenenSayi(this, no, l.size)} / ${l.size} ayet ezberlendi" +
                     if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no}" else ""
                 ezberCiz(alan)
