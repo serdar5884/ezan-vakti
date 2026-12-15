@@ -4301,7 +4301,7 @@ class MainActivity : Activity(), SensorEventListener {
             val l = Mushaf.yerImleri(this)
             if (l.isEmpty()) liste.addView(yazi("Henüz yer imi yok. Yukarıdaki düğmeyle bu sayfayı ya da bir ayete dokunarak o ayeti yer imlerine ekleyebilirsiniz.",
                 14f, ikincil).apply { gravity = Gravity.CENTER; setPadding(dp(6), dp(18), dp(6), dp(18)) })
-            for (y in l) {
+            for ((i, y) in l.withIndex()) {
                 val satir = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(10), 0, dp(10))
                     background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((VURGU and 0x00FFFFFF) or 0x33000000), null,
@@ -4313,6 +4313,14 @@ class MainActivity : Activity(), SensorEventListener {
                 orta.addView(yazi("${Kuran.sureler[y.sure - 1].ad} Sûresi${if (y.ayet > 0) ", ${y.ayet}. ayet" else ""}", 16f, yaziRenk, true))
                 orta.addView(yazi("Cüz ${Mushaf.cuzOf(y.sayfa)} · Sayfa ${y.sayfa} · ${tarih.format(y.zaman)}", 12.5f, ikincil), lp(ust = 2))
                 satir.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+                // sıralama: yukarı / aşağı
+                if (l.size > 1) for ((ok, yon) in listOf("↑" to -1, "↓" to 1)) {
+                    val olur = i + yon in l.indices
+                    satir.addView(yazi(ok, 18f, if (olur) yaziRenk else (ikincil and 0x00FFFFFF) or 0x40000000, true).apply {
+                        gravity = Gravity.CENTER; contentDescription = if (yon < 0) "Yukarı taşı" else "Aşağı taşı"
+                        if (olur) setOnClickListener { Mushaf.yerImiTasi(this@MainActivity, y, yon); doldur() }
+                    }, LinearLayout.LayoutParams(dp(36), dp(40)))
+                }
                 satir.addView(yazi("✕", 15f, ikincil, true).apply {
                     gravity = Gravity.CENTER; contentDescription = "Yer imini sil"
                     setOnClickListener { Mushaf.yerImiSil(this@MainActivity, y); barGuncelle(); doldur() }

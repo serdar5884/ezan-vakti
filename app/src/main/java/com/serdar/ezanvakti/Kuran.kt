@@ -337,6 +337,14 @@ object Mushaf {
         sp(ctx).edit().putString("yerimleri", l.joinToString("\n") { "${it.sayfa}|${it.sure}|${it.ayet}|${it.zaman}" }).apply()
     fun yerImiEkle(ctx: Context, y: YerImi) = kaydet(ctx, listOf(y) + yerImleri(ctx).filterNot { it.sayfa == y.sayfa && it.ayet == y.ayet && it.sure == y.sure })
     fun yerImiSil(ctx: Context, y: YerImi) = kaydet(ctx, yerImleri(ctx).filterNot { it == y })
+    /** Yer imini listede bir sıra yukarı (yon = -1) ya da aşağı (yon = 1) taşır. */
+    fun yerImiTasi(ctx: Context, y: YerImi, yon: Int) {
+        val l = yerImleri(ctx).toMutableList()
+        val i = l.indexOf(y); val j = i + yon
+        if (i < 0 || j < 0 || j >= l.size) return
+        l[i] = l[j]; l[j] = y
+        kaydet(ctx, l)
+    }
     fun sayfaImli(ctx: Context, sayfa: Int) = yerImleri(ctx).any { it.sayfa == sayfa }
 }
 
