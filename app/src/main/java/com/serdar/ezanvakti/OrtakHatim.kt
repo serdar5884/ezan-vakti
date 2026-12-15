@@ -149,11 +149,16 @@ object OrtakHatim {
         return l to l.sumOf { (cuzSayfa(it) - (h.cuzler[it]?.sayfa ?: 0)).coerceAtLeast(0) }
     }
 
+    /** Son süre yazımı sunucuda reddedildiyse true (veritabanı kuralları yeni alanlara izin vermiyorsa). */
+    @Volatile var sureKaydedilemedi = false
+
     private fun sureYaz(kod: String, sure: Int, baslangic: Long) {
         val g = sure.coerceIn(0, SURE_EN_FAZLA)
-        istek("PUT", "halkalar/$kod/sure", g.toString())
-        istek("PUT", "halkalar/$kod/baslangic", baslangic.toString())
-        istek("PUT", "halkalar/$kod/bitis", (if (g > 0) baslangic + g * GUN else 0L).toString())
+        sureKaydedilemedi = runCatching {
+            istek("PUT", "halkalar/$kod/sure", g.toString())
+            istek("PUT", "halkalar/$kod/baslangic", baslangic.toString())
+            istek("PUT", "halkalar/$kod/bitis", (if (g > 0) baslangic + g * GUN else 0L).toString())
+        }.isFailure
     }
 
     fun olustur(ad: String, tur: String, kisiBasi: Int, serbest: Boolean, sure: Int = 0): String {
@@ -167,7 +172,7 @@ object OrtakHatim {
                 istek("PUT", "halkalar/$kod/tur", JSONObject.quote(tur))
                 istek("PUT", "halkalar/$kod/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
                 istek("PUT", "halkalar/$kod/serbest", serbest.toString())
-                if (sure > 0) sureYaz(kod, sure, System.currentTimeMillis())
+                sureKaydedilemedi = false; if (sure > 0) sureYaz(kod, sure, System.currentTimeMillis())
                 if (tur == ACIK) acikGuncelle(getir(kod) ?: return kod, adDa = true)
                 return kod
             }
@@ -179,6 +184,7 @@ object OrtakHatim {
     fun ayarla(h: Halka, tur: String, kisiBasi: Int, serbest: Boolean, ad: String = h.ad, sure: Int = h.sure) {
         val yeniAd = ad.trim().take(60).ifEmpty { h.ad }
         if (yeniAd != h.ad) istek("PUT", "halkalar/${h.kod}/ad", JSONObject.quote(yeniAd))
+        sureKaydedilemedi = false
         if (sure != h.sure) sureYaz(h.kod, sure, h.baslangic.takeIf { it > 0 } ?: System.currentTimeMillis())
         istek("PUT", "halkalar/${h.kod}/tur", JSONObject.quote(tur))
         istek("PUT", "halkalar/${h.kod}/kisiBasi", kisiBasi.coerceIn(1, KISI_BASI_EN_FAZLA).toString())
