@@ -335,7 +335,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
-            Sayfa.EZBER_CALIS -> goster(Sayfa.EZBER)
+            Sayfa.EZBER_CALIS -> if (ezberOkumadan) { ezberOkumadan = false; goster(Sayfa.SURE) } else goster(Sayfa.EZBER)
             Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
             Sayfa.DERS -> { siraliDur(); medyaDurdur(); tts?.stop(); trTts?.stop(); anlatilanDers = -1; goster(Sayfa.OGREN) }
             Sayfa.KELIME -> { siraliDur(); tts?.stop(); trTts?.stop(); kelimeTest = null; goster(Sayfa.OGREN) }
@@ -895,7 +895,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (karsilamaOrtu != null) handler.post { if (karsilamaAdim == 1) karsilamaCiz() }
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
-        if (s != Sayfa.EZBER_CALIS) tanimaDurdur()
+        if (s != Sayfa.EZBER_CALIS) { tanimaDurdur(); ezberOkumadan = false }
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val ayniSayfa = s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS
@@ -4277,7 +4277,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun kuranDiger() {
         val imVar = Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }
         val hafizAdi = Mushaf.HAFIZLAR.firstOrNull { it.third == ayar.hafiz }?.first ?: Mushaf.HAFIZLAR.first().first
-        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⇄  Hafız: $hafizAdi", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "☰  Sûreye / sayfaya git")
+        val sec = listOf(if (imVar) "🔖  Sayfa yer imini kaldır" else "☆  Bu sayfaya yer imi koy", "⇄  Hafız: $hafizAdi", "⚙  Okuma ayarları", "⛶  Yatay tam ekran", "ⓘ  Sûre hakkında", "↻  Sûreyi ezberle", "☰  Sûreye / sayfaya git")
         secenekPenceresi("Diğer", null, sec) { w ->
             when (w) {
                 0 -> {
@@ -4289,7 +4289,8 @@ class MainActivity : Activity(), SensorEventListener {
                 2 -> kuranAyarlari()
                 3 -> yatayAc()
                 4 -> sureBilgiKarti(Mushaf.sureOf(okunanSayfa))
-                5 -> sayfayaGit()
+                5 -> { ezberSure = Mushaf.sureOf(okunanSayfa); ezberAyet = 0; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
+                6 -> sayfayaGit()
             }
         }
     }
@@ -5983,6 +5984,7 @@ class MainActivity : Activity(), SensorEventListener {
 
 
     private var ezberSure = 112
+    private var ezberOkumadan = false   // ezber, okuma ekranının Diğer menüsünden açıldı: geri dönünce okumaya döner
     private var ezberAyet = 0
     private var ezberMod = 2
     private var ezberAyetler: List<EzberAyet> = emptyList()
