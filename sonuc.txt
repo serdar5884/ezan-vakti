@@ -1,10 +1,28 @@
-== UNE9KK
-null
-null
-== T6U72N
-{"hatim":true,"kisiBasi":true,"olusturma":true,"serbest":true,"cuzler":true,"yonetici":true,"ad":true,"tur":true}
-"Hatim halkası"
-== N4D5C9
-{"hatim":true,"kisiBasi":true,"olusturma":true,"serbest":true,"cuzler":true,"yonetici":true,"ad":true,"tur":true}
-"Aile Hatmi"
-Tue Dec 15 19:01:23 UTC 2026
+== HNK6MC
+tur="davet"
+ad="deneme"
+olusturma=1797369605837
+kisiBasi=1
+serbest=true
+sure=30
+cuzler={"1":true,"2":true}
+== EYL5SJ
+tur="davet"
+ad="Hatim halkası"
+olusturma=1797369561655
+kisiBasi=1
+serbest=true
+sure=null
+cuzler={"1":true}
+== acik
+52VK4F {'biten': 2, 'bos': 25, 't': 1796064540350}
+AM6EKN {'ad': 'Hatim 1', 'biten': 1, 'bos': 29, 't': 1796692972191}
+BGUZ9Z {'ad': 'demene', 'biten': 6, 'bos': 24, 't': 1796325867768}
+DC9L9D {'ad': 'Hatim halkası', 'biten': 0, 'bos': 28, 't': 1796240391397}
+ER44PV {'ad': 'Test Hatmi'}
+FYYNJS {'ad': 'Hatim'}
+N4D5C9 {'ad': 'Aile Hatmi', 'biten': 1, 'bos': 29, 't': 1796951725342}
+T6U72N {'ad': 'Hatim halkası', 'biten': 1, 'bos': 29, 't': 1796069272680}
+TCV5G5 {'biten': 3, 'bos': 26, 't': 1796064170576}
+UNE9KK {'ad': 'Hatim 1', 'biten': 0, 'bos': 29, 't': 1796500133154}
+Tue Dec 15 21:22:53 UTC 2026
