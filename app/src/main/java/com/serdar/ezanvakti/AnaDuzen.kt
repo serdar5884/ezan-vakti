@@ -20,7 +20,7 @@ object AnaDuzen {
         Bolum("tebrik", "Tebrik kartları"),
         Bolum("uyku", "Uyumadan önce"),
         Bolum("kesfet", "Keşfet"),
-        Bolum("dinigun", "Yaklaşan özel gün"),
+        Bolum("dinigun", "Yaklaşan özel gün", "Son 7 günde görünür"),
         Bolum("diger", "Diğer bölümler ve ayarlar", "Hepsi Menü'de ve Ayarlar'da da var"),
     )
     private val varsayilan = BOLUMLER.map { it.anahtar }

@@ -1782,23 +1782,29 @@ class MainActivity : Activity(), SensorEventListener {
             if (bugunMu) k.addView(hayirKapisiKarti().also { tanitimHedef["hayir"] = it }, lp(ust = 4, alt = 12))
         }
         bolum["kuran"] = {
-            // Kur'an: kaldığınız yerden devam
-            val kd = kart(16)
-            val kdu = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            kdu.addView(bolumGorsel(R.drawable.bolum_kuran), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
-            val kdk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            // Kur'an: kaldığınız yerden devam (tek satırlık sade kart, dokununca açılır)
             val ks = ayar.kaldigiSayfa
-            kdk.addView(yazi(when {
+            val sf = maxOf(ks, 1)
+            val ust = when {
                 OkumaPlani.bugunTamam(this) -> "✓ Bugünkü okuman tamam"
-                OkumaPlani.aktif(this) -> "Okuma planı · Bugün ${OkumaPlani.bugun(this)}/${OkumaPlani.hedef(this)} sayfa"
-                ks > 0 -> "Kaldığınız yerden devam edin"
-                else -> "Kur'ân okumaya başlayın" }, 13f, VURGU, true))
-            kdk.addView(yazi("${Kuran.sureler[Mushaf.sureOf(maxOf(ks, 1)) - 1].ad} Sûresi", 20f, YAZI, true), lp(ust = 3))
-            kdk.addView(yazi("Cüz ${Mushaf.cuzOf(maxOf(ks, 1))} · Sayfa ${maxOf(ks, 1)}", 13f, YAZI2), lp(ust = 2))
-            kdu.addView(kdk, LinearLayout.LayoutParams(0, -2, 1f))
-            kd.addView(kdu)
-            kd.addView(anaButon(if (ks > 0) "Devam et" else "Okumaya başla") { okuAc(maxOf(ks, 1)) }, lp(ust = 14))
-            k.addView(kd)
+                OkumaPlani.aktif(this) -> "Okuma planı · ${OkumaPlani.bugun(this)}/${OkumaPlani.hedef(this)} sayfa"
+                ks > 0 -> "Kaldığın yerden devam et"
+                else -> "Kur'ân okumaya başla" }
+            val sure = "${Kuran.sureler[Mushaf.sureOf(sf) - 1].ad} Sûresi · Cüz ${Mushaf.cuzOf(sf)} · s. $sf"
+            k.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
+                if (!tema.koyu) elevation = dpf(2)
+                setPadding(dp(12), dp(10), dp(14), dp(10))
+                contentDescription = "$ust, $sure"
+                addView(bolumGorsel(R.drawable.bolum_kuran), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(yazi(ust, 12f, VURGU, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    addView(yazi(sure, 15f, YAZI, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(yazi(if (ks > 0) "Devam ›" else "Başla ›", 14f, VURGU, true).apply { setPadding(dp(10), 0, 0, 0) })
+                setOnClickListener { okuAc(sf) }
+            }, lp(ust = 2, alt = 12))
         }
         bolum["gunluk"] = {
             // Günün ayeti, duası, esması: kendiliğinden kayan kartlar
@@ -1923,7 +1929,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
         bolum["dinigun"] = {
             // Yaklaşan dini gün
-            Takvim.diniGunler(bugun, ayar.hicriFark).firstOrNull()?.let { dg ->
+            // Yalnız son 7 günde görünür
+            Takvim.diniGunler(bugun, ayar.hicriFark).firstOrNull()?.takeIf { ChronoUnit.DAYS.between(bugun, it.tarih) <= 7 }?.let { dg ->
                 val kalan = ChronoUnit.DAYS.between(bugun, dg.tarih)
                 val kk = kart().apply { setOnClickListener { altSayfa(Sayfa.DINI) } }
                 val sira = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -1997,9 +2004,19 @@ class MainActivity : Activity(), SensorEventListener {
 
         val bolumBasi = k.childCount
         val gizli = AnaDuzen.gizli(this)
+        // Basılı tutup sürükleyerek sıralama; kımıldatmadan bırakınca "Ana sayfadan kaldır"
+        val surukle = AnaSurukle(k, { dp(it) }, { titret(30) }, { kap -> bolumMenusu(kap) }, { gorunenSirayiKaydet(it) })
         for (a in AnaDuzen.sira(this)) {
             if (a in gizli) continue
+            val once = k.childCount
             bolum[a]?.invoke()
+            // Bölümün eklediği görünümler tek kaba alınır
+            val n = k.childCount - once
+            if (n > 0) {
+                val kap = BolumKap(this, a, surukle)
+                repeat(n) { val v = k.getChildAt(once); k.removeViewAt(once); kap.addView(v, v.layoutParams ?: lp()) }
+                k.addView(kap, once, LinearLayout.LayoutParams(-1, -2))
+            }
             // İzin kartları namaz takibinin hemen altında kalır
             if (a == "namaz" && izinKutu.parent == null) k.addView(izinKutu)
         }
@@ -2034,11 +2051,33 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
 
+    /** Ana sayfada sürüklenen bölümlerin yeni sırası; gizli bölümler kayıttaki yerlerinde kalır */
+    private fun gorunenSirayiKaydet(gorunen: List<String>) {
+        val sira = AnaDuzen.sira(this).toMutableList()
+        val yerler = sira.indices.filter { sira[it] in gorunen }
+        if (yerler.size != gorunen.size) return
+        yerler.forEachIndexed { i, y -> sira[y] = gorunen[i] }
+        AnaDuzen.kaydet(this, sira, AnaDuzen.gizli(this))
+    }
+
+    /** Bölüme basılı tutup bırakınca: ana sayfadan kaldır veya düzenleme ekranı */
+    private fun bolumMenusu(kap: BolumKap) {
+        val ad = AnaDuzen.bolum(kap.anahtar)?.ad ?: return
+        AlertDialog.Builder(this, diyalogTema()).setTitle(ad)
+            .setItems(arrayOf("Ana sayfadan kaldır", "Ana sayfayı düzenle")) { _, i ->
+                if (i == 0) {
+                    AnaDuzen.kaydet(this, AnaDuzen.sira(this), AnaDuzen.gizli(this) + kap.anahtar)
+                    kap.animate().alpha(0f).setDuration(180).withEndAction { (kap.parent as? ViewGroup)?.removeView(kap) }.start()
+                    toast("Kaldırıldı. Ana sayfayı düzenle'den geri açabilirsin")
+                } else altSayfa(Sayfa.ANA_DUZEN)
+            }.setNegativeButton("Vazgeç", null).show()
+    }
+
     /** Ana sayfayı düzenle: bölümleri aç/kapat, oklarla sırala */
     private fun anaDuzenSayfasi(): View {
         val k = kolon()
         k.addView(baslik("Ana sayfayı düzenle", "Göstermek istediklerini aç, okla sırasını değiştir.", geri = true))
-        k.addView(yazi("Üstteki tarih ve vakit sayacı her zaman görünür.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 14))
+        k.addView(yazi("Üstteki tarih ve vakit sayacı her zaman görünür. Ana sayfada bir bölüme basılı tutup sürükleyerek de yerini değiştirebilirsin.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 14))
         val sira = AnaDuzen.sira(this).toMutableList()
         val gizli = AnaDuzen.gizli(this).toMutableSet()
         val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
