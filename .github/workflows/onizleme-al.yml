@@ -1,0 +1,25 @@
+name: Önizleme ekranlarını dala koy
+on:
+  push:
+    branches: [ onizleme-al ]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  al:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: davetli-ekranlar
+          run-id: 49559747406
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: onizleme-ekranlar
+      - run: |
+          ls -la onizleme-ekranlar
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add onizleme-ekranlar
+          git commit -m "Önizleme ekranları"
+          git push origin HEAD:onizleme-al
