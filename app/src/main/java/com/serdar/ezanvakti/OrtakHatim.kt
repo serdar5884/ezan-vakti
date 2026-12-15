@@ -207,7 +207,7 @@ object OrtakHatim {
         if (mevcut != null) return if (mevcut.cihaz == ben) 1 else 0
         if ((uye.isEmpty() || h.tur == DAVET) && h.cuzler.values.count { it.cihaz == ben } >= EN_FAZLA) return 2
         istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), 0, ben, uye).toString())
-        if (h.tur == DAVET && uye.isNotEmpty()) uyeListeYaz(kod, uye)
+        if (h.tur == DAVET && uye.isNotEmpty()) runCatching { uyeListeYaz(kod, uye) }
         acikGuncelleSessiz(kod)
         return 1
     }
