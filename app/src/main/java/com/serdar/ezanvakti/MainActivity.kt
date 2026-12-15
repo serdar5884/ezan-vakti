@@ -4310,9 +4310,9 @@ class MainActivity : Activity(), SensorEventListener {
         fun doldur() {
             liste.removeAllViews()
             val l = Mushaf.yerImleri(this)
-            if (l.isEmpty()) liste.addView(yazi("Henüz yer imi yok. Diğer menüsünden bu sayfaya ya da bir ayete dokunarak o ayete yer imi koyabilirsiniz.",
+            if (l.isEmpty()) liste.addView(yazi("Henüz yer imi yok. Yukarıdaki düğmeyle bu sayfayı ya da bir ayete dokunarak o ayeti yer imlerine ekleyebilirsiniz.",
                 14f, ikincil).apply { gravity = Gravity.CENTER; setPadding(dp(6), dp(18), dp(6), dp(18)) })
-            for (y in l) {
+            for ((i, y) in l.withIndex()) {
                 val satir = LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(10), 0, dp(10))
                     background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((VURGU and 0x00FFFFFF) or 0x33000000), null,
@@ -4324,6 +4324,14 @@ class MainActivity : Activity(), SensorEventListener {
                 orta.addView(yazi("${Kuran.sureler[y.sure - 1].ad} Sûresi${if (y.ayet > 0) ", ${y.ayet}. ayet" else ""}", 16f, yaziRenk, true))
                 orta.addView(yazi("Cüz ${Mushaf.cuzOf(y.sayfa)} · Sayfa ${y.sayfa} · ${tarih.format(y.zaman)}", 12.5f, ikincil), lp(ust = 2))
                 satir.addView(orta, LinearLayout.LayoutParams(0, -2, 1f))
+                // sıralama: yukarı / aşağı
+                if (l.size > 1) for ((ok, yon) in listOf("↑" to -1, "↓" to 1)) {
+                    val olur = i + yon in l.indices
+                    satir.addView(yazi(ok, 18f, if (olur) yaziRenk else (ikincil and 0x00FFFFFF) or 0x40000000, true).apply {
+                        gravity = Gravity.CENTER; contentDescription = if (yon < 0) "Yukarı taşı" else "Aşağı taşı"
+                        if (olur) setOnClickListener { Mushaf.yerImiTasi(this@MainActivity, y, yon); doldur() }
+                    }, LinearLayout.LayoutParams(dp(36), dp(40)))
+                }
                 satir.addView(yazi("✕", 15f, ikincil, true).apply {
                     gravity = Gravity.CENTER; contentDescription = "Yer imini sil"
                     setOnClickListener { Mushaf.yerImiSil(this@MainActivity, y); barGuncelle(); doldur() }
@@ -4332,6 +4340,23 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         k.addView(yazi("Yer imleri", 18f, yaziRenk, true))
+        // bu sayfayı yer imlerine ekle / kaldır
+        val sayfaDugme = yazi("", 15f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x14000000, dpf(16), dp(1), (VURGU and 0x00FFFFFF) or 0x55000000)
+        }
+        fun sayfaImVar() = Mushaf.yerImleri(this).any { it.sayfa == okunanSayfa && it.ayet == 0 }
+        fun dugmeYaz() {
+            sayfaDugme.text = if (sayfaImVar()) "🔖  Bu sayfa yer imlerinde · Kaldır" else "＋  Sayfayı yer imlerine ekle"
+            sayfaDugme.contentDescription = sayfaDugme.text
+        }
+        sayfaDugme.setOnClickListener {
+            if (sayfaImVar()) { Mushaf.yerImleri(this).filter { it.sayfa == okunanSayfa && it.ayet == 0 }.forEach { Mushaf.yerImiSil(this, it) }; toast("Sayfa yer imi kaldırıldı") }
+            else { val a = sayfaAyetleri.firstOrNull(); Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a?.sure ?: Mushaf.sureOf(okunanSayfa), 0, System.currentTimeMillis())); toast("Yer imlerine eklendi") }
+            barGuncelle(); dugmeYaz(); doldur()
+        }
+        dugmeYaz()
+        k.addView(sayfaDugme, lp(-1, -2, ust = 12))
         k.addView(View(this).apply { setBackgroundColor((yaziRenk and 0x00FFFFFF) or 0x22000000) }, lp(-1, dp(1), ust = 12, alt = 4))
         doldur()
         k.addView(liste)
@@ -4658,6 +4683,9 @@ class MainActivity : Activity(), SensorEventListener {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.decorView.keepScreenOn = true
         yatayI = maxOf(caliyor, 0)
+        // dikey okumadaki görünüm (Arapça / Arapça ve Meali / Meali / Öğren) yatayda da aynı açılsın; yatayda yine değiştirilebilir
+        val okunusBit = if (ayar.okunusGoster) 2 else 0
+        yatayGoster = when (ayar.okumaModu) { 0 -> 1; 1 -> 1 or 4 or okunusBit; 2 -> 4 or okunusBit; else -> 7 }
         val yZemin = kt(1); val yYazi = kt(2); val yYazi2 = kt(3); val ySus = kt(4)
         val cipZemin = (yYazi and 0x00FFFFFF) or 0x16000000
         val ortu = FrameLayout(this).apply {
