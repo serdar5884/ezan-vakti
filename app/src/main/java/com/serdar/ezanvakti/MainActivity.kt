@@ -7351,6 +7351,9 @@ class MainActivity : Activity(), SensorEventListener {
                 .setSingleChoiceItems(l.toTypedArray(), secili) { _, i -> d?.dismiss(); sec(i) }
                 .setNegativeButton("Vazgeç", null).show()
         }
+        // Okuma kipi: Ayet ayet (çalışılan ayet okunup durur) ya da Sürekli (ayet bitince sıradakine geçer)
+        alan.addView(secimSeridi(listOf("Ayet ayet", "Sürekli okuma"), if (ayar.ezberSurekli) 1 else 0) { ayar.ezberSurekli = it == 1; ezberCiz(alan) },
+            LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
         val ayarSatir = LinearLayout(this).apply { gravity = Gravity.CENTER }
         ayarSatir.addView(cip("↻︎  Tekrar: ${ezberTekrar} kez  ⌄").apply {
             contentDescription = "Tekrar sayısı: $ezberTekrar"
@@ -7415,18 +7418,20 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 // Tecvid dokunuşları önce eklendiği için renkli harfte kural açılır; metnin geri kalanında ayet seçilir
                 sb.setSpan(object : android.text.style.ClickableSpan() {
-                    override fun onClick(v: View) { if (ezberAyet != i) { ezberAyet = i; medyaDurdur(); ezberCiz(alan) } }
+                    override fun onClick(v: View) { if (ezberAyet != i) ayeteGec(alan, i) }
                     override fun updateDrawState(ds: android.text.TextPaint) {}
                 }, bas, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 sb.append("  ")
             }
             return sb
         }
-        sayfaTv.text = metinKur(null)
+        val onbellekTecvid = if (ayar.tecvidli && ezTecvidSure == ezberSure) ezTecvidOn else null
+        sayfaTv.text = metinKur(onbellekTecvid)
         sayfaTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
         dinleTv = sayfaTv; dinleSpan = null
         c.addView(sayfaTv)
-        if (ayar.tecvidli) {
+        if (ayar.tecvidli && onbellekTecvid != null) c.addView(yazi("Renkli harflere dokunun: tecvid kuralını görün", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        else if (ayar.tecvidli) {
             val sureNo = ezberSure; val ayetNo = a.no; val uc = applicationContext
             val tecvidBilgi = yazi(if (Tecvid.hazir(this, sureNo)) "" else "Tecvidli metin yükleniyor…", 12f, YAZI2).apply { gravity = Gravity.CENTER }
             c.addView(tecvidBilgi, lp(ust = 6))
@@ -7435,6 +7440,7 @@ class MainActivity : Activity(), SensorEventListener {
                 runOnUiThread {
                     if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli || dinleTv !== sayfaTv) return@runOnUiThread
                     if (m == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
+                    ezTecvidSure = sureNo; ezTecvidOn = m
                     dinleVurguTemizle()
                     sayfaTv.text = metinKur(m)
                     sayfaTv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
@@ -7451,7 +7457,8 @@ class MainActivity : Activity(), SensorEventListener {
         ic.addView(kart(14).apply {
             addView(anahtar("Meali göster", "Çalışılan ayetin Türkçe meali sayfanın altında görünür", ayar.ezberMeal) { ayar.ezberMeal = it; ezberCiz(alan) })
         })
-        ic.addView(yazi("Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun. Başka bir ayete dokunarak onu seçebilirsiniz.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        ic.addView(yazi((if (ayar.ezberSurekli) "Sürekli okuma: her ayet $ezberTekrar kez okunur, sonra sıradaki ayete geçilir." else "Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun.") +
+            " Bir ayete dokununca hafız o ayetten okumaya başlar.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
 
         mikDugme = yazi(if (medya != null) "■" else "▶", 34f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
@@ -7471,9 +7478,9 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val solB = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        nav.addView(yuvarlakIkon("‹") { if (ezberAyet > 0) { ezberAyet--; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        nav.addView(yuvarlakIkon("‹") { if (ezberAyet > 0) ayeteGec(alan, ezberAyet - 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
         nav.addView(yazi("${ezberSure}:${a.no}  ·  Ayet ${ezberAyet + 1} / ${ezberAyetler.size}", 14f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
-        nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) { ezberAyet++; medyaDurdur(); ezberCiz(alan) } }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        nav.addView(yuvarlakIkon("›") { if (ezberAyet < ezberAyetler.size - 1) ayeteGec(alan, ezberAyet + 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
         solB.addView(nav, LinearLayout.LayoutParams(-1, -2))
         // Hafız seçimi: dokununca hafız listesi açılır
         solB.addView(yazi("🎙︎  ${hafizAdi()}  ⌄", 14f, VURGU, true).apply {
@@ -7486,6 +7493,17 @@ class MainActivity : Activity(), SensorEventListener {
         altBar.addView(solB, LinearLayout.LayoutParams(0, -2, 1f))
         altBar.addView(mikDugme, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(12) })
         alan.addView(altBar, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private var ezTecvidSure = 0
+    private var ezTecvidOn: Map<Int, String>? = null
+
+    /** Dinle & Tekrar: başka ayete geç ve hafız o ayeti hemen okumaya başlasın */
+    private fun ayeteGec(alan: LinearLayout, i: Int) {
+        medyaDurdur()
+        ezberAyet = i.coerceIn(0, ezberAyetler.size - 1)
+        ezberCiz(alan)
+        tekrarKalan = ezberTekrar; ezberSesCal(alan)
     }
 
     private var mahrecSekme = 0
@@ -9751,7 +9769,13 @@ class MainActivity : Activity(), SensorEventListener {
                 if (medya !== mp) return@setOnCompletionListener
                 dinleVurguTemizle()
                 tekrarKalan--
-                if (tekrarKalan > 0) ezberSesCal(alan) else { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
+                when {
+                    tekrarKalan > 0 -> ezberSesCal(alan)
+                    // Sürekli okuma: ayet bitince sıradaki ayete geçilir
+                    ayar.ezberSurekli && sayfa == Sayfa.EZBER_CALIS && ezberMod == 2 && ezberAyet < ezberAyetler.size - 1 -> ayeteGec(alan, ezberAyet + 1)
+                    ayar.ezberSurekli -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Okuma bitti") }
+                    else -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
+                }
             }
             mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); mikDugme?.text = "▶"; true }
             mp.prepareAsync()

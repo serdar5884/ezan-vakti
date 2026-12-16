@@ -239,6 +239,10 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putFloat("ezberHiz", v).apply()
 
     /** Ezber (Dinle & Tekrar) sayfasında meal: varsayılan kapalı, sayfanın altındaki seçenekle açılır */
+    /** Ezber Dinle & Tekrar: true sürekli okuma (ayet bitince sıradakine geçer), false ayet ayet */
+    var ezberSurekli: Boolean
+        get() = sp.getBoolean("ezberSurekli", true)
+        set(v) = sp.edit().putBoolean("ezberSurekli", v).apply()
     var ezberMeal: Boolean
         get() = sp.getBoolean("ezberMeal", false)
         set(v) = sp.edit().putBoolean("ezberMeal", v).apply()
