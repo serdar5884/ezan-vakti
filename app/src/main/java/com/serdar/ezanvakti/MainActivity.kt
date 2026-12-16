@@ -7359,11 +7359,11 @@ class MainActivity : Activity(), SensorEventListener {
         satiraEkle(ayarCip(if (ayar.ezberSurekli) "Sürekli" else "Ayet ayet", true).apply {
             contentDescription = "Okuma: " + (if (ayar.ezberSurekli) "sürekli" else "ayet ayet") + ". Değiştirmek için dokunun"
             setOnClickListener { ayar.ezberSurekli = !ayar.ezberSurekli; ezberCiz(alan); toast(if (ayar.ezberSurekli) "Sürekli okuma: ayet bitince sıradakine geçer" else "Ayet ayet: ayet okununca durur") }
-        }, 1.15f)
-        satiraEkle(ayarCip("↻\uFE0E ${ezberTekrar}×").apply {
+        }, 1.1f)
+        satiraEkle(ayarCip("$ezberTekrar Tekrar").apply {
             contentDescription = "Tekrar sayısı: $ezberTekrar"
             setOnClickListener { secDiyalog("Tekrar sayısı", ts.map { "$it kez" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) } }
-        }, 0.8f)
+        }, 1.05f)
         satiraEkle(ayarCip(hzKisa[hizNo()]).apply {
             contentDescription = "Okuma hızı: ${hzAd[hizNo()]}"
             setOnClickListener {
@@ -7374,7 +7374,7 @@ class MainActivity : Activity(), SensorEventListener {
                     bu.text = hzKisa[i]
                 }
             }
-        }, 1f)
+        }, 0.95f)
         satiraEkle(ayarCip(if (ayar.tecvidli) "Tecvidli" else "Düz metin").apply {
             contentDescription = (if (ayar.tecvidli) "Tecvidli metin" else "Düz metin") + ". Değiştirmek için dokunun"
             setOnClickListener { ayar.tecvidli = !ayar.tecvidli; ezberCiz(alan) }
