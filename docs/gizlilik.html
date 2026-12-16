@@ -7,11 +7,11 @@
 <p>Son güncelleme: 16 Aralık 2026</p>
 <p>Ezan Vaktim (com.serdar.ezanvakti) namaz vakitleri, kıble, Kur'an ve dini içerikler sunan bir uygulamadır. Gizliliğinize önem veriyoruz. Bu metin hangi verilerin nasıl kullanıldığını açıklar.</p>
 <h2>1. Konum</h2>
-<p>Namaz vakitlerini ve kıble yönünü hesaplamak için cihazınızın konumu (izin verirseniz) kullanılır. Konum yalnızca cihazınızda işlenir; sunucularımıza gönderilmez, saklanmaz ve üçüncü kişilerle paylaşılmaz. Dilerseniz konum izni vermeden şehri elle seçebilirsiniz.</p>
+<p>Namaz vakitlerini ve kıble yönünü hesaplamak için cihazınızın konumu (izin verirseniz) kullanılır. Vakit ve kıble hesabı cihazınızda yapılır. Yer adını bulmak için telefonunuzun konum adı servisi (ör. Google), hava durumu için Meteoroloji Genel Müdürlüğü servisi kullanılır. Google hesabıyla giriş yaparsanız seçtiğiniz konum (adı ve koordinatları) hesabınıza eşitlenir (9. madde); giriş yapmazsanız konumunuz sunucularımıza gönderilmez. Dilerseniz konum izni vermeden şehri elle seçebilirsiniz.</p>
 <h2>2. Bildirimler ve alarmlar</h2>
 <p>Ezan vakti hatırlatmaları, alarmlar ve kalan süre bildirimi cihazınızda planlanır. Duyurular için Google Firebase Cloud Messaging (FCM) kullanılır; bu hizmet bildirim iletebilmek için cihaza özel anonim bir anahtar (token) oluşturur. Kişisel bilgi toplanmaz. Duyuruları uygulama ayarlarından kapatabilirsiniz.</p>
 <h2>3. Mikrofon</h2>
-<p>Kur'an ezber bölümünde kendi okumanızı kaydetmek veya dinlemek isterseniz mikrofon kullanılır. Ses kayıtları yalnızca cihazınızda kalır, hiçbir yere gönderilmez.</p>
+<p>Kur'an ezber bölümünde kendi okumanızı kaydetmek veya dinlemek isterseniz mikrofon kullanılır. Ses kayıtlarınız yalnızca cihazınızda kalır. Okumanızı yazıya çeviren konuşma tanıma cihazda yapılamıyorsa, ses telefonunuzun konuşma tanıma servisi (ör. Google) tarafından işlenebilir.</p>
 <h2>4. Ortak hatim</h2>
 <p>Ortak hatme katıldığınızda seçtiğiniz cüz bilgisi ve isteğe bağlı olarak yazdığınız takma ad Google Firebase Realtime Database üzerinde saklanır ve aynı hatimdeki kişilerce görülebilir.</p>
 <h2>5. Çeviri</h2>
@@ -23,7 +23,7 @@
 <h2>8. Çocuklar</h2>
 <p>Uygulama çocuklardan bilerek kişisel veri toplamaz.</p>
 <h2>9. Google hesabıyla giriş ve senkron</h2>
-<p>Giriş isteğe bağlıdır; uygulamanın tamamı girişsiz de kullanılabilir. Ayarlar sayfasından Google hesabınızla giriş yaparsanız Google'dan adınız, e-posta adresiniz ve hesap kimliğiniz alınır (Google Firebase Authentication). Yer imleri, ezber ilerlemesi, hatim ve okuma planı kayıtları, namaz takibi ve uygulama ayarlarınız (seçtiğiniz konum adı dahil) telefonlarınız arasında eşitlenmek için Google Firebase Realtime Database'de yalnızca hesabınıza açık bir kayıtta saklanır. Bu veriler aktarım sırasında şifrelenir, satılmaz, reklam için kullanılmaz ve üçüncü kişilerle paylaşılmaz. Ezber ses kayıtları buluta gönderilmez.</p>
+<p>Giriş isteğe bağlıdır; uygulamanın tamamı girişsiz de kullanılabilir. Ayarlar sayfasından Google hesabınızla giriş yaparsanız Google'dan adınız, e-posta adresiniz ve hesap kimliğiniz alınır (Google Firebase Authentication). Yer imleri, ezber ilerlemesi, hatim ve okuma planı kayıtları, namaz takibi ve uygulama ayarlarınız (seçtiğiniz konum dahil) telefonlarınız arasında eşitlenmek için Google Firebase Realtime Database'de yalnızca hesabınıza açık bir kayıtta saklanır. Bu veriler aktarım sırasında şifrelenir, satılmaz, reklam için kullanılmaz ve üçüncü kişilerle paylaşılmaz. Ezber ses kayıtları, Kadınlara Özel takvim kayıtları, özel gün modu ve zekât hesabına girdiğiniz tutarlar buluta gönderilmez.</p>
 <h2>10. Hesap ve veri silme</h2>
 <p>Uygulama içinden <b>Ayarlar &gt; Hesap ve senkron &gt; Hesabımı sil</b> ile hesabınızı ve buluttaki bütün verilerinizi hemen silebilirsiniz; ayrıntılar <a href="hesap-sil.html">hesap silme sayfasında</a>. Telefonunuzdaki kayıtlar uygulamayı kaldırdığınızda silinir. Ortak hatim halkalarında aldığınız cüzler ve yazdığınız ad halkanın ortak listesi olduğundan halkada kalır; halkadan çıkarak sildirebilirsiniz. Hesap ve veri silme istekleriniz için <a href="mailto:serdarbozkurt5033@gmail.com">serdarbozkurt5033@gmail.com</a> adresine de yazabilirsiniz.</p>
 <h2>11. İletişim</h2>

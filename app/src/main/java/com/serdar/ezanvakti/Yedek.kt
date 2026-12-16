@@ -12,7 +12,7 @@ object Yedek {
     private fun haric(ad: String) = ad.startsWith("com.google") || ad.contains("firebase", true) || ad.startsWith("WebView") || ad.startsWith("androidx")
 
     private fun dosyaAdlari(c: Context): List<String> =
-        File(c.applicationInfo.dataDir, "shared_prefs").listFiles()?.map { it.name.removeSuffix(".xml") }?.filterNot { haric(it) } ?: emptyList()
+        File(c.applicationInfo.dataDir, "shared_prefs").listFiles()?.map { it.name.removeSuffix(".xml") }?.filterNot { haric(it) || it == "adet_takvimi" } ?: emptyList()
 
     fun disaAktar(c: Context, uri: Uri) {
         val kok = JSONObject().put("uygulama", "Ezan Vaktim").put("surum", SURUM).put("tarih", System.currentTimeMillis())

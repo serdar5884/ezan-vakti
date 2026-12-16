@@ -37,9 +37,11 @@ object Hesap {
     private fun sp(c: Context) = c.getSharedPreferences("hesap", Context.MODE_PRIVATE)
 
     /** Senkrona girmeyen, cihaza özgü dosyalar */
-    private val HARIC_DOSYA = setOf("hesap", "guncelleme", "alarm_durum", "kuran_model", "durum_simge", "duyurular", "bildirim_ses", "tanitim")
+    private val HARIC_DOSYA = setOf("hesap", "guncelleme", "alarm_durum", "kuran_model", "durum_simge", "duyurular", "bildirim_ses", "tanitim", "adet_takvimi", "zekat")
     /** Senkrona girmeyen anahtarlar (dosya/anahtar) */
-    private val HARIC_ANAHTAR = setOf("ortak_hatim/jeton", "ortak_hatim/yenile", "ortak_hatim/uid", "ortak_hatim/jeton_son")
+    private val HARIC_ANAHTAR = setOf("ortak_hatim/jeton", "ortak_hatim/yenile", "ortak_hatim/uid", "ortak_hatim/jeton_son", "ezan/ozelGun")
+
+    private fun haric(yol: String) = yol.substringBefore('/') in HARIC_DOSYA || yol in HARIC_ANAHTAR
 
     // ---------- Durum ----------
     fun girisli(c: Context) = sp(c).getBoolean("google", false)
@@ -253,11 +255,13 @@ object Hesap {
             }
             val bulutHam = dbIstek("GET", "kullanicilar/$uid", j, null)
             val bulutO = runCatching { JSONObject(bulutHam) }.getOrNull()
-            val bulut: Map<String, String> = bulutO?.optString("v")?.takeIf { it.isNotEmpty() }?.let { jsonHarita(ac(it)) } ?: emptyMap()
+            val bulutTum: Map<String, String> = bulutO?.optString("v")?.takeIf { it.isNotEmpty() }?.let { jsonHarita(ac(it)) } ?: emptyMap()
+            // Önceki sürümlerin buluta yazdığı, artık senkrona girmeyen kayıtlar ayıklanır ve buluttan silinir
+            val bulut = bulutTum.filterKeys { !haric(it) }
             val yerel = anlik(c)
             val taban = tabanOku(c)
             val ilk = taban == null
-            val t = taban ?: emptyMap()
+            val t = (taban ?: emptyMap()).filterKeys { !haric(it) }
             val sonuc = HashMap<String, String>()
             for (k in yerel.keys + bulut.keys + t.keys) {
                 val l = yerel[k]; val b = bulut[k]; val o = t[k]
@@ -273,7 +277,7 @@ object Hesap {
             }
             val telefonDegisti = sonuc != yerel
             if (telefonDegisti) uygula(c, yerel, sonuc)
-            if (sonuc != bulut || bulutO == null) {
+            if (sonuc != bulutTum || bulutO == null) {
                 val govde = JSONObject().put("v", sikistir(haritaJson(sonuc))).put("t", System.currentTimeMillis()).put("s", 1)
                 dbIstek("PUT", "kullanicilar/$uid", j, govde.toString())
             }
