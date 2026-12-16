@@ -5430,6 +5430,7 @@ class MainActivity : Activity(), SensorEventListener {
             if (gizle != ustGizli) {
                 ustGizli = gizle
                 ustCubuk.animate().translationY(if (gizle) -(ustCubuk.height + dp(4)).toFloat() else 0f).setDuration(180).start()
+                bar.animate().translationY(if (gizle) (bar.height + dp(12)).toFloat() else 0f).setDuration(180).start()
             }
         }
         val sureAdi = Kuran.sureler[Mushaf.sureOf(okunanSayfa) - 1].ad
