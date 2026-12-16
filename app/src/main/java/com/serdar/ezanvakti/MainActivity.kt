@@ -1123,7 +1123,22 @@ class MainActivity : Activity(), SensorEventListener {
                 override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
             })
         }
-        ic.addView(aramaKutu, lp(ust = 6))
+        // Hesap: girişsizse Google ile giriş, girişliyse ad ve eşitleme durumu (dokununca Ayarlar)
+        ic.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(12), dp(10), dp(12), dp(10))
+            val girisli = Hesap.girisli(this@MainActivity)
+            val ad = Hesap.ad(this@MainActivity).ifEmpty { Hesap.eposta(this@MainActivity) }
+            addView(yazi(if (girisli) (ad.firstOrNull()?.uppercase() ?: "✓") else "G", 18f, if (girisli) VURGU_YAZI else VURGU, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(if (girisli) VURGU else (VURGU and 0x00FFFFFF) or 0x22000000, dpf(20)) },
+                LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
+            val m = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            m.addView(yazi(if (girisli) ad else "Google ile giriş yap", 15f, YAZI, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            m.addView(yazi(if (girisli) "Verilerin eşitleniyor" else "Verilerin tüm telefonlarında aynı olsun", 12f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
+            addView(m, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(yazi("›", 22f, YAZI2, true))
+            setOnClickListener { if (girisli) git { goster(Sayfa.AYAR) } else git { googleGiris() } }
+        }, lp(ust = 6))
+        ic.addView(aramaKutu, lp(ust = 10))
         ic.addView(normal); ic.addView(sonuc)
         fun bolum(baslik: String, ogeler: List<O>) {
             tumO.addAll(ogeler)
@@ -5816,8 +5831,8 @@ class MainActivity : Activity(), SensorEventListener {
                 runOnUiThread {
                     hesapMesgul = false
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    r.onSuccess { geldi -> toast(if (geldi) "Giriş yapıldı, verilerin bu telefona geldi ✓" else "Giriş yapıldı, verilerin buluta kaydedildi ✓"); if (geldi) recreate() else goster(Sayfa.AYAR) }
-                        .onFailure { e -> toast(e.message ?: "Giriş yapılamadı"); goster(Sayfa.AYAR) }
+                    r.onSuccess { geldi -> toast(if (geldi) "Giriş yapıldı, verilerin bu telefona geldi ✓" else "Giriş yapıldı, verilerin buluta kaydedildi ✓"); if (geldi) recreate() else if (sayfa == Sayfa.AYAR) goster(Sayfa.AYAR) }
+                        .onFailure { e -> toast(e.message ?: "Giriş yapılamadı"); if (sayfa == Sayfa.AYAR) goster(Sayfa.AYAR) }
                 }
             }.start()
         }
