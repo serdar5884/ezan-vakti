@@ -7340,40 +7340,48 @@ class MainActivity : Activity(), SensorEventListener {
         val ts = listOf(1, 3, 5, 10)
         val hz = listOf(0.5f, 0.75f, 1f); val hzAd = listOf("Yavaş 0.5×", "0.75×", "Normal")
         fun hizNo() = hz.indexOf(ayar.ezberHiz).let { if (it < 0) 2 else it }
-        fun cip(m: String) = yazi(m, 13.5f, VURGU, true).apply {
-            gravity = Gravity.CENTER; maxLines = 1
-            background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(16), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
         fun secDiyalog(baslik: String, l: List<String>, secili: Int, sec: (Int) -> Unit) {
             var d: AlertDialog? = null
             d = AlertDialog.Builder(this, diyalogTema()).setTitle(baslik)
                 .setSingleChoiceItems(l.toTypedArray(), secili) { _, i -> d?.dismiss(); sec(i) }
                 .setNegativeButton("Vazgeç", null).show()
         }
-        // Okuma kipi: Ayet ayet (çalışılan ayet okunup durur) ya da Sürekli (ayet bitince sıradakine geçer)
-        alan.addView(secimSeridi(listOf("Ayet ayet", "Sürekli okuma"), if (ayar.ezberSurekli) 1 else 0) { ayar.ezberSurekli = it == 1; ezberCiz(alan) },
-            LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
-        val ayarSatir = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        ayarSatir.addView(cip("↻︎  Tekrar: ${ezberTekrar} kez  ⌄").apply {
+        // Tüm ayarlar tek satırda: okuma kipi (Sürekli / Ayet ayet), tekrar, hız, tecvid
+        val hzKisa = listOf("Hız 0.5×", "Hız 0.75×", "Hız 1×")
+        fun ayarCip(m: String, dolu: Boolean = false) = yazi(m, 12.5f, if (dolu) VURGU_YAZI else VURGU, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1
+            background = if (dolu) yuvarlak(VURGU, dpf(14))
+                else yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+            setPadding(dp(4), dp(9), dp(4), dp(9))
+        }
+        val ayarSatir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun satiraEkle(v: View, agirlik: Float) = ayarSatir.addView(v, LinearLayout.LayoutParams(0, -2, agirlik).apply { marginStart = dp(3); marginEnd = dp(3) })
+        satiraEkle(ayarCip(if (ayar.ezberSurekli) "Sürekli" else "Ayet ayet", true).apply {
+            contentDescription = "Okuma: " + (if (ayar.ezberSurekli) "sürekli" else "ayet ayet") + ". Değiştirmek için dokunun"
+            setOnClickListener { ayar.ezberSurekli = !ayar.ezberSurekli; ezberCiz(alan); toast(if (ayar.ezberSurekli) "Sürekli okuma: ayet bitince sıradakine geçer" else "Ayet ayet: ayet okununca durur") }
+        }, 1.15f)
+        satiraEkle(ayarCip("↻\uFE0E ${ezberTekrar}×").apply {
             contentDescription = "Tekrar sayısı: $ezberTekrar"
             setOnClickListener { secDiyalog("Tekrar sayısı", ts.map { "$it kez" }, ts.indexOf(ezberTekrar)) { ezberTekrar = ts[it]; ezberCiz(alan) } }
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
-        ayarSatir.addView(cip("Hız: ${hzAd[hizNo()]}  ⌄").apply {
+        }, 0.8f)
+        satiraEkle(ayarCip(hzKisa[hizNo()]).apply {
             contentDescription = "Okuma hızı: ${hzAd[hizNo()]}"
             setOnClickListener {
                 val bu = this
                 secDiyalog("Okuma hızı", hzAd, hizNo()) { i ->
                     ayar.ezberHiz = hz[i]
                     medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(hz[i]) } }
-                    bu.text = "Hız: ${hzAd[i]}  ⌄"
+                    bu.text = hzKisa[i]
                 }
             }
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
-        alan.addView(ayarSatir, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
+        }, 1f)
+        satiraEkle(ayarCip(if (ayar.tecvidli) "Tecvidli" else "Düz metin").apply {
+            contentDescription = (if (ayar.tecvidli) "Tecvidli metin" else "Düz metin") + ". Değiştirmek için dokunun"
+            setOnClickListener { ayar.tecvidli = !ayar.tecvidli; ezberCiz(alan) }
+        }, 1.15f)
+        alan.addView(ayarSatir, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(13), 0, dp(13), dp(8)) })
 
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(20)) }
-        ic.addView(secimSeridi(listOf("Tecvidli", "Düz metin"), if (ayar.tecvidli) 0 else 1) { ayar.tecvidli = it == 0; ezberCiz(alan) }, lp(alt = 10))
 
         // Gösterilecek ayetler: kısa sûrede (en çok 2 mushaf sayfası) hepsi, uzun sûrede çalışılan ayetin sayfası
         val sayfalar = ezberAyetler.map { ezSayfa[it.no] ?: 0 }
