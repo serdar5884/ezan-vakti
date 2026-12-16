@@ -51,6 +51,26 @@ class EzanServisi : Service() {
             }
         }
 
+        /** "Ezanı dene": seçilen vaktin ezanını, vakit girmiş gibi bildirimiyle hemen çalar.
+         *  t = ezan sırası (0 sabah … 4 yatsı). Gerçek vakitte okunmasını engelleyecek bir durum varsa
+         *  açıklamasını döner (deneme yine de çalar); ses dosyası açılamıyorsa çalmaz. */
+        fun dene(ctx: Context, t: Int): Pair<Boolean, String?> {
+            val p = Ayarlar(ctx)
+            val ses = etkinSes(ctx, p, t)
+            if (!sesOkunabilir(ctx, ses)) return false to "Bu vaktin ezan sesi açılamıyor. Sesi yeniden seçin."
+            val vi = Takip.VAKIT_INDEX[t]
+            ctx.startForegroundService(Intent(ctx, EzanServisi::class.java).putExtra("ses", ses).putExtra("ad", VakitHesap.ADLAR[vi]))
+            val uyari = when {
+                !p.ezanAcik -> "Ezan anahtarı kapalı: gerçek vakitte okunmaz."
+                !p.ezanVakit(t) -> "${ADLAR[t]} için ezan kapalı: gerçek vakitte okunmaz."
+                !kosullarUygun(ctx, p) -> "Telefon titreşim veya sessizde: bu ayarla gerçek vakitte ezan okunmaz. " +
+                    "\"Telefon titreşim veya sessizdeyken ezan okunsun mu?\" ayarını açabilirsiniz."
+                !Alarmlar.tamZamanliIzinVar(ctx) -> "\"Alarmlar ve hatırlatıcılar\" izni kapalı: gerçek vakitte ezan okunamayabilir."
+                else -> null
+            }
+            return true to uyari
+        }
+
         /** Zil modu ve telefon görüşmesi: ezan okunabilir mi? */
         private fun kosullarUygun(ctx: Context, p: Ayarlar): Boolean {
             val am = ctx.getSystemService(AudioManager::class.java)

@@ -5975,6 +5975,8 @@ class MainActivity : Activity(), SensorEventListener {
             Triple("Alarmlar ve hatırlatıcılar izni", Alarmlar.tamZamanliIzinVar(this), "Ezanın dakikası dakikasına okunması için"),
             Triple("Pil kısıtlaması yok", pm.isIgnoringBatteryOptimizations(packageName), "Bazı telefonlar arka plandaki ezanı engelleyebilir"),
             Triple("Alarm ses seviyesi açık", am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) > 0, "Ezan alarm ses seviyesinde okunur"),
+            Triple("Zil sesi açık", am.ringerMode == android.media.AudioManager.RINGER_MODE_NORMAL || ayar.ezanSessizde,
+                "Telefon titreşim veya sessizdeyken ezan okunmaz. Aşağıdaki \"sessizdeyken de okunsun\" ayarını açabilirsiniz."),
             Triple("Ezan sesleri seçili ve okunabiliyor", secili.isNotEmpty() && sesSorunlu.isEmpty(),
                 if (secili.isEmpty()) "Hiçbir vakit için ezan seçili değil" else if (sesSorunlu.isEmpty()) "Seçili ${secili.size} vakit hazır"
                 else "Ses dosyası yok/okunamıyor: " + sesSorunlu.joinToString(", ") { EzanServisi.ADLAR[it] })
@@ -5993,6 +5995,20 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (!hepsiTamam) c.addView(anaButon("İzinleri düzelt") { altSayfa(Sayfa.IZIN) }, lp(ust = 12))
         return c
+    }
+
+    /** Seçilen vaktin ezanını bildirimiyle hemen çalar (ezan okunuyor mu, bildirim görünüyor mu denemek için) */
+    private fun ezanDene() {
+        val adlar = Array(5) { "${EzanServisi.ADLAR[it]} · ${dosyaAdi(EzanServisi.etkinSes(this, ayar, it))}" }
+        AlertDialog.Builder(this, diyalogTema())
+            .setTitle("Hangi vaktin ezanı çalsın?")
+            .setItems(adlar) { _, t ->
+                val (caldi, uyari) = runCatching { EzanServisi.dene(this, t) }.getOrElse { false to "Ezan başlatılamadı." }
+                val m = if (caldi) (if (uyari != null) "Ezan çalıyor. Not: $uyari" else "Ezan çalıyor. Bildirimdeki \"Durdur\" ile susturabilirsiniz.")
+                        else uyari ?: "Ezan çalınamadı."
+                Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Vazgeç", null).show()
     }
 
     private fun ezanSayfasi(): View {
@@ -6027,6 +6043,8 @@ class MainActivity : Activity(), SensorEventListener {
             })
             c.addView(r)
         }
+        c.addView(anaButon("▶ Ezanı dene") { ezanDene() }, lp(ust = 12))
+        c.addView(yazi("Seçtiğiniz vaktin ezanı, vakit girmiş gibi bildirimiyle hemen çalar.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         k.addView(c)
         val sk = kart(16)
         sk.addView(anahtar("Telefon titreşim veya sessizdeyken ezan okunsun mu?",

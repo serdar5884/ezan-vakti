@@ -119,6 +119,14 @@ object Alarmlar {
         return sp.getLong("sonVakit", System.currentTimeMillis())
     }
 
+    /** Saat elle ileri alınıp sonra geri getirilirse "son işlenen vakit" gelecekte kalır ve o zamana kadar
+     *  hiçbir vakitte ezan okunmaz. Vakit yalnız zamanında (en fazla 2 dk erken) işlendiği için kayıt
+     *  şimdiden 10 dk'dan fazla ilerideyse saat geri alınmış demektir: kayıt şimdiye çekilir. */
+    fun saatGeriKontrol(ctx: Context) {
+        val simdi = System.currentTimeMillis()
+        if (sonVakit(ctx) > simdi + 10 * 60_000L) durumSp(ctx).edit().putLong("sonVakit", simdi).commit()
+    }
+
     /** Vakit işlenmeye uygunsa (daha önce işlenmemişse) işaretler ve true döner: çift ezanı önler. */
     fun vakitIsle(ctx: Context, t: Long): Boolean {
         if (t <= sonVakit(ctx)) return false
@@ -129,6 +137,7 @@ object Alarmlar {
     /** Bir sonraki vakit, hatırlatma ve gece yarısı yenilemesi için alarm kurar. */
     fun planla(ctx: Context) {
         yedekIsPlanla(ctx)
+        saatGeriKontrol(ctx)
         runCatching { KadinHatirlatici.planla(ctx) }
         runCatching { HatimHatirlatici.planla(ctx) }
         val p = Ayarlar(ctx)
