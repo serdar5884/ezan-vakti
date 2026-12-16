@@ -2373,6 +2373,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var hikayeOrtu: View? = null
     private var ayarKaydirma = 0
+    private var gelismisAcik = false
 
     /** Tam ekran paylaşım kartı (Instagram hikâyesi tarzı). */
     private var paylasStil = 2
@@ -12775,21 +12776,34 @@ class MainActivity : Activity(), SensorEventListener {
                 .setPositiveButton("Tamam", null).show()
         })
 
-        // Hicri ve vakit düzeltmeleri
-        val hk = kart()
-        hk.addView(etiket("Hicri tarih"))
-        hk.addView(adimlayici("Gün düzeltmesi", ayar.hicriFark, " gün", -2, 2) { ayar.hicriFark = it })
-        k.addView(hk, lp(ust = 4, alt = 12))
-
-        val dk = kart()
-        dk.addView(etiket("Vakit düzeltmesi (dakika)"))
-        dk.addView(yazi("Camiinizin takvimiyle fark görürseniz buradan dakika ekleyip çıkarabilirsiniz.", 12.5f, YAZI2), lp(ust = 4, alt = 4))
+        // Gelişmiş ayarlar: hicri gün ve vakit dakika düzeltmeleri (varsayılan kapalı)
+        val gk = kart()
+        val gUst = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48) }
+        val gYazi = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        gYazi.addView(yazi("Gelişmiş ayarlar", 16.5f, YAZI, true))
+        gYazi.addView(yazi("Hicri gün ve vakit dakika düzeltmesi", 12.5f, YAZI2), lp(ust = 3))
+        gUst.addView(gYazi, LinearLayout.LayoutParams(0, -2, 1f))
+        val gOk = yazi(if (gelismisAcik) "⌃" else "⌄", 22f, YAZI2, true)
+        gUst.addView(gOk)
+        gk.addView(gUst)
+        val gIcerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (gelismisAcik) View.VISIBLE else View.GONE }
+        gIcerik.addView(etiket("Hicri tarih"), lp(ust = 12))
+        gIcerik.addView(adimlayici("Gün düzeltmesi", ayar.hicriFark, " gün", -2, 2) { ayar.hicriFark = it })
+        gIcerik.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(14) })
+        gIcerik.addView(etiket("Vakit düzeltmesi (dakika)"))
+        gIcerik.addView(yazi("Camiinizin takvimiyle fark görürseniz buradan dakika ekleyip çıkarabilirsiniz.", 12.5f, YAZI2), lp(ust = 4, alt = 4))
         for (i in 0 until 6) {
-            dk.addView(adimlayici(VakitHesap.ADLAR[i], ayar.duzeltme(i), " dk", -30, 30) {
+            gIcerik.addView(adimlayici(VakitHesap.ADLAR[i], ayar.duzeltme(i), " dk", -30, 30) {
                 ayar.setDuzeltme(i, it); degisti()
             })
         }
-        k.addView(dk)
+        gk.addView(gIcerik)
+        gUst.setOnClickListener {
+            gelismisAcik = !gelismisAcik
+            gIcerik.visibility = if (gelismisAcik) View.VISIBLE else View.GONE
+            gOk.text = if (gelismisAcik) "⌃" else "⌄"
+        }
+        k.addView(gk, lp(ust = 4, alt = 12))
 
         val hak = kart()
         hak.addView(etiket("Hakkında"))
