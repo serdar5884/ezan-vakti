@@ -101,7 +101,9 @@ object Ezber {
     private val GRUP: Map<Char, Int> = buildMap {
         listOf("سصث", "تط", "دضظذ", "زذظ", "كق", "هح", "اعء", "يى", "غخ").forEachIndexed { g, h -> h.forEach { putIfAbsent(it, g) } }
     }
-    private fun yakin(a: Char, b: Char) = GRUP[a] != null && GRUP[a] == GRUP[b]
+    /** Ayrıca sayılan yakın çiftler: kalın ط harfinin "d" gibi (طِ → "dı") okunması hata sayılmaz. */
+    private val CIFT = setOf("طد", "دط")
+    private fun yakin(a: Char, b: Char) = (GRUP[a] != null && GRUP[a] == GRUP[b]) || "$a$b" in CIFT
     private fun uzunSesli(c: Char) = c == 'ا' || c == 'و' || c == 'ي'
 
     /** Ağırlıklı harf mesafesi: benzer sesler 0.4, uzun ünlü ekleme/silme 0.5, diğerleri 1. */
