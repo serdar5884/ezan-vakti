@@ -23,8 +23,8 @@ data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: I
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST) + anonim giriş. */
 object OrtakHatim {
-    private const val DB = "https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app"
-    private const val API = "AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w"
+    const val DB = "https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app"
+    const val API = "AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w"
     private const val HARFLER = "ABCDEFGHJKLMNPRSTUVYZ23456789"
     const val EN_FAZLA = 5
     const val KISI_BASI_EN_FAZLA = 5
@@ -47,6 +47,20 @@ object OrtakHatim {
             return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         } finally { c.disconnect() }
     }
+
+    /** Oturumu (Google girişi sonrası) yazar; aynı kimlik hem hatim hem senkron için kullanılır. */
+    @Synchronized
+    fun oturumYaz(ctx: Context, jeton: String, yenile: String, uid: String, sure: String) {
+        sp(ctx).edit().putString("jeton", jeton).putString("yenile", yenile).putString("uid", uid)
+            .putLong("jeton_son", System.currentTimeMillis() + ((sure.toLongOrNull() ?: 3600) - 120) * 1000).apply()
+    }
+
+    /** Oturumu siler (çıkış / hesap silme). Sonraki hatim işinde yeni anonim giriş yapılır. */
+    @Synchronized
+    fun oturumSil(ctx: Context) { sp(ctx).edit().remove("jeton").remove("yenile").remove("uid").remove("jeton_son").apply() }
+
+    /** Geçerli kimlik jetonu (gerekirse yeniler / anonim giriş yapar) */
+    fun gecerliJeton(ctx: Context): String = jeton(ctx)
 
     @Synchronized
     private fun jeton(ctx: Context): String {

@@ -63,6 +63,10 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.android.play:app-update:2.1.0")
+    // Google ile giriş (Credential Manager)
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // Kur'an'a özel model için yalnız gereken işlemlerle derlenmiş küçük ONNX Runtime (bkz. ort/ ve ort-kucuk.yml)
     implementation(files("libs/onnxruntime-kucuk.aar"))
 }

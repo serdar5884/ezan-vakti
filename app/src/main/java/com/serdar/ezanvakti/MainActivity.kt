@@ -282,6 +282,26 @@ class MainActivity : Activity(), SensorEventListener {
         handler.removeCallbacks(tik); handler.post(tik)
         val uc = applicationContext
         Thread { runCatching { WidgetGuncelle.hepsi(uc); Alarmlar.planla(uc) } }.start()
+        senkronBaslat(false)
+    }
+
+    /** Google hesabıyla giriliyse bulutla eşitle (açılışta en çok 30 sn'de bir; kapanışta her zaman) */
+    private var senkronSon = 0L
+    private fun senkronBaslat(kapanis: Boolean) {
+        if (!Hesap.girisli(this)) return
+        if (!kapanis && SystemClock.uptimeMillis() - senkronSon < 30_000L) return
+        senkronSon = SystemClock.uptimeMillis()
+        val uc = applicationContext
+        Thread {
+            val geldi = runCatching { Hesap.senkron(uc) }.getOrDefault(false)
+            if (geldi) {
+                runCatching { WidgetGuncelle.hepsi(uc); Alarmlar.planla(uc) }
+                if (!kapanis) runOnUiThread {
+                    if (isFinishing || isDestroyed || !onPlanda) return@runOnUiThread
+                    if (sayfa in setOf(Sayfa.VAKIT, Sayfa.AYAR, Sayfa.TAKIP, Sayfa.KURAN, Sayfa.HATIM_LISTE)) goster(sayfa)
+                }
+            }
+        }.start()
     }
 
     override fun onStop() {
@@ -307,6 +327,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
+        senkronBaslat(true)
         EzberKayit.durdur()
         onPlanda = false
         Duyurular.dinleyici = null
@@ -5746,6 +5767,105 @@ class MainActivity : Activity(), SensorEventListener {
             }
         )
         secenekPenceresi("Bildirim sesi", "Şu an: ${Alarmlar.bildirimSesiAd(this)}", secenekler.map { it.first }) { i -> secenekler[i].second() }
+    }
+
+    // ---------- Hesap (Google ile giriş + senkron) ----------
+    private fun hesapKarti(): LinearLayout {
+        val hk = kart()
+        hk.addView(etiket("Hesap ve senkron"))
+        if (!Hesap.girisli(this)) {
+            hk.addView(yazi("Google hesabınla giriş yaparsan yer imleri, ezber ilerlemesi, hatimler, okuma yerin, namaz takibi ve ayarların bütün telefonlarında aynı olur, telefon değişince kaybolmaz. Giriş isteğe bağlıdır.", 12.5f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 4, alt = 12))
+            hk.addView(anaButon("G  Google ile giriş yap") { googleGiris() })
+        } else {
+            val ad = Hesap.ad(this); val ep = Hesap.eposta(this)
+            hk.addView(yazi(ad.ifEmpty { ep }, 16f, YAZI, true), lp(ust = 6))
+            if (ad.isNotEmpty() && ep.isNotEmpty()) hk.addView(yazi(ep, 12.5f, YAZI2), lp(ust = 2))
+            val son = Hesap.sonSenkron(this)
+            val hata = Hesap.sonHata(this)
+            val durum = when {
+                hata.isNotEmpty() -> "Son eşitleme olmadı: $hata"
+                son > 0 -> "Son eşitleme: " + java.time.Instant.ofEpochMilli(son).atZone(java.time.ZoneId.systemDefault())
+                    .let { z -> (if (z.toLocalDate() == LocalDate.now()) "bugün " else z.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("d.MM.yyyy "))) + z.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }
+                else -> "Henüz eşitlenmedi"
+            }
+            hk.addView(yazi("$durum\nVerilerin uygulama açılıp kapanırken kendiliğinden eşitlenir.", 12.5f, YAZI2).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 8, alt = 12))
+            val hb = LinearLayout(this)
+            hb.addView(anaButon("⟳  Şimdi eşitle") { simdiEsitle() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            hb.addView(ikinciButon("Çıkış yap") { hesapCikis() }, LinearLayout.LayoutParams(0, -2, 1f))
+            hk.addView(hb)
+            hk.addView(yazi("Hesabımı sil", 13f, Color.parseColor("#D9534F"), true).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4))
+                setOnClickListener { hesapSilSor() }
+            }, lp(ust = 6))
+        }
+        return hk
+    }
+
+    private var hesapMesgul = false
+
+    private fun googleGiris() {
+        if (hesapMesgul) return
+        Hesap.googleSec(this) { gJeton, hata ->
+            if (gJeton == null) { if (hata != null) toast(hata); return@googleSec }
+            hesapMesgul = true; toast("Giriş yapılıyor…")
+            val uc = applicationContext
+            Thread {
+                val r = runCatching { Hesap.girisYap(uc, gJeton) }
+                if (r.getOrDefault(false)) runCatching { WidgetGuncelle.hepsi(uc); Alarmlar.planla(uc) }
+                runOnUiThread {
+                    hesapMesgul = false
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    r.onSuccess { geldi -> toast(if (geldi) "Giriş yapıldı, verilerin bu telefona geldi ✓" else "Giriş yapıldı, verilerin buluta kaydedildi ✓"); if (geldi) recreate() else goster(Sayfa.AYAR) }
+                        .onFailure { e -> toast(e.message ?: "Giriş yapılamadı"); goster(Sayfa.AYAR) }
+                }
+            }.start()
+        }
+    }
+
+    private fun simdiEsitle() {
+        if (hesapMesgul) return
+        hesapMesgul = true; toast("Eşitleniyor…")
+        val uc = applicationContext
+        Thread {
+            val r = runCatching { Hesap.senkron(uc) }
+            if (r.getOrDefault(false)) runCatching { WidgetGuncelle.hepsi(uc); Alarmlar.planla(uc) }
+            runOnUiThread {
+                hesapMesgul = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                r.onSuccess { geldi -> toast("Eşitlendi ✓"); if (geldi) recreate() else goster(Sayfa.AYAR) }
+                    .onFailure { e -> toast(e.message ?: "Eşitlenemedi"); goster(Sayfa.AYAR) }
+            }
+        }.start()
+    }
+
+    private fun hesapCikis() {
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Çıkış yapılsın mı?")
+            .setMessage("Telefondaki verilerin kalır ama artık eşitlenmez. Yönettiğin hatim halkalarını bu telefonda yönetmek için yeniden giriş yapman gerekir.")
+            .setPositiveButton("Çıkış yap") { _, _ ->
+                val uc = applicationContext
+                Thread { runCatching { Hesap.senkron(uc) }; Hesap.cikis(uc); runOnUiThread { if (!isFinishing && !isDestroyed) { toast("Çıkış yapıldı"); goster(Sayfa.AYAR) } } }.start()
+            }.setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun hesapSilSor() {
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Hesabın silinsin mi?")
+            .setMessage("Google hesabınla bağlı Ezan Vaktim hesabın ve buluttaki bütün verilerin (yer imleri, ezber, hatim, ayarlar) kalıcı olarak silinir. Bu telefondaki veriler kalır.\n\nHatim halkalarında aldığın cüzler ve adın, o halkanın ortak listesi olduğu için halkada kalır; istersen önce halkadan çık.\n\nOnaylamak için Google hesabını bir kez daha seçeceksin.")
+            .setPositiveButton("Hesabımı sil") { _, _ ->
+                Hesap.googleSec(this) { gJeton, hata ->
+                    if (gJeton == null) { if (hata != null) toast(hata); return@googleSec }
+                    hesapMesgul = true; toast("Hesap siliniyor…")
+                    val uc = applicationContext
+                    Thread {
+                        val r = runCatching { Hesap.hesabiSil(uc, gJeton) }
+                        runOnUiThread {
+                            hesapMesgul = false
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            r.onSuccess { toast("Hesabın ve buluttaki verilerin silindi") }.onFailure { e -> toast(e.message ?: "Hesap silinemedi") }
+                            goster(Sayfa.AYAR)
+                        }
+                    }.start()
+                }
+            }.setNegativeButton("Vazgeç", null).show()
     }
 
     override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
@@ -12699,6 +12819,9 @@ class MainActivity : Activity(), SensorEventListener {
         yb.addView(yazi("Rahman ve Rahim olan Allah'ın adıyla.", 16f, YAZI2), lp(ust = 12))
         yb.addView(yazi("Küçük · Normal · Büyük · Çok büyük", 11.5f, YAZI2), lp(ust = 4))
         k.addView(yb)
+
+        // Hesap ve senkron
+        k.addView(hesapKarti())
 
         // Yedekle / Geri yükle
         val yd = kart()
