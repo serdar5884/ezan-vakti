@@ -4547,13 +4547,10 @@ class MainActivity : Activity(), SensorEventListener {
             setOnClickListener { hafizSec { yenile() } }
         }, lp(alt = 14))
         k.addView(etiket("Dinleme"), lp(ust = 4, alt = 6))
-        val tk = listOf(1, 2, 3, 5, 10)
-        k.addView(yazi("Her ayeti tekrar", 13.5f, YAZI2), lp(alt = 4))
-        k.addView(secimSeridi(tk.map { "${it}×" }, tk.indexOf(ayar.ayetTekrar).coerceAtLeast(0)) { ayar.ayetTekrar = tk[it]; yenile() }, lp(alt = 8))
         val hz = listOf(75, 100, 125, 150)
         k.addView(yazi("Okuma hızı", 13.5f, YAZI2), lp(alt = 4))
         k.addView(secimSeridi(hz.map { if (it == 100) "Normal" else "${it / 100.0}×".replace(".0×", "×") }, hz.indexOf(ayar.okumaHizi).coerceAtLeast(1)) { ayar.okumaHizi = hz[it]; yenile() }, lp(alt = 8))
-        k.addView(yazi("Ayete dokunup \"döngü\" ile bir aralığı tekrar tekrar dinleyebilirsiniz. Dinlenen ayetler telefona kaydedilir, sonra internetsiz çalar (${SesOnbellek.boyutMB(this)} MB).",
+        k.addView(yazi("Ayet tekrarını oynatıcı ekranındaki 🔁 düğmesinden seçebilirsiniz. Dinlenen ayetler telefona kaydedilir, sonra internetsiz çalar (${SesOnbellek.boyutMB(this)} MB).",
             12f, YAZI2), lp(alt = 8))
         k.addView(LinearLayout(this).apply {
             addView(ikinciButon("⬇ Kur'an'ı indir") { dlg.dismiss(); tumunuIndir() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
