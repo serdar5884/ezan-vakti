@@ -3711,6 +3711,34 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Ezber, Öğreniyorum ve Ortak hatim: yan yana üç kutu */
+    /** Çok okunan ayeti açar: okumada o ayete gider, ezberde o aralıkla ezber çalışmasını başlatır */
+    private fun mesurAyetAc(a: MesurAyetler.Ayet, ezber: Boolean) {
+        if (ezber) {
+            Ezber.setAralik(this, a.sure, a.bas..a.son)
+            ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = 0; ezSureDurumu = -1
+            goster(Sayfa.EZBER_CALIS)
+        } else okuAc(Mushaf.ayetSayfasi(this, a.sure, a.bas), a.sure, a.bas)
+    }
+
+    /** "Çok okunan ayetler": yatay kaydırılan kısayol şeridi (Âyetü'l-Kürsî, Âmenerrasûlü…) */
+    private fun mesurAyetSeridi(ezber: Boolean, sonra: (() -> Unit)? = null): View {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        kap.addView(yazi(if (ezber) "⭐ Çok okunan ayetleri ezberle" else "⭐ Çok okunan ayetler", 15.5f, YAZI, true), lp(alt = 8))
+        val sira = LinearLayout(this)
+        MesurAyetler.LISTE.forEach { a ->
+            sira.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                addView(yazi(a.ad, 14f, YAZI, true).apply { maxLines = 1 })
+                addView(yazi(a.yer, 11.5f, VURGU).apply { maxLines = 1 }, lp(ust = 2))
+                setOnClickListener { sonra?.invoke(); mesurAyetAc(a, ezber) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        kap.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) })
+        return kap.apply { layoutParams = lp(alt = 14) }
+    }
+
     private fun kuranKisayollari(): View {
         val r = LinearLayout(this)
         fun kutu(res: Int, ad: String, alt: String, tikla: () -> Unit) = LinearLayout(this).apply {
@@ -3827,6 +3855,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(bnr, lp(-1, dp(108), alt = 14))
         k.addView(okumaKarti())
         k.addView(kuranKisayollari())
+        k.addView(mesurAyetSeridi(false))
 
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(secimSeridi(listOf("Sûreler", "Cüz", "Yer İmleri"), kuranSekme) { kuranSekme = it; goster(Sayfa.KURAN) },
@@ -3861,6 +3890,12 @@ class MainActivity : Activity(), SensorEventListener {
                     liste.removeAllViews()
                     val tr = java.util.Locale("tr")
                     val q = aramaSade(kuranArama.trim())
+                    // "kürsi", "amenerrasulu" gibi aramalarda ayet en üstte çıkar
+                    for (a in MesurAyetler.ara(kuranArama)) {
+                        val r = satir("★", a.ad, "${a.yer}. ayet" + if (a.bas != a.son) "ler" else "", { mesurAyetAc(a, false) })
+                        (r.getChildAt(0) as TextView).apply { setTextColor(VURGU_YAZI); background = yuvarlak(VURGU, dpf(12)) }
+                        liste.addView(r)
+                    }
                     val sirali = when (kuranSira) {
                         1 -> Kuran.sureler.sortedBy { SureBilgi.INIS[it.no - 1] }
                         2 -> Kuran.sureler.sortedWith { a, b -> java.text.Collator.getInstance(tr).compare(a.ad, b.ad) }
@@ -6272,6 +6307,7 @@ class MainActivity : Activity(), SensorEventListener {
             else -> sk.addView(anaButon("＋  Ezberlemek için sure seç") { ezberSureEkle() }, lp(ust = 14))
         }
         k.addView(sk)
+        k.addView(mesurAyetSeridi(true))
 
         // Bugün tekrarı gelen diğer sureler
         if (due.size > 1) {
@@ -6569,9 +6605,12 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
         })
         val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        var dlg: AlertDialog? = null
+        kap.addView(mesurAyetSeridi(true) { dlg?.dismiss() })
         kap.addView(ara, LinearLayout.LayoutParams(-1, -2))
-        kap.addView(liste, LinearLayout.LayoutParams(-1, dp(380)).apply { topMargin = dp(8) })
+        kap.addView(liste, LinearLayout.LayoutParams(-1, dp(340)).apply { topMargin = dp(8) })
         val d = AlertDialog.Builder(this, diyalogTema()).setTitle("Sure ekle").setView(kap).setNegativeButton("Kapat", null).create()
+        dlg = d
         liste.setOnItemClickListener { _, _, i, _ -> Ezber.programaEkle(this, gorunen[i]); d.dismiss(); goster(Sayfa.EZBER) }
         d.show()
     }
