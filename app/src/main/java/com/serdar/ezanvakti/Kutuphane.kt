@@ -33,6 +33,8 @@ object Kutuphane {
         val gomulu: Boolean = false,
         /** Arşivde: veri ve kod durur ama kütüphanede gösterilmez. Geri açmak için false yapın. */
         val arsivde: Boolean = false,
+        /** Kitabın tamamı için resmî bağlantılar (ad, adres) */
+        val baglantilar: List<Pair<String, String>> = emptyList(),
     ) {
         val adres get() = "$VERI/$id.tsv.gz"
     }
@@ -88,6 +90,11 @@ object Kutuphane {
             sha256 = "f499385baf898eae12c4e63dbf671d42a5faac5175ceb4c9797f937a60645a2a",
             acikBoyut = 82_172L,
             gomulu = true, // 14.12.2026: küçük olduğu için uygulamaya gömüldü (assets/kutuphane)
+            baglantilar = listOf(
+                "1. Cilt" to "https://dijital.diyanet.gov.tr/e-kitap/riyazus-salihin-metin-ve-ceviri-1/dib/hadis-ve-siyer/2335",
+                "2. Cilt" to "https://dijital.diyanet.gov.tr/e-kitap/riyazus-salihin-metin-ve-ceviri-2/dib/hadis-ve-siyer/2336",
+                "3. Cilt" to "https://dijital.diyanet.gov.tr/e-kitap/riyazus-salihin-metin-ve-ceviri-3/dib/hadis-ve-siyer/386",
+            ),
         ),
     )
 
