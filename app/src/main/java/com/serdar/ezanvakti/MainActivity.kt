@@ -4534,17 +4534,16 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ayetMenusu(i: Int) {
         val a = sayfaAyetleri.getOrNull(i) ?: return
         val su = Kuran.sureler[a.sure - 1]
-        val secenekler = listOf("▶  Bu ayetten dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle",
-            if (donguBas >= 0) "⏹  Döngüyü kapat" else "🔁  Bu ayetten sayfa sonuna döngü", "↻  Bu ayetten ezberle")
+        val secenekler = listOf("▶  Bu âyeti dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle",
+            "🔁  Buradan sayfa sonuna kadar oku", "↻  Bu ayetten ezberle")
         secenekPenceresi("${su.ad} Sûresi, ${a.ayet}. ayet", a.meal.ifEmpty { null }, secenekler) { w ->
             when (w) {
-                0 -> sayfaDinle(i)
+                0 -> sayfaDinle(i, 1)
                 1 -> { Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Yer imlerine eklendi"); barGuncelle() }
                 2 -> hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
                 3 -> { ayar.kaldigiSayfa = okunanSayfa; ayar.kaldigiSure = a.sure; ayar.kaldigiAyet = a.ayet
                     Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)") }
-                4 -> if (donguBas >= 0) { donguBas = -1; toast("Döngü kapatıldı") }
-                     else { donguBas = i; toast("${a.ayet}. ayetten sayfa sonuna kadar tekrar okunacak"); sayfaDinle(i) }
+                4 -> { toast("${a.ayet}. âyetten sayfa sonuna kadar okunacak"); sayfaDinle(i, 2) }
                 5 -> { ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
             }
         }
@@ -4562,8 +4561,10 @@ class MainActivity : Activity(), SensorEventListener {
         yer.first.post { gorunureKaydir(yer.first, yer.second) }
     }
 
-    private fun sayfaDinle(i: Int) {
-        medyaDurdur()
+    /** mod: 0 sürekli (sonraki sayfalara da geçer), 1 yalnız seçilen âyet, 2 seçilen âyetten sayfa sonuna kadar */
+    private var dinleModu = 0
+    private fun sayfaDinle(i: Int, mod: Int = 0) {
+        medyaDurdur(); dinleModu = mod
         if (sayfaAyetleri.isEmpty()) return
         sesListesi = sayfaAyetleri.map { SesOnbellek.kaynak(this, ayar.hafiz, it.sure, it.ayet) }
         tekrarSayac = 0
@@ -5016,6 +5017,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (i >= sesListesi.size) {
             // Döngü açıksa aynı aralığı tekrar oku
             if (donguBas >= 0 && donguBas < sesListesi.size) { tekrarSayac = 0; ayetSesCal(donguBas); return }
+            if (dinleModu == 2) { dinleModu = 0; caliyor = -1; vurgula(-1); barGuncelle(); return }
             // Sayfa bitti: sonraki sayfaya geç ve okumaya devam et
             if (okunanSayfa < Mushaf.SAYFA_SAYISI) { sayfaSonuDevam = true; okuAc(okunanSayfa + 1) } else { caliyor = -1; barGuncelle() }
             return
@@ -5040,7 +5042,7 @@ class MainActivity : Activity(), SensorEventListener {
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
                 tekrarSayac++
-                if (tekrarSayac < ayar.ayetTekrar) ayetSesCal(i) else { tekrarSayac = 0; ayetSesCal(i + 1) }
+                if (tekrarSayac < ayar.ayetTekrar) ayetSesCal(i) else { tekrarSayac = 0; if (dinleModu == 1) { dinleModu = 0; medyaDurdur(); vurgula(-1); barGuncelle() } else ayetSesCal(i + 1) }
             }
             mp.setOnErrorListener { _, _, _ -> if (medya === mp) sesHatasi(i, kaynak); true }
             mp.prepareAsync()
