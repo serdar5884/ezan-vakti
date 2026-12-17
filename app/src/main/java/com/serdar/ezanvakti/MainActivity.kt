@@ -10854,6 +10854,17 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi("Kaynak: ${e.kaynak}", 12f, YAZI2).apply { setLineSpacing(dpf(2), 1f) })
         if (e.lisans.isNotEmpty()) c.addView(yazi(e.lisans, 12f, YAZI2).apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 6))
         c.addView(yazi("Sürüm ${e.surum}", 12f, YAZI2), lp(ust = 6))
+        if (e.baglantilar.isNotEmpty()) {
+            c.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, dp(1), ust = 14, alt = 10))
+            c.addView(yazi("Kitabın tamamı", 16f, YAZI, true))
+            c.addView(yazi("Diyanet Dijital Kütüphane'de okuyabilir veya indirebilirsiniz.", 12.5f, YAZI2), lp(ust = 4))
+            for ((ad, adres) in e.baglantilar) {
+                c.addView(yazi("📖\uFE0E  $ad  ›", 15f, VURGU, true).apply {
+                    setPadding(0, dp(8), 0, dp(8))
+                    setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adres))) }.onFailure { toast("Tarayıcı açılamadı") } }
+                }, lp(ust = 4))
+            }
+        }
         return c
     }
 
