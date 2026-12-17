@@ -990,7 +990,7 @@ class MainActivity : Activity(), SensorEventListener {
         menuCiz()
         if (s == Sayfa.SURE && !tanitimGoruldu("kuran")) handler.postDelayed({
             if (sayfa == Sayfa.SURE && tanitimOrtu == null) tanitimBaslat("kuran", listOfNotNull(
-                if (ayar.tecvidRenk && ayar.kuranYazi == 0) Triple("metin", "Tecvid renkleri", "Renkli bir harfe dokun: hangi tecvid kuralı olduğunu, açıklamasını ve okunuşunu gösterir.")
+                if (ayar.tecvidRenk) Triple("metin", "Tecvid renkleri", "Renkli bir harfe dokun: hangi tecvid kuralı olduğunu, açıklamasını ve okunuşunu gösterir.")
                 else Triple("metin", "Ayet menüsü", "Bir ayete dokun: dinle, meal, kaydet ve paylaş seçenekleri çıkar."),
                 Triple("sureAdi", "Sûre hakkında", "Sûre adına dokun: iniş yeri, ayet sayısı ve kısa tanıtım kartı açılır.")))
         }, 1500)
@@ -4216,7 +4216,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Kur'an yazı tipleri: (ad, açıklama) — sıra ayar.kuranYazi değeridir */
     private val YAZI_TIPLERI = listOf(
         "Medine hattı" to "Osmanî imla · tecvid renkleri kullanılabilir",
-        "Türkiye hattı" to "Diyanet metni",
+        "Türkiye hattı" to "Diyanet metni · tecvid renkleri kullanılabilir",
         "Türkiye hattı (kalın)" to "Diyanet metni · kalın",
         "Nesih" to "Diyanet metni · Noto Naskh"
     )
@@ -4457,7 +4457,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
         k.addView(menuSatiri("Aa", "Yazı tipi", YAZI_TIPLERI.getOrNull(ayar.kuranYazi)?.first ?: "") { dlg.dismiss(); yaziTipiSec() }, lp(alt = 6))
         k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
-            else "Türkiye hattı: Diyanet İşleri Başkanlığı Kur'an-ı Kerim metni. Tecvid renkleri yalnızca Medine hattında gösterilir.",
+            else "Türkiye hattı: Diyanet İşleri Başkanlığı Kur'an-ı Kerim metni. Tecvid renkleri kullanılabilir.",
             12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER
@@ -4472,8 +4472,8 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Sayfa geçişi"), lp(ust = 6, alt = 6))
         k.addView(secimSeridi(listOf("Kayarak", "Yumuşak", "Yaprak"), ayar.sayfaGecis) { ayar.sayfaGecis = it; yenile() }, lp(alt = 8))
         k.addView(anahtar("Ekran açık kalsın", "Okurken ekran kararmaz", ayar.ekranAcik) { ayar.ekranAcik = it; window.decorView.keepScreenOn = it }, lp(alt = 10))
-        if (ayar.kuranYazi == 0) k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
-        if (ayar.tecvidRenk && ayar.kuranYazi == 0) {
+        k.addView(anahtar("Tecvid renkleri", "Tecvid kuralı olan harfler renkli gösterilir", ayar.tecvidRenk) { ayar.tecvidRenk = it; yenile() })
+        if (ayar.tecvidRenk) {
             val lej = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
             Mushaf.TECVID.values.distinctBy { it.first }.chunked(2).forEach { cift ->
                 val r = LinearLayout(this)
@@ -5081,6 +5081,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Ayetin Arapça metni: tecvid renkli (varsa), ilk ayetteki besmele ayıklanmış. */
     private fun arapcaMetin(a: SayfaAyet): CharSequence {
         val renkli = ayar.tecvidRenk && ayar.kuranYazi == 0 && a.tecvid.isNotEmpty()
+        // Türkiye hattında tecvid: Diyanet metni kurallara göre işaretlenir (internet gerekmez)
+        val renkliTr = ayar.tecvidRenk && ayar.kuranYazi != 0 && Kuran.diyanetVar(applicationContext, a.sure, a.ayet)
         // Hizb işareti (۞) ayet sonundaki durakla yan yana ikinci bir süs gibi görünüyordu: kaldırıldı
         var ham = (if (renkli) a.tecvid else a.arapca).replace("\u06DE", "").replace("  ", " ").trim()
         if (a.ayet == 1 && a.sure != 1 && a.sure != 9) {
@@ -5099,6 +5101,7 @@ class MainActivity : Activity(), SensorEventListener {
             ham = sb.toString()
         }
         if (!renkli && ayar.kuranYazi != 0 && !Kuran.diyanetVar(applicationContext, a.sure, a.ayet)) ham = turkiyeImla(ham)
+        if (renkliTr) return Mushaf.tecvidMetni(TurkiyeTecvid.isaretle(ham), ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) }
         return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
     }
 
