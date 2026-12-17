@@ -6278,7 +6278,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var mikDugme: TextView? = null
     private var mikYazi: TextView? = null
     private var gozAt = false
-    private var ezberTekrar = 3
+    private var ezberTekrar: Int
+        get() = ayar.ezberTekrar
+        set(v) { ayar.ezberTekrar = v }
     private var tekrarKalan = 0
 
     /** Kur'an'a özel okuma kontrolü ve tecvid: ayrı indirilen model (uygulamaya gömülü değil) */

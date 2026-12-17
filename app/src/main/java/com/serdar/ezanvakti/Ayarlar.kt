@@ -331,6 +331,10 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putBoolean("kerahatBildirim", v).apply()
 
     /** Mushaf dinlerken her ayetin tekrar sayısı */
+    var ezberTekrar: Int
+        get() = sp.getInt("ezberTekrar", 3)
+        set(v) = sp.edit().putInt("ezberTekrar", v).apply()
+
     var ayetTekrar: Int
         get() = sp.getInt("ayetTekrar", 1)
         set(v) = sp.edit().putInt("ayetTekrar", v).apply()
