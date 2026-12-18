@@ -10,7 +10,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            // Yalnız bulut emülatör testi (ekran-test.yml) için: x86_64 de eklenir. Mağaza derlemelerinde yok.
+            if (System.getenv("EMULATOR_ABI") == "1") abiFilters += "x86_64"
+        }
         applicationId = "com.serdar.ezanvakti"
         minSdk = 26
         targetSdk = 36
