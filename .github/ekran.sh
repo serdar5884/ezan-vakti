@@ -26,5 +26,23 @@ PY
   echo "$1 -> $b" >> ekranlar/dokunma.txt
   [ -n "$b" ] && adb shell input tap $b
 }
+git_() { adb shell am start -n $P/.MainActivity --es sayfa "$1" >/dev/null 2>&1; sleep 4; }
 dokun "Başlayalım"; sleep 2
-dokun "İl / ilçe seç"; sleep 3; snap x_il; dump x_il
+dokun "Devam"; sleep 2
+dokun "Devam"; sleep 2
+dokun "Bismillah"; sleep 6
+snap 01_ana; dump 01_ana
+adb shell input swipe 540 1800 540 700 400; sleep 2; snap 02_ana_asagi; dump 02_ana_asagi
+dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
+adb shell input keyevent 4; sleep 2
+git_ kuran; snap 04_kuran; dump 04_kuran
+dokun "Bakara"; sleep 5; snap 05_mushaf; dump 05_mushaf
+adb shell input keyevent 4; sleep 2
+git_ kible; snap 06_kible
+git_ zikir; snap 07_zikir
+git_ hatim; snap 08_hatim
+git_ dualar; snap 09_dualar
+git_ kutuphane; snap 10_kutuphane
+git_ takvim; snap 11_takvim
+adb logcat -d -b crash > ekranlar/cokme.txt
+adb shell pidof $P > ekranlar/calisiyor.txt
