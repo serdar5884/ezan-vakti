@@ -5,7 +5,7 @@ Kimlik bilgisi google-github-actions/auth adımının yazdığı dosyadan gelir
 
 Kullanım:
   python play_yukle.py dene                      # yalnız bağlantı ve izin denemesi, hiçbir şey yüklemez
-  python play_yukle.py yukle DOSYA.aab AD [draft|completed]   # AAB'yi kapalı test kanalına yükler (varsayılan: taslak)
+  python play_yukle.py yukle DOSYA.aab AD [draft|completed] [KANAL]   # AAB'yi kanala yükler (varsayılan: kapalı test, taslak; KANAL=production üretim)
 """
 import sys
 from urllib.parse import quote
@@ -32,12 +32,15 @@ def kontrol(yanit, ne):
     return yanit.json() if yanit.content else {}
 
 
-def kanal_bul(s, eid):
+def kanal_bul(s, eid, ad=None):
+    ad = ad or KANAL
+    if ad == "production":
+        return "production", []
     kanallar = kontrol(s.get(f"{API}/edits/{eid}/tracks"), "kanalları oku").get("tracks", [])
     for k in kanallar:
-        if k["track"].strip().lower() == KANAL.lower():
+        if k["track"].strip().lower() == ad.lower():
             return k["track"], kanallar
-    print(f"HATA: Play'de '{KANAL}' adlı kanal bulunamadı. Kanallar: {[k['track'] for k in kanallar]}")
+    print(f"HATA: Play'de '{ad}' adlı kanal bulunamadı. Kanallar: {[k['track'] for k in kanallar]}")
     s.delete(f"{API}/edits/{eid}")
     sys.exit(1)
 
@@ -58,10 +61,10 @@ def dene():
         print("Düzenleme silindi, Play'de hiçbir şey değişmedi.")
 
 
-def yukle(dosya, ad, durum="draft"):
+def yukle(dosya, ad, durum="draft", kanal=None):
     s = oturum()
     eid = kontrol(s.post(f"{API}/edits", json={}), "düzenleme aç")["id"]
-    hedef, _ = kanal_bul(s, eid)
+    hedef, _ = kanal_bul(s, eid, kanal)
     with open(dosya, "rb") as f:
         paket = kontrol(
             s.post(
@@ -91,7 +94,7 @@ def yukle(dosya, ad, durum="draft"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["dene"]:
         dene()
-    elif sys.argv[1:2] == ["yukle"] and len(sys.argv) in (4, 5) and (len(sys.argv) == 4 or sys.argv[4] in ("draft", "completed")):
+    elif sys.argv[1:2] == ["yukle"] and len(sys.argv) in (4, 5, 6) and (len(sys.argv) == 4 or sys.argv[4] in ("draft", "completed")):
         yukle(*sys.argv[2:])
     else:
         print(__doc__)

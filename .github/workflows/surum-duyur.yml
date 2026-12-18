@@ -11,6 +11,12 @@ on:
         description: "Duyurulacak sürümün son sayısı (ör. 1.0.290 için 290)"
         required: true
         type: string
+      kanal:
+        description: "Play kanalı: kapali-test (Ezanvaktim, doğrudan yayınlanır) ya da uretim (taslak olarak eklenir, incelemeye gönderme Play Console'da)"
+        required: false
+        default: kapali-test
+        type: choice
+        options: [kapali-test, uretim]
 
 permissions:
   contents: write
@@ -44,12 +50,17 @@ jobs:
           workload_identity_provider: projects/917302348003/locations/global/workloadIdentityPools/github/providers/github-actions
           service_account: play-yukleme@project-edfa43bc-ac39-4519-8bf.iam.gserviceaccount.com
 
-      - name: Play Store'a yükle (kapalı test)
+      - name: Play Store'a yükle
         env:
           SURUM: ${{ inputs.surum }}
+          KANAL: ${{ inputs.kanal }}
         run: |
           pip install -q google-auth requests
-          python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab "1.0.$SURUM" "$PLAY_DURUM"
+          if [ "$KANAL" = uretim ]; then
+            python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab "1.0.$SURUM" draft production
+          else
+            python .github/play/play_yukle.py yukle EzanVakti-PlayStore.aab "1.0.$SURUM" "$PLAY_DURUM"
+          fi
 
       - name: Ön sürümü son sürüm yap
         env:
