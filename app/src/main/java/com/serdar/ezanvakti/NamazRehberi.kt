@@ -178,6 +178,24 @@ object NamazRehberi {
         "tebbet" to (1..5).map { 111 to it }
     )
 
+    /** Sûreler besmeleyle başlar: Kur'an'dan okunanlarda (Fâtiha dahil) metnin ve sesin başına besmele eklenir.
+     *  Diyanet metninden alınan zamm-ı sûrelerde besmele de Diyanet yazımıyla (assets/diyanet_kuran.txt 1|1). */
+    private val DIYANET_YAZIMI = setOf("duha", "insirah", "tin", "kadr", "zilzal", "adiyat", "karia", "tekasur", "humeze",
+        "fil", "kureys", "maun", "kafirun", "nasr", "tebbet")
+    private const val BESMELE_DIYANET = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحٖيمِ"
+    fun besmeleli(anahtar: String): Dua? {
+        val d = DUALAR[anahtar] ?: return null
+        if (anahtar == "besmele" || !AYETLER.containsKey(anahtar)) return d
+        val b = DUALAR.getValue("besmele")
+        val ar = if (anahtar in DIYANET_YAZIMI) BESMELE_DIYANET else b.arapca
+        return d.copy(arapca = ar + "\n" + d.arapca, okunus = b.okunus + "\n" + d.okunus, anlam = b.anlam + "\n" + d.anlam)
+    }
+    /** Hafız sesi: sûre besmeleyle başlamıyorsa (Fâtiha'nın 1. âyeti zaten besmele) önce besmele çalınır */
+    fun sesSirasi(anahtar: String): List<Pair<Int, Int>>? {
+        val l = AYETLER[anahtar] ?: return null
+        return if (anahtar == "besmele" || l.firstOrNull() == (1 to 1)) l else listOf(1 to 1) + l
+    }
+
     /** "Namaz Sûreleri ve Duaları" listesinin grupları ve sırası */
     data class SureGrubu(val ad: String, val anahtarlar: List<String>)
     val SURE_GRUPLARI = listOf(
