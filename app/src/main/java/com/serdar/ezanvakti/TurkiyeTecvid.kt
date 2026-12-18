@@ -144,7 +144,7 @@ object TurkiyeTecvid {
         // Med-i ârız: ayet sonundaki son harften önceki uzun ünlü
         if (sonHarf > 0) {
             val j = sonHarf - 1; val c = cl[j]
-            if (kod[j] == null && c.ciplak && (c.harf == VAV || c.harf == YA || c.harf == ELIF)) ata(listOf(j), 'p')
+            if (kod[j] == null && c.ciplak && (c.harf == VAV || c.harf == YA || c.harf == ELIF)) ata(listOf(j), 'r')
         }
         // Çıktı: "[kod[parça]"
         val sb = StringBuilder(t.length + 64); var i = 0

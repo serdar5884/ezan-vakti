@@ -19,8 +19,10 @@ object Tecvid {
     val KURALLAR: LinkedHashMap<String, TecvidKurali> = linkedMapOf(
         "madda_normal" to TecvidKurali("Med-i Tabîî", 0xFFD98C1A.toInt(),
             "Tabii med: Med harfi (ا و ي) sükûnlu ve kendinden önceki harf uygun harekeliyse 1 elif miktarı (2 hareke) uzatılır."),
-        "madda_permissible" to TecvidKurali("Med-i Câiz / Ârız", 0xFFE0A020.toInt(),
-            "Câiz (munfasıl) med: Med harfinden sonra başka kelimede hemze gelir. Ârız med: Durakta son harf sükûnlanır. Kıraate göre 1 ile 4 elif arası uzatılabilir."),
+        "madda_permissible" to TecvidKurali("Med-i Munfasıl (Câiz)", 0xFFE0A020.toInt(),
+            "Med harfi kelimenin sonunda olur, sonraki kelime hemze ile başlar. Kıraate göre 1 ile 4 elif arası uzatılabilir; kısa da okunabildiği için câiz med de denir."),
+        "madda_arid" to TecvidKurali("Med-i Ârız", 0xFFE0A020.toInt(),
+            "Med harfinden sonraki harf, durakta (ayet sonunda veya durak işaretinde) durulunca sükûnlanır. 1, 2 ya da 3 elif miktarı uzatılabilir; geçerek okunursa tabii med gibi okunur."),
         "madda_obligatory" to TecvidKurali("Med-i Muttasıl", 0xFFC0392B.toInt(),
             "Vâcib med: Med harfinden sonra aynı kelimede hemze gelir. 2,5 ya da 4 elif miktarı uzatılır; kısa okunmaz."),
         "madda_necessary" to TecvidKurali("Med-i Lâzım", 0xFF8E1B1B.toInt(),
@@ -89,7 +91,7 @@ object Tecvid {
             if (sinif != null && ic != null) {
                 val bas = sb.length
                 sb.append(ic)
-                KURALLAR[sinif]?.let { k ->
+                kuralSec(sinif, isaretli.substring(m.range.last + 1))?.let { k ->
                     sb.setSpan(ForegroundColorSpan(k.renk), bas, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     sb.setSpan(object : ClickableSpan() {
                         override fun onClick(widget: View) = dokun(k)
@@ -102,6 +104,27 @@ object Tecvid {
         sb.append(isaretli.substring(i))
         while (sb.isNotEmpty() && sb.last().isWhitespace()) sb.delete(sb.length - 1, sb.length)
         return sb
+    }
+
+    /**
+     * Quran.com verisi munfasıl (câiz) ve ârız meddi tek sınıfla (madda_permissible) işaretler.
+     * Munfasıl kelime sonunda olur (sonraki kelime hemzeyle başlar); ârızda med harfinden sonra
+     * aynı kelimede durakta sükûnlanan bir harf daha vardır. Böylece ikisi ayrılır.
+     */
+    private fun kuralSec(sinif: String, sonrasi: String): TecvidKurali? {
+        if (sinif != "madda_permissible") return KURALLAR[sinif]
+        val duz = ETIKET.replace(sonrasi) { it.groups[2]?.value ?: "" }
+        return KURALLAR[if (kelimeDevamEder(duz)) "madda_arid" else "madda_permissible"]
+    }
+
+    /** Verilen metnin başında, ilk boşluktan önce temel (harekesiz sayılan) bir Arap harfi var mı? */
+    fun kelimeDevamEder(sonrasi: String): Boolean {
+        for ((i, c) in sonrasi.withIndex()) {
+            if (c.isWhitespace()) return false
+            // Okunmayan elif (ا۟, örn. قَالُوٓا۟) kelimeyi sürdürmez
+            if (temelMi(c) && !(normal(c) == 'ا' && sonrasi.getOrNull(i + 1) == '\u06DF')) return true
+        }
+        return false
     }
 
     private fun temelMi(c: Char) = (c in 'ء'..'غ') || (c in 'ف'..'ي') || c == 'ٱ' || c == 'ک' || c == 'ی' || c == 'ہ'
@@ -125,7 +148,7 @@ object Tecvid {
         for (m in ETIKET.findAll(isaretli)) {
             isaretli.substring(i, m.range.first).forEach { u.append(it); kural.add(null) }
             val sinif = m.groups[1]?.value; val ic = m.groups[2]?.value
-            if (sinif != null && ic != null) { val k = KURALLAR[sinif]; ic.forEach { u.append(it); kural.add(k) } }
+            if (sinif != null && ic != null) { val k = kuralSec(sinif, isaretli.substring(m.range.last + 1)); ic.forEach { u.append(it); kural.add(k) } }
             i = m.range.last + 1
         }
         isaretli.substring(i).forEach { u.append(it); kural.add(null) }

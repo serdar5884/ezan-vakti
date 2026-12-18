@@ -286,7 +286,7 @@ object Mushaf {
     /** Tecvid kuralları: kod → (ad, renk) */
     val TECVID = linkedMapOf(
         'h' to ("Hemze-i vasl" to "#AAAAAA"), 's' to ("Okunmayan harf" to "#AAAAAA"), 'l' to ("Lâm-ı şemsiyye" to "#AAAAAA"),
-        'n' to ("Med-i tabîî" to "#537FFF"), 'p' to ("Med-i câiz" to "#4050FF"), 'o' to ("Med-i vâcib (muttasıl)" to "#2144C1"),
+        'n' to ("Med-i tabîî" to "#537FFF"), 'p' to ("Med-i munfasıl (câiz)" to "#4050FF"), 'r' to ("Med-i ârız" to "#4050FF"), 'o' to ("Med-i vâcib (muttasıl)" to "#2144C1"),
         'm' to ("Med-i lâzım" to "#000EBC"), 'q' to ("Kalkale" to "#DD0008"), 'c' to ("İhfâ-i şefevî" to "#D500B7"),
         'f' to ("İhfâ" to "#9400A8"), 'w' to ("İdgâm-ı şefevî" to "#58B800"), 'i' to ("İklâb" to "#26BFFD"),
         'a' to ("İdgâm-ı meal-ğunne" to "#169777"), 'u' to ("İdgâm-ı bilâ-ğunne" to "#169200"),
@@ -296,7 +296,7 @@ object Mushaf {
 
     /** "[q[ق]" biçimli tecvid işaretlerini renkli metne çevirir; koyu temada gri tonlar açılır. */
     /** Mushaf tecvid kodu → Tecvid.KURALLAR anahtarı (açıklama kartı için) */
-    val TECVID_ANAHTAR = mapOf('h' to "ham_wasl", 's' to "slnt", 'l' to "laam_shamsiyah", 'n' to "madda_normal", 'p' to "madda_permissible",
+    val TECVID_ANAHTAR = mapOf('h' to "ham_wasl", 's' to "slnt", 'l' to "laam_shamsiyah", 'n' to "madda_normal", 'p' to "madda_permissible", 'r' to "madda_arid",
         'o' to "madda_obligatory", 'm' to "madda_necessary", 'q' to "qalaqah", 'c' to "ikhafa_shafawi", 'f' to "ikhafa", 'w' to "idgham_shafawi",
         'i' to "iqlab", 'a' to "idgham_ghunnah", 'u' to "idgham_wo_ghunnah", 'd' to "idgham_mutajanisayn", 'b' to "idgham_mutaqaribayn", 'g' to "ghunnah")
 
@@ -307,11 +307,15 @@ object Mushaf {
             ssb.append(ham.substring(son, m.range.first))
             val bas = ssb.length
             ssb.append(m.groupValues[2])
-            var renk = android.graphics.Color.parseColor(TECVID[m.groupValues[1][0]]?.second ?: "#000000")
+            // Medine verisi munfasıl ve ârız meddi aynı kodla ('p') verir: kelime içinde kalırsa ârızdır
+            val kod0 = m.groupValues[1][0].let { k ->
+                if (k == 'p' && Tecvid.kelimeDevamEder(TECVID_RE.replace(ham.substring(m.range.last + 1)) { it.groupValues[2] })) 'r' else k
+            }
+            var renk = android.graphics.Color.parseColor(TECVID[kod0]?.second ?: "#000000")
             if (koyu && (renk == android.graphics.Color.parseColor("#000EBC"))) renk = android.graphics.Color.parseColor("#6C7BFF")
             ssb.setSpan(android.text.style.ForegroundColorSpan(renk), bas, ssb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (dokun != null) {
-                val kod = m.groupValues[1][0]; val r = renk; val parca = m.groupValues[2]
+                val kod = kod0; val r = renk; val parca = m.groupValues[2]
                 // Ayetteki kelime sırası (1'den): harf içeren parçalar sayılır, durak işaretleri sayılmaz
                 val once = TECVID_RE.replace(ham.substring(0, m.range.first)) { it.groupValues[2] }
                 val kelime = once.split(' ').count { t -> t.any { it in '\u0621'..'\u064A' || it == '\u0671' } } +
