@@ -7897,7 +7897,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun duaGoster(anahtar: String) {
-        val d = NamazRehberi.DUALAR[anahtar] ?: return
+        val d = NamazRehberi.besmeleli(anahtar) ?: return
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
         c.addView(yazi(d.arapca, 24f, YAZI).apply {
             typeface = trHat; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1.1f)
@@ -7907,7 +7907,7 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(etiket("Anlamı"), lp(alt = 4))
         c.addView(yazi(d.anlam, 14f, YAZI2).apply { setLineSpacing(0f, 1.2f) })
         // Sesli dinleme yalnız hafız kaydı olanlarda (Kur'an'dan okunanlar); diğerleri için imam kaydı eklenecek
-        val ayetler = NamazRehberi.AYETLER[anahtar]
+        val ayetler = NamazRehberi.sesSirasi(anahtar)
         val b = AlertDialog.Builder(this, diyalogTema()).setTitle(d.ad).setView(ScrollView(this).apply { addView(c) })
             .setPositiveButton("Tamam", null)
         if (ayetler != null) b.setNeutralButton("🔊 Dinle", null)
@@ -7924,7 +7924,7 @@ class MainActivity : Activity(), SensorEventListener {
             val ad = NamazRehberi.DUALAR[key]?.ad ?: continue
             ak.addView(yazi("▶  $ad dinle", 12.5f, VURGU_YAZI, true).apply {
                 background = yuvarlak(VURGU, dpf(12)); setPadding(dp(10), dp(6), dp(12), dp(6))
-                setOnClickListener { once(); hafizSirali(NamazRehberi.AYETLER[key]!!); toast("Saad el-Gâmidî · $ad") }
+                setOnClickListener { once(); hafizSirali(NamazRehberi.sesSirasi(key)!!); toast("Saad el-Gâmidî · $ad") }
             })
         }
         return ak
