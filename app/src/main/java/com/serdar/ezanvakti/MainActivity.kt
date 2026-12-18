@@ -5338,6 +5338,11 @@ class MainActivity : Activity(), SensorEventListener {
         b.addView(ikinciButon("Tüm kurallar") { d.dismiss(); mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         b.addView(anaButon("Tamam") { d.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f))
         k.addView(b, lp(ust = 18))
+        // Renkleri tek dokunuşla kapat: okuma ayarlarındaki "Tecvid renkleri" anahtarıyla aynı ayar
+        k.addView(ikinciButon("Tecvid renklerini kapat") {
+            d.dismiss(); ayar.tecvidRenk = false; goster(Sayfa.SURE)
+            toast("Tecvid renkleri kapatıldı. Okuma ayarlarından yeniden açabilirsiniz.")
+        }, lp(-1, -2, ust = 10))
         Ceviri.uygula(this, k)
         d.setContentView(k); d.window?.setLayout(-1, -2); d.show()
     }
