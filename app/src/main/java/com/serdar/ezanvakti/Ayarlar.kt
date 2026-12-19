@@ -246,7 +246,7 @@ class Ayarlar(ctx: Context) {
     var ezberMeal: Boolean
         get() = sp.getBoolean("ezberMeal", false)
         set(v) = sp.edit().putBoolean("ezberMeal", v).apply()
-    /** Ezber kontrol seviyesi (Kur'an'a özel dinlemeyle): 0 tecvidsiz (yalnız kelime), 1 tecvidli kolay (açık okuma hataları da), 2 tecvidli zor (tecvid hataları da) */
+    /** Ezber kontrol seviyesi (Kur'an'a özel dinlemeyle): 0 tecvidsiz (yalnız kelime), 1 tecvidli kolay (okuma hataları ve belirgin tecvid eksikleri), 2 tecvidli zor (her tecvid eksiği) */
     var ezberSeviye: Int
         get() = sp.getInt("ezberSeviye", 0)
         set(v) = sp.edit().putInt("ezberSeviye", v).apply()

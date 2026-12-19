@@ -69,8 +69,12 @@ class AyetRef(val sure: Int, val ayet: Int, val kelimeler: List<String>, val ph:
 
 class Birim(val s: Int, val e: Int, val tur: Int, val kelime: Int, val hedef: Int, val kural: Int, val harf: Char)
 
-/** Okuma notu: agir = açık hata (lahn-i celî), değilse tecvid inceliği (lahn-i hafî) */
-class OkumaNotu(val kelime: Int, val kural: String, val agir: Boolean, val mesaj: String)
+/**
+ * Okuma notu: agir = açık hata (lahn-i celî), değilse tecvid inceliği (lahn-i hafî).
+ * kolay = ezberin "Tecvidli kolay" seviyesinde de hata sayılır (belirgin eksik); false ise yalnız "Tecvidli zor"da sayılır
+ * (biraz kısa kalan med, zayıf gunne ya da kalkale gibi).
+ */
+class OkumaNotu(val kelime: Int, val kural: String, val agir: Boolean, val mesaj: String, val kolay: Boolean = true)
 
 object Fonetik {
     const val DOSYA = "kuran_fonetik.tsv.gz"
@@ -408,9 +412,9 @@ object KuranHakem {
             for (i in a until e) if (ol[i] < esik) return false
             return true
         }
-        fun ekle(w: Int, kural: String, agir: Boolean, hs: Int, he: Int, mesaj: String) {
+        fun ekle(w: Int, kural: String, agir: Boolean, hs: Int, he: Int, mesaj: String, kolay: Boolean = true) {
             if (!emin(hs, he)) return
-            notlar[w].add(OkumaNotu(w, kural, agir, mesaj))
+            notlar[w].add(OkumaNotu(w, kural, agir, mesaj, kolay))
         }
         fun kelimeAt(i: Int): Int { for ((k, r) in ara.withIndex()) if (i >= r[0] && i < r[1]) return k; return ara.size - 1 }
         fun fazlaNun(u: Birim, hs: Int, he: Int) =
@@ -451,25 +455,28 @@ object KuranHakem {
                     if (n == 0 && u.kural != LIN && u.kural != LIN_H) ekle(u.kelime, "madd", true, hs, he, "$ad yapılmadı: ses uzatılmalı")
                     else if (abs(n - yakin) > 1 && emin(hs, he)) {
                         val ist = if (u.hedef in izin) u.hedef else yakin
+                        // kolayda 2 harekeye kadar sapma hoş görülür (ör. 4 yerine 2 değil, 5 yerine 3 kabul)
                         notlar[u.kelime].add(OkumaNotu(u.kelime, "madd", false,
-                            "$ad ${if (n > yakin) "uzun" else "kısa"}: ${hareke(ist)} yerine ${hareke(n)}"))
+                            "$ad ${if (n > yakin) "uzun" else "kısa"}: ${hareke(ist)} yerine ${hareke(n)}", abs(n - yakin) > 2))
                     }
                 }
                 "qalqalah" -> if ('ڇ' !in h.substring(max(0, hs - 1).coerceAtMost(h.length), min(h.length, he + 1))) {
                     val harf = if (u.s > 0) ref[u.s - 1] else ' '
-                    ekle(u.kelime, "qalqalah", false, hs, he, "$harf harfinde kalkale belli değil")
+                    // kolayda yalnız ses çok net duyulduğu hâlde kalkale hiç yoksa sayılır (zayıf kalkale hoş görülür)
+                    ekle(u.kelime, "qalqalah", false, hs, he, "$harf harfinde kalkale belli değil", emin(hs, he, 0.7f))
                 }
                 "ikhfa" -> {
                     val (n, _, _) = dizi(h, hs, max(he, hs + 1), 'ں')
                     if (n == 0 && 'ن' in h.substring(hs.coerceAtMost(h.length), min(h.length, he + 1))) ekle(u.kelime, "ikhfa", false, hs, he, "İhfa: nun açık okundu, gunneyle gizlenmeli")
-                    else if (n in 1 until u.hedef - 1) ekle(u.kelime, "ikhfa", false, hs, he, "İhfa: gunne kısa")
+                    else if (n in 1 until u.hedef - 1) ekle(u.kelime, "ikhfa", false, hs, he, "İhfa: gunne kısa", false)
                 }
                 "iqlab" -> if ('۾' !in h.substring(max(0, hs - 1).coerceAtMost(h.length), min(h.length, he + 1)))
-                    ekle(u.kelime, "iqlab", false, hs, he, "İklab: nun, be harfinden önce gunneli mime döner")
+                    ekle(u.kelime, "iqlab", false, hs, he, "İklab: nun, be harfinden önce gunneli mime döner", emin(hs, he, 0.7f))
                 "ghunnah", "idgham_ghunnah" -> {
                     val (n, _, _) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
                     if (u.tur == 5 && u.harf != 'ن' && fazlaNun(u, hs, he)) ekle(u.kelime, "idgham", false, hs, he, "İdğam: nun okundu, ${u.harf} harfine katılmalı")
-                    else if (n < u.hedef) ekle(u.kelime, TURLER[u.tur], false, hs, he, if (u.tur == 4) "Gunne kısa: genizden 2 hareke tutulmalı" else "Gunneli idğam: gunne eksik")
+                    // kolayda gunne hiç yapılmadıysa (en az 2 birim eksik) sayılır, biraz kısası hoş görülür
+                    else if (n < u.hedef) ekle(u.kelime, TURLER[u.tur], false, hs, he, if (u.tur == 4) "Gunne kısa: genizden 2 hareke tutulmalı" else "Gunneli idğam: gunne eksik", n <= u.hedef - 2)
                 }
                 "shadda", "idgham" -> {
                     val (n, _, _) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
@@ -499,7 +506,7 @@ object KuranHakem {
                     notlar[w].add(OkumaNotu(w, "dropped", true, "Okunmayan ses: ${ar(bek)}")) }
                 o.tur == 'i' -> {
                     if (o.i1 == 0 || o.i1 == ref.length) continue
-                    if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı")); continue }
+                    if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı", got.length >= 4)); continue }
                     if (got.length == 1 && got[0] in HAREKE) continue
                     notlar[w].add(OkumaNotu(w, "added", true, "Fazladan okunan ses: ${ar(got)}"))
                 }
@@ -519,7 +526,7 @@ object KuranHakem {
             if (uz.isEmpty() || uz.max() - uz.min() < 2) continue
             val ort = uz.average().roundToInt()
             val w = gor.maxBy { abs(it.second - ort) }.first
-            notlar[w].add(OkumaNotu(w, "madd_uneven", false, "${MEDLER[kural - 1].second}: her yerde aynı uzunlukta olmalı (${uz.joinToString(" / ")})"))
+            notlar[w].add(OkumaNotu(w, "madd_uneven", false, "${MEDLER[kural - 1].second}: her yerde aynı uzunlukta olmalı (${uz.joinToString(" / ")})", false))
         }
         return notlar
     }

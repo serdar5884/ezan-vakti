@@ -6792,8 +6792,8 @@ class MainActivity : Activity(), SensorEventListener {
         val satir = LinearLayout(this).apply { gravity = Gravity.CENTER }
         val adlar = listOf("Tecvidsiz", "Tecvidli kolay", "Tecvidli zor")
         val aciklama = listOf("Tecvidsiz: yalnız kelime hataları sayılır, tecvid notları mor gösterilir",
-            "Tecvidli kolay: yanlış harf, hareke, şedde gibi açık okuma hataları da hata sayılır, tecvid incelikleri mor kalır",
-            "Tecvidli zor: gunne, kalkale, med uzunluğu gibi tecvid hataları da hata sayılır")
+            "Tecvidli kolay: gunne, kalkale ve med denetlenir; biraz kısa med, zayıf gunne ve kalkale doğru sayılır",
+            "Tecvidli zor: gunne, kalkale ve med tam yapılmalı, her tecvid eksiği hata sayılır")
         val sec = ayar.ezberSeviye.coerceIn(0, 2)
         adlar.forEachIndexed { n, ad ->
             val secili = n == sec
@@ -7483,13 +7483,14 @@ class MainActivity : Activity(), SensorEventListener {
             ezBoya(emptyMap()); return
         }
         for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
-        // Seviye: kelime doğru hatırlansa da orta seviyede açık okuma hatası (harf, hareke, şedde, med yapılmadı),
-        // zor seviyede her tecvid notu olan kelime hata sayılır
+        // Seviye: kelime doğru hatırlansa da tecvidli kolayda açık okuma hatası ve belirgin tecvid eksiği
+        // (hiç yapılmayan gunne, çok kısa med…), tecvidli zorda her tecvid notu olan kelime hata sayılır
         val seviye = ayar.ezberSeviye
+        fun sayilir(n: OkumaNotu) = seviye >= 2 || (seviye == 1 && (n.agir || n.kolay))
         if (seviye > 0) for (x in 0 until u.son)
-            if (u.durum[x] == 1 && u.notlar[x].any { seviye >= 2 || it.agir }) u.durum[x] = 2
+            if (u.durum[x] == 1 && u.notlar[x].any { sayilir(it) }) u.durum[x] = 2
         val notSayisi = u.notlar.sumOf { it.size }
-        val sayilan = u.notlar.sumOf { l -> l.count { seviye >= 2 || (seviye == 1 && it.agir) } }
+        val sayilan = u.notlar.sumOf { l -> l.count { sayilir(it) } }
         for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
         ezSonModel = true
         val bas0 = ezImlec
