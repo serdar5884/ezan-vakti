@@ -3718,7 +3718,9 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(anaButon(if (tamam || okunan > 0) "📖  Okumaya devam et" else "📖  Okumaya başla") { okuAc(sp) }, lp(ust = 12))
         val ks = ayar.kaldigiSayfa
         if (ks > 0 && ks != sp) c.addView(yazi("Son açtığın: ${Kuran.sureler[Mushaf.sureOf(ks) - 1].ad} Sûresi, ${Mushaf.sayfaYazi(ks)}  ›", 13f, VURGU, true).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2)); setOnClickListener { okuAc(ks) }
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2))
+            // Yazıdaki sûreye git (ör. Nâs; aynı sayfadaki İhlâs'ta kalmasın)
+            setOnClickListener { val ksu = Mushaf.sureOf(ks); okuAc(ks, ksu, if (Mushaf.SURE_SAYFA[ksu - 1] == ks) 1 else 0) }
         })
         if (!plan) c.addView(yazi("Okuma planı kur  ›", 13f, VURGU, true).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(2)); setOnClickListener { okumaPlaniPenceresi() }
