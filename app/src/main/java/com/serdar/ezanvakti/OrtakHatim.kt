@@ -200,7 +200,7 @@ object OrtakHatim {
     fun katilimcilar(h: Halka): List<Pair<String, String>> {
         val m = LinkedHashMap<String, String>()
         for (u in h.uyeler) if (u.uid.isNotEmpty()) m[u.uid] = u.isim
-        for (n in 1..30) h.cuzler[n]?.let { c -> if (c.cihaz.isNotEmpty() && !m.containsKey(c.cihaz)) m[c.cihaz] = c.isim } }
+        for (n in 1..30) h.cuzler[n]?.let { c -> if (c.cihaz.isNotEmpty() && !m.containsKey(c.cihaz)) m[c.cihaz] = c.isim }
         for ((u, a) in h.yardimcilar) if (!m.containsKey(u)) m[u] = a
         m.remove(h.yonetici)
         return m.entries.map { it.key to it.value.ifBlank { "İsimsiz" } }
@@ -229,13 +229,13 @@ object OrtakHatim {
         if (System.currentTimeMillis() - son < HATIRLATMA_ARA) throw RuntimeException("Az önce hatırlatma gönderildi, ${HATIRLATMA_ARA / 60000} dakika sonra tekrar deneyin")
         istek("PUT", "halkalar/${h.kod}/hatirlatma", JSONObject().put("m", m).put("t", mapOf(".sv" to "timestamp").let { JSONObject(it) })
             .put("g", cihaz(ctx)).put("a", isim(ctx).ifBlank { "Yönetici" }.take(40)).toString())
-        sp(ctx).edit().putLong("hat_$" + h.kod, System.currentTimeMillis() + 60000).apply()
+        sp(ctx).edit().putLong("hatirlatma_" + h.kod, System.currentTimeMillis() + 60000).apply()
     }
 
     /** Yeni gelen (başkasının gönderdiği, son 3 gün içindeki, görülmemiş) hatırlatmayı verir ve görüldü sayar */
     fun yeniHatirlatma(ctx: Context, h: Halka): HalkaHatirlatma? {
         val y = h.hatirlatma ?: return null
-        val p = sp(ctx); val anahtar = "hat_$" + h.kod
+        val p = sp(ctx); val anahtar = "hatirlatma_" + h.kod
         val gorulen = p.getLong(anahtar, -1L)
         if (gorulen < 0) { p.edit().putLong(anahtar, y.t).apply(); return null }  // ilk yoklama: eski mesajı gösterme
         if (y.t <= gorulen) return null
