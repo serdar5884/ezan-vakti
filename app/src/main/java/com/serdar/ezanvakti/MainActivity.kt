@@ -6787,27 +6787,26 @@ class MainActivity : Activity(), SensorEventListener {
         tv.post { ezKaydir(ezImlec) }
     }
 
-    /** Bakarak / Ezberden Oku: kontrol seviyesi (Kolay: yalnız kelime, Orta: açık okuma hataları da, Zor: tecvid hataları da) */
+    /** Bakarak / Ezberden Oku: kontrol seviyesi (Tecvidsiz: yalnız kelime, Tecvidli kolay: açık okuma hataları da, Tecvidli zor: tecvid hataları da) */
     private fun ezSeviyeSatiri(alan: LinearLayout): View {
         val satir = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        satir.addView(yazi("Kontrol", 13f, YAZI2, true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        val adlar = listOf("Kolay", "Orta", "Zor")
-        val aciklama = listOf("Kolay: yalnız kelime hataları sayılır, okuma ve tecvid notları mor gösterilir",
-            "Orta: yanlış harf, hareke, şedde gibi açık okuma hataları da hata sayılır, tecvid incelikleri mor kalır",
-            "Zor: gunne, kalkale, med uzunluğu gibi tecvid hataları da hata sayılır")
+        val adlar = listOf("Tecvidsiz", "Tecvidli kolay", "Tecvidli zor")
+        val aciklama = listOf("Tecvidsiz: yalnız kelime hataları sayılır, tecvid notları mor gösterilir",
+            "Tecvidli kolay: yanlış harf, hareke, şedde gibi açık okuma hataları da hata sayılır, tecvid incelikleri mor kalır",
+            "Tecvidli zor: gunne, kalkale, med uzunluğu gibi tecvid hataları da hata sayılır")
         val sec = ayar.ezberSeviye.coerceIn(0, 2)
         adlar.forEachIndexed { n, ad ->
             val secili = n == sec
             satir.addView(yazi(ad, 13f, if (secili) VURGU_YAZI else VURGU, true).apply {
-                gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(14), dp(6), dp(14), dp(6))
+                gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(11), dp(6), dp(11), dp(6))
                 background = if (secili) yuvarlak(VURGU, dpf(14))
                     else yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
-                contentDescription = "Kontrol seviyesi $ad" + if (secili) ", seçili" else ""
+                contentDescription = "Ezber kontrolü: $ad" + if (secili) ", seçili" else ""
                 setOnClickListener {
                     if (n == ayar.ezberSeviye) return@setOnClickListener
                     if (n > 0 && !KuranModel.kullan(this@MainActivity)) {
-                        val b = AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$ad seviye")
-                        b.setMessage("$ad seviye okuyuşunuzu ve tecvidi de denetler. Bunun için " +
+                        val b = AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle(ad)
+                        b.setMessage("Tecvidli kontrol okuyuşunuzu ve tecvidi de denetler. Bunun için " +
                             if (KuranModel.hazir(this@MainActivity)) "ayarlardaki \"Ezberde kullan\" anahtarını açın." else "Kur'an'a özel dinlemeyi indirmeniz gerekir (ayarlarda).")
                         b.setPositiveButton("Ayarlara git") { _, _ -> ezAyarAcik = true; ezAyaraKaydir = true; goster(Sayfa.EZBER) }
                             .setNegativeButton("Vazgeç", null).show()
@@ -6815,7 +6814,7 @@ class MainActivity : Activity(), SensorEventListener {
                     }
                     ayar.ezberSeviye = n; ezberCiz(alan); toast(aciklama[n])
                 }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(3); marginEnd = dp(3) })
         }
         return satir
     }
