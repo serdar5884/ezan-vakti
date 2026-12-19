@@ -10323,7 +10323,8 @@ class MainActivity : Activity(), SensorEventListener {
             null, "" -> {}
             "kuran", "kur'an" -> goster(Sayfa.KURAN)
             "grupdeneme", "grupdeneme2", "grupdeneme3" -> {
-                val ben = OrtakHatim.cihaz(this).ifEmpty { "onizleme" }
+                if (OrtakHatim.cihaz(this).isEmpty()) getSharedPreferences("ortak_hatim", MODE_PRIVATE).edit().putString("uid", "onizleme").commit()
+                val ben = OrtakHatim.cihaz(this)
                 val cz = HashMap<Int, HalkaCuz>()
                 listOf(1 to "Ahmet", 2 to "Ahmet", 3 to "Ayşe", 4 to "Fatma", 7 to "Mehmet").forEach { (n, ad) -> cz[n] = HalkaCuz(ad, if (n == 1) 1 else 0, if (ad == "Ahmet") ben else "x$ad") }
                 if (sayfaAdi == "grupdeneme3") for (n in 1..30) cz[n] = HalkaCuz(if (n % 2 == 0) "Ayşe" else "Ahmet", 1, "x")
