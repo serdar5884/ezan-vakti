@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER, DUA_EZBER }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -354,6 +354,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN, Sayfa.FIHRIST -> goster(geriSayfa)
             Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
+            Sayfa.DUA_EZBER -> goster(Sayfa.EZBER)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
@@ -918,6 +919,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
         if (s != Sayfa.EZBER_CALIS) { tanimaDurdur(); ezberOkumadan = false }
+        if (s != Sayfa.DUA_EZBER) duaDinleDur()
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val ayniSayfa = s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS
@@ -949,6 +951,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.ESMA -> esmaSayfasi()
             Sayfa.EZBER -> ezberSayfasi()
             Sayfa.EZBER_CALIS -> ezberCalis()
+            Sayfa.DUA_EZBER -> duaEzberSayfasi()
             Sayfa.MAHREC -> mahrecSayfasi()
             Sayfa.NAMAZ -> namazSayfasi()
             Sayfa.KADIN_TAKVIM -> kadinTakvimSayfasi()
@@ -1012,7 +1015,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN -> geriSayfa
             Sayfa.FIHRIST -> Sayfa.KURAN
             Sayfa.ANA_DUZEN -> Sayfa.VAKIT
-            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS, Sayfa.KELIME -> Sayfa.KURAN
+            Sayfa.SURE, Sayfa.EZBER, Sayfa.EZBER_CALIS, Sayfa.DUA_EZBER, Sayfa.MAHREC, Sayfa.OGREN, Sayfa.DERS, Sayfa.KELIME -> Sayfa.KURAN
             else -> sayfa
         }
         val navResim = mapOf(Sayfa.VAKIT to R.drawable.nav_ana, Sayfa.KURAN to R.drawable.nav_kuran, Sayfa.TAKIP to R.drawable.nav_takip,
@@ -2913,6 +2916,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onRequestPermissionsResult(code: Int, izinler: Array<out String>, sonuc: IntArray) {
         super.onRequestPermissionsResult(code, izinler, sonuc)
         if (code == 5 && sonuc.any { it == PackageManager.PERMISSION_GRANTED }) { dinlemeBaslat(); return }
+        if (code == 15 && sonuc.any { it == PackageManager.PERMISSION_GRANTED }) { duaDinleBaslat(); return }
         if (code == 2) {
             if (sonuc.any { it == PackageManager.PERMISSION_GRANTED }) gpsBul()
             else { toast("Konum izni verilmedi, listeden seçebilirsiniz"); konumSec() }
@@ -6392,6 +6396,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         k.addView(sk)
         k.addView(mesurAyetSeridi(true))
+        k.addView(namazDuaSeridi())
 
         // Bugün tekrarı gelen diğer sureler
         if (due.size > 1) {
@@ -6556,6 +6561,267 @@ class MainActivity : Activity(), SensorEventListener {
         return sv
     }
 
+    // ---- Namaz duaları ezberi (Sübhâneke, Ettehiyyâtü, Salli-Bârik, Kunut). Rabbenâ duaları ayet olduğundan Kur'an ezberiyle açılır.
+    private var duaId = "subhaneke"
+    private var duaParca = 0
+    private var duaGizli = false
+    private var duaOkunusAcik = false
+    private var duaDurum = IntArray(0)          // 0 bekliyor, 1 doğru, 2 yanlış, 3 atlandı
+    private var duaTanima: android.speech.SpeechRecognizer? = null
+    private var duaDinliyor = false
+    private var duaKismi: Karsilastirma? = null
+    private var duaMetinTv: TextView? = null
+    private var duaCanliTv: TextView? = null
+    private var duaSonucTv: TextView? = null
+    private var duaMik: TextView? = null
+    private var duaHataDenemesi = 0
+
+    /** "Namaz duaları" kısayol şeridi (Ezber sayfası ve Sure ekle penceresi) */
+    private fun namazDuaSeridi(sonra: (() -> Unit)? = null): View {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        kap.addView(yazi("🤲 Namaz dualarını ezberle", 15.5f, YAZI, true), lp(alt = 8))
+        val sira = LinearLayout(this)
+        DuaEzber.LISTE.forEach { d ->
+            val ez = DuaEzber.ezberlenenSayi(this, d); val top = DuaEzber.toplam(d)
+            sira.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = yuvarlak(KART, dpf(14), dp(1), CIZGI)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                addView(yazi(d.ad, 14f, YAZI, true).apply { maxLines = 1 })
+                addView(yazi(if (ez >= top) "✓ Ezberlendi" else if (ez > 0) "${d.alt} · $ez/$top" else d.alt, 11.5f, VURGU).apply { maxLines = 1 }, lp(ust = 2))
+                setOnClickListener {
+                    sonra?.invoke()
+                    val a = d.ayet
+                    if (a != null) mesurAyetAc(a, true)
+                    else { duaId = d.id; duaParca = d.parcalar.indices.firstOrNull { !DuaEzber.ezberlendi(this@MainActivity, d.id, it) } ?: 0; duaDurum = IntArray(0); altSayfa(Sayfa.DUA_EZBER) }
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        kap.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) })
+        return kap.apply { layoutParams = lp(alt = 14) }
+    }
+
+    private fun duaEzberSayfasi(): View {
+        val d = DuaEzber.bul(duaId) ?: DuaEzber.LISTE.first()
+        duaParca = duaParca.coerceIn(0, d.parcalar.size - 1)
+        val p = d.parcalar[duaParca]
+        val kel = Ezber.kelimeler(p.arapca)
+        if (duaDurum.size != kel.size) duaDurum = IntArray(kel.size)
+        val k = kolon()
+        k.addView(baslik(d.ad, "Namaz duası · ${DuaEzber.ezberlenenSayi(this, d)} / ${d.parcalar.size} bölüm ezberlendi", geri = true))
+        k.addView(secimSeridi(listOf("Bakarak Oku", "Ezberden Oku"), if (duaGizli) 1 else 0) {
+            duaDinleDur(); duaGizli = it == 1; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
+        }, lp(alt = 12))
+
+        val c = kart(16)
+        // Bölüm gezintisi
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun git(i: Int) { duaDinleDur(); duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
+        nav.addView(yuvarlakIkon("‹") { if (duaParca > 0) git(duaParca - 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        nav.addView(yazi("Bölüm ${duaParca + 1} / ${d.parcalar.size}" + if (DuaEzber.ezberlendi(this, d.id, duaParca)) "  ✓" else "", 14f, YAZI, true).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(yuvarlakIkon("›") { if (duaParca < d.parcalar.size - 1) git(duaParca + 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        c.addView(nav, lp(alt = 10))
+
+        val tv = TextView(this).apply {
+            typeface = ezYazi; textSize = 30f; gravity = Gravity.CENTER; setTextColor(YAZI)
+            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.35f)
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        }
+        duaMetinTv = tv
+        c.addView(tv)
+        duaBoya()
+
+        val okTv = yazi(p.okunus, 15f, YAZI2).apply { gravity = Gravity.CENTER }
+        val okGoster = !duaGizli || duaOkunusAcik
+        if (okGoster) c.addView(okTv, lp(ust = 10))
+        c.addView(yazi(p.anlam, 13f, YAZI2).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
+        if (duaGizli) c.addView(yazi(if (duaOkunusAcik) "Okunuşu gizle" else "İpucu: okunuşu göster", 13f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
+            setOnClickListener { duaOkunusAcik = !duaOkunusAcik; goster(Sayfa.DUA_EZBER) }
+        })
+        k.addView(c)
+
+        // Canlı duyulan ve sonuç
+        duaCanliTv = yazi("", 16f, YAZI2).apply { gravity = Gravity.CENTER; typeface = trHat; textDirection = View.TEXT_DIRECTION_RTL }
+        k.addView(duaCanliTv, lp(alt = 4))
+        duaSonucTv = yazi("", 14.5f, VURGU, true).apply { gravity = Gravity.CENTER }
+        k.addView(duaSonucTv, lp(alt = 10))
+
+        // Düğmeler: Dinle · Mikrofon · Baştan
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        r.addView(yazi("🔊", 22f, YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(28), dp(1), CIZGI); contentDescription = "Dinle"
+            setOnClickListener { duaDinleDur(); seslendirArapca(p.arapca, null) }
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val mik = yazi("🎙︎", 28f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
+            contentDescription = "Oku"
+            setOnClickListener { if (duaDinliyor) duaDinleDur() else duaDinleBaslat() }
+        }
+        duaMik = mik
+        r.addView(mik, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginStart = dp(22); marginEnd = dp(22) })
+        r.addView(yazi("↺", 22f, YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(28), dp(1), CIZGI); contentDescription = "Baştan"
+            setOnClickListener { duaDinleDur(); duaDurum = IntArray(kel.size); duaBoya(); duaSonucTv?.text = ""; duaCanliTv?.text = "" }
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        k.addView(r, lp(alt = 10))
+        k.addView(yazi(if (duaGizli) "Mikrofona basıp bölümü ezberden okuyun. Doğru kelimeler yeşil açılır."
+            else "Mikrofona basıp bölümü bakarak okuyun. Doğru kelimeler yeşil, hatalı kelimeler kırmızı olur.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
+        k.addView(yazi("${Ezber.tekrarHedefi(this)} kez hatasız okunan bölüm ezberlendi sayılır. Dualar ayet olmadığından kontrolü telefonun Arapça ses tanıması yapar; tecvid kontrolü yoktur.",
+            11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        return kaydirma(k)
+    }
+
+    /** Kelimeleri duruma göre boyar; ezberden okumada okunmamış kelimeler gizli durur */
+    private fun duaBoya() {
+        val tv = duaMetinTv ?: return
+        val d = DuaEzber.bul(duaId) ?: return
+        val kel = Ezber.kelimeler(d.parcalar.getOrNull(duaParca)?.arapca ?: return)
+        val sb = android.text.SpannableStringBuilder()
+        val yesil = if (tema.koyu) Color.parseColor("#7BD88F") else Color.parseColor("#1E8E3E")
+        val kirmizi = Color.parseColor("#E5484D"); val turuncu = Color.parseColor("#E8912D")
+        kel.forEachIndexed { i, w ->
+            if (i > 0) sb.append(" ")
+            val bas = sb.length; sb.append(w); val son = sb.length
+            val du = duaDurum.getOrElse(i) { 0 }
+            when {
+                du == 1 -> sb.setSpan(android.text.style.ForegroundColorSpan(yesil), bas, son, 0)
+                du == 2 -> sb.setSpan(android.text.style.ForegroundColorSpan(kirmizi), bas, son, 0)
+                du == 3 -> sb.setSpan(android.text.style.ForegroundColorSpan(turuncu), bas, son, 0)
+                duaGizli -> {
+                    sb.setSpan(android.text.style.ForegroundColorSpan(Color.TRANSPARENT), bas, son, 0)
+                    sb.setSpan(android.text.style.BackgroundColorSpan(CIZGI), bas, son, 0)
+                }
+            }
+        }
+        tv.text = sb
+    }
+
+    private fun duaDinleBaslat() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 15); return
+        }
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this) && googleTanimaServisi() == null) {
+            toast("Telefonunuzda ses tanıma hizmeti yok (Google uygulaması gerekli)"); return
+        }
+        val d = DuaEzber.bul(duaId) ?: return
+        val p = d.parcalar.getOrNull(duaParca) ?: return
+        medyaDurdur(); tts?.stop(); hazirOynatici?.let { runCatching { it.stop() } }
+        duaDurum = IntArray(Ezber.kelimeler(p.arapca).size); duaBoya()
+        duaSonucTv?.text = ""; duaCanliTv?.text = "Dinliyorum…"
+        duaDinliyor = true; duaHataDenemesi = 0; duaKismi = null
+        duaMik?.text = "■"
+        duaTanimaAc(p.arapca)
+    }
+
+    private fun duaTanimaAc(beklenen: String) {
+        if (!duaDinliyor) return
+        duaTanima?.let { runCatching { it.destroy() } }
+        val t = runCatching { tanimaOlustur() }.getOrElse { toast("Ses tanıma başlatılamadı"); duaDinleDur(); return }
+        duaTanima = t
+        t.setRecognitionListener(object : android.speech.RecognitionListener {
+            override fun onReadyForSpeech(b: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(r: Float) { duaMik?.let { val o = 1.04f + (r.coerceIn(0f, 10f) / 70f); it.scaleX = o; it.scaleY = o } }
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(e: Int, b: Bundle?) {}
+            override fun onPartialResults(b: Bundle?) {
+                if (duaTanima !== t || !duaDinliyor) return
+                val m = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                duaCanliTv?.text = m
+                val y = Ezber.karsilastir(beklenen, m, false)
+                if (duaKismi.let { it == null || y.son >= it.son }) duaKismi = y
+                val kr = duaKismi ?: return
+                for (i in 0 until kr.son) duaDurum[i] = kr.durumlar[i]
+                duaBoya()
+            }
+            override fun onResults(b: Bundle?) {
+                if (duaTanima !== t) return
+                val adaylar = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                fun puan(k: Karsilastirma) = k.durumlar.count { it == 1 }
+                val en = adaylar.map { Ezber.karsilastir(beklenen, it, true) }.maxByOrNull { puan(it) }
+                duaBitir(en)
+            }
+            override fun onError(e: Int) {
+                if (duaTanima !== t || !duaDinliyor) return
+                val kr = duaKismi
+                val gecici = e == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == android.speech.SpeechRecognizer.ERROR_CLIENT
+                when {
+                    gecici && duaHataDenemesi < 2 -> { duaHataDenemesi++; handler.postDelayed({ if (duaDinliyor && duaTanima === t) duaTanimaAc(beklenen) }, 400) }
+                    kr != null && kr.son > 0 -> duaBitir(Ezber.karsilastir(beklenen, kr.okunanKelimeler.joinToString(" "), true))
+                    e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        duaDinleDur(); duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."
+                    }
+                    else -> {
+                        duaDinleDur()
+                        toast(when (e) {
+                            android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                            android.speech.SpeechRecognizer.ERROR_SERVER -> "İnternet bağlantısı gerekli"
+                            android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mikrofon izni gerekli"
+                            android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                                "Ses tanıma hizmeti Arapçayı desteklemiyor. Google uygulamasını güncelleyin."
+                            else -> "Ses tanıma hatası ($e). Mikrofona tekrar basın."
+                        })
+                    }
+                }
+            }
+        })
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500)
+            putExtra(android.speech.RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500)
+            putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", Ezber.ipuclari(Ezber.kelimeler(beklenen)))
+        }
+        runCatching { t.startListening(i) }.onFailure { toast("Ses tanıma başlatılamadı"); duaDinleDur() }
+    }
+
+    /** Okuma bitti: sonucu göster, hatasızsa sayacı artır */
+    private fun duaBitir(k: Karsilastirma?) {
+        duaDinleDur()
+        val d = DuaEzber.bul(duaId) ?: return
+        if (k == null || k.durumlar.none { it == 1 || it == 2 }) { duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."; duaBoya(); return }
+        duaDurum = k.durumlar.copyOf()
+        duaBoya()
+        val hata = duaDurum.count { it != 1 }
+        if (hata == 0) {
+            val once = DuaEzber.ezberlendi(this, d.id, duaParca)
+            DuaEzber.dogruOkundu(this, d.id, duaParca)
+            val n = DuaEzber.dogruSayisi(this, d.id, duaParca); val h = Ezber.tekrarHedefi(this)
+            titret(60)
+            val sonBolum = duaParca == d.parcalar.size - 1
+            val ezberlendi = !once && DuaEzber.ezberlendi(this, d.id, duaParca)
+            if (ezberlendi && DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size) kutla()
+            duaSonucTv?.setTextColor(VURGU)
+            duaSonucTv?.text = when {
+                ezberlendi && DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size -> "🎉 Maşallah! ${d.ad} duasının tamamı ezberlendi."
+                ezberlendi -> "✓ Bu bölüm ezberlendi." + if (!sonBolum) " Sonraki bölüme geçebilirsiniz ›" else ""
+                n < h -> "✓ Hatasız okudunuz ($n / $h)"
+                else -> "✓ Hatasız okudunuz"
+            }
+            if (!sonBolum && DuaEzber.ezberlendi(this, d.id, duaParca)) duaSonucTv?.setOnClickListener { duaParca++; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
+        } else {
+            DuaEzber.hataliOkundu(this, d.id, duaParca)
+            duaSonucTv?.setTextColor(HATA)
+            val ilk = k.ilkHata
+            duaSonucTv?.text = "$hata kelimede hata var" + (if (ilk >= 0 && k.beklenenParca.isNotEmpty()) ": ${Ezber.kelimeler(k.beklenenParca).last()}" else "") +
+                "\nKırmızı: yanlış · Turuncu: atlanan. Tekrar deneyin."
+        }
+    }
+
+    private fun duaDinleDur() {
+        duaDinliyor = false
+        duaTanima?.let { runCatching { it.cancel(); it.destroy() } }
+        duaTanima = null
+        duaKismi = null
+        duaMik?.let { it.text = "🎙︎"; it.animate().scaleX(1f).scaleY(1f).setDuration(200).start() }
+        if (duaCanliTv?.text?.toString() == "Dinliyorum…") duaCanliTv?.text = ""
+    }
+
     private var ezAyarAcik = false
     private var ezAyaraKaydir = false
     private var ezIlerlemeAcik = false
@@ -6691,8 +6957,9 @@ class MainActivity : Activity(), SensorEventListener {
         val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
         var dlg: AlertDialog? = null
         kap.addView(mesurAyetSeridi(true) { dlg?.dismiss() })
+        kap.addView(namazDuaSeridi { dlg?.dismiss() })
         kap.addView(ara, LinearLayout.LayoutParams(-1, -2))
-        kap.addView(liste, LinearLayout.LayoutParams(-1, dp(340)).apply { topMargin = dp(8) })
+        kap.addView(liste, LinearLayout.LayoutParams(-1, dp(290)).apply { topMargin = dp(8) })
         val d = AlertDialog.Builder(this, diyalogTema()).setTitle("Sure ekle").setView(kap).setNegativeButton("Kapat", null).create()
         dlg = d
         liste.setOnItemClickListener { _, _, i, _ -> Ezber.programaEkle(this, gorunen[i]); d.dismiss(); goster(Sayfa.EZBER) }
@@ -10395,6 +10662,7 @@ class MainActivity : Activity(), SensorEventListener {
         when (sayfaAdi?.lowercase(java.util.Locale("tr"))?.trim()) {
             null, "" -> {}
             "kuran", "kur'an" -> goster(Sayfa.KURAN)
+            "ezber" -> altSayfa(Sayfa.EZBER)
             "zikir" -> goster(Sayfa.ZIKIR)
             "takip" -> goster(Sayfa.TAKIP)
             "kible", "kıble" -> goster(Sayfa.KIBLE)
