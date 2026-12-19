@@ -5,11 +5,19 @@ adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-sleep 12
+sleep 25
 snap() { adb exec-out screencap -p > ekranlar/$1.png; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
 dokun() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  for k in 1 2 3; do
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+    w=$(python3 -c "
+import re;x=open('/tmp/u.xml',encoding='utf-8').read()
+m=re.search(r'text=\"(Wait|Bekle)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x)
+print((int(m.group(2))+int(m.group(4)))//2,(int(m.group(3))+int(m.group(5)))//2) if m else print('')")
+    [ -z "$w" ] && break
+    echo "ANR Wait -> $w" >> ekranlar/dokunma.txt; adb shell input tap $w; sleep 3
+  done
   b=$(python3 - "$1" <<'PY'
 import sys,re
 t=sys.argv[1];x=open('/tmp/u.xml',encoding='utf-8').read()
