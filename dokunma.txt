@@ -1,0 +1,17 @@
+ANR Wait -> 540 1359
+Başlayalım -> 540 2217
+ANR Wait -> 540 1359
+Devam -> 
+ANR Wait -> 540 1359
+Devam -> 
+ANR Wait -> 540 1359
+ANR Wait -> 540 1359
+Bismillah -> 
+ANR Wait -> 540 1359
+Geç -> 
+ANR Wait -> 540 1359
+Anladım -> 540 1061
+ANR Wait -> 540 1359
+Tecvidli kolay -> 
+ANR Wait -> 540 1359
+Ezberden Oku -> 867 443
