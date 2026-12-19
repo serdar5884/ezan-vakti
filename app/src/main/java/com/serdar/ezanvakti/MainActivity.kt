@@ -11044,7 +11044,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Harita
         if (liste != null && konum != null && camiHata == null) {
             val wv = android.webkit.WebView(this).apply {
-                settings.javaScriptEnabled = true; settings.domStorage = true
+                settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 setBackgroundColor(Color.parseColor("#222222"))
                 background = yuvarlak(Color.parseColor("#222222"), dpf(18))
                 clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
