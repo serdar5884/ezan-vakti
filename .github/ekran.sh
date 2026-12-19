@@ -37,7 +37,7 @@ dokun "Başlayalım"; sleep 2; dokun "Devam"; sleep 2; dokun "Devam"; sleep 2; d
 adb shell am start -n $P/.MainActivity --es sayfa ezbertest >/dev/null 2>&1; sleep 8
 dokun "Anladım"; sleep 2
 snap 01_bakarak; dump 01_bakarak
-dokun "Orta"; sleep 2; snap 02_orta_dialog
+dokun "Tecvidli kolay"; sleep 2; snap 02_kolay_dialog
 adb shell input keyevent 4; sleep 1
 dokun "Ezberden Oku"; sleep 3; snap 03_ezberden
 adb logcat -d -b crash > ekranlar/cokme.txt
