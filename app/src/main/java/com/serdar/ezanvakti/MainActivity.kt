@@ -3585,9 +3585,46 @@ class MainActivity : Activity(), SensorEventListener {
     private var ayetKartlari = mutableListOf<View>()
     private var sureAyetleri: List<Ayet> = emptyList()
 
-    private fun medyaDurdur() {
+    private fun medyaDurdur(sonrakiDe: Boolean = true) {
         medya?.let { runCatching { it.stop() }; it.release() }
         medya = null; caliyor = -1; sesliMealSure = 0
+        if (sonrakiDe) sonrakiBirak()
+    }
+
+    // ---- Kesintisiz dinleme: sonraki ayetin sesi, çalan ayet bitmeden hazırlanır
+    private var sonrakiMp: android.media.MediaPlayer? = null
+    private var sonrakiAnahtar = ""
+    private var sonrakiHazir = false
+    private fun sonrakiBirak() {
+        sonrakiMp?.let { runCatching { it.release() } }
+        sonrakiMp = null; sonrakiAnahtar = ""; sonrakiHazir = false
+    }
+    private fun sesAnahtar(sure: Int, ayet: Int) = "${ayar.hafiz}|$sure|$ayet"
+    /** Okunacak bir sonraki ayeti önceden açar (çalmaz) */
+    private fun sonrakiHazirla(sure: Int, ayet: Int) {
+        val an = sesAnahtar(sure, ayet)
+        if (an == sonrakiAnahtar && sonrakiMp != null) return
+        sonrakiBirak()
+        val mp = android.media.MediaPlayer()
+        runCatching {
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(SesOnbellek.kaynak(this, ayar.hafiz, sure, ayet))
+            mp.setOnPreparedListener { if (sonrakiMp === mp) sonrakiHazir = true }
+            mp.setOnErrorListener { _, _, _ -> if (sonrakiMp === mp) sonrakiBirak() else runCatching { mp.release() }; true }
+            sonrakiMp = mp; sonrakiAnahtar = an; sonrakiHazir = false
+            mp.prepareAsync()
+        }.onFailure { runCatching { mp.release() }; if (sonrakiMp === mp) { sonrakiMp = null; sonrakiAnahtar = "" } }
+    }
+    /** i. ayetten sonra okunacak ayet (sayfa bitince sonraki sayfanın ilk ayeti) */
+    private fun sonrakiAyet(i: Int): Pair<Int, Int>? {
+        if (dinleModu == 1) return null
+        val a = sayfaAyetleri.getOrNull(i) ?: return null
+        if (dinleModu == 3 && a.ayet >= Kuran.sureler[a.sure - 1].ayetSayisi) return null
+        sayfaAyetleri.getOrNull(i + 1)?.let { return it.sure to it.ayet }
+        if (donguBas >= 0) return sayfaAyetleri.getOrNull(donguBas)?.let { it.sure to it.ayet }
+        if (dinleModu == 2) return null
+        return if (a.ayet < Kuran.sureler[a.sure - 1].ayetSayisi) a.sure to a.ayet + 1 else if (a.sure < 114) a.sure + 1 to 1 else null
     }
 
     private var kuranSekme = 0
@@ -3901,7 +3938,9 @@ class MainActivity : Activity(), SensorEventListener {
                         2 -> Kuran.sureler.sortedWith { a, b -> java.text.Collator.getInstance(tr).compare(a.ad, b.ad) }
                         else -> Kuran.sureler
                     }
-                    for (su in sirali) {
+                    // Tam eşleşen ad en üstte: "Nâs" aranınca önce Nâs, sonra Nasr
+                    val siraliAra = if (q.isEmpty()) sirali else sirali.sortedBy { if (aramaSade(it.ad) == q || it.no.toString() == q) 0 else 1 }
+                    for (su in siraliAra) {
                         if (q.isNotEmpty() && !aramaSade(su.ad).contains(q) && su.no.toString() != q) continue
                         val sp = Mushaf.SURE_SAYFA[su.no - 1]
                         val yer = if (SureBilgi.medineMi(su.no)) "Medenî" else "Mekkî"
@@ -4013,7 +4052,8 @@ class MainActivity : Activity(), SensorEventListener {
             LinearLayout.LayoutParams(0, -2, 1f))
         val sureAraFn: (String) -> Unit = { t ->
             val q = aramaSade(t)
-            val n = t.toIntOrNull()?.takeIf { it in 1..114 } ?: Kuran.sureler.firstOrNull { aramaSade(it.ad).startsWith(q) }?.no
+            val n = t.toIntOrNull()?.takeIf { it in 1..114 } ?: Kuran.sureler.firstOrNull { aramaSade(it.ad) == q }?.no
+                ?: Kuran.sureler.firstOrNull { aramaSade(it.ad).startsWith(q) }?.no
                 ?: Kuran.sureler.firstOrNull { aramaSade(it.ad).contains(q) }?.no
             n?.let { sayfadan(Mushaf.SURE_SAYFA[it - 1]); kilit = true; sure.value = it; kilit = false }
         }
@@ -4535,7 +4575,7 @@ class MainActivity : Activity(), SensorEventListener {
         val a = sayfaAyetleri.getOrNull(i) ?: return
         val su = Kuran.sureler[a.sure - 1]
         val secenekler = listOf("▶  Bu âyeti dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle",
-            "🔁  Buradan sayfa sonuna kadar oku", "↻  Bu ayetten ezberle")
+            "🔁  Buradan sayfa sonuna kadar oku", "⏩  Buradan sûre sonuna kadar oku", "↻  Bu ayetten ezberle")
         secenekPenceresi("${su.ad} Sûresi, ${a.ayet}. ayet", a.meal.ifEmpty { null }, secenekler) { w ->
             when (w) {
                 0 -> sayfaDinle(i, 1)
@@ -4544,7 +4584,8 @@ class MainActivity : Activity(), SensorEventListener {
                 3 -> { ayar.kaldigiSayfa = okunanSayfa; ayar.kaldigiSure = a.sure; ayar.kaldigiAyet = a.ayet
                     Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)") }
                 4 -> { toast("${a.ayet}. âyetten sayfa sonuna kadar okunacak"); sayfaDinle(i, 2) }
-                5 -> { ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
+                5 -> { toast("${a.ayet}. âyetten ${su.ad} Sûresi'nin sonuna kadar okunacak"); sayfaDinle(i, 3) }
+                6 -> { ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
             }
         }
     }
@@ -4561,10 +4602,10 @@ class MainActivity : Activity(), SensorEventListener {
         yer.first.post { gorunureKaydir(yer.first, yer.second) }
     }
 
-    /** mod: 0 sürekli (sonraki sayfalara da geçer), 1 yalnız seçilen âyet, 2 seçilen âyetten sayfa sonuna kadar */
+    /** mod: 0 sürekli (sonraki sayfalara da geçer), 1 yalnız seçilen âyet, 2 seçilen âyetten sayfa sonuna kadar, 3 sûre sonuna kadar */
     private var dinleModu = 0
     private fun sayfaDinle(i: Int, mod: Int = 0) {
-        medyaDurdur(); dinleModu = mod
+        medyaDurdur(false); dinleModu = mod
         if (sayfaAyetleri.isEmpty()) return
         sesListesi = sayfaAyetleri.map { SesOnbellek.kaynak(this, ayar.hafiz, it.sure, it.ayet) }
         tekrarSayac = 0
@@ -5012,40 +5053,54 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var sayfaSonuDevam = false
+    private var sayfaSonuMod = 0
     private fun ayetSesCal(i: Int) {
         medya?.let { runCatching { it.stop() }; it.release() }; medya = null
         if (i >= sesListesi.size) {
             // Döngü açıksa aynı aralığı tekrar oku
             if (donguBas >= 0 && donguBas < sesListesi.size) { tekrarSayac = 0; ayetSesCal(donguBas); return }
-            if (dinleModu == 2) { dinleModu = 0; caliyor = -1; vurgula(-1); barGuncelle(); return }
-            // Sayfa bitti: sonraki sayfaya geç ve okumaya devam et
-            if (okunanSayfa < Mushaf.SAYFA_SAYISI) { sayfaSonuDevam = true; okuAc(okunanSayfa + 1) } else { caliyor = -1; barGuncelle() }
+            if (dinleModu == 2) { dinleModu = 0; caliyor = -1; vurgula(-1); barGuncelle(); sonrakiBirak(); return }
+            // Sayfa bitti: sonraki sayfaya geç ve okumaya devam et (hazırlanan ses yeni sayfada hemen başlar)
+            if (okunanSayfa < Mushaf.SAYFA_SAYISI) { sayfaSonuDevam = true; sayfaSonuMod = dinleModu; okuAc(okunanSayfa + 1) } else { caliyor = -1; barGuncelle(); sonrakiBirak() }
             return
         }
         caliyor = i; vurgula(i); barGuncelle()
-        val mp = android.media.MediaPlayer(); medya = mp
         // Kaynağı çalma anında seç: arka planda inmiş olabilir
         val ay = sayfaAyetleri.getOrNull(i)
         val kaynak = ay?.let { SesOnbellek.kaynak(this, ayar.hafiz, it.sure, it.ayet) } ?: sesListesi[i]
+        fun baslat(m: android.media.MediaPlayer) {
+            sesDeneme = 0
+            if (ayar.okumaHizi != 100) runCatching { m.playbackParams = m.playbackParams.setSpeed(ayar.okumaHizi / 100f) }
+            m.start()
+        }
+        // Önceden hazırlanmış ses varsa onu kullan: ayetler arasında bekleme olmaz
+        val hazir = if (ay != null && sonrakiMp != null && sonrakiAnahtar == sesAnahtar(ay.sure, ay.ayet)) sonrakiMp else null
+        val hazirMi = hazir != null && sonrakiHazir
+        if (hazir != null) { sonrakiMp = null; sonrakiAnahtar = ""; sonrakiHazir = false }
+        val mp = hazir ?: android.media.MediaPlayer()
+        medya = mp
         try {
-            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            mp.setDataSource(kaynak)
-            mp.setOnPreparedListener {
-                sesDeneme = 0
-                if (ayar.okumaHizi != 100) runCatching { it.playbackParams = it.playbackParams.setSpeed(ayar.okumaHizi / 100f) }
-                it.start()
+            if (hazir == null) {
+                mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                mp.setDataSource(kaynak)
             }
+            mp.setOnPreparedListener { if (medya === mp) baslat(it) }
             if (ay != null && kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ay.sure, ay.ayet)
             // sonraki iki ayeti önceden indir: geçişte kesinti olmasın
             for (j in i + 1..i + 2) sayfaAyetleri.getOrNull(j)?.let { SesOnbellek.arkaplandaIndir(this, ayar.hafiz, it.sure, it.ayet) }
             mp.setOnCompletionListener {
                 if (medya !== mp) return@setOnCompletionListener
                 tekrarSayac++
-                if (tekrarSayac < ayar.ayetTekrar) ayetSesCal(i) else { tekrarSayac = 0; if (dinleModu == 1) { dinleModu = 0; medyaDurdur(); vurgula(-1); barGuncelle() } else ayetSesCal(i + 1) }
+                if (tekrarSayac < ayar.ayetTekrar) { runCatching { mp.seekTo(0); mp.start() }.onFailure { ayetSesCal(i) }; return@setOnCompletionListener }
+                tekrarSayac = 0
+                val sureBitti = ay != null && ay.ayet >= Kuran.sureler[ay.sure - 1].ayetSayisi
+                if (dinleModu == 1 || (dinleModu == 3 && sureBitti)) { dinleModu = 0; medyaDurdur(); vurgula(-1); barGuncelle() } else ayetSesCal(i + 1)
             }
             mp.setOnErrorListener { _, _, _ -> if (medya === mp) sesHatasi(i, kaynak); true }
-            mp.prepareAsync()
+            if (hazir == null) mp.prepareAsync() else if (hazirMi) baslat(mp)
+            // çalarken sonraki ayeti hazırla
+            sonrakiAyet(i)?.let { (s2, a2) -> sonrakiHazirla(s2, a2) } ?: sonrakiBirak()
         } catch (e: Exception) { sesHatasi(i, kaynak) }
     }
 
@@ -5559,13 +5614,16 @@ class MainActivity : Activity(), SensorEventListener {
                         return@onSuccess
                     }
                     // Sureye göre bölümlere ayır
+                    val sureBasYerleri = mutableMapOf<Int, View>()
                     var bolumBas = 0
                     while (bolumBas < ayetler.size) {
                         val su = ayetler[bolumBas].sure
                         var son = bolumBas
                         while (son + 1 < ayetler.size && ayetler[son + 1].sure == su) son++
                         if (ayetler[bolumBas].ayet == 1) {
-                            alan.addView(SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure),
+                            val baslikV = SureBasligi(this, ayetler[bolumBas].sureAdAr, mushafYazi, ayetler[bolumBas].sure)
+                            sureBasYerleri[su] = baslikV
+                            alan.addView(baslikV,
                                 // kenar boşluğunu sıfırla: başlık ekranın iki kenarına dayansın
                                 LinearLayout.LayoutParams(-1, -2).apply { setMargins(-dp(14), dp(6), -dp(14), dp(10)) })
                             // Sûrenin ilk sayfası: kısa tanıtım kartı (dokununca tamamı)
@@ -5710,7 +5768,20 @@ class MainActivity : Activity(), SensorEventListener {
                             }
                         }
                     }
-                    if (sayfaSonuDevam) { sayfaSonuDevam = false; sayfaDinle(0) }
+                    // Aranan sûre sayfada başka sûrenin altındaysa (ör. Nâs, İhlâs ile aynı sayfada) başlığına kaydır
+                    if (hedefSure > 0 && hedefAyet <= 1 && ayetler.firstOrNull()?.sure != hedefSure) {
+                        val hi = ayetler.indexOfFirst { it.sure == hedefSure && it.ayet == 1 }
+                        val bv = sureBasYerleri[hedefSure]
+                        if (hi >= 0 && bv != null) {
+                            baslikYaz(hedefSure, ayetler[hi].sureAdAr)
+                            bv.post {
+                                sv.scrollTo(0, (bv.top + alan.top - dp(70)).coerceAtLeast(0))
+                                vurgula(hi)
+                                bv.alpha = 0.35f; bv.animate().alpha(1f).setDuration(700).start()
+                            }
+                        }
+                    }
+                    if (sayfaSonuDevam) { sayfaSonuDevam = false; sayfaDinle(0, sayfaSonuMod) }
                 }
             }
         }.start()
