@@ -44,8 +44,9 @@ snap 01_ana; dump 01_ana
 git_ kuran; sleep 2; snap 04_kuran
 dokun "Sure adı"; sleep 1; adb shell input text "Nas"; sleep 2; adb shell input keyevent 4; sleep 1; snap 05_arama; dump 05_arama
 dokun "Nâs"; sleep 8; gec; sleep 3; snap 06_nas; dump 06_nas
+for i in 1 2 3 4 5 6; do dokun "İleri"; sleep 1; done; dokun "Başla"; sleep 2
 adb shell input keyevent 4; sleep 2
-git_ kuran; sleep 2; dokun "Sure adı"; sleep 1; adb shell input text "Felak"; sleep 2; adb shell input keyevent 4; sleep 1
-dokun "Felak"; sleep 8; gec; sleep 3; snap 07_felak
+git_ kuran; sleep 3; snap 07_liste; dump 07_liste
+dokun "Nâs"; sleep 8; snap 08_nas_ikinci; dump 08_nas_ikinci
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
