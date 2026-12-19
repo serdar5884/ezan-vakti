@@ -10322,6 +10322,19 @@ class MainActivity : Activity(), SensorEventListener {
         when (sayfaAdi?.lowercase(java.util.Locale("tr"))?.trim()) {
             null, "" -> {}
             "kuran", "kur'an" -> goster(Sayfa.KURAN)
+            "grupdeneme", "grupdeneme2", "grupdeneme3" -> {
+                val ben = OrtakHatim.cihaz(this).ifEmpty { "onizleme" }
+                val cz = HashMap<Int, HalkaCuz>()
+                listOf(1 to "Ahmet", 2 to "Ahmet", 3 to "Ayşe", 4 to "Fatma", 7 to "Mehmet").forEach { (n, ad) -> cz[n] = HalkaCuz(ad, if (n == 1) 1 else 0, if (ad == "Ahmet") ben else "x$ad") }
+                if (sayfaAdi == "grupdeneme3") for (n in 1..30) cz[n] = HalkaCuz(if (n % 2 == 0) "Ayşe" else "Ahmet", 1, "x")
+                ortakKod = "DENEME"
+                ortakVeri = Halka("DENEME", "Annem için hatim", 0, cz, OrtakHatim.ACIK, ben, 1, true, emptyList(), 22,
+                    System.currentTimeMillis() - 2L * 86400000, System.currentTimeMillis() + 20L * 86400000, false, false, mapOf("xAyşe" to "Ayşe"),
+                    HalkaHatirlatma("Cüzlerimizi okumayı unutmayalım. Allah kabul etsin.", System.currentTimeMillis() - 3600000, "y", "Ayşe"))
+                goster(Sayfa.ORTAK)
+                if (sayfaAdi == "grupdeneme2") handler.postDelayed({ ortakVeri?.let { hatirlatmaPenceresi(it) } }, 800)
+                if (sayfaAdi == "grupdeneme3") handler.postDelayed({ hatimDuasi() }, 800)
+            }
             "zikir" -> goster(Sayfa.ZIKIR)
             "takip" -> goster(Sayfa.TAKIP)
             "kible", "kıble" -> goster(Sayfa.KIBLE)
