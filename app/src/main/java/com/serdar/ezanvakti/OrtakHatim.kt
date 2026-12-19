@@ -17,8 +17,14 @@ data class Halka(
     val tur: String = "acik", val yonetici: String = "", val kisiBasi: Int = 3, val serbest: Boolean = true,
     val uyeler: List<HalkaUye> = emptyList(),
     /** Bitirme süresi (gün, 0 = süresiz), bu hatmin başlangıcı ve bitiş zamanı (ms, 0 = yok) */
-    val sure: Int = 0, val baslangic: Long = 0, val bitis: Long = 0
+    val sure: Int = 0, val baslangic: Long = 0, val bitis: Long = 0,
+    /** Kilitli: yeni kişi cüz alamaz. Gizli: açık halka "Hatme Katıl" listesinde görünmez. */
+    val kilit: Boolean = false, val gizli: Boolean = false,
+    /** Grup yardımcıları: uid → isim (en çok YARDIMCI_EN_FAZLA) */
+    val yardimcilar: Map<String, String> = emptyMap(),
+    val hatirlatma: HalkaHatirlatma? = null
 )
+data class HalkaHatirlatma(val metin: String, val t: Long, val gonderen: String, val gonderenAd: String)
 data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: Int, val t: Long, val bildirim: Int, val benBildirdim: Boolean)
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST) + anonim giriş. */
@@ -28,6 +34,10 @@ object OrtakHatim {
     private const val HARFLER = "ABCDEFGHJKLMNPRSTUVYZ23456789"
     const val EN_FAZLA = 5
     const val KISI_BASI_EN_FAZLA = 5
+    const val YARDIMCI_EN_FAZLA = 2
+    const val HATIRLATMA_EN_FAZLA = 300
+    /** İki hatırlatma arasında en az bu kadar beklenir (kurallar da bunu ister) */
+    const val HATIRLATMA_ARA = 10L * 60 * 1000
     const val ACIK = "acik"; const val DAVET = "davet"; const val ATAMA = "atama"
     const val SITE = "https://serdar5884.github.io/ezan-vakti/hatim.html"
 
@@ -175,7 +185,75 @@ object OrtakHatim {
         return Halka(kod, o.optString("ad", "Hatim halkası"), o.optInt("hatim"), cz,
             tur, o.optString("yonetici"), o.optInt("kisiBasi", KISI_BASI_EN_FAZLA).coerceIn(1, KISI_BASI_EN_FAZLA),
             o.optBoolean("serbest", true), uyelerSon.sortedBy { it.cuzler.firstOrNull() ?: 99 },
-            o.optInt("sure").coerceIn(0, SURE_EN_FAZLA), o.optLong("baslangic", o.optLong("olusturma")), o.optLong("bitis"))
+            o.optInt("sure").coerceIn(0, SURE_EN_FAZLA), o.optLong("baslangic", o.optLong("olusturma")), o.optLong("bitis"),
+            o.optBoolean("kilit"), o.optBoolean("gizli"),
+            o.optJSONObject("yardimcilar")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
+            o.optJSONObject("hatirlatma")?.let { j -> HalkaHatirlatma(j.optString("m"), j.optLong("t"), j.optString("g"), j.optString("a")) }
+                ?.takeIf { it.metin.isNotBlank() && it.t > 0 })
+    }
+
+    /** Yönetici ya da yardımcı mı? */
+    fun yetkili(ctx: Context, h: Halka): Boolean { val b = cihaz(ctx); return b.isNotEmpty() && (h.yonetici == b || h.yardimcilar.containsKey(b)) }
+    fun yardimciMi(ctx: Context, h: Halka): Boolean { val b = cihaz(ctx); return b.isNotEmpty() && h.yardimcilar.containsKey(b) }
+
+    /** Halkadaki telefonu bağlı kişiler (uid → isim), yönetici hariç: yardımcı seçmek için */
+    fun katilimcilar(h: Halka): List<Pair<String, String>> {
+        val m = LinkedHashMap<String, String>()
+        for (u in h.uyeler) if (u.uid.isNotEmpty()) m[u.uid] = u.isim
+        for (n in 1..30) h.cuzler[n]?.let { c -> if (c.cihaz.isNotEmpty() && !m.containsKey(c.cihaz)) m[c.cihaz] = c.isim } }
+        for ((u, a) in h.yardimcilar) if (!m.containsKey(u)) m[u] = a
+        m.remove(h.yonetici)
+        return m.entries.map { it.key to it.value.ifBlank { "İsimsiz" } }
+    }
+
+    // ---------- Grup yönetimi ----------
+    fun kilitle(h: Halka, kilit: Boolean) {
+        istek("PUT", "halkalar/${h.kod}/kilit", kilit.toString())
+        if (h.tur == ACIK) { if (kilit || h.gizli) runCatching { istek("DELETE", "acik/${h.kod}") } else getir(h.kod)?.let { acikGuncelle(it, adDa = true) } }
+    }
+    fun gizle(h: Halka, gizli: Boolean) {
+        istek("PUT", "halkalar/${h.kod}/gizli", gizli.toString())
+        if (h.tur == ACIK) { if (gizli || h.kilit) runCatching { istek("DELETE", "acik/${h.kod}") } else getir(h.kod)?.let { acikGuncelle(it, adDa = true) } }
+    }
+    fun yardimciEkle(h: Halka, uid: String, isim: String) {
+        if (h.yardimcilar.size >= YARDIMCI_EN_FAZLA && !h.yardimcilar.containsKey(uid)) throw RuntimeException("En çok $YARDIMCI_EN_FAZLA yardımcı seçilebilir")
+        istek("PUT", "halkalar/${h.kod}/yardimcilar/$uid", JSONObject.quote(isim.ifBlank { "İsimsiz" }.take(40)))
+    }
+    fun yardimciCikar(h: Halka, uid: String) { istek("DELETE", "halkalar/${h.kod}/yardimcilar/$uid") }
+
+    /** Gruptaki herkese hatırlatma: halkaya yazılır, üyelerin uygulaması yoklayıp bildirim gösterir */
+    fun hatirlatmaGonder(ctx: Context, h: Halka, metin: String) {
+        val m = metin.trim().take(HATIRLATMA_EN_FAZLA)
+        if (m.isEmpty()) throw RuntimeException("Mesaj boş olamaz")
+        val son = h.hatirlatma?.t ?: 0
+        if (System.currentTimeMillis() - son < HATIRLATMA_ARA) throw RuntimeException("Az önce hatırlatma gönderildi, ${HATIRLATMA_ARA / 60000} dakika sonra tekrar deneyin")
+        istek("PUT", "halkalar/${h.kod}/hatirlatma", JSONObject().put("m", m).put("t", mapOf(".sv" to "timestamp").let { JSONObject(it) })
+            .put("g", cihaz(ctx)).put("a", isim(ctx).ifBlank { "Yönetici" }.take(40)).toString())
+        sp(ctx).edit().putLong("hat_$" + h.kod, System.currentTimeMillis() + 60000).apply()
+    }
+
+    /** Yeni gelen (başkasının gönderdiği, son 3 gün içindeki, görülmemiş) hatırlatmayı verir ve görüldü sayar */
+    fun yeniHatirlatma(ctx: Context, h: Halka): HalkaHatirlatma? {
+        val y = h.hatirlatma ?: return null
+        val p = sp(ctx); val anahtar = "hat_$" + h.kod
+        val gorulen = p.getLong(anahtar, -1L)
+        if (gorulen < 0) { p.edit().putLong(anahtar, y.t).apply(); return null }  // ilk yoklama: eski mesajı gösterme
+        if (y.t <= gorulen) return null
+        p.edit().putLong(anahtar, y.t).apply()
+        if (y.gonderen == cihaz(ctx) || System.currentTimeMillis() - y.t > 3L * GUN) return null
+        return y
+    }
+
+    /** Bitiş gününe göre süre (gün) — başlangıç gününden itibaren */
+    fun sureGunu(h: Halka, bitis: java.time.LocalDate): Int {
+        val z = java.time.ZoneId.systemDefault()
+        val bas = java.time.Instant.ofEpochMilli(h.baslangic.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(z).toLocalDate()
+        return java.time.temporal.ChronoUnit.DAYS.between(bas, bitis).toInt()
+    }
+    fun sureDegistir(h: Halka, sure: Int) {
+        sureKaydedilemedi = false
+        sureYaz(h.kod, sure, h.baslangic.takeIf { it > 0 } ?: System.currentTimeMillis())
+        if (sureKaydedilemedi) throw RuntimeException("Süre kaydedilemedi")
     }
 
     private const val GUN = 24L * 3600 * 1000
@@ -244,7 +322,7 @@ object OrtakHatim {
         if (runCatching { istek("DELETE", "halkalar/${h.kod}") }.isFailure) {
             for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
             for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
-            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
+            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim", "kilit", "gizli", "hatirlatma", "yardimcilar")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
             istek("DELETE", "halkalar/${h.kod}/yonetici")
         }
         cik(ctx, h.kod)
@@ -258,12 +336,13 @@ object OrtakHatim {
         JSONObject().put("isim", isim.ifBlank { "İsimsiz" }.take(40)).put("durum", durum).put("cihaz", cihaz).put("t", System.currentTimeMillis())
             .apply { if (uye.isNotEmpty()) put("uye", uye); if (durum == 0 && sayfa > 0) put("s", sayfa) }
 
-    /** Boşsa cüzü alır. 1: alındı, 0: başkası almış, 2: kişi sınırı doldu */
+    /** Boşsa cüzü alır. 1: alındı, 0: başkası almış, 2: kişi sınırı doldu, 3: grup kilitli */
     fun cuzAl(ctx: Context, kod: String, no: Int, uye: String = ""): Int {
         val h = getir(kod) ?: return 0
         val ben = cihaz(ctx)
         val mevcut = h.cuzler[no]
         if (mevcut != null) return if (mevcut.cihaz == ben) 1 else 0
+        if (h.kilit && uye.isEmpty() && !yetkili(ctx, h)) return 3
         if ((uye.isEmpty() || h.tur == DAVET) && h.cuzler.values.count { it.cihaz == ben } >= EN_FAZLA) return 2
         istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), 0, ben, uye).toString())
         if (h.tur == DAVET && uye.isNotEmpty()) runCatching { uyeListeYaz(kod, uye) }
@@ -346,6 +425,7 @@ object OrtakHatim {
     fun davetCuzSec(ctx: Context, kod: String, secilen: List<Int>): Pair<List<Int>, List<Int>> {
         val ben = cihaz(ctx)
         val h = getir(kod) ?: throw RuntimeException("Halka bulunamadı")
+        if (h.kilit && h.uyeler.none { it.id == ben } && !yetkili(ctx, h)) throw RuntimeException("Bu grup kilitli, yeni katılım kapalı")
         val mevcut = (1..30).filter { h.cuzler[it]?.uye == ben || (h.cuzler[it]?.cihaz == ben && ben.isNotEmpty()) }
         val hak = (EN_FAZLA - mevcut.size).coerceAtLeast(0)
         val istek = secilen.distinct().filter { it in 1..30 && it !in mevcut }
@@ -399,6 +479,7 @@ object OrtakHatim {
     // ---------- Herkese açık hatimler listesi ----------
     private fun acikGuncelle(h: Halka, adDa: Boolean = false) {
         if (h.tur != ACIK) return
+        if (h.kilit || h.gizli) { runCatching { istek("DELETE", "acik/${h.kod}") }; return }
         if (adDa) istek("PUT", "acik/${h.kod}/ad", JSONObject.quote(h.ad.take(60)))
         istek("PATCH", "acik/${h.kod}", JSONObject().put("bos", (1..30).count { h.cuzler[it] == null })
             .put("biten", (1..30).count { h.cuzler[it]?.durum == 1 }).put("t", System.currentTimeMillis()).toString())
@@ -433,15 +514,24 @@ object OrtakHatim {
 /** Süreli hatimlerde son 3 günde (son gün dahil) her akşam 20:00'de okunmamış cüzü olana hatırlatma */
 object HatimHatirlatici {
     const val ID = 341
+    /** Üyelere gönderilen hatırlatmaların bildirim kimliği (halka sırasına göre artar) */
+    const val MESAJ_ID = 370
     const val UYARI_GUN = 3
     private const val REQ = 340
+    private const val REQ_YOKLA = 342
     private const val ACTION = "HATIM_HATIRLAT"
+    const val ACTION_YOKLA = "HATIM_YOKLA"
 
     fun planla(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val pi = PendingIntent.getBroadcast(ctx, REQ, Intent(ctx, HatimAlarmReceiver::class.java).apply { action = ACTION },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        if (OrtakHatim.halkalar(ctx).isEmpty()) { am.cancel(pi); return }
+        val yokla = PendingIntent.getBroadcast(ctx, REQ_YOKLA, Intent(ctx, HatimAlarmReceiver::class.java).apply { action = ACTION_YOKLA },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (OrtakHatim.halkalar(ctx).isEmpty()) { am.cancel(pi); am.cancel(yokla); return }
+        // Grup hatırlatmaları için saatte bir (pil dostu, kesin olmayan) yoklama
+        am.setInexactRepeating(AlarmManager.RTC, System.currentTimeMillis() + AlarmManager.INTERVAL_HOUR,
+            AlarmManager.INTERVAL_HOUR, yokla)
         val simdi = java.time.LocalDateTime.now()
         var t = simdi.toLocalDate().atTime(20, 0)
         if (!t.isAfter(simdi)) t = t.plusDays(1)
@@ -462,13 +552,25 @@ object HatimHatirlatici {
             Alarmlar.bildir(ctx, ID + i, "\u201C${h.ad}\u201D hatmi", "$gun Henüz $sayfa sayfan var (${cuzler.joinToString(", ")}. cüz).", acilis = "hatim:$kod")
         }
     }
+
+    /** Halkalarda yönetici / yardımcının gönderdiği yeni hatırlatmaları bildirim olarak gösterir */
+    fun mesajYokla(ctx: Context) {
+        OrtakHatim.baslat(ctx)
+        OrtakHatim.halkalar(ctx).forEachIndexed { i, (kod, _) ->
+            val h = runCatching { OrtakHatim.getir(kod) }.getOrNull() ?: return@forEachIndexed
+            val y = OrtakHatim.yeniHatirlatma(ctx, h) ?: return@forEachIndexed
+            Alarmlar.bildir(ctx, MESAJ_ID + i, "\u201C${h.ad}\u201D \u00B7 ${y.gonderenAd}", y.metin, uzun = y.metin, acilis = "hatim:$kod")
+        }
+    }
 }
 
 class HatimAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val bekle = goAsync()
+        val yokla = intent.action == HatimHatirlatici.ACTION_YOKLA
         Thread {
-            try { runCatching { HatimHatirlatici.kontrol(ctx) } } finally { runCatching { HatimHatirlatici.planla(ctx) }; bekle.finish() }
+            try { runCatching { if (yokla) HatimHatirlatici.mesajYokla(ctx) else HatimHatirlatici.kontrol(ctx) } }
+            finally { if (!yokla) runCatching { HatimHatirlatici.planla(ctx) }; bekle.finish() }
         }.start()
     }
 }
