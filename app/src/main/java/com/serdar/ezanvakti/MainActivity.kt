@@ -10322,6 +10322,7 @@ class MainActivity : Activity(), SensorEventListener {
             null, "" -> {}
             "kuran", "kur'an" -> goster(Sayfa.KURAN)
             "zikir" -> goster(Sayfa.ZIKIR)
+            "ezbertest" -> { ezberSure = 112; ezberAyet = 0; ezberMod = 0; ezGizli = false; goster(Sayfa.EZBER_CALIS) }
             "takip" -> goster(Sayfa.TAKIP)
             "kible", "kıble" -> goster(Sayfa.KIBLE)
             "hutbe" -> altSayfa(Sayfa.HUTBE)
