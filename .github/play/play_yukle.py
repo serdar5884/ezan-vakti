@@ -91,7 +91,26 @@ def yukle(dosya, ad, durum="draft", kanal=None):
     print(f"Tamam: {ad} ({kod}) Play Console'da '{hedef}' kanalına eklendi (durum: {durum}).")
 
 
+def yayinla(kod, ad, kanal="production"):
+    """Önceden yüklenmiş sürüm kodunu kanala 'completed' olarak koyar ve incelemeye gönderir (yükleme yapmaz)."""
+    s = oturum()
+    eid = kontrol(s.post(f"{API}/edits", json={}), "düzenleme aç")["id"]
+    hedef, _ = kanal_bul(s, eid, kanal)
+    kontrol(
+        s.put(
+            f"{API}/edits/{eid}/tracks/{quote(hedef, safe='')}",
+            json={"track": hedef, "releases": [{"name": ad, "versionCodes": [str(kod)], "status": "completed"}]},
+        ),
+        "kanala yayın ekle",
+    )
+    kontrol(s.post(f"{API}/edits/{eid}:commit"), "kaydet ve incelemeye gönder")
+    print(f"Tamam: {ad} ({kod}) '{hedef}' kanalında yayına (incelemeye) gönderildi.")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["yayinla"] and len(sys.argv) in (4, 5):
+        yayinla(*sys.argv[2:])
+        sys.exit(0)
     if sys.argv[1:2] == ["dene"]:
         dene()
     elif sys.argv[1:2] == ["yukle"] and len(sys.argv) in (4, 5, 6) and (len(sys.argv) == 4 or sys.argv[4] in ("draft", "completed")):

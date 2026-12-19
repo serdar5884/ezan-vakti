@@ -3,7 +3,7 @@ name: APK Derle
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ 'duyuru/**', 'docs/**', '.github/workflows/duyuru.yml' ]
+    paths-ignore: [ 'duyuru/**', 'docs/**', '.github/workflows/duyuru.yml', '.github/play/**', '.github/workflows/play-uretim.yml' ]
   workflow_dispatch:
 
 permissions:

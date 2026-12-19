@@ -1,0 +1,35 @@
+name: Play üretime gönder
+
+# Play'e önceden yüklenmiş bir sürümü üretim kanalında yayına (Google incelemesine) gönderir.
+# Yükleme yapmaz; AAB "Sürümü duyur" ile daha önce yüklenmiş olmalı.
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Sürümün son sayısı (ör. 1.0.333 için 333)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sürüm numarasını kontrol et
+        env:
+          SURUM: ${{ inputs.surum }}
+        run: case "$SURUM" in ''|*[!0-9]*) echo "Sürüm yalnız rakam olmalı"; exit 1;; esac
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/917302348003/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-yukleme@project-edfa43bc-ac39-4519-8bf.iam.gserviceaccount.com
+      - name: Üretimde yayına gönder
+        env:
+          SURUM: ${{ inputs.surum }}
+        run: |
+          pip install -q google-auth requests
+          python .github/play/play_yukle.py yayinla "$((100 + SURUM))" "1.0.$SURUM" production
