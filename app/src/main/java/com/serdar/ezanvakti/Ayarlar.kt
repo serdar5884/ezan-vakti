@@ -246,6 +246,10 @@ class Ayarlar(ctx: Context) {
     var ezberMeal: Boolean
         get() = sp.getBoolean("ezberMeal", false)
         set(v) = sp.edit().putBoolean("ezberMeal", v).apply()
+    /** Ezber kontrolünde zor seviye: tecvid notları ve açık okuma hataları da hata sayılır (Kur'an'a özel dinlemeyle) */
+    var ezberZor: Boolean
+        get() = sp.getBoolean("ezberZor", false)
+        set(v) = sp.edit().putBoolean("ezberZor", v).apply()
     var kaldigiSure: Int
         get() = sp.getInt("kaldigiSure", 0)
         set(v) = sp.edit().putInt("kaldigiSure", v).apply()

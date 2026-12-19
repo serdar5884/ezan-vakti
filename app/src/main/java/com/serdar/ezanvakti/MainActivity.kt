@@ -6729,13 +6729,15 @@ class MainActivity : Activity(), SensorEventListener {
         }
         c.addView(tv)
         val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(16)) }
+        ic.addView(ezSeviyeSatiri(alan), lp(alt = 8))
         ic.addView(c)
         ic.addView(yazi((if (ezGizli) "Kelimeler okudukça açılır · takılınca metne dokunun: siradaki kelime silik görünür · basılı tutun: tümüne göz atın" else "Okuyacağınız kelime renkli zeminle gösterilir, okudukça ilerler") +
             "\nSarı kelimeler duyulamadı, hata sayılmaz · Yanlış işaretlenen kelimeye dokunup \"Doğru okudum\" diyebilirsiniz",
             11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
         ezberCanliTv = yazi("", 13f, YAZI2).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }
         ic.addView(ezberCanliTv, lp(ust = 6))
-        ic.addView(yazi("Ses tanıma telefonun Google ses hizmetiyle yapılır. İnternet yoksa telefondaki Arapça paket denenir. Kelime hataları kontrol edilir, tecvid değil.",
+        ic.addView(yazi(if (KuranModel.kullan(this) && !ezModelBozuk) "Okumanız telefondaki Kur'an'a özel dinlemeyle kontrol edilir: kelimeler ve tecvid. İnternet gerekmez."
+            else "Ses tanıma telefonun Google ses hizmetiyle yapılır. İnternet yoksa telefondaki Arapça paket denenir. Kelime hataları kontrol edilir, tecvid değil.",
             10.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         ezScroll = kaydirma(ic).apply {
             setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) ezSonDokunma = SystemClock.uptimeMillis(); false }
@@ -6783,6 +6785,39 @@ class MainActivity : Activity(), SensorEventListener {
         ezBoya(emptyMap())
         hataSayisiGuncelle()
         tv.post { ezKaydir(ezImlec) }
+    }
+
+    /** Bakarak / Ezberden Oku: tecvid kontrolünün seviyesi (Kolay: yalnız kelime hataları, Zor: tecvid ve okuma hataları da) */
+    private fun ezSeviyeSatiri(alan: LinearLayout): View {
+        val satir = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        satir.addView(yazi("Tecvid kontrolü", 13f, YAZI2, true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        fun cip(ad: String, secili: Boolean, tikla: () -> Unit) = yazi(ad, 13f, if (secili) VURGU_YAZI else VURGU, true).apply {
+            gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = if (secili) yuvarlak(VURGU, dpf(14))
+                else yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+            contentDescription = "Tecvid kontrolü $ad" + if (secili) ", seçili" else ""
+            setOnClickListener { tikla() }
+        }
+        val zor = ayar.ezberZor
+        satir.addView(cip("Kolay", !zor) {
+            if (!ayar.ezberZor) return@cip
+            ayar.ezberZor = false; ezberCiz(alan)
+            toast("Kolay: yalnız kelime hataları sayılır, tecvid notları mor gösterilir")
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        satir.addView(cip("Zor", zor) {
+            if (ayar.ezberZor) return@cip
+            if (!KuranModel.kullan(this)) {
+                val b = AlertDialog.Builder(this, diyalogTema()).setTitle("Zor seviye")
+                if (KuranModel.hazir(this)) b.setMessage("Zor seviye tecvidi de denetler. Bunun için ayarlardaki \"Ezberde kullan\" anahtarını açın.")
+                else b.setMessage("Zor seviye tecvidi de denetler. Bunun için Kur'an'a özel dinlemeyi indirmeniz gerekir (ayarlarda).")
+                b.setPositiveButton("Ayarlara git") { _, _ -> ezAyarAcik = true; ezAyaraKaydir = true; goster(Sayfa.EZBER) }
+                    .setNegativeButton("Vazgeç", null).show()
+                return@cip
+            }
+            ayar.ezberZor = true; ezberCiz(alan)
+            toast("Zor: tecvid ve okuma hataları da hata sayılır, ayet ezberlenmiş sayılmaz")
+        })
+        return satir
     }
 
     /** Kelimelerin renklerini (yalnızca değişenleri) günceller. gecici: canlı tanımadaki geçici durumlar */
@@ -7449,13 +7484,16 @@ class MainActivity : Activity(), SensorEventListener {
             ezBoya(emptyMap()); return
         }
         for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
+        // Zor seviye: kelime doğru hatırlansa da tecvid notu ya da okuma hatası olan kelime hata sayılır
+        val zor = ayar.ezberZor
+        if (zor) for (x in 0 until u.son) if (u.durum[x] == 1 && u.notlar[x].isNotEmpty()) u.durum[x] = 2
         val notSayisi = u.notlar.sumOf { it.size }
         for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
         ezSonModel = true
         val bas0 = ezImlec
         ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
         sesSakla(bas0, u, ses)
-        if (dinliyor) ezberCanliTv?.text = if (notSayisi > 0) "Tecvid notu: $notSayisi (mor kelimelere dokunun)" else ""
+        if (dinliyor) ezberCanliTv?.text = if (notSayisi == 0) "" else if (zor) "Tecvid hatası: $notSayisi (kırmızı kelimelere dokunun)" else "Tecvid notu: $notSayisi (mor kelimelere dokunun)"
         if (ezImlec >= ezKelime.size && dinliyor) sureBitti()
     }
 
