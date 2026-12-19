@@ -6787,36 +6787,36 @@ class MainActivity : Activity(), SensorEventListener {
         tv.post { ezKaydir(ezImlec) }
     }
 
-    /** Bakarak / Ezberden Oku: tecvid kontrolünün seviyesi (Kolay: yalnız kelime hataları, Zor: tecvid ve okuma hataları da) */
+    /** Bakarak / Ezberden Oku: kontrol seviyesi (Kolay: yalnız kelime, Orta: açık okuma hataları da, Zor: tecvid hataları da) */
     private fun ezSeviyeSatiri(alan: LinearLayout): View {
         val satir = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        satir.addView(yazi("Tecvid kontrolü", 13f, YAZI2, true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        fun cip(ad: String, secili: Boolean, tikla: () -> Unit) = yazi(ad, 13f, if (secili) VURGU_YAZI else VURGU, true).apply {
-            gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(16), dp(6), dp(16), dp(6))
-            background = if (secili) yuvarlak(VURGU, dpf(14))
-                else yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
-            contentDescription = "Tecvid kontrolü $ad" + if (secili) ", seçili" else ""
-            setOnClickListener { tikla() }
+        satir.addView(yazi("Kontrol", 13f, YAZI2, true), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        val adlar = listOf("Kolay", "Orta", "Zor")
+        val aciklama = listOf("Kolay: yalnız kelime hataları sayılır, okuma ve tecvid notları mor gösterilir",
+            "Orta: yanlış harf, hareke, şedde gibi açık okuma hataları da hata sayılır, tecvid incelikleri mor kalır",
+            "Zor: gunne, kalkale, med uzunluğu gibi tecvid hataları da hata sayılır")
+        val sec = ayar.ezberSeviye.coerceIn(0, 2)
+        adlar.forEachIndexed { n, ad ->
+            val secili = n == sec
+            satir.addView(yazi(ad, 13f, if (secili) VURGU_YAZI else VURGU, true).apply {
+                gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(14), dp(6), dp(14), dp(6))
+                background = if (secili) yuvarlak(VURGU, dpf(14))
+                    else yuvarlak((VURGU and 0x00FFFFFF) or 0x1A000000, dpf(14), dp(1), (VURGU and 0x00FFFFFF) or 0x66000000)
+                contentDescription = "Kontrol seviyesi $ad" + if (secili) ", seçili" else ""
+                setOnClickListener {
+                    if (n == ayar.ezberSeviye) return@setOnClickListener
+                    if (n > 0 && !KuranModel.kullan(this@MainActivity)) {
+                        val b = AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("$ad seviye")
+                        b.setMessage("$ad seviye okuyuşunuzu ve tecvidi de denetler. Bunun için " +
+                            if (KuranModel.hazir(this@MainActivity)) "ayarlardaki \"Ezberde kullan\" anahtarını açın." else "Kur'an'a özel dinlemeyi indirmeniz gerekir (ayarlarda).")
+                        b.setPositiveButton("Ayarlara git") { _, _ -> ezAyarAcik = true; ezAyaraKaydir = true; goster(Sayfa.EZBER) }
+                            .setNegativeButton("Vazgeç", null).show()
+                        return@setOnClickListener
+                    }
+                    ayar.ezberSeviye = n; ezberCiz(alan); toast(aciklama[n])
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(5) })
         }
-        val zor = ayar.ezberZor
-        satir.addView(cip("Kolay", !zor) {
-            if (!ayar.ezberZor) return@cip
-            ayar.ezberZor = false; ezberCiz(alan)
-            toast("Kolay: yalnız kelime hataları sayılır, tecvid notları mor gösterilir")
-        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
-        satir.addView(cip("Zor", zor) {
-            if (ayar.ezberZor) return@cip
-            if (!KuranModel.kullan(this)) {
-                val b = AlertDialog.Builder(this, diyalogTema()).setTitle("Zor seviye")
-                if (KuranModel.hazir(this)) b.setMessage("Zor seviye tecvidi de denetler. Bunun için ayarlardaki \"Ezberde kullan\" anahtarını açın.")
-                else b.setMessage("Zor seviye tecvidi de denetler. Bunun için Kur'an'a özel dinlemeyi indirmeniz gerekir (ayarlarda).")
-                b.setPositiveButton("Ayarlara git") { _, _ -> ezAyarAcik = true; ezAyaraKaydir = true; goster(Sayfa.EZBER) }
-                    .setNegativeButton("Vazgeç", null).show()
-                return@cip
-            }
-            ayar.ezberZor = true; ezberCiz(alan)
-            toast("Zor: tecvid ve okuma hataları da hata sayılır, ayet ezberlenmiş sayılmaz")
-        })
         return satir
     }
 
@@ -7484,16 +7484,24 @@ class MainActivity : Activity(), SensorEventListener {
             ezBoya(emptyMap()); return
         }
         for (x in 0 until u.son) if (ezImlec + x < ezTecvidNot.size) ezTecvidNot[ezImlec + x] = u.notlar[x].ifEmpty { null }
-        // Zor seviye: kelime doğru hatırlansa da tecvid notu ya da okuma hatası olan kelime hata sayılır
-        val zor = ayar.ezberZor
-        if (zor) for (x in 0 until u.son) if (u.durum[x] == 1 && u.notlar[x].isNotEmpty()) u.durum[x] = 2
+        // Seviye: kelime doğru hatırlansa da orta seviyede açık okuma hatası (harf, hareke, şedde, med yapılmadı),
+        // zor seviyede her tecvid notu olan kelime hata sayılır
+        val seviye = ayar.ezberSeviye
+        if (seviye > 0) for (x in 0 until u.son)
+            if (u.durum[x] == 1 && u.notlar[x].any { seviye >= 2 || it.agir }) u.durum[x] = 2
         val notSayisi = u.notlar.sumOf { it.size }
+        val sayilan = u.notlar.sumOf { l -> l.count { seviye >= 2 || (seviye == 1 && it.agir) } }
         for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
         ezSonModel = true
         val bas0 = ezImlec
         ezIslendi(Karsilastirma(u.durum, emptyList(), -1, "", "", u.son, u.duyulan))
         sesSakla(bas0, u, ses)
-        if (dinliyor) ezberCanliTv?.text = if (notSayisi == 0) "" else if (zor) "Tecvid hatası: $notSayisi (kırmızı kelimelere dokunun)" else "Tecvid notu: $notSayisi (mor kelimelere dokunun)"
+        if (dinliyor) ezberCanliTv?.text = when {
+            notSayisi == 0 -> ""
+            sayilan == notSayisi -> "Okuma hatası: $notSayisi (kırmızı kelimelere dokunun)"
+            sayilan > 0 -> "Okuma hatası: $sayilan · tecvid notu: ${notSayisi - sayilan} (kırmızı ve mor kelimelere dokunun)"
+            else -> "Tecvid notu: $notSayisi (mor kelimelere dokunun)"
+        }
         if (ezImlec >= ezKelime.size && dinliyor) sureBitti()
     }
 
