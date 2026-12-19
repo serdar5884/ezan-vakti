@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER, DUA_EZBER }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER, DUA_EZBER, CAMILER, WIDGET_EKLE }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -967,6 +967,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.KUTUPHANE -> kutuphaneSayfasi()
             Sayfa.ESER -> eserSayfasi()
             Sayfa.MEKANLAR -> mekanlarSayfasi()
+            Sayfa.CAMILER -> camilerSayfasi()
+            Sayfa.WIDGET_EKLE -> widgetEkleSayfasi()
             Sayfa.DUYURULAR -> duyurularSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
             Sayfa.HUTBE -> hutbeSayfasi()
@@ -1180,6 +1182,7 @@ class MainActivity : Activity(), SensorEventListener {
             O("🧎\uFE0E", "Namaz Rehberi") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) },
             O("✓", "Namaz Takibi") { goster(Sayfa.TAKIP) },
             O("➤", "Kıble") { goster(Sayfa.KIBLE) },
+            O("🕌\uFE0E", "En yakın camiler") { camiAc() },
             O("▦", "İmsakiye") { imsakiyeAy = YearMonth.now(); altSayfa(Sayfa.IMSAKIYE) },
             O("⏰", "Ezan alarmları") { altSayfa(Sayfa.EZAN) },
             O("◷", "Vakit bildirimleri") { altSayfa(Sayfa.BILDIRIM) }))
@@ -1200,6 +1203,7 @@ class MainActivity : Activity(), SensorEventListener {
             O("🌧\uFE0E", "Hâlime göre") { halimeGore() },
             O("⚖", "Zekât ve fitre") { altSayfa(Sayfa.ZEKAT) },
             O("🕋", "Kutsal Mekânlar") { altSayfa(Sayfa.MEKANLAR) },
+            O("▣", "Widget ekle") { altSayfa(Sayfa.WIDGET_EKLE) },
             O("✒\uFE0E", "Fıkıh & İlmihal") { fikihAc() },
             O("🏅", "Rozetlerim") { rozetlerSayfasi() }))
         // Alt satır: küçük ayar simgeleri
@@ -1450,6 +1454,8 @@ class MainActivity : Activity(), SensorEventListener {
             l.add(KesfetOge("🧎\uFE0E", "Namaz Rehberi", "Adım adım kılınış") { namazSecim = -1; altSayfa(Sayfa.NAMAZ) })
             l.add(KesfetOge("✓", "Namaz Takibi", "Kılınanlar ve kaza") { goster(Sayfa.TAKIP) })
             l.add(KesfetOge("🕋", "Kutsal Mekânlar", "360° gez, canlı izle") { altSayfa(Sayfa.MEKANLAR) })
+            l.add(KesfetOge("🕌\uFE0E", "En yakın camiler", "Harita, mesafe ve yol tarifi") { camiAc() })
+            l.add(KesfetOge("▣", "Widget ekle", "Vakitleri ana ekrana ekle") { altSayfa(Sayfa.WIDGET_EKLE) })
             l.add(KesfetOge("ا", "Kur'an Öğreniyorum", "Elif-Bâ, harften ayete") { altSayfa(Sayfa.OGREN) })
             l.add(KesfetOge("▦", "İmsakiye", "Aylık vakit tablosu") { imsakiyeAy = YearMonth.from(seciliGun); altSayfa(Sayfa.IMSAKIYE) })
             l.add(KesfetOge("☾", "Dini Günler", "Kandil ve bayramlar") { altSayfa(Sayfa.DINI) })
@@ -2917,6 +2923,7 @@ class MainActivity : Activity(), SensorEventListener {
         super.onRequestPermissionsResult(code, izinler, sonuc)
         if (code == 5 && sonuc.any { it == PackageManager.PERMISSION_GRANTED }) { dinlemeBaslat(); return }
         if (code == 15 && sonuc.any { it == PackageManager.PERMISSION_GRANTED }) { duaDinleBaslat(); return }
+        if (code == 21) { camiKonum = null; camiAraniyor = false; camiListe = null; if (sayfa == Sayfa.CAMILER) goster(Sayfa.CAMILER); return }
         if (code == 2) {
             if (sonuc.any { it == PackageManager.PERMISSION_GRANTED }) gpsBul()
             else { toast("Konum izni verilmedi, listeden seçebilirsiniz"); konumSec() }
@@ -10941,6 +10948,218 @@ class MainActivity : Activity(), SensorEventListener {
         }
         k.addView(reklamAlani("duyurular"))
         return k
+    }
+
+
+    // ---- En yakın camiler
+    private var camiYaricap = 1000
+    private var camiListe: List<Cami>? = null
+    private var camiKonum: Pair<Double, Double>? = null
+    private var camiGps = false
+    private var camiHata: String? = null
+    private var camiAraniyor = false
+    private var camiSecili = -1
+    private var camiAraMetni = ""
+    private var camiWeb: android.webkit.WebView? = null
+
+    private fun camiAc() {
+        camiKonum = null; camiListe = null; camiHata = null; camiAraniyor = false; camiSecili = -1; camiAraMetni = ""
+        altSayfa(Sayfa.CAMILER)
+    }
+
+    private fun camiKonumBelirle() {
+        val ince = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val kaba = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        fun secili() { if (camiKonum == null) { camiKonum = Pair(ayar.enlem, ayar.boylam); camiGps = false; camiYukle() } }
+        fun bitti(l: Location) { if (camiKonum == null) { camiKonum = Pair(l.latitude, l.longitude); camiGps = true; camiYukle() } }
+        if (!ince && !kaba) { secili(); return }
+        val lm = getSystemService(LocationManager::class.java)
+        try {
+            val saglayicilar = (if (Build.VERSION.SDK_INT >= 31) listOf(LocationManager.FUSED_PROVIDER) else emptyList())
+                .plus(listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER))
+            val son = saglayicilar.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+            if (son != null && System.currentTimeMillis() - son.time < 5 * 60_000L) { bitti(son); return }
+            val sag = saglayicilar.firstOrNull { it != LocationManager.PASSIVE_PROVIDER && runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) && (ince || it != LocationManager.GPS_PROVIDER) }
+            if (sag == null) { if (son != null) bitti(son) else secili(); return }
+            @Suppress("DEPRECATION")
+            lm.requestSingleUpdate(sag, object : LocationListener {
+                override fun onLocationChanged(l: Location) { runOnUiThread { bitti(l) } }
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+                override fun onProviderEnabled(p: String) {}
+                override fun onProviderDisabled(p: String) {}
+            }, Looper.getMainLooper())
+            handler.postDelayed({ if (camiKonum == null) { if (son != null) bitti(son) else secili() } }, 12_000)
+        } catch (e: SecurityException) { secili() }
+    }
+
+    private fun camiYukle() {
+        val (en, bo) = camiKonum ?: return
+        val r = camiYaricap
+        camiHata = null
+        Thread {
+            val sonuc = runCatching { Camiler.ara(en, bo, r) }
+            runOnUiThread {
+                if (r != camiYaricap) return@runOnUiThread
+                sonuc.onSuccess { camiListe = it; camiSecili = -1 }
+                    .onFailure { camiHata = "Camiler yüklenemedi. İnternet bağlantınızı kontrol edin." }
+                if (sayfa == Sayfa.CAMILER) goster(Sayfa.CAMILER)
+            }
+        }.start()
+    }
+
+    private fun camiYolTarifi(c: Cami) {
+        val g = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${c.enlem},${c.boylam}&mode=w"))
+        if (runCatching { startActivity(g) }.isFailure)
+            webAc("https://www.google.com/maps/dir/?api=1&destination=${c.enlem},${c.boylam}&travelmode=walking")
+    }
+
+    private fun camiHaritadaAc(c: Cami) {
+        val g = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${c.enlem},${c.boylam}?q=${c.enlem},${c.boylam}(" + Uri.encode(c.ad) + ")"))
+        if (runCatching { startActivity(g) }.isFailure) webAc("https://www.google.com/maps/search/?api=1&query=${c.enlem},${c.boylam}")
+    }
+
+    private fun camilerSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("En Yakın Camiler", if (camiGps) "Canlı konumunuz" else "Seçili konum: ${ayar.konumAdi}", geri = true))
+        if (camiKonum == null && !camiAraniyor) { camiAraniyor = true; camiKonumBelirle() }
+        val izinVar = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!izinVar) k.addView(kart().apply {
+            addView(yazi("Daha doğru sonuç için canlı konumunuzu kullanın. Konum yalnızca cami aramak için kullanılır, kaydedilmez.", 13f, YAZI2))
+            addView(anaButon("📍 Canlı konumumu kullan") {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 21)
+            }, lp(ust = 10))
+        })
+        val liste = camiListe
+        val konum = camiKonum
+        if (camiHata != null) {
+            k.addView(kart().apply {
+                addView(yazi(camiHata!!, 14f, YAZI))
+                addView(anaButon("Tekrar dene") { camiHata = null; camiListe = null; if (camiKonum == null) camiAraniyor = false else camiYukle(); goster(Sayfa.CAMILER) }, lp(ust = 10))
+            })
+        } else if (liste == null || konum == null) {
+            k.addView(yazi("Camiler aranıyor…", 15f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 30))
+        }
+        // Harita
+        if (liste != null && konum != null && camiHata == null) {
+            val wv = android.webkit.WebView(this).apply {
+                settings.javaScriptEnabled = true; settings.domStorage = true
+                setBackgroundColor(Color.parseColor("#222222"))
+                background = yuvarlak(Color.parseColor("#222222"), dpf(18))
+                clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }
+                loadDataWithBaseURL("https://serdar5884.github.io/", Camiler.harita(konum.first, konum.second, liste, tema.koyu), "text/html", "utf-8", null)
+            }
+            camiWeb = wv
+            k.addView(wv, LinearLayout.LayoutParams(-1, dp(260)).apply { bottomMargin = dp(12) })
+            // Mesafe seçimi
+            val cipler = LinearLayout(this)
+            k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }, lp(alt = 10))
+            for (m in listOf(500, 1000, 2000, 3000, 5000)) {
+                val sec = m == camiYaricap
+                cipler.addView(yazi(if (m < 1000) "$m m" else "${m / 1000} km", 14f, if (sec) VURGU_YAZI else YAZI, true).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(8))
+                    background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+                    setOnClickListener { if (m != camiYaricap) { camiYaricap = m; camiListe = null; camiSecili = -1; camiYukle(); goster(Sayfa.CAMILER) } }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            k.addView(yazi("${liste.size} cami bulundu", 15f, YAZI, true), lp(alt = 8))
+            val ara = EditText(this).apply {
+                hint = "Cami veya cadde ara…"; setHintTextColor(YAZI2); setTextColor(YAZI); textSize = 14f
+                setSingleLine(); setText(camiAraMetni)
+                background = yuvarlak(KART, dpf(14), dp(1), CIZGI); setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            k.addView(ara, lp(alt = 10))
+            val alan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            k.addView(alan)
+            camiListeCiz(alan, liste)
+            ara.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) { camiAraMetni = a?.toString() ?: ""; camiListeCiz(alan, liste) }
+                override fun afterTextChanged(a: android.text.Editable?) {}
+            })
+            if (liste.isEmpty()) k.addView(yazi("Bu mesafede cami bulunamadı. Daha geniş bir mesafe deneyin.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+            k.addView(yazi("Harita ve cami verileri © OpenStreetMap katkıcıları. Eksik veya hatalı camiler olabilir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 14))
+        }
+        return kaydirma(k)
+    }
+
+    private fun camiListeCiz(alan: LinearLayout, liste: List<Cami>) {
+        alan.removeAllViews()
+        val tr = java.util.Locale("tr")
+        val q = camiAraMetni.trim().lowercase(tr)
+        var sayi = 0
+        for ((i, c) in liste.withIndex()) {
+            if (q.isNotEmpty() && !(c.ad.lowercase(tr).contains(q) || c.adres.lowercase(tr).contains(q))) continue
+            if (++sayi > 40) break
+            val sec = i == camiSecili
+            val kt = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = yuvarlak(KART, dpf(16), dp(if (sec) 2 else 1), if (sec) VURGU else CIZGI)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setOnClickListener { camiSecili = i; camiListeCiz(alan, liste); camiWeb?.evaluateJavascript("odak($i)", null) }
+            }
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sol.addView(yazi(c.ad, 16f, YAZI, true))
+            sol.addView(yazi("~${c.yuruDk} dk yürüme" + if (c.adres.isNotEmpty()) " · ${c.adres}" else "", 12.5f, YAZI2).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 2))
+            ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi(c.mesafeYazi, 13f, VURGU, true).apply {
+                setPadding(dp(10), dp(5), dp(10), dp(5)); background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(10))
+            })
+            kt.addView(ust)
+            if (sec) {
+                val bt = LinearLayout(this)
+                bt.addView(ikinciButon("🗺\uFE0E Harita") { camiHaritadaAc(c) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+                bt.addView(anaButon("➤ Yol Tarifi") { camiYolTarifi(c) }, LinearLayout.LayoutParams(0, -2, 1.4f))
+                kt.addView(bt, lp(ust = 10))
+            }
+            alan.addView(kt, lp(alt = 8))
+        }
+        if (sayi == 0 && q.isNotEmpty()) alan.addView(yazi("Eşleşen cami yok", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+    }
+
+    // ---- Ana ekrana widget ekle
+    private fun widgetEkleSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Ana Ekran Widget'ları", "Vakitleri ana ekranınızda görün", geri = true))
+        class W(val ad: String, val acik: String, val boyut: String, val sinif: Class<*>, val resim: Int)
+        val liste = listOf(
+            W("Geniş widget", "Tüm vakitler, sıradaki vakte kalan süre ve tarih", "4×2", WidgetBuyuk::class.java, R.drawable.widget_onizleme_buyuk),
+            W("Halka sayaç", "Sıradaki vakte kalan süreyi halka üzerinde gösterir", "4×2", WidgetHalka::class.java, R.drawable.widget_onizleme_halka),
+            W("Zaman çizgisi", "Günün vakitlerini bir zaman çizgisinde gösterir", "4×2", WidgetCizgi::class.java, R.drawable.widget_onizleme_cizgi),
+            W("Vakit şeridi", "Vakitler yan yana, tek satırlık şerit", "4×1", WidgetSerit::class.java, R.drawable.widget_onizleme_serit),
+            W("Küçük widget", "Sıradaki vakit ve kalan süre, kompakt görünüm", "4×1", WidgetKucuk::class.java, R.drawable.widget_onizleme_kucuk))
+        val awm = android.appwidget.AppWidgetManager.getInstance(this)
+        fun elle() {
+            AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Widget'ı elle ekleyin")
+                .setMessage("Ana ekranda boş bir yere uzun basın → Widget'lar → Ezan Vaktim'i seçin ve istediğiniz widget'ı ekrana sürükleyin.")
+                .setPositiveButton("Tamam", null).show()
+        }
+        for (w in liste) {
+            val adet = runCatching { awm.getAppWidgetIds(android.content.ComponentName(this, w.sinif)).size }.getOrDefault(0)
+            val c = kart()
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(yazi(w.ad, 17f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+            ust.addView(yazi(w.boyut, 12f, VURGU, true).apply {
+                setPadding(dp(8), dp(3), dp(8), dp(3)); background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(8))
+            })
+            c.addView(ust)
+            c.addView(yazi(w.acik + if (adet > 0) " · ana ekranda $adet adet" else "", 13f, YAZI2), lp(ust = 4))
+            c.addView(ImageView(this).apply {
+                setImageResource(w.resim); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER; maxHeight = dp(170)
+            }, lp(ust = 10))
+            c.addView(anaButon("＋ Ana Ekrana Ekle") {
+                if (Build.VERSION.SDK_INT >= 26 && awm.isRequestPinAppWidgetSupported) {
+                    if (!awm.requestPinAppWidget(android.content.ComponentName(this, w.sinif), null, null)) elle()
+                } else elle()
+            }, lp(ust = 10))
+            k.addView(c)
+        }
+        k.addView(yazi("Widget renkleri uygulama temanızı izler (Ayarlar → Tema). Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        return kaydirma(k)
     }
 
     private fun webAc(url: String) {
