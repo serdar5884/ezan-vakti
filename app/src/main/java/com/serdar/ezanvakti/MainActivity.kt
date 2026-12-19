@@ -216,6 +216,7 @@ class MainActivity : Activity(), SensorEventListener {
                         val mesaj = when {
                             istenen in benim -> "$istenen. cüz zaten sizde"
                             benim.size >= OrtakHatim.EN_FAZLA -> "Halkaya katıldınız. Zaten ${benim.size} cüzünüz var"
+                            g.kilit && !OrtakHatim.yetkili(uc, g) -> "Bu grup kilitli, yeni cüz alınamıyor"
                             else -> {
                                 val adaylar = (if (istenen in 1..30) listOf(istenen) else emptyList()) + (1..30).filter { g.cuzler[it] == null && it != istenen }
                                 adaylar.firstOrNull { g.cuzler[it] == null && OrtakHatim.cuzAl(uc, kod, it) == 1 }?.let { "$it. cüz sizin. Allah kabul etsin" } ?: "Halkaya katıldınız. Boş cüz kalmadı"
@@ -11610,7 +11611,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
                     if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null; acikListe = null }
-                    else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); HatimHatirlatici.planla(applicationContext) }
+                    else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); OrtakHatim.yeniHatirlatma(this, it); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }
             }
@@ -11999,6 +12000,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         val ben = OrtakHatim.cihaz(this)
         val yonetici = h.yonetici.isNotEmpty() && h.yonetici == ben
+        val yetkili = OrtakHatim.yetkili(this, h)
         val uyem = h.uyeler.firstOrNull { it.uid == ben || it.id == ben }
         val biten = (1..30).count { h.cuzler[it]?.durum == 1 }
         val alinan = (1..30).count { h.cuzler[it] != null }
@@ -12038,7 +12040,16 @@ class MainActivity : Activity(), SensorEventListener {
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
         ozet.addView(dg, lp(ust = 12))
         k.addView(ozet)
+        h.hatirlatma?.takeIf { System.currentTimeMillis() - it.t < 3L * 24 * 3600 * 1000 }?.let { y ->
+            val hk = kart(14)
+            val zaman = java.time.Instant.ofEpochMilli(y.t).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM HH:mm", java.util.Locale("tr")))
+            hk.addView(yazi("📣  ${y.gonderenAd}  ·  $zaman", 12.5f, VURGU, true))
+            hk.addView(yazi(y.metin, 14.5f, YAZI), lp(ust = 4))
+            k.addView(hk)
+        }
 
+        if (h.kilit && !yetkili) k.addView(yazi("🔒 Grup kilitli: yeni katılım kapalı, boş cüzleri yönetici dağıtıyor.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 10))
         // katılım düğmeleri
         val benimSayisi = (1..30).count { h.cuzler[it]?.cihaz == ben && ben.isNotEmpty() }
         if (h.tur == OrtakHatim.DAVET && uyem == null) k.addView(anaButon("Halkaya katıl, cüzlerimi seç") { davetKatil(h) }, lp(alt = 10))
@@ -12068,9 +12079,10 @@ class MainActivity : Activity(), SensorEventListener {
         if (biten == 30) {
             val c = kart(16)
             c.addView(yazi("🎉 Hatim tamamlandı!", 18f, YAZI, true).apply { gravity = Gravity.CENTER })
-            val baslatabilir = yonetici || h.tur == OrtakHatim.ACIK
+            val baslatabilir = yetkili || h.tur == OrtakHatim.ACIK
             c.addView(yazi(if (baslatabilir) "Allah kabul etsin. Yeni hatme başlayabilirsiniz." + kaymaNotu(h)
                 else "Allah kabul etsin. Yeni hatmi yönetici başlatacak.", 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            c.addView(ikinciButon("🤲  Hatim duasını oku") { hatimDuasi() }, lp(ust = 10))
             if (baslatabilir) c.addView(anaButon("Yeni hatim başlat") { ortakIs("Yeni hatim başladı") { OrtakHatim.yeniHatim(h) } }, lp(ust = 10))
             k.addView(c)
             k.post { kutla() }
@@ -12104,7 +12116,7 @@ class MainActivity : Activity(), SensorEventListener {
                         cz.sayfa > 0 -> "${cz.isim} ${cz.sayfa}/${OrtakHatim.cuzSayfa(n)}"
                         else -> cz.isim
                     }, 10f, if (cz == null || bekliyor) YAZI2 else YAZI).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    setOnClickListener { cuzDokun(h, n, ben, yonetici, uyem) }
+                    setOnClickListener { cuzDokun(h, n, ben, yetkili, uyem) }
                 }
                 sr.addView(hucre, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
             }
@@ -12112,9 +12124,12 @@ class MainActivity : Activity(), SensorEventListener {
         }
         k.addView(yazi("⏳ yönetici tarafından ayrılmış, henüz kabul edilmemiş cüz", 11f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
 
+        // Grup yönetimi (yönetici ve yardımcılar)
+        if (yetkili) grupYonetimi(k, h, yonetici)
+
         // Yönetici paneli
-        if (yonetici) {
-            k.addView(etiket("Yönetici"), lp(ust = 14, alt = 8))
+        if (yetkili) {
+            k.addView(etiket(if (yonetici) "Yönetici" else "Yardımcı"), lp(ust = 14, alt = 8))
             val yk = kart(14)
             yk.addView(yazi("Hatim türü: ${turAdi(h.tur)}" + when (h.tur) {
                 OrtakHatim.ATAMA -> "  ·  Kişi başı ${h.kisiBasi} cüz" + if (h.serbest) "  ·  Boş cüzler serbest" else "  ·  Sadece atama"
@@ -12122,9 +12137,9 @@ class MainActivity : Activity(), SensorEventListener {
                 else -> ""
             } + (if (h.sure > 0) "  ·  Süre ${h.sure} gün" else "  ·  Süresiz"), 13f, YAZI2))
             val yb = LinearLayout(this)
-            yb.addView(ikinciButon("⚙ Ayarlar") { halkaAyarPenceresi(h) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            if (yonetici) yb.addView(ikinciButon("⚙ Ayarlar") { halkaAyarPenceresi(h) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             if (h.tur == OrtakHatim.ATAMA) yb.addView(anaButon("＋ Kişi ekle") { uyePenceresi(h, null) }, LinearLayout.LayoutParams(0, -2, 1f))
-            yk.addView(yb, lp(ust = 10))
+            if (yb.childCount > 0) yk.addView(yb, lp(ust = 10))
             if (h.uyeler.isNotEmpty()) {
                 yk.addView(yazi("Kişiler", 14f, YAZI, true), lp(ust = 14, alt = 4))
                 for (u in h.uyeler) {
@@ -12137,7 +12152,7 @@ class MainActivity : Activity(), SensorEventListener {
                     ur.addView(yazi("›", 20f, YAZI2))
                     ur.setOnClickListener {
                         val sec = arrayListOf("Cüzlerini değiştir", "Halkadan çıkar")
-                        if (u.uid.isNotEmpty() && u.uid != ben) sec.add("Yöneticiliği devret")
+                        if (yonetici && u.uid.isNotEmpty() && u.uid != ben) sec.add("Yöneticiliği devret")
                         AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle(u.isim).setItems(sec.toTypedArray()) { _, i ->
                             when (sec[i]) {
                                 "Cüzlerini değiştir" -> uyePenceresi(h, u)
@@ -12158,7 +12173,7 @@ class MainActivity : Activity(), SensorEventListener {
                         .setPositiveButton("Başlat") { _, _ -> ortakIs("Yeni hatim başladı") { OrtakHatim.yeniHatim(h) } }.setNegativeButton("Vazgeç", null).show()
                 }
             })
-            yk.addView(yazi("🗑  Halkayı sil", 13f, 0xFFC0392B.toInt()).apply {
+            if (yonetici) yk.addView(yazi("🗑  Halkayı sil", 13f, 0xFFC0392B.toInt()).apply {
                 setPadding(0, dp(14), 0, 0)
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“${h.ad}” silinsin mi?")
@@ -12186,6 +12201,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         })
 
+        k.addView(yazi("Cüzünüzü alır almaz okumaya başlayabilirsiniz. 30 cüzün tamamı okununca hatim tamamlanır ve hatim duası herkese açılır ($biten/30).", 12.5f, YAZI2), lp(ust = 14))
         k.addView(yazi("Halkadan ayrıl", 12.5f, YAZI2).apply {
             gravity = Gravity.CENTER
             setOnClickListener {
@@ -12267,6 +12283,178 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Ekrandaki gibi satır: simge, başlık, açıklama, sağda › */
+    private fun grupSatiri(ikon: String, baslik: String, aciklama: String, tikla: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10))
+        addView(yazi(ikon, 20f, VURGU).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(36), -2).apply { marginEnd = dp(10) })
+        val m = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        m.addView(yazi(baslik, 15.5f, YAZI, true))
+        if (aciklama.isNotEmpty()) m.addView(yazi(aciklama, 12.5f, YAZI2), lp(ust = 2))
+        addView(m, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(yazi("›", 22f, YAZI2))
+        setOnClickListener { tikla() }
+    }
+
+    private fun grupAnahtari(ikon: String, baslik: String, aciklama: String, acik: Boolean, degis: (Boolean) -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(yazi(ikon, 20f, VURGU).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(36), -2).apply { marginEnd = dp(10) })
+        addView(anahtar(baslik, aciklama, acik, degis), LinearLayout.LayoutParams(0, -2, 1f))
+    }
+
+    private fun ayrac() = View(this).apply { setBackgroundColor(CIZGI); layoutParams = lp(-1, dp(1), ust = 2, alt = 2) }
+
+    /** Kilit, hatırlatma, süre, gizleme, yardımcılar */
+    private fun grupYonetimi(k: LinearLayout, h: Halka, yonetici: Boolean) {
+        if (yonetici) {
+            val kk = kart(14)
+            kk.addView(grupAnahtari("🔒", "Grubu kilitle",
+                if (h.kilit) "Kilitli: yeni kimse katılamaz, boş cüzleri yönetici ve yardımcılar dağıtır."
+                else "Açık: bağlantıyı alan herkes katılabilir.", h.kilit) { b ->
+                ortakIs(if (b) "Grup kilitlendi" else "Grubun kilidi açıldı") { OrtakHatim.kilitle(h, b) }
+            })
+            k.addView(kk, lp(ust = 14))
+        }
+        val g = kart(14)
+        g.addView(etiket("Grup yönetimi"), lp(alt = 4))
+        g.addView(grupSatiri("📣", "Üyelere hatırlatma gönder", "Gruptaki herkesin telefonuna bildirim gider") { hatirlatmaPenceresi(h) })
+        g.addView(ayrac())
+        val sureYazi = if (h.bitis > 0) "Şu an ${h.sure} gün · bitiş " + OrtakHatim.bitisGunu(h).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale("tr")))
+            else "Şu an süresiz"
+        g.addView(grupSatiri("📅", "Hatim süresini değiştir", sureYazi) { surePenceresi(h) })
+        if (yonetici && h.tur == OrtakHatim.ACIK) {
+            g.addView(ayrac())
+            g.addView(grupAnahtari("👁", "Grubu gizle",
+                if (h.gizli) "Gizli: \"Hatme Katıl\" listesinde görünmez, yalnız bağlantıyla katılınır."
+                else "Görünür: grup \"Hatme Katıl\" listesinde herkese görünür.", h.gizli) { b ->
+                ortakIs(if (b) "Grup listeden gizlendi" else "Grup listede görünüyor") { OrtakHatim.gizle(h, b) }
+            })
+        }
+        if (yonetici) {
+            g.addView(ayrac())
+            val adlar = h.yardimcilar.values.joinToString(", ")
+            g.addView(grupSatiri("👥", "Grup yardımcıları (${h.yardimcilar.size}/${OrtakHatim.YARDIMCI_EN_FAZLA})",
+                if (adlar.isEmpty()) "Henüz yardımcı yok. Üyeler arasından seçin." else adlar) { yardimciPenceresi(h) })
+        }
+        k.addView(g, lp(ust = 10))
+    }
+
+    private val hazirHatirlatmalar = listOf(
+        "Cüzlerimizi okumayı unutmayalım. Allah kabul etsin.",
+        "Hatmin bitmesine az kaldı. Allah kolaylık versin.",
+        "Boş cüzler var; alabilecek kardeşlerimiz uygulamadan cüz alabilir.",
+        "Bu akşam herkes cüzünden biraz okursa hatmi vaktinde bitiririz."
+    )
+
+    private fun hatirlatmaPenceresi(h: Halka) {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), 0) }
+        kap.addView(yazi("Mesaj gruptaki herkesin telefonuna bildirim olarak gider (genelde bir saat içinde).", 13f, YAZI2))
+        val g = girdiKutusu("Hatırlatma mesajınız", false).apply {
+            minLines = 3; maxLines = 6; gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(android.text.InputFilter.LengthFilter(OrtakHatim.HATIRLATMA_EN_FAZLA))
+        }
+        kap.addView(g, lp(ust = 10))
+        val sayac = yazi("0/${OrtakHatim.HATIRLATMA_EN_FAZLA}", 12f, YAZI2).apply { gravity = Gravity.END }
+        kap.addView(sayac, lp(ust = 4))
+        g.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) { sayac.text = "${e?.length ?: 0}/${OrtakHatim.HATIRLATMA_EN_FAZLA}" }
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+        })
+        kap.addView(etiket("Hazır mesajlar"), lp(ust = 10, alt = 6))
+        for (m in hazirHatirlatmalar) kap.addView(yazi(m, 13.5f, YAZI).apply {
+            background = yuvarlak(Color.TRANSPARENT, dpf(18), dp(1), VURGU); setPadding(dp(14), dp(9), dp(14), dp(9))
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener { g.setText(m); g.setSelection(m.length) }
+        }, lp(alt = 8))
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle("Hatırlatma gönder")
+            .setView(ScrollView(this).apply { addView(kap) })
+            .setPositiveButton("Gönder", null).setNegativeButton("Vazgeç", null).show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val m = g.text.toString().trim()
+            if (m.isEmpty()) { toast("Bir mesaj yazın ya da hazır mesaj seçin"); return@setOnClickListener }
+            d.dismiss()
+            isimSor { ortakIs("Hatırlatma gönderildi") { OrtakHatim.hatirlatmaGonder(applicationContext, h, m) } }
+        }
+    }
+
+    private fun surePenceresi(h: Halka) {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), 0) }
+        val bicim = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale("tr"))
+        val z = java.time.ZoneId.systemDefault()
+        val bas = java.time.Instant.ofEpochMilli(h.baslangic.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(z).toLocalDate()
+        kap.addView(yazi("Bu hatim ${bas.format(bicim)} tarihinde başladı.", 13f, YAZI2))
+        val sureK = girdiKutusu("Süresiz", true).apply { if (h.sure > 0) setText("${h.sure}") }
+        val bitisYazi = yazi("", 13f, YAZI2)
+        fun yenile() {
+            val gun = sureK.text.toString().toIntOrNull() ?: 0
+            bitisYazi.text = if (gun > 0) "Bitiş: " + bas.plusDays(gun.toLong()).format(bicim) else "Süre olmaz"
+        }
+        sureK.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) { yenile() }
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+        })
+        val sat = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        sat.addView(sureK, LinearLayout.LayoutParams(dp(110), -2))
+        sat.addView(yazi("gün", 15f, YAZI).apply { setPadding(dp(10), 0, 0, 0) })
+        kap.addView(sat, lp(ust = 10))
+        kap.addView(bitisYazi, lp(ust = 4))
+        kap.addView(ikinciButon("📅  Bitiş tarihini takvimden seç") {
+            val ilk = if (h.bitis > 0) OrtakHatim.bitisGunu(h) else java.time.LocalDate.now(z).plusDays(30)
+            android.app.DatePickerDialog(this, { _, y, a, gn ->
+                val gun = OrtakHatim.sureGunu(h, java.time.LocalDate.of(y, a + 1, gn))
+                if (gun < 1) toast("Bitiş tarihi başlangıçtan sonra olmalı")
+                else sureK.setText("${gun.coerceAtMost(OrtakHatim.SURE_EN_FAZLA)}")
+            }, ilk.year, ilk.monthValue - 1, ilk.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+        }, lp(ust = 10))
+        yenile()
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Hatim süresini değiştir")
+            .setView(ScrollView(this).apply { addView(kap) })
+            .setPositiveButton("Kaydet") { _, _ ->
+                val gun = sureK.text.toString().toIntOrNull()?.coerceIn(0, OrtakHatim.SURE_EN_FAZLA) ?: 0
+                ortakIs(if (gun > 0) "Süre $gun gün oldu" else "Süre kaldırıldı") { OrtakHatim.sureDegistir(h, gun); runCatching { HatimHatirlatici.planla(applicationContext) } }
+            }.setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun yardimciPenceresi(h: Halka) {
+        val mevcut = h.yardimcilar.entries.toList()
+        val adaylar = OrtakHatim.katilimcilar(h).filter { !h.yardimcilar.containsKey(it.first) }
+        if (mevcut.isEmpty() && adaylar.isEmpty()) {
+            AlertDialog.Builder(this, diyalogTema()).setTitle("Grup yardımcıları")
+                .setMessage("Henüz seçilebilecek üye yok. Bir kişi cüz alınca ya da adını kabul edince burada görünür.")
+                .setPositiveButton("Tamam", null).show(); return
+        }
+        val satirlar = mevcut.map { "✓ ${it.value}  ·  yardımcılıktan çıkar" } + adaylar.map { "＋ ${it.second}" }
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Grup yardımcıları (${mevcut.size}/${OrtakHatim.YARDIMCI_EN_FAZLA})")
+            .setItems(satirlar.toTypedArray()) { _, i ->
+                if (i < mevcut.size) {
+                    val y = mevcut[i]
+                    ortakIs("${y.value} yardımcılıktan çıkarıldı") { OrtakHatim.yardimciCikar(h, y.key) }
+                } else {
+                    if (mevcut.size >= OrtakHatim.YARDIMCI_EN_FAZLA) { toast("En çok ${OrtakHatim.YARDIMCI_EN_FAZLA} yardımcı seçilebilir"); return@setItems }
+                    val a = adaylar[i - mevcut.size]
+                    AlertDialog.Builder(this, diyalogTema()).setMessage("${a.second} yardımcı olsun mu? Yardımcılar hatırlatma gönderir, süreyi değiştirir, cüz ve kişileri düzenler. Halkayı silemez, ayarları ve yardımcıları değiştiremez.")
+                        .setPositiveButton("Yardımcı yap") { _, _ -> ortakIs("${a.second} artık yardımcı") { OrtakHatim.yardimciEkle(h, a.first, a.second) } }
+                        .setNegativeButton("Vazgeç", null).show()
+                }
+            }.setNegativeButton("Kapat", null).show()
+    }
+
+    private fun hatimDuasi() {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(8)) }
+        kap.addView(yazi("اللَّهُمَّ ارْحَمْنِي بِالْقُرْآنِ وَاجْعَلْهُ لِي إِمَامًا وَنُورًا وَهُدًى وَرَحْمَةً، اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلَاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ الْعَالَمِينَ", 22f, YAZI).apply {
+            gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.5f)
+        })
+        kap.addView(etiket("Okunuşu"), lp(ust = 14, alt = 4))
+        kap.addView(yazi("Allâhumme'rhamnî bi'l-Kur'ân, vec'alhu lî imâmen ve nûren ve hüden ve rahmeh. Allâhumme zekkirnî minhu mâ nesîtu ve allimnî minhu mâ cehiltu, verzuknî tilâvetehû ânâe'l-leyli ve etrâfe'n-nehâr, vec'alhu lî hucceten yâ Rabbe'l-âlemîn.", 14.5f, YAZI))
+        kap.addView(etiket("Anlamı"), lp(ust = 14, alt = 4))
+        kap.addView(yazi("Allah'ım! Kur'an ile bana merhamet et. Onu benim için önder, nur, hidayet ve rahmet kıl. Allah'ım! Ondan unuttuğumu bana hatırlat, bilmediğimi öğret. Gece ve gündüz saatlerinde onu okumayı bana nasip et. Ey âlemlerin Rabbi, onu benim lehime delil kıl.", 14.5f, YAZI))
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Hatim duası")
+            .setView(ScrollView(this).apply { addView(kap) })
+            .setPositiveButton("Âmin", null).show()
+    }
+
     private fun cuzUstlen(h: Halka, n: Int, ben: String) {
         val benimSayi = (1..30).count { h.cuzler[it]?.cihaz == ben && ben.isNotEmpty() }
         if (benimSayi >= OrtakHatim.EN_FAZLA) {
@@ -12281,7 +12469,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val uye = h.uyeler.firstOrNull { it.uid == ben || it.id == ben }?.id ?: ""
                 ortakIs(null) {
                     val r = OrtakHatim.cuzAl(applicationContext, h.kod, n, uye)
-                    runOnUiThread { toast(when (r) { 1 -> "$n. cüz senin"; 2 -> "En fazla ${OrtakHatim.EN_FAZLA} cüz alabilirsin"; else -> "Bu cüzü az önce başkası aldı" }) }
+                    runOnUiThread { toast(when (r) { 1 -> "$n. cüz senin"; 2 -> "En fazla ${OrtakHatim.EN_FAZLA} cüz alabilirsin"; 3 -> "Bu grup kilitli, boş cüzleri yönetici dağıtıyor"; else -> "Bu cüzü az önce başkası aldı" }) }
                 }
             }.setNeutralButton("Birine gönder") { _, _ -> ortakPaylas(h, n) }
             .setNegativeButton("Vazgeç", null).show()
