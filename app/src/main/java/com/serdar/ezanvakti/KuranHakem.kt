@@ -71,8 +71,8 @@ class Birim(val s: Int, val e: Int, val tur: Int, val kelime: Int, val hedef: In
 
 /**
  * Okuma notu: agir = açık hata (lahn-i celî), değilse tecvid inceliği (lahn-i hafî).
- * kolay = ezberin "Tecvidli kolay" seviyesinde de hata sayılır (belirgin eksik); false ise yalnız "Tecvidli zor"da sayılır
- * (biraz kısa kalan med, zayıf gunne ya da kalkale gibi).
+ * kolay = ezberin "Tecvidli kolay" seviyesinde de hata sayılır (yanlış harf, hareke, şedde, yapılmayan med, çok kısa med…);
+ * false ise yalnız "Tecvidli zor"da sayılır (gunne, kalkale, biraz kısa med, fazladan ses gibi).
  */
 class OkumaNotu(val kelime: Int, val kural: String, val agir: Boolean, val mesaj: String, val kolay: Boolean = true)
 
@@ -455,15 +455,15 @@ object KuranHakem {
                     if (n == 0 && u.kural != LIN && u.kural != LIN_H) ekle(u.kelime, "madd", true, hs, he, "$ad yapılmadı: ses uzatılmalı")
                     else if (abs(n - yakin) > 1 && emin(hs, he)) {
                         val ist = if (u.hedef in izin) u.hedef else yakin
-                        // kolayda 2 harekeye kadar sapma hoş görülür (ör. 4 yerine 2 değil, 5 yerine 3 kabul)
+                        // kolayda 3 harekeye kadar sapma hoş görülür (ör. 6 yerine 2 hata, 4 ya da 5 yerine 2 kabul)
                         notlar[u.kelime].add(OkumaNotu(u.kelime, "madd", false,
-                            "$ad ${if (n > yakin) "uzun" else "kısa"}: ${hareke(ist)} yerine ${hareke(n)}", abs(n - yakin) > 2))
+                            "$ad ${if (n > yakin) "uzun" else "kısa"}: ${hareke(ist)} yerine ${hareke(n)}", abs(n - yakin) > 3))
                     }
                 }
                 "qalqalah" -> if ('ڇ' !in h.substring(max(0, hs - 1).coerceAtMost(h.length), min(h.length, he + 1))) {
                     val harf = if (u.s > 0) ref[u.s - 1] else ' '
-                    // kolayda yalnız ses çok net duyulduğu hâlde kalkale hiç yoksa sayılır (zayıf kalkale hoş görülür)
-                    ekle(u.kelime, "qalqalah", false, hs, he, "$harf harfinde kalkale belli değil", emin(hs, he, 0.7f))
+                    // kolayda kalkale hata sayılmaz, mor not olarak gösterilir
+                    ekle(u.kelime, "qalqalah", false, hs, he, "$harf harfinde kalkale belli değil", false)
                 }
                 "ikhfa" -> {
                     val (n, _, _) = dizi(h, hs, max(he, hs + 1), 'ں')
@@ -471,12 +471,12 @@ object KuranHakem {
                     else if (n in 1 until u.hedef - 1) ekle(u.kelime, "ikhfa", false, hs, he, "İhfa: gunne kısa", false)
                 }
                 "iqlab" -> if ('۾' !in h.substring(max(0, hs - 1).coerceAtMost(h.length), min(h.length, he + 1)))
-                    ekle(u.kelime, "iqlab", false, hs, he, "İklab: nun, be harfinden önce gunneli mime döner", emin(hs, he, 0.7f))
+                    ekle(u.kelime, "iqlab", false, hs, he, "İklab: nun, be harfinden önce gunneli mime döner", emin(hs, he, 0.85f))
                 "ghunnah", "idgham_ghunnah" -> {
                     val (n, _, _) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
                     if (u.tur == 5 && u.harf != 'ن' && fazlaNun(u, hs, he)) ekle(u.kelime, "idgham", false, hs, he, "İdğam: nun okundu, ${u.harf} harfine katılmalı")
-                    // kolayda gunne hiç yapılmadıysa (en az 2 birim eksik) sayılır, biraz kısası hoş görülür
-                    else if (n < u.hedef) ekle(u.kelime, TURLER[u.tur], false, hs, he, if (u.tur == 4) "Gunne kısa: genizden 2 hareke tutulmalı" else "Gunneli idğam: gunne eksik", n <= u.hedef - 2)
+                    // kısa ya da eksik gunne kolayda hata sayılmaz (mor not), zorda sayılır
+                    else if (n < u.hedef) ekle(u.kelime, TURLER[u.tur], false, hs, he, if (u.tur == 4) "Gunne kısa: genizden 2 hareke tutulmalı" else "Gunneli idğam: gunne eksik", false)
                 }
                 "shadda", "idgham" -> {
                     val (n, _, _) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
@@ -506,9 +506,10 @@ object KuranHakem {
                     notlar[w].add(OkumaNotu(w, "dropped", true, "Okunmayan ses: ${ar(bek)}")) }
                 o.tur == 'i' -> {
                     if (o.i1 == 0 || o.i1 == ref.length) continue
-                    if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı", got.length >= 4)); continue }
+                    if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı", false)); continue }
                     if (got.length == 1 && got[0] in HAREKE) continue
-                    notlar[w].add(OkumaNotu(w, "added", true, "Fazladan okunan ses: ${ar(got)}"))
+                    // fazladan ses çoğu zaman nefes ya da tanıma gürültüsüdür: kolayda hata sayılmaz
+                    notlar[w].add(OkumaNotu(w, "added", true, "Fazladan okunan ses: ${ar(got)}", false))
                 }
             }
         }

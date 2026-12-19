@@ -6792,7 +6792,7 @@ class MainActivity : Activity(), SensorEventListener {
         val satir = LinearLayout(this).apply { gravity = Gravity.CENTER }
         val adlar = listOf("Tecvidsiz", "Tecvidli kolay", "Tecvidli zor")
         val aciklama = listOf("Tecvidsiz: yalnız kelime hataları sayılır, tecvid notları mor gösterilir",
-            "Tecvidli kolay: gunne, kalkale ve med denetlenir; biraz kısa med, zayıf gunne ve kalkale doğru sayılır",
+            "Tecvidli kolay: yanlış harf, hareke, şedde ve yapılmayan med sayılır; gunne, kalkale ve biraz kısa med mor not olarak gösterilir",
             "Tecvidli zor: gunne, kalkale ve med tam yapılmalı, her tecvid eksiği hata sayılır")
         val sec = ayar.ezberSeviye.coerceIn(0, 2)
         adlar.forEachIndexed { n, ad ->
@@ -7486,7 +7486,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Seviye: kelime doğru hatırlansa da tecvidli kolayda açık okuma hatası ve belirgin tecvid eksiği
         // (hiç yapılmayan gunne, çok kısa med…), tecvidli zorda her tecvid notu olan kelime hata sayılır
         val seviye = ayar.ezberSeviye
-        fun sayilir(n: OkumaNotu) = seviye >= 2 || (seviye == 1 && (n.agir || n.kolay))
+        fun sayilir(n: OkumaNotu) = seviye >= 2 || (seviye == 1 && n.kolay)
         if (seviye > 0) for (x in 0 until u.son)
             if (u.durum[x] == 1 && u.notlar[x].any { sayilir(it) }) u.durum[x] = 2
         val notSayisi = u.notlar.sumOf { it.size }
