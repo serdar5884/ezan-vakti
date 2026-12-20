@@ -3765,8 +3765,8 @@ class MainActivity : Activity(), SensorEventListener {
     /** Çok okunan ayeti açar: okumada o ayete gider, ezberde o aralıkla ezber çalışmasını başlatır */
     private fun mesurAyetAc(a: MesurAyetler.Ayet, ezber: Boolean) {
         if (ezber) {
-            Ezber.setAralik(this, a.sure, a.bas..a.son)
-            ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = 0; ezSureDurumu = -1
+            ezAralikKur(a.sure, a.bas..a.son)
+            ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = if (Mushaf.kisaSure(this, a.sure) && a.bas > 1) a.bas else 0; ezSureDurumu = -1
             goster(Sayfa.EZBER_CALIS)
         } else okuAc(Mushaf.ayetSayfasi(this, a.sure, a.bas), a.sure, a.bas)
     }
@@ -6391,7 +6391,7 @@ class MainActivity : Activity(), SensorEventListener {
             due.isNotEmpty() -> {
                 val (no, ayetler) = due.first()
                 sk.addView(anaButon("🔁  Bugünkü tekrarı yap (${due.sumOf { it.second.size }} ayet)") {
-                    Ezber.setAralik(this, no, ayetler.first()..ayetler.last())
+                    ezAralikKur(no, ayetler.first()..ayetler.last())
                     ezberSure = no; ezberAyet = 0; ezberMod = 2; ezGizli = true; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                 }, lp(ust = 14))
             }
@@ -6411,10 +6411,10 @@ class MainActivity : Activity(), SensorEventListener {
             due.forEach { (no, ayetler) ->
                 tk.addView(LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(4))
-                    addView(yazi("${Kuran.sureler[no - 1].ad} · ${ayetler.size} ayet (${ayetler.first()}–${ayetler.last()})", 14.5f, YAZI), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(yazi("${Kuran.sureler[no - 1].ad} · ${ayetler.size} ayet" + if (Mushaf.kisaSure(this@MainActivity, no)) " · tüm sûre" else " (${ayetler.first()}–${ayetler.last()})", 14.5f, YAZI), LinearLayout.LayoutParams(0, -2, 1f))
                     addView(yazi("Tekrarla ›", 14f, VURGU, true))
                     setOnClickListener {
-                        Ezber.setAralik(this@MainActivity, no, ayetler.first()..ayetler.last())
+                        ezAralikKur(no, ayetler.first()..ayetler.last())
                         ezberSure = no; ezberAyet = 0; ezberMod = 2; ezGizli = true; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                     }
                 })
@@ -6488,7 +6488,8 @@ class MainActivity : Activity(), SensorEventListener {
                 EzberKayit.bul(this@MainActivity, t.sure, t.ayet, t.kelime)?.let { p -> addView(calDugmesi { p }) }
                 addView(TextView(this@MainActivity).apply { text = t.kelime; typeface = ezYazi; textSize = 22f; setTextColor(Color.parseColor("#E5484D")) })
                 setOnClickListener {
-                    Ezber.setAralik(this@MainActivity, t.sure, t.ayet..t.ayet)
+                    ezAralikKur(t.sure, t.ayet..t.ayet)
+                    if (Mushaf.kisaSure(this@MainActivity, t.sure)) ezberBaslaAyet = t.ayet
                     ezberSure = t.sure; ezberAyet = 0; ezberMod = 2; ezSureDurumu = -1; goster(Sayfa.EZBER_CALIS)
                 }
             })
@@ -6959,6 +6960,7 @@ class MainActivity : Activity(), SensorEventListener {
         Thread {
             val l = runCatching { Ezber.sure(applicationContext, no) }.getOrNull()
             val sh = runCatching { Mushaf.sureSayfalari(applicationContext, no) }.getOrDefault(emptyMap())
+            val kisa = runCatching { Mushaf.kisaSure(applicationContext, no) }.getOrDefault(false)
             runOnUiThread {
                 if (sayfa != Sayfa.EZBER_CALIS || ezberSure != no) return@runOnUiThread
                 if (l == null) {
@@ -6967,6 +6969,8 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 val basla = ezberBaslaAyet; ezberBaslaAyet = 0
                 // Seçilen ayet kayıtlı aralığın dışındaysa tüm sureye geçilir
+                // Bir sayfaya sığan sûre hep tümüyle gösterilir (1–4 gibi aralığa bölünmez)
+                if (kisa) Ezber.setAralik(this, no, null)
                 val r = Ezber.aralik(this, no).let { if (basla > 0 && it != null && basla !in it) { Ezber.setAralik(this, no, null); null } else it }
                 val secili = if (r != null) l.filter { it.no in r }.ifEmpty { l } else l
                 val degisti = ezberAyetler.size != secili.size || ezberAyetler.firstOrNull()?.no != secili.firstOrNull()?.no
@@ -6985,8 +6989,8 @@ class MainActivity : Activity(), SensorEventListener {
                 // Ayet aralığı artık başlığın altındaki bu satırdan değiştirilir (sayfadaki ayrı satır kaldırıldı)
                 ((bas as? LinearLayout)?.getChildAt(1) as? TextView)?.apply {
                     text = "${Ezber.ezberlenenSayi(this@MainActivity, no, l.size)} / ${l.size} ayet ezberlendi" +
-                        if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no} ✎" else "  ·  ✎ Aralık"
-                    setOnClickListener { aralikSec(l.size) }
+                        if (kisa) "" else if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no} ✎" else "  ·  ✎ Aralık"
+                    if (!kisa) setOnClickListener { aralikSec(l.size) }
                 }
                 ezberCiz(alan)
             }
@@ -7030,6 +7034,9 @@ class MainActivity : Activity(), SensorEventListener {
         liste.setOnItemClickListener { _, _, i, _ -> Ezber.programaEkle(this, gorunen[i]); d.dismiss(); goster(Sayfa.EZBER) }
         d.show()
     }
+
+    /** Ezber aralığını kaydeder; bir sayfaya sığan sûrede aralık tutulmaz, sûre tümüyle açılır */
+    private fun ezAralikKur(sure: Int, r: IntRange?) = Ezber.setAralik(this, sure, if (Mushaf.kisaSure(this, sure)) null else r)
 
     private fun aralikSec(toplam: Int) {
         val ar = Ezber.aralik(this, ezberSure)

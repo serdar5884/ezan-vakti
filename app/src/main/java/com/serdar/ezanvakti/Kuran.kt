@@ -162,6 +162,16 @@ object Mushaf {
         return m
     }
 
+    /** Sûre en çok bir mushaf sayfası uzunluğunda mı (her sayfadaki ayet payına göre yaklaşık). Böyle sûreler ezberde bölünmeden tümüyle gösterilir. */
+    private val kisaOn = HashMap<Int, Boolean>()
+    fun kisaSure(ctx: Context, sure: Int): Boolean = synchronized(kisaOn) {
+        kisaOn.getOrPut(sure) {
+            val h = harita(ctx); var pay = 0.0
+            for (s in 1..SAYFA_SAYISI) { val l = h[s]; if (l.isEmpty()) continue; val n = l.count { it[0] == sure }; if (n > 0) pay += n.toDouble() / l.size }
+            pay in 0.01..1.05
+        }
+    }
+
     private var haritaOn: Array<MutableList<IntArray>>? = null
     private fun harita(ctx: Context): Array<MutableList<IntArray>> = haritaOn ?: synchronized(this) {
         haritaOn ?: run {
