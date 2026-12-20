@@ -6581,6 +6581,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var duaSonucTv: TextView? = null
     private var duaMik: TextView? = null
     private var duaHataDenemesi = 0
+    private var duaSonDuyulan: String? = null   // son canlı sonuç (son sonuç boş gelirse kullanılır)
 
     /** "Namaz duaları" kısayol şeridi (Ezber sayfası ve Sure ekle penceresi) */
     private fun namazDuaSeridi(sonra: (() -> Unit)? = null): View {
@@ -6716,7 +6717,7 @@ class MainActivity : Activity(), SensorEventListener {
         medyaDurdur(); tts?.stop(); hazirOynatici?.let { runCatching { it.stop() } }
         duaDurum = IntArray(Ezber.kelimeler(p.arapca).size); duaBoya()
         duaSonucTv?.text = ""; duaCanliTv?.text = "Dinliyorum…"
-        duaDinliyor = true; duaHataDenemesi = 0; duaKismi = null
+        duaDinliyor = true; duaHataDenemesi = 0; duaKismi = null; duaSonDuyulan = null
         duaMik?.text = "■"
         duaTanimaAc(p.arapca)
     }
@@ -6737,6 +6738,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (duaTanima !== t || !duaDinliyor) return
                 val m = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
                 duaCanliTv?.text = m
+                if (m.isNotBlank()) duaSonDuyulan = m
                 val y = Ezber.karsilastir(beklenen, m, false)
                 if (duaKismi.let { it == null || y.son >= it.son }) duaKismi = y
                 val kr = duaKismi ?: return
@@ -6745,7 +6747,9 @@ class MainActivity : Activity(), SensorEventListener {
             }
             override fun onResults(b: Bundle?) {
                 if (duaTanima !== t) return
-                val adaylar = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                // Bazı telefonlarda son sonuç boş gelir; canlı duyulan metin de aday sayılır
+                val adaylar = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() } +
+                    listOfNotNull(duaSonDuyulan)
                 fun puan(k: Karsilastirma) = k.durumlar.count { it == 1 }
                 val en = adaylar.map { Ezber.karsilastir(beklenen, it, true) }.maxByOrNull { puan(it) }
                 duaBitir(en)
@@ -6756,6 +6760,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val gecici = e == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == android.speech.SpeechRecognizer.ERROR_CLIENT
                 when {
                     gecici && duaHataDenemesi < 2 -> { duaHataDenemesi++; handler.postDelayed({ if (duaDinliyor && duaTanima === t) duaTanimaAc(beklenen) }, 400) }
+                    duaSonDuyulan != null -> duaBitir(Ezber.karsilastir(beklenen, duaSonDuyulan!!, true))
                     kr != null && kr.son > 0 -> duaBitir(Ezber.karsilastir(beklenen, kr.okunanKelimeler.joinToString(" "), true))
                     e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                         duaDinleDur(); duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."
