@@ -10766,6 +10766,7 @@ class MainActivity : Activity(), SensorEventListener {
             "kible", "kıble" -> goster(Sayfa.KIBLE)
             "hutbe" -> altSayfa(Sayfa.HUTBE)
             "mekanlar", "mekânlar" -> altSayfa(Sayfa.MEKANLAR)
+            "camiler" -> camiAc()
             "hadis", "hadisler" -> { hadisKonu = null; altSayfa(Sayfa.HADISLER) }
             "kutuphane", "kütüphane" -> altSayfa(Sayfa.KUTUPHANE)
             "dua", "dualar" -> altSayfa(Sayfa.DUALAR)
