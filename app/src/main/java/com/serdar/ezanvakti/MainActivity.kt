@@ -7081,6 +7081,19 @@ class MainActivity : Activity(), SensorEventListener {
             if (it == 0) ezberMod = 2 else { ezberMod = 0; ezGizli = it == 2 }
             ezberCiz(alan)
         }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) })
+        // Kur'an'a özel dinleme kullanılmıyorsa uyar: indirilmişse tek dokunuşla açılır, indirilmemişse ayarlara gider
+        if (!KuranModel.kullan(this)) {
+            val hazir = KuranModel.hazir(this)
+            val u = kart(12)
+            u.addView(yazi("🎙 Kur'an'a özel dinleme " + if (hazir) "kapalı" else "indirilmedi", 14.5f, VURGU, true))
+            u.addView(yazi("Okumanız Google ses tanımayla kontrol ediliyor, tecvid denetlenmiyor. " +
+                if (hazir) "Açmak için dokunun." else "İndirmek için dokunun (ayarlar).", 12.5f, YAZI2), lp(ust = 3))
+            u.setOnClickListener {
+                if (hazir) { KuranModel.setKullan(this, true); toast("Kur'an'a özel dinleme açıldı"); ezberCiz(alan) }
+                else { ezAyarAcik = true; ezAyaraKaydir = true; goster(Sayfa.EZBER) }
+            }
+            alan.addView(u, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(8)) })
+        }
         if (!ayar.ezberBilgiGor) {
             val b = kart(14)
             b.addView(yazi("💡 Ezber nasıl yapılır?", 15f, VURGU, true))
