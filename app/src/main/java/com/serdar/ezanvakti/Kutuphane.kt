@@ -220,7 +220,9 @@ object Kutuphane {
         val okuyucu = if (e.gomulu) {
             // Önceki sürümde indirilmiş kopya artık gereksiz
             runCatching { dosya(ctx, e).delete(); isaret(ctx, e).delete() }
-            java.util.zip.GZIPInputStream(ctx.assets.open("kutuphane/${e.id}.tsv.gz")).bufferedReader(Charsets.UTF_8)
+            // Derleme .gz varlıkları açıp uzantısını siliyor; düz .tsv okunur, yoksa .gz denenir
+            runCatching { ctx.assets.open("kutuphane/${e.id}.tsv") }.getOrNull()?.bufferedReader(Charsets.UTF_8)
+                ?: java.util.zip.GZIPInputStream(ctx.assets.open("kutuphane/${e.id}.tsv.gz")).bufferedReader(Charsets.UTF_8)
         } else dosya(ctx, e).bufferedReader(Charsets.UTF_8)
         val l = ArrayList<Madde>()
         okuyucu.useLines { satirlar ->
