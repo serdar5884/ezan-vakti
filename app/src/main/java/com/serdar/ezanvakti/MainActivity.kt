@@ -11452,6 +11452,9 @@ class MainActivity : Activity(), SensorEventListener {
         addView(bolumGorsel(res), FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
     }
 
+    /** Açılamayan eserin kimliği (sonsuz yeniden deneme olmasın) */
+    private var eserHata: String? = null
+
     private fun eserSayfasi(): View {
         val e = Kutuphane.bul(acikEser) ?: return kutuphaneSayfasi()
         val k = kolon()
@@ -11460,11 +11463,24 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(eserDurumKarti(e))
         if (!indi) { k.addView(eserBilgiKarti(e)); return kaydirma(k) }
         if (!Kutuphane.bellekte(e)) {
+            if (eserHata == e.id) {
+                // Açılamadı: sonsuz "Açılıyor…" döngüsüne girme, haber ver ve yeniden denet
+                k.addView(yazi("Bu eser açılamadı.", 14.5f, HATA, true).apply { gravity = Gravity.CENTER }, lp(ust = 16))
+                k.addView(yazi("Tekrar dene", 14.5f, VURGU, true).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+                    setOnClickListener { eserHata = null; goster(Sayfa.ESER) }
+                }, lp(alt = 8))
+                k.addView(eserBilgiKarti(e), lp(ust = 14))
+                return kaydirma(k)
+            }
             k.addView(yazi("Açılıyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 16, alt = 16))
             val uc = applicationContext
             Thread {
-                runCatching { Kutuphane.maddeler(uc, e).forEach { it.ara } }
-                runOnUiThread { if (sayfa == Sayfa.ESER && acikEser == e.id) goster(Sayfa.ESER) }
+                val tamam = runCatching { Kutuphane.maddeler(uc, e).forEach { it.ara } }.isSuccess && Kutuphane.bellekte(e)
+                runOnUiThread {
+                    if (!tamam) eserHata = e.id
+                    if (sayfa == Sayfa.ESER && acikEser == e.id) goster(Sayfa.ESER)
+                }
             }.start()
             k.addView(eserBilgiKarti(e), lp(ust = 14))
             return kaydirma(k)
