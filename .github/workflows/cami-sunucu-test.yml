@@ -1,0 +1,16 @@
+name: cami-sunucu-test
+on:
+  push:
+    branches: [cami-sunucu-test]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          Q='[out:json][timeout:25];(node["amenity"="place_of_worship"]["religion"="muslim"](around:1500,41.0082,28.9784);way["amenity"="place_of_worship"]["religion"="muslim"](around:1500,41.0082,28.9784););out center tags 120;'
+          for s in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter https://lz4.overpass-api.de/api/interpreter https://z.overpass-api.de/api/interpreter; do
+            for ua in "EzanVakti-Android" "Dalvik/2.1.0 (Linux; U; Android 14)"; do
+              echo "== $s UA=$ua GET"; curl -s -o o.txt -w "%{http_code} %{time_total}s\n" -m 40 -A "$ua" -G --data-urlencode "data=$Q" "$s"; head -c 300 o.txt; echo
+            done
+            echo "== $s POST"; curl -s -o o.txt -w "%{http_code} %{time_total}s\n" -m 40 -A "EzanVakti-Android" --data-urlencode "data=$Q" "$s"; head -c 300 o.txt; echo
+          done
