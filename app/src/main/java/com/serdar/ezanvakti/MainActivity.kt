@@ -11158,7 +11158,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, lp(ust = 10))
             k.addView(c)
         }
-        k.addView(yazi("Widget renkleri uygulama temanızı izler (Ayarlar → Tema). Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        k.addView(yazi("Elle eklemek için: ana ekranda boş bir yere basılı tutun → Widget'lar → Ezan Vaktim. Boyutu, widget'ı basılı tutup kenar tutamaçlarını çekerek değiştirebilirsiniz; tek satıra küçülünce ince görünüme geçer. Renkler seçtiğiniz temaya uyar. Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         return kaydirma(k)
     }
 
@@ -13775,17 +13775,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })
         k.addView(menuSatiri("➤", "Kıble pusulası", "Kalibrasyon ve ince ayar") { altSayfa(Sayfa.KIBLE) })
-        k.addView(menuSatiri("▣", "Widget nasıl eklenir?", "Geniş, ince ve küçük widget") {
-            AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Ana ekrana widget ekleme")
-                .setMessage("1. Ana ekranda boş bir yere parmağınızı basılı tutun.\n" +
-                        "2. \"Widget\" / \"Araçlar\" seçeneğine dokunun.\n" +
-                        "3. \"Ezan Vaktim\"i bulun ve Geniş ya da Küçük widget'ı sürükleyin.\n\n" +
-                        "Boyut: Widget'ı basılı tutup kenarlarındaki tutamaçları çekin. Geniş widget'ı tek satır yüksekliğe " +
-                        "kadar küçültebilirsiniz; küçülünce otomatik olarak ince (yatay tablo) görünüme geçer.\n\n" +
-                        "Renkler seçtiğiniz temaya uyar.")
-                .setPositiveButton("Tamam", null).show()
-        })
+        k.addView(menuSatiri("▣", "Widget nasıl eklenir?", "5 widget: önizle ve ana ekrana ekle") { altSayfa(Sayfa.WIDGET_EKLE) })
 
         // Gelişmiş ayarlar: hicri gün ve vakit dakika düzeltmeleri (varsayılan kapalı)
         val gk = kart()
