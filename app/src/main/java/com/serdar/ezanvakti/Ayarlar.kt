@@ -28,6 +28,10 @@ class Ayarlar(ctx: Context) {
     var ilkAcilis: Boolean
         get() = sp.getBoolean("ilkAcilis", true)
         set(v) = sp.edit().putBoolean("ilkAcilis", v).apply()
+    /** "Hayırla Geldiniz" ekranının en son gösterildiği sürüm (versionCode); güncellemeden sonra bir kez gösterilir */
+    var karsilamaSurum: Long
+        get() = sp.getLong("karsilamaSurum", 0L)
+        set(v) = sp.edit().putLong("karsilamaSurum", v).apply()
 
     /** Hicri tarih düzeltmesi (gün, -2..+2) */
     var hicriFark: Int
