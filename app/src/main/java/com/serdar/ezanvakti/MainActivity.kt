@@ -6705,6 +6705,11 @@ class MainActivity : Activity(), SensorEventListener {
         tv.text = sb
     }
 
+    private var duaSegBas = 0                                    // bu dinlemenin başladığı bölüm
+    private var duaDegerlendi = HashSet<Int>()                   // bu oturumda değerlendirilen bölümler
+    private var duaOturumSonuc = ArrayList<Pair<Int, Boolean>>() // (bölüm, hatasız mı)
+    private var duaDilim = HashMap<Int, IntArray>()              // bölümün son okunuşundaki kelime durumları
+
     private fun duaDinleBaslat() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 15); return
@@ -6713,13 +6718,54 @@ class MainActivity : Activity(), SensorEventListener {
             toast("Telefonunuzda ses tanıma hizmeti yok (Google uygulaması gerekli)"); return
         }
         val d = DuaEzber.bul(duaId) ?: return
-        val p = d.parcalar.getOrNull(duaParca) ?: return
+        if (d.parcalar.getOrNull(duaParca) == null) return
         medyaDurdur(); tts?.stop(); hazirOynatici?.let { runCatching { it.stop() } }
-        duaDurum = IntArray(Ezber.kelimeler(p.arapca).size); duaBoya()
-        duaSonucTv?.text = ""; duaCanliTv?.text = "Dinliyorum…"
-        duaDinliyor = true; duaHataDenemesi = 0; duaKismi = null; duaSonDuyulan = null
+        duaDegerlendi = HashSet(); duaOturumSonuc = ArrayList(); duaDilim = HashMap()
+        duaDinliyor = true; duaHataDenemesi = 0
         duaMik?.text = "■"
-        duaTanimaAc(p.arapca)
+        duaSegmentAc()
+    }
+
+    /** Geçerli bölümden duanın sonuna kadar dinler: bölüm bitip sonraki okununca ekran kendiliğinden sonraki bölüme geçer */
+    private fun duaSegmentAc() {
+        val d = DuaEzber.bul(duaId) ?: return
+        duaSegBas = duaParca
+        duaKismi = null; duaSonDuyulan = null
+        duaDurum = IntArray(Ezber.kelimeler(d.parcalar[duaParca].arapca).size); duaBoya()
+        duaSonucTv?.text = ""; duaSonucTv?.setOnClickListener(null)
+        duaCanliTv?.text = "Dinliyorum…"
+        duaTanimaAc(d.parcalar.drop(duaSegBas).joinToString(" ") { it.arapca })
+    }
+
+    /** Dinlenen metnin bölüm sınırları (duaSegBas'tan itibaren kelime sırası) */
+    private fun duaSinirlar(d: DuaEzber.Dua): IntArray {
+        val l = d.parcalar.drop(duaSegBas).map { Ezber.kelimeler(it.arapca).size }
+        val s = IntArray(l.size + 1); for (i in l.indices) s[i + 1] = s[i] + l[i]; return s
+    }
+
+    private fun duaDegerlendir(d: DuaEzber.Dua, parca: Int, dilim: IntArray) {
+        if (!duaDegerlendi.add(parca)) return
+        duaDilim[parca] = dilim
+        val ok = dilim.isNotEmpty() && dilim.all { it == 1 }
+        if (ok) DuaEzber.dogruOkundu(this, d.id, parca) else DuaEzber.hataliOkundu(this, d.id, parca)
+        duaOturumSonuc.add(parca to ok)
+        if (ok) titret(40)
+    }
+
+    /** Karşılaştırmayı işler; okuma sonraki bölüme geçtiyse ekranı o bölüme çevirir */
+    private fun duaIsle(k: Karsilastirma, bitti: Boolean) {
+        val d = DuaEzber.bul(duaId) ?: return
+        val g = k.durumlar
+        val son = if (bitti) g.indexOfLast { it == 1 || it == 2 } else k.son - 1
+        if (son < 0) return
+        val s = duaSinirlar(d)
+        var pi = 0; while (pi < s.size - 2 && son >= s[pi + 1]) pi++
+        // Önceki bölümler okuma kesinleşince (son sonuçta) değerlendirilir; canlı sonuç sonradan düzelebilir
+        if (bitti) for (r in 0 until pi) duaDegerlendir(d, duaSegBas + r, g.copyOfRange(s[r], s[r + 1]))
+        val yeni = duaSegBas + pi
+        if (yeni != duaParca) { duaParca = yeni; goster(Sayfa.DUA_EZBER); duaMik?.text = "■" }
+        duaDurum = g.copyOfRange(s[pi], s[pi + 1]).let { if (!bitti) it.also { a -> for (i in a.indices) if (s[pi] + i >= k.son) a[i] = 0 } else it }
+        duaBoya()
     }
 
     private fun duaTanimaAc(beklenen: String) {
@@ -6737,13 +6783,13 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onPartialResults(b: Bundle?) {
                 if (duaTanima !== t || !duaDinliyor) return
                 val m = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
-                duaCanliTv?.text = m
-                if (m.isNotBlank()) duaSonDuyulan = m
+                if (m.isBlank()) return
+                duaSonDuyulan = m
                 val y = Ezber.karsilastir(beklenen, m, false)
                 if (duaKismi.let { it == null || y.son >= it.son }) duaKismi = y
                 val kr = duaKismi ?: return
-                for (i in 0 until kr.son) duaDurum[i] = kr.durumlar[i]
-                duaBoya()
+                duaIsle(kr, false)
+                duaCanliTv?.text = m
             }
             override fun onResults(b: Bundle?) {
                 if (duaTanima !== t) return
@@ -6756,15 +6802,11 @@ class MainActivity : Activity(), SensorEventListener {
             }
             override fun onError(e: Int) {
                 if (duaTanima !== t || !duaDinliyor) return
-                val kr = duaKismi
                 val gecici = e == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == android.speech.SpeechRecognizer.ERROR_CLIENT
                 when {
                     gecici && duaHataDenemesi < 2 -> { duaHataDenemesi++; handler.postDelayed({ if (duaDinliyor && duaTanima === t) duaTanimaAc(beklenen) }, 400) }
                     duaSonDuyulan != null -> duaBitir(Ezber.karsilastir(beklenen, duaSonDuyulan!!, true))
-                    kr != null && kr.son > 0 -> duaBitir(Ezber.karsilastir(beklenen, kr.okunanKelimeler.joinToString(" "), true))
-                    e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        duaDinleDur(); duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."
-                    }
+                    e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> duaBitir(null)
                     else -> {
                         duaDinleDur()
                         toast(when (e) {
@@ -6791,36 +6833,48 @@ class MainActivity : Activity(), SensorEventListener {
         runCatching { t.startListening(i) }.onFailure { toast("Ses tanıma başlatılamadı"); duaDinleDur() }
     }
 
-    /** Okuma bitti: sonucu göster, hatasızsa sayacı artır */
+    /** Dinleme bitti: okunan bölümleri değerlendirir. Bölüm hatasız bittiyse ve sırada bölüm varsa dinlemeye devam eder. */
     private fun duaBitir(k: Karsilastirma?) {
-        duaDinleDur()
         val d = DuaEzber.bul(duaId) ?: return
-        if (k == null || k.durumlar.none { it == 1 || it == 2 }) { duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."; duaBoya(); return }
-        duaDurum = k.durumlar.copyOf()
-        duaBoya()
-        val hata = duaDurum.count { it != 1 }
-        if (hata == 0) {
-            val once = DuaEzber.ezberlendi(this, d.id, duaParca)
-            DuaEzber.dogruOkundu(this, d.id, duaParca)
-            val n = DuaEzber.dogruSayisi(this, d.id, duaParca); val h = Ezber.tekrarHedefi(this)
-            titret(60)
-            val sonBolum = duaParca == d.parcalar.size - 1
-            val ezberlendi = !once && DuaEzber.ezberlendi(this, d.id, duaParca)
-            if (ezberlendi && DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size) kutla()
-            duaSonucTv?.setTextColor(VURGU)
-            duaSonucTv?.text = when {
-                ezberlendi && DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size -> "🎉 Maşallah! ${d.ad} duasının tamamı ezberlendi."
-                ezberlendi -> "✓ Bu bölüm ezberlendi." + if (!sonBolum) " Sonraki bölüme geçebilirsiniz ›" else ""
-                n < h -> "✓ Hatasız okudunuz ($n / $h)"
-                else -> "✓ Hatasız okudunuz"
+        val okundu = k != null && k.durumlar.any { it == 1 || it == 2 }
+        if (okundu) {
+            duaIsle(k!!, true)
+            val s = duaSinirlar(d); val pi = duaParca - duaSegBas
+            duaDegerlendir(d, duaParca, k.durumlar.copyOfRange(s[pi], s[pi + 1]))
+            val ok = duaOturumSonuc.lastOrNull()?.second == true
+            // Bölüm hatasız bitti, sırada bölüm var: sonraki bölüme geç ve dinlemeyi sürdür
+            if (ok && duaDinliyor && duaParca < d.parcalar.size - 1) {
+                duaParca++; goster(Sayfa.DUA_EZBER); duaMik?.text = "■"
+                duaHataDenemesi = 0; duaSegmentAc(); return
             }
-            if (!sonBolum && DuaEzber.ezberlendi(this, d.id, duaParca)) duaSonucTv?.setOnClickListener { duaParca++; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
-        } else {
-            DuaEzber.hataliOkundu(this, d.id, duaParca)
+        }
+        duaDinleDur()
+        val sonuc = duaOturumSonuc
+        if (sonuc.isEmpty()) { duaSonucTv?.setTextColor(VURGU); duaSonucTv?.text = "Ses duyulmadı. Mikrofona basıp tekrar okuyun."; duaBoya(); return }
+        val hatali = sonuc.filter { !it.second }.map { it.first }
+        if (hatali.isNotEmpty()) {
+            // Hatalı bölüm ekranda kalsın
+            val ilk = hatali.first()
+            if (ilk != duaParca) { duaParca = ilk; goster(Sayfa.DUA_EZBER) }
+            duaDilim[ilk]?.let { duaDurum = it.copyOf(); duaBoya() }
+            val hata = duaDurum.count { it != 1 }
             duaSonucTv?.setTextColor(HATA)
-            val ilk = k.ilkHata
-            duaSonucTv?.text = "$hata kelimede hata var" + (if (ilk >= 0 && k.beklenenParca.isNotEmpty()) ": ${Ezber.kelimeler(k.beklenenParca).last()}" else "") +
-                "\nKırmızı: yanlış · Turuncu: atlanan. Tekrar deneyin."
+            duaSonucTv?.text = (if (sonuc.size > 1) "${sonuc.size - hatali.size} bölüm hatasız. " else "") +
+                "Bölüm ${ilk + 1}: $hata kelimede hata var.\nKırmızı: yanlış · Turuncu: atlanan. Tekrar deneyin."
+            return
+        }
+        val tamam = DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size
+        val sonP = sonuc.last().first
+        val n = DuaEzber.dogruSayisi(this, d.id, sonP); val h = Ezber.tekrarHedefi(this)
+        // Son okunan bölüm ekranda değilse (sıradakine geçilip okunmadıysa) sıradaki bölüm hazır bekler
+        val sira = if (sonP != duaParca) " Sıradaki bölüm hazır." else ""
+        if (tamam) kutla()
+        duaSonucTv?.setTextColor(VURGU)
+        duaSonucTv?.text = when {
+            tamam -> "🎉 Maşallah! ${d.ad} duasının tamamı ezberlendi."
+            sonuc.size > 1 -> "✓ ${sonuc.size} bölüm hatasız okundu." + sira
+            DuaEzber.ezberlendi(this, d.id, sonP) -> "✓ Bölüm ${sonP + 1} ezberlendi." + sira
+            else -> "✓ Bölüm ${sonP + 1} hatasız okundu ($n / $h)." + sira
         }
     }
 
