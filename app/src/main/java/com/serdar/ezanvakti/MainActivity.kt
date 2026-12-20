@@ -11049,13 +11049,14 @@ class MainActivity : Activity(), SensorEventListener {
     private var camiKonum: Pair<Double, Double>? = null
     private var camiGps = false
     private var camiHata: String? = null
+    private var camiNot: String? = null
     private var camiAraniyor = false
     private var camiSecili = -1
     private var camiAraMetni = ""
     private var camiWeb: android.webkit.WebView? = null
 
     private fun camiAc() {
-        camiKonum = null; camiListe = null; camiHata = null; camiAraniyor = false; camiSecili = -1; camiAraMetni = ""
+        camiKonum = null; camiListe = null; camiHata = null; camiNot = null; camiAraniyor = false; camiSecili = -1; camiAraMetni = ""
         altSayfa(Sayfa.CAMILER)
     }
 
@@ -11090,11 +11091,22 @@ class MainActivity : Activity(), SensorEventListener {
         val r = camiYaricap
         camiHata = null
         Thread {
-            val sonuc = runCatching { Camiler.ara(en, bo, r) }
+            val dosya = java.io.File(filesDir, "camiler_son.json")
+            val sonuc = runCatching { Camiler.ara(en, bo, r, dosya) }
+            val eski = if (sonuc.isFailure) Camiler.eskiListe(dosya, en, bo, r) else null
             runOnUiThread {
                 if (r != camiYaricap) return@runOnUiThread
+                camiNot = null
                 sonuc.onSuccess { camiListe = it; camiSecili = -1 }
-                    .onFailure { camiHata = "Camiler yüklenemedi. İnternet bağlantınızı kontrol edin." }
+                    .onFailure { e ->
+                        val internetYok = (e as? CamiHatasi)?.internetYok == true
+                        if (eski != null && eski.isNotEmpty()) {
+                            camiListe = eski; camiSecili = -1
+                            camiNot = if (internetYok) "İnternet yok. En son kaydedilen liste gösteriliyor."
+                                else "Cami harita sunucuları şu an çok yoğun. En son kaydedilen liste gösteriliyor."
+                        } else camiHata = if (internetYok) "İnternet bağlantısı yok. Bağlantınızı kontrol edip tekrar deneyin."
+                            else "Cami harita sunucuları (OpenStreetMap) şu an çok yoğun, cevap vermiyor. Birazdan tekrar deneyin."
+                    }
                 if (sayfa == Sayfa.CAMILER) goster(Sayfa.CAMILER)
             }
         }.start()
@@ -11133,6 +11145,10 @@ class MainActivity : Activity(), SensorEventListener {
         } else if (liste == null || konum == null) {
             k.addView(yazi("Camiler aranıyor…", 15f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 30))
         }
+        camiNot?.let { n -> if (camiHata == null && liste != null) k.addView(kart().apply {
+            addView(yazi(n, 13f, YAZI2))
+            addView(anaButon("Tekrar dene") { camiNot = null; camiListe = null; camiYukle(); goster(Sayfa.CAMILER) }, lp(ust = 8))
+        }, lp(alt = 8)) }
         // Harita
         if (liste != null && konum != null && camiHata == null) {
             val wv = android.webkit.WebView(this).apply {
