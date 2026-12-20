@@ -157,6 +157,9 @@ class MainActivity : Activity(), SensorEventListener {
         // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil)
         if (ayar.ilkAcilis) {
             karsilamaGoster()
+        } else if (savedInstanceState == null && ayar.karsilamaSurum < surumKodu()) {
+            // Güncellemeden sonraki ilk açılış: kurulum adımları olmadan yalnız "Hayırla Geldiniz" ekranı
+            karsilamaGoster(guncelleme = true)
         } else if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
         Duyurular.kanal(this); Duyurular.abone(this)
         if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent); okumaIsle(intent) }, 500)
@@ -346,7 +349,7 @@ class MainActivity : Activity(), SensorEventListener {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (tanitimOrtu != null) { tanitimKapat(); return }
-        if (karsilamaOrtu != null) { if (karsilamaAdim > 0) { karsilamaAdim--; karsilamaCiz() } else finish(); return }
+        if (karsilamaOrtu != null) { if (karsilamaGuncelleme) karsilamaBitir() else if (karsilamaAdim > 0) { karsilamaAdim--; karsilamaCiz() } else finish(); return }
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
         if (yatayKapat()) return
@@ -624,16 +627,24 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var karsilamaOrtu: FrameLayout? = null
     private var karsilamaAdim = 0
+    /** Güncelleme sonrası gösterim: yalnız son adım, geri/ileri kurulum adımı yok */
+    private var karsilamaGuncelleme = false
+
+    private fun surumKodu(): Long = runCatching {
+        val p = packageManager.getPackageInfo(packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
+    }.getOrDefault(0L)
 
     /** Karşılama ekranı rengi: erkek seçiliyken yeşil, kadın seçiliyken gül kurusu */
     private fun karsilamaTema() = Temalar.liste.first { it.ad == if (ayar.cinsiyet == 2) "Gül Kurusu" else "Zümrüt Gece" }
 
-    private fun karsilamaGoster() {
+    private fun karsilamaGoster(guncelleme: Boolean = false) {
         val ortu = FrameLayout(this).apply { isClickable = true }
         ortu.addView(ArkaPlanView(this, karsilamaTema()), FrameLayout.LayoutParams(-1, -1))
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         karsilamaOrtu = ortu
-        karsilamaAdim = 0
+        karsilamaGuncelleme = guncelleme
+        karsilamaAdim = if (guncelleme) 3 else 0
         karsilamaCiz()
     }
 
@@ -764,7 +775,7 @@ class MainActivity : Activity(), SensorEventListener {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         // Adım noktaları
         val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        for (i in 0 until 4) noktalar.addView(View(this).apply { background = yuvarlak(if (i == karsilamaAdim) altin else Color.parseColor("#55FFFFFF"), dpf(4)) },
+        if (!karsilamaGuncelleme) for (i in 0 until 4) noktalar.addView(View(this).apply { background = yuvarlak(if (i == karsilamaAdim) altin else Color.parseColor("#55FFFFFF"), dpf(4)) },
             LinearLayout.LayoutParams(if (i == karsilamaAdim) dp(22) else dp(8), dp(8)).apply { setMargins(dp(3), 0, dp(3), 0) })
         k.addView(noktalar, lp(ust = 12, alt = 14))
         val alt = when (karsilamaAdim) {
@@ -798,7 +809,9 @@ class MainActivity : Activity(), SensorEventListener {
     private fun karsilamaBitir() {
         val o = karsilamaOrtu ?: return
         karsilamaOrtu = null
+        karsilamaGuncelleme = false
         ayar.ilkAcilis = false
+        ayar.karsilamaSurum = surumKodu()
         degisti(); goster(Sayfa.VAKIT)
         o.animate().alpha(0f).setDuration(450).withEndAction { kok.removeView(o) }.start()
     }
