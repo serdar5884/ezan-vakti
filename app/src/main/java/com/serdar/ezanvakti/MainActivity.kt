@@ -6841,7 +6841,7 @@ class MainActivity : Activity(), SensorEventListener {
             duaIsle(k!!, true)
             val s = duaSinirlar(d); val pi = duaParca - duaSegBas
             duaDegerlendir(d, duaParca, k.durumlar.copyOfRange(s[pi], s[pi + 1]))
-            val ok = duaOturumSonuc.lastOrNull()?.second == true
+            val ok = duaOturumSonuc.isNotEmpty() && duaOturumSonuc.all { it.second }
             // Bölüm hatasız bitti, sırada bölüm var: sonraki bölüme geç ve dinlemeyi sürdür
             if (ok && duaDinliyor && duaParca < d.parcalar.size - 1) {
                 duaParca++; goster(Sayfa.DUA_EZBER); duaMik?.text = "■"
