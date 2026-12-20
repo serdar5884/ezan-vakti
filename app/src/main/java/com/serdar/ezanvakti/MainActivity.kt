@@ -1969,25 +1969,27 @@ class MainActivity : Activity(), SensorEventListener {
             kb.addView(yazi("Keşfet", 21f, YAZI, true).apply { typeface = yaziBaslik })
             kb.addView(TextView(this).apply { text = "اكتشف"; typeface = trHat; textSize = 20f; setTextColor(VURGU); setPadding(dp(10), 0, 0, 0) })
             k.addView(kb, lp(alt = 10))
-            // İki satır: kartlar sırayla üst ve alt satıra dağılır
+            // Üç satır: kartlar sırayla üç satıra dağılır; ekranda üç kart tam, dördüncüsünün ucu görünür
             val kesfet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val kesfetUst = LinearLayout(this); val kesfetAlt = LinearLayout(this)
-            kesfet.addView(kesfetUst); kesfet.addView(kesfetAlt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+            val kesfetSatir = List(3) { LinearLayout(this) }
+            kesfetSatir.forEachIndexed { i, sr -> kesfet.addView(sr, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) topMargin = dp(8) }) }
+            val kesfetBosluk = dp(8)
+            val kesfetGenislik = ((resources.displayMetrics.widthPixels - dp(32) - 3 * kesfetBosluk) / 3.3f).toInt().coerceIn(dp(86), dp(120))
             var kesfetSayi = 0
             fun kesfetKart(ikon: String, ad: String, alt: String, f: () -> Unit) {
-                (if (kesfetSayi++ % 2 == 0) kesfetUst else kesfetAlt).addView(LinearLayout(this).apply {
+                kesfetSatir[kesfetSayi++ % 3].addView(LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
+                    background = yuvarlak(KART, dpf(16), dp(1), CIZGI)
                     if (!tema.koyu) elevation = dpf(2)
-                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    setPadding(dp(9), dp(9), dp(9), dp(9))
                     val resim = bolumResmi(ad)
-                    if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(54), dp(54)))
-                    else addView(yazi(ikon, 20f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(14)) },
-                        LinearLayout.LayoutParams(dp(58), dp(58)))
-                    addView(yazi(ad, 15f, YAZI, true).apply { maxLines = 2 }, lp(ust = 8))
-                    addView(yazi(alt, 11.5f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 1))
+                    if (resim != null) addView(bolumGorsel(resim), LinearLayout.LayoutParams(dp(42), dp(42)))
+                    else addView(yazi(ikon, 17f, VURGU, true).apply { gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12)) },
+                        LinearLayout.LayoutParams(dp(42), dp(42)))
+                    addView(yazi(ad, 12.5f, YAZI, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 6))
+                    addView(yazi(alt, 10f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(ust = 1))
                     setOnClickListener { f() }
-                }, LinearLayout.LayoutParams(dp(128), -1).apply { marginEnd = dp(8) })
+                }, LinearLayout.LayoutParams(kesfetGenislik, -1).apply { marginEnd = kesfetBosluk })
             }
             for (o in kesfetOgeleri()) kesfetKart(o.ikon, o.ad, o.alt, o.f)
             k.addView(HorizontalScrollView(this).apply {
