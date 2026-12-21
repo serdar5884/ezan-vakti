@@ -12742,7 +12742,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(siralamaKart("👥", "En çok hatim çıkaran gruplar", s.enCokHatim.map { Triple(it.first, it.second, false) }, "hatim",
             "Gruplarınızda henüz tamamlanan hatim yok."))
         k.addView(siralamaKart("📖", "En çok cüz okuyanlar", s.enCokOkuyan, "cüz", "Şu anki hatimlerde henüz okunan cüz yok."))
-        k.addView(yazi("Gruplarım ve sıralamalar, Halkalarım listenizdeki ${s.grupSayisi} grubu kapsar. Cüz okuyanlar şu anki hatimlere göre sayılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        k.addView(yazi("Gruplarım ve sıralamalar, Gruplarım listenizdeki ${s.grupSayisi} grubu kapsar. Cüz okuyanlar şu anki hatimlere göre sayılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         k.addView(yazi("⟳  Yenile", 14f, VURGU, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(10), dp(12), dp(10), dp(4))
             setOnClickListener { hatimIstat = null; goster(Sayfa.HATIM_ISTAT) }
