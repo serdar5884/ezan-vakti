@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 class MainActivity : Activity(), SensorEventListener {
 
-    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER, DUA_EZBER, CAMILER, WIDGET_EKLE }
+    enum class Sayfa { VAKIT, IMSAKIYE, ZIKIR, DUALAR, AYAR, BILDIRIM, DINI, KIBLE, IZIN, KURAN, SURE, TAKIP, EZAN, TEBRIK, ESMA, EZBER, EZBER_CALIS, ZEKAT, ORTAK, TAKVIM, HUTBE, HUTBE_OKU, HATIM_LISTE, HADISLER, MEKANLAR, DUYURULAR, MAHREC, OGREN, DERS, NAMAZ, KADIN_TAKVIM, KELIME, FIHRIST, ANA_DUZEN, KUTUPHANE, ESER, DUA_EZBER, CAMILER, WIDGET_EKLE, HATIM_ISTAT }
 
     private lateinit var ayar: Ayarlar
     private lateinit var tema: Tema
@@ -360,6 +360,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.DUA_EZBER -> goster(Sayfa.EZBER)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
+            Sayfa.HATIM_ISTAT -> goster(Sayfa.HATIM_LISTE)
             Sayfa.ORTAK -> if (ortakKod != null) { ortakKod = null; ortakVeri = null; val d = ortakDonus; ortakDonus = null; if (d != null && d != Sayfa.ORTAK) goster(d) else { acikListe = null; goster(Sayfa.HATIM_LISTE) } } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.KURAN)
             Sayfa.EZBER_CALIS -> if (ezberOkumadan) { ezberOkumadan = false; goster(Sayfa.SURE) } else goster(Sayfa.EZBER)
             Sayfa.NAMAZ -> if (namazSecim != -1) { namazSecim = -1; goster(Sayfa.NAMAZ) } else goster(if (geriSayfa != sayfa) geriSayfa else Sayfa.VAKIT)
@@ -984,6 +985,7 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.WIDGET_EKLE -> widgetEkleSayfasi()
             Sayfa.DUYURULAR -> duyurularSayfasi()
             Sayfa.HATIM_LISTE -> hatimListesi()
+            Sayfa.HATIM_ISTAT -> hatimIstatistikSayfasi()
             Sayfa.HUTBE -> hutbeSayfasi()
             Sayfa.HUTBE_OKU -> hutbeOku()
         }
@@ -12587,11 +12589,173 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    // ---------- Ortak hatim istatistikleri ----------
+    private var hatimIstat: HatimIstatistik? = null
+    private var hatimIstatYukleniyor = false
+
+    private fun hatimIstatYukle() {
+        if (hatimIstatYukleniyor) return
+        hatimIstatYukleniyor = true
+        val uc = applicationContext
+        Thread {
+            val r = runCatching { OrtakHatim.istatistik(uc) }
+            runOnUiThread {
+                hatimIstatYukleniyor = false
+                r.onSuccess { hatimIstat = it }.onFailure { toast("İnternet bağlantısı gerekli") }
+                if (sayfa == Sayfa.HATIM_ISTAT) goster(Sayfa.HATIM_ISTAT)
+            }
+        }.start()
+    }
+
+    /** Durum renkleri: boşta (soluk), alınan (altın), okunuyor (mavi), okunan (yeşil) */
+    private fun istatRenk(tur: Int): Int = when (tur) {
+        0 -> (YAZI2 and 0x00FFFFFF) or 0x66000000
+        1 -> VURGU
+        2 -> Color.parseColor(if (tema.koyu) "#7FB2E0" else "#3B78B5")
+        else -> Color.parseColor(if (tema.koyu) "#86CFA0" else "#2E8B57")
+    }
+
+    private fun bolumBaslik(metin: String) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(View(context).apply { background = yuvarlak(VURGU, dpf(4)) }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
+        addView(yazi(metin, 20f, VURGU, true))
+        layoutParams = lp(ust = 14, alt = 10)
+    }
+
+    /** Parçalı çubuk + altında renkli noktalı açıklamalar (iki sütun) */
+    private fun parcaliKart(baslikMetin: String, parcalar: List<Triple<String, Int, Int>>): View {
+        val c = kart(16)
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi(baslikMetin, 17f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(yazi("Toplam ${parcalar.sumOf { it.second }}", 13.5f, YAZI2))
+        c.addView(ust)
+        val bar = LinearLayout(this).apply {
+            background = yuvarlak(istatRenk(0), dpf(5)); clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        }
+        val toplam = parcalar.sumOf { it.second }
+        if (toplam > 0) for ((_, v, r) in parcalar) if (v > 0) bar.addView(View(this).apply { setBackgroundColor(r) }, LinearLayout.LayoutParams(0, -1, v.toFloat()))
+        c.addView(bar, lp(-1, dp(10), ust = 12))
+        var satir: LinearLayout? = null
+        parcalar.forEachIndexed { i, (ad, v, r) ->
+            if (i % 2 == 0) { satir = LinearLayout(this); c.addView(satir, lp(ust = if (i == 0) 14 else 10)) }
+            val h = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            h.addView(View(this).apply { background = yuvarlak(r, dpf(5)) }, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(8) })
+            h.addView(yazi(ad, 13.5f, YAZI2).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+            h.addView(yazi("$v", 15f, YAZI, true).apply { setPadding(dp(6), 0, dp(if (i % 2 == 0) 14 else 0), 0) })
+            satir!!.addView(h, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        if (parcalar.size % 2 == 1) satir?.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        return c
+    }
+
+    /** Sıralama kartı: 1-3 dolu rozet, diğerleri çerçeveli */
+    private fun siralamaKart(ikon: String, baslikMetin: String, ogeler: List<Triple<String, Int, Boolean>>, birim: String, bos: String): View {
+        val c = kart(16)
+        c.addView(yazi("$ikon  $baslikMetin", 16.5f, YAZI, true))
+        if (ogeler.isEmpty()) { c.addView(yazi(bos, 13.5f, YAZI2), lp(ust = 10)); return c }
+        ogeler.forEachIndexed { i, (ad, v, ben) ->
+            if (i > 0) c.addView(View(this).apply { setBackgroundColor(CIZGI) }, lp(-1, dp(1), ust = 10))
+            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val rozetRenk = when (i) { 0 -> VURGU; 1 -> (VURGU and 0x00FFFFFF) or 0xB3000000.toInt(); 2 -> (VURGU and 0x00FFFFFF) or 0x73000000; else -> Color.TRANSPARENT }
+            r.addView(yazi("${i + 1}", 14f, if (i < 3) VURGU_YAZI else YAZI2, true).apply {
+                gravity = Gravity.CENTER
+                background = if (i < 3) yuvarlak(rozetRenk, dpf(16)) else yuvarlak(Color.TRANSPARENT, dpf(16), dp(1), CIZGI)
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(14) })
+            r.addView(yazi(ad + if (ben) "  (sen)" else "", 15.5f, if (ben) VURGU else YAZI, ben).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(yazi("$v", 19f, VURGU, true).apply { setPadding(dp(8), 0, dp(4), 0) })
+            r.addView(yazi(birim, 13f, YAZI2))
+            c.addView(r, lp(ust = if (i == 0) 12 else 10))
+        }
+        return c
+    }
+
+    private fun hatimIstatistikSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("İstatistikler", "Ortak hatim", geri = true))
+        if (OrtakHatim.halkalar(this).isEmpty()) {
+            val c = kart(16)
+            c.addView(yazi("Henüz bir halkaya katılmadınız", 16f, YAZI, true))
+            c.addView(yazi("Bir hatimden cüz aldığınızda ya da kendi halkanızı kurduğunuzda istatistikleriniz burada görünür.", 13.5f, YAZI2), lp(ust = 6))
+            k.addView(c)
+            return kaydirma(k)
+        }
+        val s = hatimIstat
+        if (s == null) {
+            k.addView(yazi("Yükleniyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30))
+            k.post { hatimIstatYukle() }
+            return kaydirma(k)
+        }
+
+        // Benim
+        val b = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = yuvarlak(KART, dpf(22), dp(1), (VURGU and 0x00FFFFFF) or 0x99000000.toInt())
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            if (!tema.koyu) elevation = dpf(2)
+        }
+        b.addView(etiket("Benim"))
+        val bu = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+        bu.addView(yazi("${s.toplamOkudugum}", 46f, VURGU, true))
+        bu.addView(yazi("bugüne kadar okuduğum cüz", 15f, YAZI2).apply { setPadding(dp(12), 0, 0, dp(8)) })
+        b.addView(bu, lp(ust = 6))
+        b.addView(yazi("Şu anki hatimlerimde", 14f, YAZI, true), lp(ust = 10))
+        val kutular = LinearLayout(this)
+        listOf(Triple("Aldım", s.aldim, 1), Triple("Okuyorum", s.okuyorum, 2), Triple("Okudum", s.okudum, 3)).forEachIndexed { i, (ad, v, t) ->
+            val r = istatRenk(t)
+            val kt = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = yuvarlak((r and 0x00FFFFFF) or 0x22000000, dpf(16), dp(1), (r and 0x00FFFFFF) or 0x88000000.toInt())
+                setPadding(dp(4), dp(12), dp(4), dp(12))
+            }
+            kt.addView(yazi("$v", 24f, r, true).apply { gravity = Gravity.CENTER })
+            kt.addView(yazi(ad, 13.5f, YAZI).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            kutular.addView(kt, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
+        }
+        b.addView(kutular, lp(ust = 10))
+        k.addView(b, lp(alt = 4))
+
+        // Gruplarım
+        k.addView(bolumBaslik("Gruplarım"))
+        val g = kart(16)
+        val gs = LinearLayout(this)
+        listOf("${s.tamamlananHatim}" to "tamamlanan\nhatim", "${s.okunanCuz}" to "okunan\ncüz", "${s.kurdugum}" to "kurduğum\ngrup").forEachIndexed { i, (v, ad) ->
+            if (i > 0) gs.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(dp(1), dp(44)).apply { gravity = Gravity.CENTER_VERTICAL })
+            val sk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            sk.addView(yazi(v, 30f, VURGU, true).apply { gravity = Gravity.CENTER })
+            sk.addView(yazi(ad, 13f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+            gs.addView(sk, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        g.addView(gs)
+        k.addView(g)
+        k.addView(parcaliKart("Gruplar", listOf(
+            Triple("Cüz alınabilen", s.grupAcik, istatRenk(1)),
+            Triple("Cüzleri dağılmış", s.grupDolu, istatRenk(2)),
+            Triple("Hatmi bitmiş", s.grupBitti, istatRenk(3)))))
+        k.addView(parcaliKart("Cüzler (şu an)", listOf(
+            Triple("Boşta", s.bos, istatRenk(0)), Triple("Alınan", s.alinan, istatRenk(1)),
+            Triple("Okunuyor", s.okunuyor, istatRenk(2)), Triple("Okunan", s.okunan, istatRenk(3)))))
+
+        // Sıralamalar
+        k.addView(bolumBaslik("Sıralamalar"))
+        k.addView(siralamaKart("👥", "En çok hatim çıkaran gruplar", s.enCokHatim.map { Triple(it.first, it.second, false) }, "hatim",
+            "Gruplarınızda henüz tamamlanan hatim yok."))
+        k.addView(siralamaKart("📖", "En çok cüz okuyanlar", s.enCokOkuyan, "cüz", "Şu anki hatimlerde henüz okunan cüz yok."))
+        k.addView(yazi("Gruplarım ve sıralamalar, Halkalarım listenizdeki ${s.grupSayisi} grubu kapsar. Cüz okuyanlar şu anki hatimlere göre sayılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        k.addView(yazi("⟳  Yenile", 14f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(10), dp(12), dp(10), dp(4))
+            setOnClickListener { hatimIstat = null; goster(Sayfa.HATIM_ISTAT) }
+        })
+        return kaydirma(k)
+    }
+
     private fun hatimListesi(): View {
         val k = kolon()
         k.addView(baslik("Hatme Katıl & Başlat", "Açık hatimden cüz seçin ya da kendi hatminizi başlatın", geri = true))
         k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
         k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
+        k.addView(menuSatiri("📊", "İstatistikler", "Okuduğun cüzler, gruplarının durumu") { hatimIstat = null; goster(Sayfa.HATIM_ISTAT) })
         val benim = OrtakHatim.halkalar(this)
         if (benim.isNotEmpty() && !halkalarYoklandi) {
             halkalarYoklandi = true

@@ -25,6 +25,14 @@ data class Halka(
     val hatirlatma: HalkaHatirlatma? = null
 )
 data class HalkaHatirlatma(val metin: String, val t: Long, val gonderen: String, val gonderenAd: String)
+/** Ortak hatim istatistikleri: kişisel sayaç + Halkalarım listesindeki gruplar */
+data class HatimIstatistik(
+    val toplamOkudugum: Int, val aldim: Int, val okuyorum: Int, val okudum: Int,
+    val grupSayisi: Int, val tamamlananHatim: Int, val okunanCuz: Int, val kurdugum: Int,
+    val grupAcik: Int, val grupDolu: Int, val grupBitti: Int,
+    val bos: Int, val alinan: Int, val okunuyor: Int, val okunan: Int,
+    val enCokHatim: List<Pair<String, Int>>, val enCokOkuyan: List<Triple<String, Int, Boolean>>
+)
 data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: Int, val t: Long, val bildirim: Int, val benBildirdim: Boolean)
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST) + anonim giriş. */
@@ -352,9 +360,73 @@ object OrtakHatim {
 
     /** Kendi cüzünü güncelle (okundu / sayfa); üye bağlantısı korunur */
     fun yaz(ctx: Context, kod: String, no: Int, durum: Int, sayfa: Int = 0, uye: String = "") {
-        val u = uye.ifEmpty { runCatching { JSONObject(istek("GET", "halkalar/$kod/cuzler/$no")).optString("uye") }.getOrDefault("") }
+        val once = runCatching { JSONObject(istek("GET", "halkalar/$kod/cuzler/$no")) }.getOrNull()
+        val u = uye.ifEmpty { once?.optString("uye") ?: "" }
         istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), durum, cihaz(ctx), u, sayfa).toString())
+        // Kişisel sayaç: "Okudum" denince artar, "Okunmadı" denince geri alınır
+        val onceOkundu = once?.optInt("durum") == 1 && once.optString("cihaz") == cihaz(ctx)
+        if (durum == 1 && !onceOkundu) okunanEkle(ctx, 1) else if (durum == 0 && onceOkundu) okunanEkle(ctx, -1)
         acikGuncelleSessiz(kod)
+    }
+
+    // ---------- İstatistik ----------
+    /** Bu kişinin bugüne kadar okuduğu cüz sayısı (telefonda tutulur, Google hesabıyla eşitlenir). Hiç sayılmadıysa -1. */
+    fun okunanToplam(ctx: Context): Int = sp(ctx).getInt("okunan_toplam", -1)
+    @Synchronized
+    private fun okunanEkle(ctx: Context, d: Int) {
+        val p = sp(ctx); val v = p.getInt("okunan_toplam", -1)
+        if (v < 0) return  // ilk açılışta mevcut duruma göre başlatılır
+        p.edit().putInt("okunan_toplam", (v + d).coerceAtLeast(0)).apply()
+    }
+    @Synchronized
+    fun okunanBaslat(ctx: Context, v: Int) { if (okunanToplam(ctx) < 0) sp(ctx).edit().putInt("okunan_toplam", v).apply() }
+
+    /** Halkalarım listesindeki halkaları aynı anda getirir (silinmiş / ulaşılamayanlar atlanır) */
+    fun halkalarimiGetir(ctx: Context): List<Halka> {
+        val sonuc = java.util.concurrent.ConcurrentHashMap<String, Halka>()
+        val l = halkalar(ctx)
+        l.map { (kod, _) -> Thread { runCatching { getir(kod) }.getOrNull()?.let { sonuc[kod] = it } }.also { it.start() } }.forEach { it.join(20000) }
+        if (l.isNotEmpty() && sonuc.isEmpty()) throw java.io.IOException("Halkalara ulaşılamadı")
+        return l.mapNotNull { sonuc[it.first] }
+    }
+
+    fun istatistik(ctx: Context): HatimIstatistik {
+        val ben = cihaz(ctx)
+        val hl = halkalarimiGetir(ctx)
+        fun benim(c: HalkaCuz) = ben.isNotEmpty() && c.cihaz == ben
+        var aldim = 0; var okuyorum = 0; var okudum = 0
+        var bos = 0; var alinan = 0; var okunuyor = 0; var okunan = 0
+        var gAcik = 0; var gDolu = 0; var gBitti = 0
+        val kisiler = LinkedHashMap<String, Pair<String, Int>>()
+        for (h in hl) {
+            val biten = (1..30).count { h.cuzler[it]?.durum == 1 }
+            val dolu = (1..30).count { h.cuzler[it] != null }
+            when { biten == 30 -> gBitti++; dolu == 30 -> gDolu++; else -> gAcik++ }
+            for (n in 1..30) {
+                val c = h.cuzler[n]
+                when {
+                    c == null -> bos++
+                    c.durum == 1 -> okunan++
+                    c.sayfa > 0 -> okunuyor++
+                    else -> alinan++
+                }
+                if (c != null && benim(c)) when { c.durum == 1 -> okudum++; c.sayfa > 0 -> okuyorum++; else -> aldim++ }
+                if (c != null && c.durum == 1) {
+                    val anahtar = c.cihaz.ifEmpty { if (c.uye.isNotEmpty()) "${h.kod}/${c.uye}" else "ad:" + c.isim }
+                    val (ad, say) = kisiler[anahtar] ?: (c.isim.ifBlank { "İsimsiz" } to 0)
+                    kisiler[anahtar] = ad to say + 1
+                }
+            }
+        }
+        okunanBaslat(ctx, okudum)
+        return HatimIstatistik(
+            okunanToplam(ctx).coerceAtLeast(okudum), aldim, okuyorum, okudum,
+            hl.size, hl.sumOf { it.hatim }, hl.sumOf { h -> h.hatim * 30 + (1..30).count { h.cuzler[it]?.durum == 1 } },
+            hl.count { ben.isNotEmpty() && it.yonetici == ben },
+            gAcik, gDolu, gBitti, bos, alinan, okunuyor, okunan,
+            hl.filter { it.hatim > 0 }.sortedByDescending { it.hatim }.take(10).map { it.ad to it.hatim },
+            kisiler.entries.map { (k, v) -> Triple(v.first, v.second, k == ben) }.sortedByDescending { it.second }.take(10)
+        )
     }
 
     fun aralikOkudum(ctx: Context, kod: String, bas: Int, son: Int, mevcut: Halka): List<Int> {
