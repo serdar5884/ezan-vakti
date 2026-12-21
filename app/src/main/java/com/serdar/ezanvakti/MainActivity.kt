@@ -12610,7 +12610,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** Durum renkleri: boşta (soluk), alınan (altın), okunuyor (mavi), okunan (yeşil) */
     private fun istatRenk(tur: Int): Int = when (tur) {
         0 -> (YAZI2 and 0x00FFFFFF) or 0x66000000
-        1 -> VURGU
+        1 -> Color.parseColor(if (tema.koyu) "#F2C14E" else "#C9971C")
         2 -> Color.parseColor(if (tema.koyu) "#7FB2E0" else "#3B78B5")
         else -> Color.parseColor(if (tema.koyu) "#86CFA0" else "#2E8B57")
     }
