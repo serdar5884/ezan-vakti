@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-    <TextView android:id="@+id/n_baslik" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:maxLines="1" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/n_baslik" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        <Chronometer android:id="@+id/n_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        <TextView android:id="@+id/n_kaldi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="kaldı" android:textSize="14sp" android:maxLines="1" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+    </LinearLayout>
     <LinearLayout android:id="@+id/n_tablo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
         <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
             <ImageView android:id="@+id/w_hl0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_sekil_satir" android:scaleType="fitXY" android:visibility="gone" />

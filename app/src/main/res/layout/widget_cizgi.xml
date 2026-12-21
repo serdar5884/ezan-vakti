@@ -7,7 +7,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom" android:paddingStart="2dp" android:paddingEnd="2dp">
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                 <TextView android:id="@+id/c_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SIRADAKİ · İKİNDİ 14:53" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" android:includeFontPadding="false" />
-                <TextView android:id="@+id/c_kalan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="1 sa 34 dk" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+                <Chronometer android:id="@+id/c_kalan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="1 sa 34 dk" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
             </LinearLayout>
             <TextView android:id="@+id/c_konum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sivas" android:textSize="11sp" android:maxLines="1" android:maxWidth="130dp" android:ellipsize="end" android:includeFontPadding="false" />
         </LinearLayout>

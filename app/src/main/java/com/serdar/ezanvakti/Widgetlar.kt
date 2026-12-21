@@ -78,6 +78,13 @@ object WidgetGuncelle {
 
     /** Kalan süre "SS:DD" (saniyesiz, yukarı yuvarlanmış dakika). */
     /** "6 saat 44 dk" / "44 dakika" */
+    /** Kalan süre sayacı: sistem saymayı kendisi yapar (uygulama kapalı/uykuda olsa da akar). */
+    fun sayac(rv: RemoteViews, id: Int, hedefMs: Long) {
+        val taban = android.os.SystemClock.elapsedRealtime() + (hedefMs - System.currentTimeMillis())
+        rv.setChronometerCountDown(id, true)
+        rv.setChronometer(id, taban, null, true)
+    }
+
     fun kalanUzun(ms: Long): String {
         val dk = ((ms.coerceAtLeast(0) + 59_999) / 60_000)
         val s = dk / 60; val d = dk % 60
@@ -212,8 +219,8 @@ object WidgetGuncelle {
             renkle(rv, t, d, tablolu)
             rv.setTextViewText(R.id.w_sonraki_ad, VakitHesap.ADLAR[d.sonrakiIndex])
             rv.setTextViewText(R.id.w_sonraki_saat, Alarmlar.saat(d.sonrakiZaman))
-            rv.setTextViewText(R.id.w_sayac, kalan)
-            rv.setTextViewText(R.id.w_sayac2, kalan)
+            sayac(rv, R.id.w_sayac, d.sonrakiZaman)
+            sayac(rv, R.id.w_sayac2, d.sonrakiZaman)
             // Son 15 dakika: çerçeve ve kalan süre yanıp söner
             rv.setViewVisibility(R.id.w_uyari, if (uyari) View.VISIBLE else View.INVISIBLE)
             val pl = palet(t)
@@ -293,7 +300,7 @@ object WidgetGuncelle {
             rv.setTextColor(R.id.s_hedef, if (sp.acik) sp.yazi2 else Color.parseColor("#E6FFFFFF"))
             val il = konum.substringAfterLast(", ").ifBlank { konum }
             rv.setTextViewText(R.id.s_konum, il.uppercase(tr))
-            rv.setTextViewText(R.id.s_sayac, kalan)
+            sayac(rv, R.id.s_sayac, d.sonrakiZaman)
             rv.setTextViewText(R.id.s_hedef, VakitHesap.YONELME[d.sonrakiIndex].uppercase(tr) + " KALAN SÜRE")
             val sSaat = intArrayOf(R.id.s_saat0, R.id.s_saat1, R.id.s_saat2, R.id.s_saat3, R.id.s_saat4, R.id.s_saat5)
             val sHl = intArrayOf(R.id.s_hl0, R.id.s_hl1, R.id.s_hl2, R.id.s_hl3, R.id.s_hl4, R.id.s_hl5)
@@ -340,7 +347,7 @@ object WidgetGuncelle {
                 val tr = java.util.Locale("tr")
                 rv.setTextViewText(R.id.c_etiket, "SIRADAKİ · " + VakitHesap.ADLAR[d.sonrakiIndex].uppercase(tr) + " " + Alarmlar.saat(d.sonrakiZaman))
                 rv.setTextColor(R.id.c_etiket, vurgu)
-                rv.setTextViewText(R.id.c_kalan, kalanKisa(d.sonrakiZaman - simdi))
+                sayac(rv, R.id.c_kalan, d.sonrakiZaman)
                 rv.setTextColor(R.id.c_kalan, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.c_konum, konum.substringAfterLast(", ").ifBlank { konum })
                 rv.setTextColor(R.id.c_konum, pl.soluk(0xB3))
@@ -420,7 +427,7 @@ object WidgetGuncelle {
                 rv.setInt(R.id.h_cerceve, "setColorFilter", vurgu)
                 rv.setInt(R.id.h_cerceve, "setImageAlpha", 230)
                 rv.setImageViewBitmap(R.id.h_halka, bmp)
-                rv.setTextViewText(R.id.h_kalan, kalan)
+                sayac(rv, R.id.h_kalan, d.sonrakiZaman)
                 rv.setTextColor(R.id.h_kalan, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.h_hedef, VakitHesap.YONELME[d.sonrakiIndex])
                 rv.setTextColor(R.id.h_hedef, vurgu)
@@ -536,7 +543,14 @@ object DurumBildirimi {
 
         fun gorunum(layout: Int, tabloZorla: Boolean): RemoteViews {
             val rv = RemoteViews(ctx.packageName, layout)
-            rv.setTextViewText(R.id.n_baslik, baslik)
+            if (mod == 2) {
+                rv.setTextViewText(R.id.n_baslik, baslik)
+                rv.setViewVisibility(R.id.n_sayac, View.GONE); rv.setViewVisibility(R.id.n_kaldi, View.GONE)
+            } else {
+                rv.setTextViewText(R.id.n_baslik, "$ad vaktine")
+                rv.setViewVisibility(R.id.n_sayac, View.VISIBLE); rv.setViewVisibility(R.id.n_kaldi, View.VISIBLE)
+                WidgetGuncelle.sayac(rv, R.id.n_sayac, d.sonrakiZaman)
+            }
             val tablo = mod != 1 || tabloZorla
             rv.setViewVisibility(R.id.n_tablo, if (tablo) View.VISIBLE else View.GONE)
             for (i in 0 until 6) {
