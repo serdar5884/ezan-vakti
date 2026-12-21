@@ -12750,70 +12750,202 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
 
+    /** Ortak hatim ana ekranı sekmesi: 0 Gruba katıl, 1 Gruplarım (null: gruplarım varsa Gruplarım) */
+    private var hatimSekme: Int? = null
+    private var hatimSirala = 0
+    private var hatimArama = ""
+    /** Gruplarım sekmesindeki kartların ayrıntısı (ilerleme), sayfa açılınca yüklenir */
+    private var halkalarimDetay: Map<String, Halka>? = null
+    private var halkalarimYukleniyor = false
+    private var halkalarimZaman = 0L
+
+    private fun halkalarimYukle() {
+        if (halkalarimYukleniyor) return
+        halkalarimYukleniyor = true
+        val uc = applicationContext
+        Thread {
+            val r = runCatching { OrtakHatim.halkalarimiGetir(uc) }
+            runOnUiThread {
+                halkalarimYukleniyor = false
+                halkalarimDetay = r.getOrNull()?.associateBy { it.kod } ?: halkalarimDetay ?: emptyMap(); halkalarimZaman = System.currentTimeMillis()
+                if (sayfa == Sayfa.HATIM_LISTE && hatimSekme == 1) goster(Sayfa.HATIM_LISTE)
+            }
+        }.start()
+    }
+
+    /** Durum rozeti (çerçeveli, küçük) */
+    private fun rozet(metin: String, renk: Int) = yazi(metin, 12.5f, renk, true).apply {
+        background = yuvarlak((renk and 0x00FFFFFF) or 0x1F000000, dpf(14), dp(1), (renk and 0x00FFFFFF) or 0x99000000.toInt())
+        setPadding(dp(11), dp(5), dp(11), dp(5))
+    }
+
+    /** Grup kartı: ad + rozet, alt satır, ilerleme çubuğu, "X cüz kaldı · Y/30 okundu" */
+    private fun grupKarti(ad: String, rozetYazi: String, rozetRenk: Int, alt: String, biten: Int?, tikla: () -> Unit, sag: View? = null): LinearLayout {
+        val c = kart(16).apply { setOnClickListener { tikla() } }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        ust.addView(yazi(ad, 17.5f, YAZI, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (rozetYazi.isNotEmpty()) ust.addView(rozet(rozetYazi, rozetRenk), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
+        if (sag != null) ust.addView(sag)
+        c.addView(ust)
+        c.addView(yazi(alt, 13f, YAZI2), lp(ust = 6))
+        if (biten != null) {
+            val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(3)) }
+            val dolu = View(this).apply { background = yuvarlak(istatRenk(1), dpf(3)) }
+            bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
+            c.addView(bar, lp(-1, dp(6), ust = 12))
+            bar.post { dolu.layoutParams.width = bar.width * biten / 30; dolu.requestLayout() }
+            c.addView(yazi((if (biten >= 30) "Hatim tamamlandı" else "${30 - biten} cüz kaldı") + "  ·  $biten/30 okundu", 13.5f, YAZI), lp(ust = 8))
+        }
+        return c
+    }
+
     private fun hatimListesi(): View {
-        val k = kolon()
-        k.addView(baslik("Hatme Katıl & Başlat", "Açık hatimden cüz seçin ya da kendi hatminizi başlatın", geri = true))
-        k.addView(menuSatiri("🔑", "Kodum var", "Size gönderilen 6 haneli halka kodunu girin") { kodlaKatil() })
-        k.addView(menuSatiri("＋", "Kendi hatmini başlat", "Açık, davetli ya da atamalı halka kur") { isimSor { halkaAyarPenceresi(null) } })
-        k.addView(menuSatiri("📊", "İstatistikler", "Okuduğun cüzler, gruplarının durumu") { hatimIstat = null; goster(Sayfa.HATIM_ISTAT) })
+        val kap = FrameLayout(this)
+        val k = kolon().apply { setPadding(dp(16), dp(14), dp(16), dp(96)) }
+        k.addView(baslik("Ortak Hatim", "", geri = true))
         val benim = OrtakHatim.halkalar(this)
         if (benim.isNotEmpty() && !halkalarYoklandi) {
             halkalarYoklandi = true
             val uc = applicationContext
             Thread {
                 val degisti = runCatching { OrtakHatim.listeyiYokla(uc) }.getOrDefault(false)
-                if (degisti) runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE || (sayfa == Sayfa.ORTAK && ortakKod == null)) goster(sayfa) }
+                if (degisti) runOnUiThread { halkalarimDetay = null; if (sayfa == Sayfa.HATIM_LISTE || (sayfa == Sayfa.ORTAK && ortakKod == null)) goster(sayfa) }
             }.start()
         }
-        if (benim.isNotEmpty()) {
-            k.addView(etiket("Halkalarım (${benim.size})"), lp(ust = 10, alt = 8))
-            for ((kd, ad) in benim) k.addView(menuSatiri("📖", ad, "Kod: $kd") { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }.apply {
-                // Basılı tutunca halka yalnız bu telefondaki listeden kaldırılır (sunucudaki halkaya dokunulmaz)
-                setOnLongClickListener {
-                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“$ad” listeden kaldırılsın mı?")
-                        .setMessage("Halka yalnız Halkalarım listenizden kalkar. Kodla yeniden katılabilirsiniz.")
-                        .setPositiveButton("Kaldır") { _, _ -> OrtakHatim.cik(this@MainActivity, kd); goster(sayfa) }
-                        .setNegativeButton("Vazgeç", null).show()
-                    true
-                }
-            })
+        val sekme = hatimSekme ?: (if (benim.isNotEmpty()) 1 else 0).also { hatimSekme = it }
+
+        // Sekmeler
+        val sek = LinearLayout(this).apply {
+            background = yuvarlak(KART, dpf(18), dp(1), (VURGU and 0x00FFFFFF) or 0x99000000.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        val l = acikListe
-        if (l == null) { k.post { acikYukle() }; k.addView(yazi("Hatimler yükleniyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 24)); return kaydirma(k) }
-        k.addView(etiket("Açık hatimler (${l.size})"), lp(ust = 10, alt = 8))
-        if (l.isEmpty()) k.addView(yazi("Şu an boş cüzü olan açık hatim yok. İlk hatmi siz başlatın.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
-        for (a in l) {
-            val c = kart(14).apply { setOnClickListener { ortakKod = a.kod; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) } }
-            val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            r.addView(bolumGorsel(R.drawable.bolum_hatim), LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(12) })
-            val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            ic.addView(yazi(a.ad, 16.5f, YAZI, true).apply { maxLines = 2 })
-            ic.addView(yazi("${a.bos} boş cüz  ·  ${a.biten}/30 okundu", 12.5f, YAZI2), lp(ust = 2))
-            r.addView(ic, LinearLayout.LayoutParams(0, -2, 1f))
-            r.addView(yazi(if (a.benBildirdim) "⚑" else "⚐", 18f, YAZI2).apply {
-                setPadding(dp(10), dp(6), dp(4), dp(6))
-                setOnClickListener {
-                    if (a.benBildirdim) { toast("Bu hatmi zaten bildirdiniz"); return@setOnClickListener }
-                    AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Bildir")
-                        .setMessage("\"${a.ad}\" uygunsuz mu? İki bildirim alan hatim listeden kaldırılır.")
-                        .setPositiveButton("Bildir") { _, _ -> ortakIs("Bildiriminiz alındı", yenile = false) { OrtakHatim.bildir(applicationContext, a.kod); acikListe = null; runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE) goster(Sayfa.HATIM_LISTE) } } }
-                        .setNegativeButton("Vazgeç", null).show()
-                }
-            })
-            c.addView(r)
-            val bar = FrameLayout(this).apply { background = yuvarlak(CIZGI, dpf(3)) }
-            val dolu = View(this).apply { background = yuvarlak(VURGU, dpf(3)) }
-            bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
-            c.addView(bar, lp(-1, dp(6), ust = 10))
-            bar.post { dolu.layoutParams.width = bar.width * a.biten / 30; dolu.requestLayout() }
-            k.addView(c)
+        listOf("Gruba katıl", "Gruplarım" + if (benim.isNotEmpty()) " (${benim.size})" else "").forEachIndexed { i, ad ->
+            val secili = i == sekme
+            sek.addView(yazi(ad, 15.5f, if (secili) VURGU_YAZI else YAZI2, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(6), dp(11), dp(6), dp(11))
+                background = if (secili) yuvarlak(VURGU, dpf(14)) else null
+                setOnClickListener { if (!secili) { hatimSekme = i; goster(Sayfa.HATIM_LISTE) } }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        k.addView(yazi("⚐ ile uygunsuz hatimleri bildirebilirsiniz.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+        k.addView(sek, lp(alt = 14))
+
+        if (sekme == 1) {
+            // Gruplarım
+            val ar = LinearLayout(this)
+            ar.addView(ikinciButon("📊  İstatistikler") { hatimIstat = null; goster(Sayfa.HATIM_ISTAT) }, LinearLayout.LayoutParams(0, -2, 1f))
+            ar.addView(ikinciButon("🔑  Kodum var") { kodlaKatil() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+            k.addView(ar, lp(alt = 14))
+            if (benim.isEmpty()) {
+                val c = kart(16)
+                c.addView(yazi("Henüz bir gruba katılmadınız", 16f, YAZI, true))
+                c.addView(yazi("\"Gruba katıl\" sekmesinden açık bir hatimden cüz alın ya da sağ alttaki düğmeyle kendi grubunuzu kurun.", 13.5f, YAZI2), lp(ust = 6))
+                k.addView(c)
+            } else {
+                val d = halkalarimDetay
+                if (d == null || System.currentTimeMillis() - halkalarimZaman > 15000) k.post { halkalarimYukle() }
+                val ben = OrtakHatim.cihaz(this)
+                for ((kd, ad) in benim) {
+                    val h = d?.get(kd)
+                    val (rz, rr) = when {
+                        h == null -> "" to YAZI2
+                        (1..30).all { h.cuzler[it]?.durum == 1 } -> "Hatim bitti" to istatRenk(3)
+                        h.kilit -> "Kilitli" to YAZI2
+                        (1..30).any { h.cuzler[it] == null } -> "Cüz alınabilir" to istatRenk(1)
+                        else -> "Cüzler dağıldı" to istatRenk(2)
+                    }
+                    val alt = if (h == null) (if (d == null) "Kod: $kd  ·  yükleniyor…" else "Kod: $kd") else {
+                        val benimCuz = (1..30).count { val c = h.cuzler[it]; c != null && ben.isNotEmpty() && c.cihaz == ben && c.durum == 0 }
+                        listOfNotNull(turAdi(h.tur), if (h.yonetici == ben && ben.isNotEmpty()) "Yönetici" else null,
+                            OrtakHatim.kalanGun(h)?.let { if (it < 0) "süre doldu" else "$it gün" },
+                            if (benimCuz > 0) "sende $benimCuz cüz" else null).joinToString("  ·  ")
+                    }
+                    k.addView(grupKarti(h?.ad ?: ad, rz, rr, alt, h?.let { x -> (1..30).count { x.cuzler[it]?.durum == 1 } },
+                        { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }).apply {
+                        // Basılı tutunca halka yalnız bu telefondaki listeden kaldırılır (sunucudaki halkaya dokunulmaz)
+                        setOnLongClickListener {
+                            AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“$ad” listeden kaldırılsın mı?")
+                                .setMessage("Halka yalnız Gruplarım listenizden kalkar. Kodla yeniden katılabilirsiniz.")
+                                .setPositiveButton("Kaldır") { _, _ -> OrtakHatim.cik(this@MainActivity, kd); goster(sayfa) }
+                                .setNegativeButton("Vazgeç", null).show()
+                            true
+                        }
+                    })
+                }
+                k.addView(yazi("Basılı tutarak bir grubu listenizden kaldırabilirsiniz.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+            }
+        } else {
+            // Gruba katıl: arama + sıralama + açık hatimler
+            val ara = EditText(this).apply {
+                hint = "Grup adı veya koduyla ara"; setSingleLine(); setText(hatimArama)
+                setTextColor(YAZI); setHintTextColor(YAZI2); textSize = 15.5f; typeface = yaziNormal
+                background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(16), dp(13), dp(16), dp(13))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_menu_search, 0, 0, 0)
+                compoundDrawablePadding = dp(10)
+                compoundDrawablesRelative[0]?.setTint(YAZI2)
+            }
+            k.addView(ara, lp(alt = 12))
+            val cipler = LinearLayout(this)
+            listOf("En az cüzü kalan", "Son hareketli").forEachIndexed { i, ad ->
+                val secili = i == hatimSirala
+                cipler.addView(yazi(ad, 14f, if (secili) VURGU_YAZI else YAZI2, true).apply {
+                    setPadding(dp(16), dp(9), dp(16), dp(9))
+                    background = if (secili) yuvarlak(VURGU, dpf(18)) else yuvarlak(Color.TRANSPARENT, dpf(18), dp(1), CIZGI)
+                    setOnClickListener { if (!secili) { hatimSirala = i; goster(Sayfa.HATIM_LISTE) } }
+                }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
+            }
+            k.addView(cipler, lp(alt = 12))
+            val listeKap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            k.addView(listeKap)
+            val l = acikListe
+            if (l == null) {
+                k.post { acikYukle() }
+                listeKap.addView(yazi("Hatimler yükleniyor…", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 24))
+            } else {
+                fun doldur() {
+                    listeKap.removeAllViews()
+                    val q = hatimArama.trim().lowercase(java.util.Locale("tr"))
+                    val kodQ = OrtakHatim.normalKod(hatimArama)
+                    val sirali = if (hatimSirala == 0) l.sortedWith(compareBy<AcikHalka> { 30 - it.biten }.thenBy { it.bos }) else l.sortedByDescending { it.t }
+                    val f = if (q.isEmpty()) sirali else sirali.filter { it.ad.lowercase(java.util.Locale("tr")).contains(q) || it.kod == kodQ }
+                    if (kodQ.length == 6 && f.none { it.kod == kodQ }) listeKap.addView(menuSatiri("🔑", "$kodQ koduyla katıl", "Size gönderilen halkayı açar") {
+                        isimSor { ortakKod = kodQ; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }
+                    })
+                    if (f.isEmpty() && kodQ.length != 6) listeKap.addView(yazi(if (q.isEmpty()) "Şu an boş cüzü olan açık hatim yok. İlk grubu siz kurun." else "Bu aramaya uyan açık hatim yok. Size gönderilen 6 haneli kodu da yazabilirsiniz.", 14f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+                    for (a in f) {
+                        val bayrak = yazi(if (a.benBildirdim) "⚑" else "⚐", 16f, YAZI2).apply {
+                            setPadding(dp(10), dp(4), 0, dp(4))
+                            setOnClickListener {
+                                if (a.benBildirdim) { toast("Bu hatmi zaten bildirdiniz"); return@setOnClickListener }
+                                AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Bildir")
+                                    .setMessage("\"${a.ad}\" uygunsuz mu? İki bildirim alan hatim listeden kaldırılır.")
+                                    .setPositiveButton("Bildir") { _, _ -> ortakIs("Bildiriminiz alındı", yenile = false) { OrtakHatim.bildir(applicationContext, a.kod); acikListe = null; runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE) goster(Sayfa.HATIM_LISTE) } } }
+                                    .setNegativeButton("Vazgeç", null).show()
+                            }
+                        }
+                        listeKap.addView(grupKarti(a.ad, "Cüz alınabilir", istatRenk(1), "Herkese açık  ·  ${a.bos} boş cüz", a.biten,
+                            { ortakKod = a.kod; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }, bayrak))
+                    }
+                    if (f.isNotEmpty()) listeKap.addView(yazi("⚐ ile uygunsuz hatimleri bildirebilirsiniz.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+                }
+                doldur()
+                ara.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(e: android.text.Editable?) { hatimArama = e?.toString() ?: ""; doldur() }
+                })
+            }
+        }
         if (OrtakHatim.isim(this).isNotBlank()) k.addView(yazi("Görünen adınız: ${OrtakHatim.isim(this)}  ·  Değiştir", 12.5f, VURGU).apply {
             gravity = Gravity.CENTER
             setOnClickListener { OrtakHatim.setIsim(this@MainActivity, ""); isimSor { goster(Sayfa.HATIM_LISTE) } }
-        }, lp(ust = 10))
-        return kaydirma(k)
+        }, lp(ust = 12))
+        kap.addView(kaydirma(k), FrameLayout.LayoutParams(-1, -1))
+        // Sağ altta "Grup kur"
+        kap.addView(yazi("＋  Grup kur", 16f, VURGU_YAZI, true).apply {
+            gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(22)); elevation = dpf(6)
+            setPadding(dp(22), dp(15), dp(22), dp(15))
+            setOnClickListener { isimSor { halkaAyarPenceresi(null) } }
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(18), dp(18)) })
+        return kap
     }
 
     private fun ortakSayfasi(): View {
