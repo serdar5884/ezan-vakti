@@ -10775,6 +10775,8 @@ class MainActivity : Activity(), SensorEventListener {
             "dua", "dualar" -> altSayfa(Sayfa.DUALAR)
             "takvim" -> { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
             "hatim" -> { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
+            "hatimistat" -> { altSayfa(Sayfa.HATIM_ISTAT) }
+            "hatimgrup" -> { testGrup = true; hatimSekme = 1; altSayfa(Sayfa.HATIM_LISTE) }
             "tebrik" -> altSayfa(Sayfa.TEBRIK)
             "esma" -> altSayfa(Sayfa.ESMA)
             "dini" -> altSayfa(Sayfa.DINI)
@@ -12674,7 +12676,10 @@ class MainActivity : Activity(), SensorEventListener {
     private fun hatimIstatistikSayfasi(): View {
         val k = kolon()
         k.addView(baslik("İstatistikler", "Ortak hatim", geri = true))
-        if (OrtakHatim.halkalar(this).isEmpty()) {
+        // TEST DALI: örnek veri
+        hatimIstat = HatimIstatistik(23, 2, 1, 3, 6, 4, 141, 2, 3, 2, 1, 84, 41, 9, 46,
+            listOf("Annem için hatim" to 3, "Cuma hatmi" to 1), listOf(Triple("Ayşe", 6, false), Triple("Serdar", 3, true), Triple("Mehmet", 3, false), Triple("Hacer", 2, false), Triple("Fatma", 1, false)))
+        if (false) {
             val c = kart(16)
             c.addView(yazi("Henüz bir halkaya katılmadınız", 16f, YAZI, true))
             c.addView(yazi("Bir hatimden cüz aldığınızda ya da kendi halkanızı kurduğunuzda istatistikleriniz burada görünür.", 13.5f, YAZI2), lp(ust = 6))
@@ -12799,12 +12804,22 @@ class MainActivity : Activity(), SensorEventListener {
         return c
     }
 
+    private var testGrup = false
+    private fun testGruplar(): List<Halka> {
+        fun cz(okunan: Int, alinan: Int) = (1..30).mapNotNull { n -> when { n <= okunan -> n to HalkaCuz("Ayşe", 1, "x"); n <= okunan + alinan -> n to HalkaCuz("Ali", 0, "x", if (n % 3 == 0) 5 else 0); else -> null } }.toMap()
+        return listOf(
+            Halka("ABCDEF", "Annem için hatim", 3, cz(18, 7), "davet", yonetici = OrtakHatim.cihaz(this)),
+            Halka("CUMA23", "Cuma hatmi", 1, cz(9, 21), "acik"),
+            Halka("RMZN45", "Ramazan grubu", 0, cz(30, 0), "atama"))
+    }
+
     private fun hatimListesi(): View {
         val kap = FrameLayout(this)
         val k = kolon().apply { setPadding(dp(16), dp(14), dp(16), dp(96)) }
         k.addView(baslik("Ortak Hatim", "", geri = true))
-        val benim = OrtakHatim.halkalar(this)
-        if (benim.isNotEmpty() && !halkalarYoklandi) {
+        val benim = if (testGrup) testGruplar().map { it.kod to it.ad } else OrtakHatim.halkalar(this)
+        if (testGrup) { halkalarimDetay = testGruplar().associateBy { it.kod }; halkalarimZaman = System.currentTimeMillis() }
+        if (!testGrup && benim.isNotEmpty() && !halkalarYoklandi) {
             halkalarYoklandi = true
             val uc = applicationContext
             Thread {
