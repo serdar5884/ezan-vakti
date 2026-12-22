@@ -13,8 +13,14 @@
                 <TextView android:id="@+id/w_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İKİNDİ · 14:53" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" android:includeFontPadding="false" />
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="3dp" android:gravity="bottom">
                     <ViewFlipper android:id="@+id/w_flip_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:autoStart="true" android:flipInterval="3600000">
-                        <Chronometer android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01:34" android:textSize="25sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
-                        <Chronometer android:id="@+id/w_sayac2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01:34" android:textSize="25sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false" />
+                        <LinearLayout android:id="@+id/w_sayac_kap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                            <Chronometer android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01:34" android:textSize="28sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+                            <Chronometer android:id="@+id/w_sayac_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/w_sayac2_kap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                            <Chronometer android:id="@+id/w_sayac2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01:34" android:textSize="28sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+                            <Chronometer android:id="@+id/w_sayac2_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+                        </LinearLayout>
                     </ViewFlipper>
                     <TextView android:id="@+id/w_kaldi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginBottom="2dp" android:text="kaldı" android:textSize="12sp" android:maxLines="1" android:includeFontPadding="false" />
                 </LinearLayout>
