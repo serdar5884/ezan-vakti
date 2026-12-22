@@ -47,5 +47,13 @@ snap 20_widget_a; sleep 3; snap 20_widget_b; dump 20_widget
 adb shell am force-stop $P
 adb shell am start -n $P/.WidgetOnizleme --es tema "Sütlü Kahve" >/dev/null 2>&1; sleep 14
 snap 21_widget_kahve_a; sleep 3; snap 21_widget_kahve_b
+# Saati 3 saat geri al: 1 saatten fazla kalan hâl
+adb root >/dev/null 2>&1; sleep 3
+adb shell settings put global auto_time 0
+adb shell "date $(date -u -d '-3 hours' +%m%d%H%M%Y.%S)" > ekranlar/tarih.txt 2>&1
+adb shell date >> ekranlar/tarih.txt
+adb shell am force-stop $P
+adb shell am start -n $P/.WidgetOnizleme --es tema "Sütlü Kahve" >/dev/null 2>&1; sleep 14
+snap 22_widget_kahve_uzun
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb logcat -d | grep -i "widget\|AppWidget" | tail -100 > ekranlar/widget_log.txt
