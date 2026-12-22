@@ -46,9 +46,12 @@ jobs:
           json.dump(sonuc, open("durum-ses/varyant/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           print(sonuc)
           PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Whisper ile yazıya dök
         run: |
-          pip install -q faster-whisper "av==13.1.0"
+          pip install -q faster-whisper
           python3 - <<'PY'
           import glob, json
           from faster_whisper import WhisperModel
