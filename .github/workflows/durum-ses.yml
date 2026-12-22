@@ -46,23 +46,6 @@ jobs:
           json.dump(sonuc, open("durum-ses/varyant/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           print(sonuc)
           PY
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Whisper ile yazıya dök
-        run: |
-          pip install -q faster-whisper "av<15"
-          python3 - <<'PY'
-          import glob, json
-          from faster_whisper import WhisperModel
-          m = WhisperModel("small", device="cpu", compute_type="int8")
-          out = {}
-          for f in sorted(glob.glob("durum-ses/varyant/*.mp3")):
-              segs, _ = m.transcribe(f, language="tr", beam_size=5, temperature=0)
-              out[f.split("/")[-1]] = " ".join(x.text for x in segs)
-          json.dump(out, open("durum-ses/varyant/whisper.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-          print(out)
-          PY
       - name: Dala kaydet
         run: |
           sudo true
