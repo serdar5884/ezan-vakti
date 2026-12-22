@@ -48,7 +48,7 @@ jobs:
           PY
       - name: Whisper ile yazıya dök
         run: |
-          pip install -q faster-whisper
+          pip install -q faster-whisper "av==13.1.0"
           python3 - <<'PY'
           import glob, json
           from faster_whisper import WhisperModel
