@@ -32,7 +32,7 @@ jobs:
               try:
                   r = post("https://texttospeech.googleapis.com/v1/text:synthesize", {"input": inp,
                       "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
-                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.05, "sampleRateHertz": 44100}})
+                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.12, "sampleRateHertz": 44100}})
               except Exception as e:
                   sonuc[ad] = "TTS HATA " + str(e); continue
               mp3 = f"durum-ses/varyant/{ad}.mp3"
