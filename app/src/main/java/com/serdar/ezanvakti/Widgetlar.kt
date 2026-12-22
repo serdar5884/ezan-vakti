@@ -105,7 +105,8 @@ object WidgetGuncelle {
         val pK = olcer(ctx, kucukSp)
         val m = ham.length
         val kOn = pK.getRunAdvance(ham, 0, m, 0, m, false, m - 3)
-        rv.setViewPadding(snId, -Math.round(kOn), 0, 0, 0)
+        // +1 piksel: küçük yazıda son dakika rakamının kenarı görünmesin (":" solunda zaten boşluk var)
+        rv.setViewPadding(snId, -(Math.ceil(kOn.toDouble()).toInt() + 1), 0, 0, 0)
     }
 
     private fun olcer(ctx: Context, sp: Float) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
