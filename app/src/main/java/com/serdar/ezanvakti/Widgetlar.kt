@@ -79,10 +79,10 @@ object WidgetGuncelle {
     /** Kalan süre "SS:DD" (saniyesiz, yukarı yuvarlanmış dakika). */
     /** "6 saat 44 dk" / "44 dakika" */
     /** Kalan süre sayacı: sistem saymayı kendisi yapar (uygulama kapalı/uykuda olsa da akar). */
-    fun sayac(rv: RemoteViews, id: Int, hedefMs: Long) {
+    fun sayac(rv: RemoteViews, id: Int, hedefMs: Long, bicim: String? = null) {
         val taban = android.os.SystemClock.elapsedRealtime() + (hedefMs - System.currentTimeMillis())
         rv.setChronometerCountDown(id, true)
-        rv.setChronometer(id, taban, null, true)
+        rv.setChronometer(id, taban, bicim, true)
     }
 
     /** Kalan süre, saniye küçük: büyük sayaç "4:44", yanında küçük sayaç ":38".
@@ -90,17 +90,21 @@ object WidgetGuncelle {
      *  Büyük sayacın sondaki ":ss" kısmı eksi sağ boşlukla, küçük sayacın baştaki "4:44" kısmı
      *  eksi sol boşlukla kutunun dışında kalır ve görünmez. Genişlikler cihazın yazı tipiyle ölçülür. */
     fun sayacSnKucuk(ctx: Context, rv: RemoteViews, id: Int, snId: Int, hedefMs: Long, buyukSp: Float, kucukSp: Float) {
-        sayac(rv, id, hedefMs)
-        sayac(rv, snId, hedefMs)
         val sn = (hedefMs - System.currentTimeMillis()).coerceAtLeast(0) / 1000
-        val yazi = android.text.format.DateUtils.formatElapsedTime(sn)
+        // 1 saatten az kaldıysa sistem "44:38" yazar; başına "0:" eklenir, büyük kısım "0:44" olur
+        val bicim = if (sn < 3600) "0:%s" else null
+        sayac(rv, id, hedefMs, bicim)
+        sayac(rv, snId, hedefMs)
+        val ham = android.text.format.DateUtils.formatElapsedTime(sn)
+        val yazi = if (bicim != null) "0:$ham" else ham
         val kes = yazi.length - 3
         val n = yazi.length
         val pB = olcer(ctx, buyukSp)
         val bSon = pB.measureText(yazi) - pB.getRunAdvance(yazi, 0, n, 0, n, false, kes)
         rv.setViewPadding(id, 0, 0, -Math.ceil(bSon.toDouble()).toInt(), 0)
         val pK = olcer(ctx, kucukSp)
-        val kOn = pK.getRunAdvance(yazi, 0, n, 0, n, false, kes)
+        val m = ham.length
+        val kOn = pK.getRunAdvance(ham, 0, m, 0, m, false, m - 3)
         rv.setViewPadding(snId, -Math.round(kOn), 0, 0, 0)
     }
 
