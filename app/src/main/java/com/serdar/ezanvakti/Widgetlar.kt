@@ -101,12 +101,14 @@ object WidgetGuncelle {
         val n = yazi.length
         val pB = olcer(ctx, buyukSp)
         val bSon = pB.measureText(yazi) - pB.getRunAdvance(yazi, 0, n, 0, n, false, kes)
-        rv.setViewPadding(id, 0, 0, -Math.ceil(bSon.toDouble()).toInt(), 0)
+        rv.setViewPadding(id, 0, 0, -Math.ceil((bSon + pB.textSize * 0.02f).toDouble()).toInt(), 0)
+        // Küçük sayaç baştaki "4:42:" kısmını gizler, ":" ayrı yazıdır (rakam kenarı görünmesin diye
+        // arada pay kalır). Küçük boyda yazı tipi yuvarlaması farklı olabildiğinden iki ölçümün büyüğü + pay.
         val pK = olcer(ctx, kucukSp)
         val m = ham.length
-        val kOn = pK.getRunAdvance(ham, 0, m, 0, m, false, m - 3)
-        // +1 piksel: küçük yazıda son dakika rakamının kenarı görünmesin (":" solunda zaten boşluk var)
-        rv.setViewPadding(snId, -(Math.ceil(kOn.toDouble()).toInt() + 1), 0, 0, 0)
+        val kOn = maxOf(pK.getRunAdvance(ham, 0, m, 0, m, false, m - 2),
+            pK.apply { isSubpixelText = true; isLinearText = true }.getRunAdvance(ham, 0, m, 0, m, false, m - 2))
+        rv.setViewPadding(snId, -Math.ceil((kOn + pK.textSize * 0.04f).toDouble()).toInt(), 0, 0, 0)
     }
 
     private fun olcer(ctx: Context, sp: Float) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -180,7 +182,7 @@ object WidgetGuncelle {
         rv.setTextColor(R.id.w_sonraki_ad, pl.yazi)
         rv.setTextColor(R.id.w_sonraki_saat, vurgu)
         rv.setTextColor(R.id.w_sayac, pl.yazi)
-        rv.setTextColor(R.id.w_sayac_sn, pl.yazi)
+        rv.setTextColor(R.id.w_sayac_sn, pl.yazi); rv.setTextColor(R.id.w_sayac_ik, pl.yazi)
         rv.setTextColor(R.id.w_kaldi, pl.soluk(0xCC))
         rv.setTextColor(R.id.w_konum, pl.soluk(0xB3))
         if (tablolu) {
@@ -259,8 +261,8 @@ object WidgetGuncelle {
             rv.setInt(R.id.w_uyari, "setColorFilter", pl.uyariCerceve)
             val sRenk = if (uyari) pl.uyariYazi else pl.yazi
             val sRenk2 = if (uyari) (if (pl.acik) Color.argb(51, Color.red(pl.yazi), Color.green(pl.yazi), Color.blue(pl.yazi)) else Color.parseColor("#33FFFFFF")) else pl.yazi
-            rv.setTextColor(R.id.w_sayac, sRenk); rv.setTextColor(R.id.w_sayac_sn, sRenk)
-            rv.setTextColor(R.id.w_sayac2, sRenk2); rv.setTextColor(R.id.w_sayac2_sn, sRenk2)
+            rv.setTextColor(R.id.w_sayac, sRenk); rv.setTextColor(R.id.w_sayac_sn, sRenk); rv.setTextColor(R.id.w_sayac_ik, sRenk)
+            rv.setTextColor(R.id.w_sayac2, sRenk2); rv.setTextColor(R.id.w_sayac2_sn, sRenk2); rv.setTextColor(R.id.w_sayac2_ik, sRenk2)
             rv.setTextViewText(R.id.w_konum, "⌖ $konum")
             rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx))
         }
@@ -330,7 +332,7 @@ object WidgetGuncelle {
             rv.setInt(R.id.s_cerceve, "setImageAlpha", 230)
             rv.setInt(R.id.s_konum_ik, "setColorFilter", sVurgu)
             rv.setTextColor(R.id.s_konum, sVurgu)
-            rv.setTextColor(R.id.s_sayac, sp.yazi); rv.setTextColor(R.id.s_sayac_sn, sp.yazi)
+            rv.setTextColor(R.id.s_sayac, sp.yazi); rv.setTextColor(R.id.s_sayac_sn, sp.yazi); rv.setTextColor(R.id.s_sayac_ik, sp.yazi)
             rv.setTextColor(R.id.s_hedef, if (sp.acik) sp.yazi2 else Color.parseColor("#E6FFFFFF"))
             val il = konum.substringAfterLast(", ").ifBlank { konum }
             rv.setTextViewText(R.id.s_konum, il.uppercase(tr))
@@ -383,7 +385,7 @@ object WidgetGuncelle {
                 rv.setTextColor(R.id.c_etiket, vurgu)
                 sayacSnKucuk(ctx, rv, R.id.c_kalan, R.id.c_kalan_sn, d.sonrakiZaman, 26f, 14f)
                 rv.setTextColor(R.id.c_kalan, if (uyari) pl.uyariYazi else pl.yazi)
-                rv.setTextColor(R.id.c_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi)
+                rv.setTextColor(R.id.c_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi); rv.setTextColor(R.id.c_kalan_ik, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.c_konum, konum.substringAfterLast(", ").ifBlank { konum })
                 rv.setTextColor(R.id.c_konum, pl.soluk(0xB3))
                 // Açık widget'ta ilerleme çizgisi temanın kahvesiyle boyanır (Android 12 ve sonrası)
@@ -464,7 +466,7 @@ object WidgetGuncelle {
                 rv.setImageViewBitmap(R.id.h_halka, bmp)
                 sayacSnKucuk(ctx, rv, R.id.h_kalan, R.id.h_kalan_sn, d.sonrakiZaman, 19f, 11f)
                 rv.setTextColor(R.id.h_kalan, if (uyari) pl.uyariYazi else pl.yazi)
-                rv.setTextColor(R.id.h_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi)
+                rv.setTextColor(R.id.h_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi); rv.setTextColor(R.id.h_kalan_ik, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.h_hedef, VakitHesap.YONELME[d.sonrakiIndex])
                 rv.setTextColor(R.id.h_hedef, vurgu)
                 rv.setTextViewText(R.id.h_alt, konum.substringAfterLast(", ").ifBlank { konum } + " · " + Takvim.hicri(java.time.LocalDate.now(), p.hicriFark))
