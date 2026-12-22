@@ -9,6 +9,7 @@
                 <TextView android:id="@+id/c_etiket" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SIRADAKİ · İKİNDİ 14:53" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" android:includeFontPadding="false" />
                 <LinearLayout android:id="@+id/c_kalan_kap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
                     <Chronometer android:id="@+id/c_kalan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1 sa 34 dk" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
+                    <TextView android:text=":" android:id="@+id/c_kalan_ik" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
                     <Chronometer android:id="@+id/c_kalan_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
                 </LinearLayout>
             </LinearLayout>
