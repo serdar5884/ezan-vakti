@@ -10,31 +10,46 @@ permissions:
 
 jobs:
   uret:
+    if: ${{ !contains(github.event.head_commit.message, 'sesler eklendi') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Sesleri üret
+      - name: Sesleri üret ve yazıya dök
         env:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
         run: |
-          mkdir -p cikti
+          mkdir -p durum-ses/varyant
           python3 - <<'PY'
-          import json, os, base64, urllib.request
+          import json, os, base64, urllib.request, subprocess
           key = os.environ["GOOGLE_TTS_API_KEY"]
-          metinler = json.load(open("durum-ses/metinler.json", encoding="utf-8"))
-          for i, m in enumerate(metinler):
-              body = {"input": {"text": m}, "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
-                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.05, "sampleRateHertz": 44100}}
-              req = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize?key=" + key,
-                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-              r = json.load(urllib.request.urlopen(req))
-              open(f"cikti/{i:02d}.mp3", "wb").write(base64.b64decode(r["audioContent"]))
-              print(i, m)
+          def post(url, body):
+              req = urllib.request.Request(url + "?key=" + key, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+              return json.load(urllib.request.urlopen(req))
+          sonuc = {}
+          for is_ in json.load(open("durum-ses/is.json", encoding="utf-8")):
+              ad = is_["ad"]
+              inp = {"ssml": is_["ssml"]} if "ssml" in is_ else {"text": is_["text"]}
+              try:
+                  r = post("https://texttospeech.googleapis.com/v1/text:synthesize", {"input": inp,
+                      "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
+                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.05, "sampleRateHertz": 44100}})
+              except Exception as e:
+                  sonuc[ad] = "TTS HATA " + str(e); continue
+              mp3 = f"durum-ses/varyant/{ad}.mp3"
+              open(mp3, "wb").write(base64.b64decode(r["audioContent"]))
+              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-ar", "16000", "/tmp/a.flac"], check=True)
+              try:
+                  s = post("https://speech.googleapis.com/v1/speech:recognize", {"config": {"encoding": "FLAC", "sampleRateHertz": 16000, "languageCode": "tr-TR", "maxAlternatives": 3},
+                      "audio": {"content": base64.b64encode(open("/tmp/a.flac", "rb").read()).decode()}})
+                  sonuc[ad] = [a["transcript"] for res in s.get("results", []) for a in res["alternatives"]]
+              except Exception as e:
+                  sonuc[ad] = "STT HATA " + str(e)
+          json.dump(sonuc, open("durum-ses/varyant/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print(sonuc)
           PY
-      - name: Sesleri dala kaydet
-        if: ${{ !contains(github.event.head_commit.message, 'sesler eklendi') }}
+      - name: Dala kaydet
         run: |
+          sudo true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p durum-ses/cikti && cp cikti/*.mp3 durum-ses/cikti/
-          git add durum-ses/cikti && git commit -m "Durum sesler eklendi" && git push
+          git add durum-ses/varyant && git commit -m "Durum sesler eklendi (varyant)" && git push
