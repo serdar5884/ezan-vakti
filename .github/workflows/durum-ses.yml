@@ -1,0 +1,34 @@
+name: Durum videosu sesi
+
+# Sadece durum-ses dalında çalışır, ana dala birleştirilmez.
+on:
+  push:
+    branches: [ durum-ses ]
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sesleri üret
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+        run: |
+          mkdir -p cikti
+          python3 - <<'PY'
+          import json, os, base64, urllib.request
+          key = os.environ["GOOGLE_TTS_API_KEY"]
+          metinler = json.load(open("durum-ses/metinler.json", encoding="utf-8"))
+          for i, m in enumerate(metinler):
+              body = {"input": {"text": m}, "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
+                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.05, "sampleRateHertz": 44100}}
+              req = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize?key=" + key,
+                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+              r = json.load(urllib.request.urlopen(req))
+              open(f"cikti/{i:02d}.mp3", "wb").write(base64.b64decode(r["audioContent"]))
+              print(i, m)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: durum-ses
+          path: cikti/
