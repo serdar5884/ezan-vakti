@@ -89,14 +89,18 @@ object WidgetGuncelle {
      *  İkisi de aynı tabandan sistem sayacı (birlikte akar, uygulama kapalıyken de).
      *  Büyük sayacın sondaki ":ss" kısmı eksi sağ boşlukla, küçük sayacın baştaki "4:44" kısmı
      *  eksi sol boşlukla kutunun dışında kalır ve görünmez. Genişlikler cihazın yazı tipiyle ölçülür. */
-    fun sayacSnKucuk(ctx: Context, rv: RemoteViews, id: Int, snId: Int, hedefMs: Long, buyukSp: Float, kucukSp: Float) {
+    fun sayacSnKucuk(ctx: Context, rv: RemoteViews, id: Int, ikId: Int, snId: Int, hedefMs: Long, buyukSp: Float, kucukSp: Float) {
         val sn = (hedefMs - System.currentTimeMillis()).coerceAtLeast(0) / 1000
-        // 1 saatten az kaldıysa sistem "44:38" yazar; başına "0:" eklenir, büyük kısım "0:44" olur
-        val bicim = if (sn < 3600) "0:%s" else null
-        sayac(rv, id, hedefMs, bicim)
+        // 1 saatten fazla: yalnız saat:dakika ("4:31"), saniye gizli.
+        // 1 saatten az: dakika büyük, saniye küçük ("16" + ":56"). Geçiş tam dakika başında olur,
+        // dakikalık yenileme o an görünümü değiştirir.
+        val saniyeli = sn < 3600
+        rv.setViewVisibility(ikId, if (saniyeli) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(snId, if (saniyeli) View.VISIBLE else View.GONE)
+        sayac(rv, id, hedefMs)
         sayac(rv, snId, hedefMs)
         val ham = android.text.format.DateUtils.formatElapsedTime(sn)
-        val yazi = if (bicim != null) "0:$ham" else ham
+        val yazi = ham
         val kes = yazi.length - 3
         val n = yazi.length
         val pB = olcer(ctx, buyukSp)
@@ -253,8 +257,8 @@ object WidgetGuncelle {
             rv.setTextViewText(R.id.w_sonraki_ad, VakitHesap.ADLAR[d.sonrakiIndex])
             rv.setTextViewText(R.id.w_sonraki_saat, Alarmlar.saat(d.sonrakiZaman))
             val (bSp, kSp) = if (tablolu) 28f to 15f else 27f to 14f
-            sayacSnKucuk(ctx, rv, R.id.w_sayac, R.id.w_sayac_sn, d.sonrakiZaman, bSp, kSp)
-            sayacSnKucuk(ctx, rv, R.id.w_sayac2, R.id.w_sayac2_sn, d.sonrakiZaman, bSp, kSp)
+            sayacSnKucuk(ctx, rv, R.id.w_sayac, R.id.w_sayac_ik, R.id.w_sayac_sn, d.sonrakiZaman, bSp, kSp)
+            sayacSnKucuk(ctx, rv, R.id.w_sayac2, R.id.w_sayac2_ik, R.id.w_sayac2_sn, d.sonrakiZaman, bSp, kSp)
             // Son 15 dakika: çerçeve ve kalan süre yanıp söner
             rv.setViewVisibility(R.id.w_uyari, if (uyari) View.VISIBLE else View.INVISIBLE)
             val pl = palet(t)
@@ -336,7 +340,7 @@ object WidgetGuncelle {
             rv.setTextColor(R.id.s_hedef, if (sp.acik) sp.yazi2 else Color.parseColor("#E6FFFFFF"))
             val il = konum.substringAfterLast(", ").ifBlank { konum }
             rv.setTextViewText(R.id.s_konum, il.uppercase(tr))
-            sayacSnKucuk(ctx, rv, R.id.s_sayac, R.id.s_sayac_sn, d.sonrakiZaman, 13f, 9f)
+            sayacSnKucuk(ctx, rv, R.id.s_sayac, R.id.s_sayac_ik, R.id.s_sayac_sn, d.sonrakiZaman, 13f, 9f)
             rv.setTextViewText(R.id.s_hedef, VakitHesap.YONELME[d.sonrakiIndex].uppercase(tr) + " KALAN SÜRE")
             val sSaat = intArrayOf(R.id.s_saat0, R.id.s_saat1, R.id.s_saat2, R.id.s_saat3, R.id.s_saat4, R.id.s_saat5)
             val sHl = intArrayOf(R.id.s_hl0, R.id.s_hl1, R.id.s_hl2, R.id.s_hl3, R.id.s_hl4, R.id.s_hl5)
@@ -383,7 +387,7 @@ object WidgetGuncelle {
                 val tr = java.util.Locale("tr")
                 rv.setTextViewText(R.id.c_etiket, "SIRADAKİ · " + VakitHesap.ADLAR[d.sonrakiIndex].uppercase(tr) + " " + Alarmlar.saat(d.sonrakiZaman))
                 rv.setTextColor(R.id.c_etiket, vurgu)
-                sayacSnKucuk(ctx, rv, R.id.c_kalan, R.id.c_kalan_sn, d.sonrakiZaman, 26f, 14f)
+                sayacSnKucuk(ctx, rv, R.id.c_kalan, R.id.c_kalan_ik, R.id.c_kalan_sn, d.sonrakiZaman, 26f, 14f)
                 rv.setTextColor(R.id.c_kalan, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextColor(R.id.c_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi); rv.setTextColor(R.id.c_kalan_ik, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.c_konum, konum.substringAfterLast(", ").ifBlank { konum })
@@ -464,7 +468,7 @@ object WidgetGuncelle {
                 rv.setInt(R.id.h_cerceve, "setColorFilter", vurgu)
                 rv.setInt(R.id.h_cerceve, "setImageAlpha", 230)
                 rv.setImageViewBitmap(R.id.h_halka, bmp)
-                sayacSnKucuk(ctx, rv, R.id.h_kalan, R.id.h_kalan_sn, d.sonrakiZaman, 19f, 11f)
+                sayacSnKucuk(ctx, rv, R.id.h_kalan, R.id.h_kalan_ik, R.id.h_kalan_sn, d.sonrakiZaman, 19f, 11f)
                 rv.setTextColor(R.id.h_kalan, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextColor(R.id.h_kalan_sn, if (uyari) pl.uyariYazi else pl.yazi); rv.setTextColor(R.id.h_kalan_ik, if (uyari) pl.uyariYazi else pl.yazi)
                 rv.setTextViewText(R.id.h_hedef, VakitHesap.YONELME[d.sonrakiIndex])
