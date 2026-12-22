@@ -5,6 +5,9 @@ on:
   push:
     branches: [ durum-ses ]
 
+permissions:
+  contents: write
+
 jobs:
   uret:
     runs-on: ubuntu-latest
@@ -28,7 +31,10 @@ jobs:
               open(f"cikti/{i:02d}.mp3", "wb").write(base64.b64decode(r["audioContent"]))
               print(i, m)
           PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: durum-ses
-          path: cikti/
+      - name: Sesleri dala kaydet
+        if: ${{ !contains(github.event.head_commit.message, 'sesler eklendi') }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p durum-ses/cikti && cp cikti/*.mp3 durum-ses/cikti/
+          git add durum-ses/cikti && git commit -m "Durum sesler eklendi" && git push
