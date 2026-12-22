@@ -45,7 +45,7 @@ adb shell appwidget grantbind --package $P --user 0 > ekranlar/grantbind.txt 2>&
 adb shell am start -n $P/.WidgetOnizleme >/dev/null 2>&1; sleep 8
 snap 20_widget_a; sleep 3; snap 20_widget_b; dump 20_widget
 adb shell am force-stop $P
-adb shell am start -n $P/.WidgetOnizleme --es tema "Sütlü Kahve" >/dev/null 2>&1; sleep 8
+adb shell am start -n $P/.WidgetOnizleme --es tema "Sütlü Kahve" >/dev/null 2>&1; sleep 14
 snap 21_widget_kahve_a; sleep 3; snap 21_widget_kahve_b
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb logcat -d | grep -i "widget\|AppWidget" | tail -100 > ekranlar/widget_log.txt

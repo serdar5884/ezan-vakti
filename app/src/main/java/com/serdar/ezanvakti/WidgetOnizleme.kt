@@ -25,7 +25,7 @@ class WidgetOnizleme : Activity() {
             setPadding((16 * dp).toInt(), (40 * dp).toInt(), (16 * dp).toInt(), 0)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#1E4E6E"), Color.parseColor("#3A87B5"), Color.parseColor("#C9783E")))
         }
-        val liste = listOf(WidgetKucuk::class.java to 78, WidgetSerit::class.java to 84, WidgetHalka::class.java to 150, WidgetBuyuk::class.java to 150, WidgetCizgi::class.java to 150)
+        val liste = listOf(WidgetKucuk::class.java to 104, WidgetSerit::class.java to 84, WidgetHalka::class.java to 150, WidgetBuyuk::class.java to 150, WidgetCizgi::class.java to 150)
         for ((cls, yuk) in liste) {
             val cn = ComponentName(this, cls)
             val info = m.installedProviders.first { it.provider == cn }
