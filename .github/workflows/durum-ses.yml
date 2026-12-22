@@ -37,10 +37,9 @@ jobs:
                   sonuc[ad] = "TTS HATA " + str(e); continue
               mp3 = f"durum-ses/varyant/{ad}.mp3"
               open(mp3, "wb").write(base64.b64decode(r["audioContent"]))
-              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-ar", "16000", "/tmp/a.flac"], check=True)
               try:
-                  s = post("https://speech.googleapis.com/v1/speech:recognize", {"config": {"encoding": "FLAC", "sampleRateHertz": 16000, "languageCode": "tr-TR", "maxAlternatives": 3},
-                      "audio": {"content": base64.b64encode(open("/tmp/a.flac", "rb").read()).decode()}})
+                  s = post("https://speech.googleapis.com/v1p1beta1/speech:recognize", {"config": {"encoding": "MP3", "sampleRateHertz": 44100, "languageCode": "tr-TR", "maxAlternatives": 3},
+                      "audio": {"content": base64.b64encode(open(mp3, "rb").read()).decode()}})
                   sonuc[ad] = [a["transcript"] for res in s.get("results", []) for a in res["alternatives"]]
               except Exception as e:
                   sonuc[ad] = "STT HATA " + str(e)
