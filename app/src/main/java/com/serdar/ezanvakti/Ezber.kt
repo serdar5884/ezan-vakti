@@ -2,9 +2,6 @@ package com.serdar.ezanvakti
 
 import android.content.Context
 import org.json.JSONObject
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.LocalDate
 
 data class EzberAyet(val no: Int, val metin: String, val meal: String)
@@ -17,38 +14,13 @@ data class Karsilastirma(val durumlar: IntArray, val okunanKelimeler: List<Strin
 object Ezber {
     private fun sp(ctx: Context) = ctx.getSharedPreferences("ezber", Context.MODE_PRIVATE)
 
-    // ---- Metin (sade imla: ses tanımayla karşılaştırmaya en uygun)
-    private fun getir(adres: String): String {
-        val c = URL(adres).openConnection() as HttpURLConnection
-        c.connectTimeout = 15000; c.readTimeout = 30000
-        c.setRequestProperty("User-Agent", "EzanVakti-Android")
-        try {
-            if (c.responseCode != 200) throw RuntimeException("HTTP ${c.responseCode}")
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally { c.disconnect() }
-    }
-
+    // ---- Metin
+    /** Surenin ayetleri: Kur'an okuma bölümüyle aynı Türkiye hattı (Diyanet) metni ve Diyanet meali. İkisi de uygulamanın içindedir, internet gerekmez. */
     fun sure(ctx: Context, no: Int): List<EzberAyet> {
-        val f = File(File(ctx.filesDir, "ezber").apply { mkdirs() }, "$no.json")
-        val json = try { Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-simple,tr.diyanet") }
-            catch (e: Exception) { Ag.onbellekli(f, "https://api.alquran.cloud/v1/surah/$no/editions/quran-simple,tr.yazir") }
-        val d = JSONObject(json).getJSONArray("data")
-        val ar = d.getJSONObject(0).getJSONArray("ayahs")
-        val tr = d.optJSONObject(1)?.optJSONArray("ayahs")
-        return (0 until ar.length()).map { i ->
-            val a = ar.getJSONObject(i)
-            var t = a.getString("text").replace("\u06DE", "").replace("\u06E9", "").replace(Regex("\\s+"), " ").trim()
-            // Fâtiha ve Tevbe dışında ilk ayetin başındaki besmeleyi ayır
-            if (no != 1 && no != 9 && a.getInt("numberInSurah") == 1) {
-                val k = t.split(" ")
-                if (k.size > 4 && normal(k[0]) == "بسم") t = k.drop(4).joinToString(" ")
-            }
-            val an = a.getInt("numberInSurah")
-            // Kur'an okuma bölümüyle aynı Türkiye hattı (Diyanet) metni; yoksa internetten gelen metin
-            Kuran.diyanetMetin(ctx, no, an)?.let { dt ->
-                dt.replace("\u06DE", "").replace("\u06E9", "").replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }?.let { t = it }
-            }
-            EzberAyet(an, t, tr?.optJSONObject(i)?.optString("text") ?: "")
+        val meal = Mushaf.gomuluMeal(ctx, "tr.diyanet")
+        return (1..Kuran.sureler[no - 1].ayetSayisi).map { an ->
+            val metin = Kuran.diyanetMetin(ctx, no, an) ?: error("Ayet metni yok: $no:$an")
+            EzberAyet(an, metin.replace("\u06DE", "").replace("\u06E9", "").replace(Regex("\\s+"), " ").trim(), meal[no * 1000 + an] ?: "")
         }
     }
 

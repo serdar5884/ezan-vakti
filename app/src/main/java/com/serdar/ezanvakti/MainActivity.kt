@@ -7521,7 +7521,7 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread {
                 if (sayfa != Sayfa.EZBER_CALIS || ezberSure != no) return@runOnUiThread
                 if (l == null) {
-                    alan.addView(yazi("Sure indirilemedi. İnternet bağlantınızı kontrol edin.", 15f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 12))
+                    alan.addView(yazi("Sure açılamadı.", 15f, HATA).apply { gravity = Gravity.CENTER }, lp(ust = 30, alt = 12))
                     alan.addView(anaButon("Tekrar dene") { goster(Sayfa.EZBER_CALIS) }); return@runOnUiThread
                 }
                 val basla = ezberBaslaAyet; ezberBaslaAyet = 0
