@@ -3853,6 +3853,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun medyaDurdur(sonrakiDe: Boolean = true) {
         medya?.let { runCatching { it.stop() }; it.release() }
         medya = null; caliyor = -1; sesliMealSure = 0
+        ezSonrakiBirak()
         if (sonrakiDe) sonrakiBirak()
     }
 
@@ -7635,7 +7636,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun ezberCiz(alan: LinearLayout) {
         // Önceki surenin metin görünümü yeni surenin kelimeleriyle boyanmasın (çökme sebebi)
-        ezberMetinTv = null; ezBoyutTvler = emptyList()
+        ezberMetinTv = null; ezBoyutTvler = emptyList(); dinleYenile = null
         alan.removeAllViews()
         tanimaDurdur()
         alan.addView(secimSeridi(listOf("Dinle & Tekrar", "Bakarak Oku", "Ezberden Oku"), if (ezberMod == 2) 0 else if (ezGizli) 2 else 1) {
@@ -7885,12 +7886,13 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(yazi(ad, 14f, YAZI, true), lp(ust = 10, alt = 6)); k.addView(secimSeridi(l, secili, sec))
         }
         if (ezberMod == 2) {
-            secim("Ayet bitince", listOf("Sıradakine geç", "Dur"), if (ayar.ezberSurekli) 0 else 1) { ayar.ezberSurekli = it == 0; cizilsin = true }
-            secim("Her ayetin tekrarı", EZ_TEKRARLAR.map { "$it kez" }, EZ_TEKRARLAR.indexOf(ezberTekrar)) { ezberTekrar = EZ_TEKRARLAR[it]; cizilsin = true }
+            secim("Ayet bitince", listOf("Sıradakine geç", "Dur"), if (ayar.ezberSurekli) 0 else 1) { ayar.ezberSurekli = it == 0; ezSonrakiYenile(alan); cizilsin = true }
+            secim("Her ayetin tekrarı", EZ_TEKRARLAR.map { if (it == 1) "Tekrarsız" else "$it kez" }, EZ_TEKRARLAR.indexOf(ezberTekrar)) { ezTekrarSec(EZ_TEKRARLAR[it]); ezSonrakiYenile(alan); cizilsin = true }
             val hz = listOf(0.5f, 0.75f, 1f)
             secim("Okuma hızı", listOf("0.5×", "0.75×", "Normal"), hz.indexOf(ayar.ezberHiz).let { if (it < 0) 2 else it }) { i ->
                 ayar.ezberHiz = hz[i]
                 medya?.let { mp -> runCatching { if (mp.isPlaying) mp.playbackParams = mp.playbackParams.setSpeed(hz[i]) } }
+                ezSonrakiYenile(alan)
             }
             k.addView(anahtar("Tecvid renkleri", "Renkli harfe dokununca kuralı açılır", ayar.tecvidli) { ayar.tecvidli = it; cizilsin = true }, lp(ust = 10))
             k.addView(anahtar("Meali göster", "Çalışılan ayetin Türkçe meali sayfanın altında görünür", ayar.ezberMeal) { ayar.ezberMeal = it; cizilsin = true })
@@ -9134,13 +9136,13 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(sayfaTv)
         if (ayar.tecvidli && onbellekTecvid != null) c.addView(yazi("Renkli harflere dokunun: tecvid kuralını görün", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         else if (ayar.tecvidli) {
-            val sureNo = ezberSure; val ayetNo = a.no; val uc = applicationContext
+            val sureNo = ezberSure; val uc = applicationContext
             val tecvidBilgi = yazi(if (Tecvid.hazir(this, sureNo)) "" else "Tecvidli metin yükleniyor…", 12f, YAZI2).apply { gravity = Gravity.CENTER }
             c.addView(tecvidBilgi, lp(ust = 6))
             Thread {
                 val m = Tecvid.sure(uc, sureNo)
                 runOnUiThread {
-                    if (ezberSure != sureNo || ezberAyetler.getOrNull(ezberAyet)?.no != ayetNo || !ayar.tecvidli || dinleTv !== sayfaTv) return@runOnUiThread
+                    if (ezberSure != sureNo || !ayar.tecvidli || dinleTv !== sayfaTv) return@runOnUiThread
                     if (m == null) { tecvidBilgi.text = "Tecvidli metin için internet gerekli"; return@runOnUiThread }
                     ezTecvidSure = sureNo; ezTecvidOn = m
                     dinleVurguTemizle()
@@ -9156,7 +9158,7 @@ class MainActivity : Activity(), SensorEventListener {
             addView(yazi("${ezberSure}:${a.no} meali", 12.5f, VURGU, true))
             addView(yazi(a.meal, 13.5f, YAZI2), lp(ust = 6))
         })
-        ic.addView(yazi((if (ayar.ezberSurekli) "Sürekli okuma: her ayet $ezberTekrar kez okunur, sonra sıradaki ayete geçilir." else "Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun.") +
+        ic.addView(yazi((if (ezKesintisiz) "Tekrarsız okuma: ayetler ara verilmeden arka arkaya okunur." else if (ayar.ezberSurekli) "Sürekli okuma: her ayet $ezberTekrar kez okunur, sonra sıradaki ayete geçilir." else "Ayeti $ezberTekrar kez dinleyin, sonra \"Ezberden Oku\" ile kendiniz okuyun.") +
             " Bir ayete dokununca hafız o ayetten okumaya başlar.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
 
         val sc = kaydirma(ic)
@@ -9164,19 +9166,35 @@ class MainActivity : Activity(), SensorEventListener {
         // Çalışılan ayet ekranda görünsün
         sayfaTv.post { dinleAralik?.let { r -> gorunureKaydir(sayfaTv, r.first) } }
 
+        val geriD = ezCubukDugme(ezOk(true), "Geri", "Önceki ayet") { if (ezberAyet > 0) ayeteGec(alan, ezberAyet - 1) }
+        val ileriD = ezCubukDugme(ezOk(false), "İleri", "Sonraki ayet") { if (ezberAyet < ezberAyetler.size - 1) ayeteGec(alan, ezberAyet + 1) }
+        fun okBoya() { geriD.alpha = if (ezberAyet > 0) 1f else 0.4f; ileriD.alpha = if (ezberAyet < ezberAyetler.size - 1) 1f else 0.4f }
+        okBoya()
+        // Aynı sayfada ayet değişince ekran baştan kurulmaz: yalnız işaretli ayet ve düğmeler yenilenir
+        dinleYenile = {
+            if (ezberAyet !in gosterilen || ayar.ezberMeal || !sayfaTv.isAttachedToWindow) false
+            else {
+                dinleVurguTemizle()
+                sayfaTv.text = metinKur(if (ayar.tecvidli && ezTecvidSure == ezberSure) ezTecvidOn else null)
+                ezAyetYaz(); okBoya()
+                sayfaTv.post { dinleAralik?.let { r -> if (sayfaTv.isAttachedToWindow) gorunureKaydir(sayfaTv, r.first) } }
+                true
+            }
+        }
         // Alt çubuk (sabit): tekrar sayısı, önceki / sonraki ayet, oynat ve ayarlar; sağ üstte hafız seçimi
         val oynat = ezAnaDugme(if (medya != null) "■" else "▶", "Hafızı dinle veya durdur") {
             if (medya != null) { medyaDurdur(); mikDugme?.text = "▶" } else { tekrarKalan = ezberTekrar; ezberSesCal(alan) }
         }
         val hafiz = ezCip(hafizAdi() + "  ›") { medyaDurdur(); hafizSec { ezberCiz(alan) } }.apply { maxWidth = dp(190); contentDescription = "Hafız seç: ${hafizAdi()}" }
         alan.addView(ezAltCubuk(oynat, "Dinlemek için ▶", "Hafız okuyor", hafiz,
-            ezCubukDugme(yazi("$ezberTekrar×", 16f, YAZI, true).apply { gravity = Gravity.CENTER }, "Tekrar", "Her ayet $ezberTekrar kez okunur. Değiştirmek için dokunun") {
-                // Dokundukça sıradaki sayıya geçer: 1, 3, 5, 10
-                ezberTekrar = EZ_TEKRARLAR[(EZ_TEKRARLAR.indexOf(ezberTekrar) + 1) % EZ_TEKRARLAR.size]; ezberCiz(alan)
-                toast("Her ayet $ezberTekrar kez okunacak")
+            ezCubukDugme(if (ezberTekrar == 1) ezSimge(R.drawable.ez_tekrarsiz) else yazi("$ezberTekrar×", 16f, YAZI, true).apply { gravity = Gravity.CENTER },
+                if (ezberTekrar == 1) "Tekrarsız" else "Tekrar",
+                (if (ezberTekrar == 1) "Tekrarsız" else "Her ayet $ezberTekrar kez okunur") + ". Değiştirmek için dokunun") {
+                // Dokundukça sıradakine geçer: Tekrarsız, 3, 5, 10
+                ezTekrarSec(EZ_TEKRARLAR[(EZ_TEKRARLAR.indexOf(ezberTekrar) + 1) % EZ_TEKRARLAR.size]); ezSonrakiYenile(alan); ezberCiz(alan)
+                toast(if (ezberTekrar == 1) "Tekrarsız: ayetler ara vermeden okunacak" else "Her ayet $ezberTekrar kez okunacak")
             },
-            ezCubukDugme(ezOk(true), "Geri", "Önceki ayet", ezberAyet > 0) { ayeteGec(alan, ezberAyet - 1) },
-            ezCubukDugme(ezOk(false), "İleri", "Sonraki ayet", ezberAyet < ezberAyetler.size - 1) { ayeteGec(alan, ezberAyet + 1) },
+            geriD, ileriD,
             ezCubukDugme(ezSimge(R.drawable.nav_ayar), "Ayarlar", "Dinleme ayarları") { ezAyarPenceresi(alan) }))
     }
 
@@ -9187,7 +9205,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ayeteGec(alan: LinearLayout, i: Int) {
         medyaDurdur()
         ezberAyet = i.coerceIn(0, ezberAyetler.size - 1)
-        ezberCiz(alan)
+        if (dinleYenile?.invoke() != true) ezberCiz(alan)
         tekrarKalan = ezberTekrar; ezberSesCal(alan)
     }
 
@@ -11668,33 +11686,122 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Dinle & Tekrar
+    private var dinleYenile: (() -> Boolean)? = null    // ekranı baştan kurmadan çalışılan ayeti gösterir; olmazsa false
+    /** Tekrarsız ve sürekli: ayetler sessizlikleri kırpılmış seslerle ara vermeden okunur */
+    private val ezKesintisiz get() = ezberTekrar == 1 && ayar.ezberSurekli
+
+    /** Tekrar sayısı; Tekrarsız seçilince okuma ayet sonunda durmaz */
+    private fun ezTekrarSec(n: Int) { ezberTekrar = n; if (n == 1) ayar.ezberSurekli = true }
+
+    // Sıradaki ayet, çalan ayet bitmeden hazırlanır ve ona bağlanır: geçişi telefonun oynatıcısı boşluksuz yapar
+    private var ezSonraki: android.media.MediaPlayer? = null
+    private var ezSonrakiNo = -1          // ezberAyetler içindeki sırası
+    private var ezSonrakiHazir = false
+    private var ezZincirli = false        // çalan ayete bağlandı, o bitince kendiliğinden başlar
+
+    private fun ezSonrakiBirak() {
+        val n = ezSonraki ?: return
+        if (ezZincirli) medya?.let { runCatching { it.setNextMediaPlayer(null) } }
+        ezSonraki = null; ezSonrakiNo = -1; ezSonrakiHazir = false; ezZincirli = false
+        runCatching { n.release() }
+    }
+
+    /** Çalarken ayar değişti: sıradaki ayet yeni ayara göre yeniden hazırlanır */
+    private fun ezSonrakiYenile(alan: LinearLayout) { ezSonrakiBirak(); if (medya != null) ezSonrakiHazirla(alan) }
+
+    private fun ezZincirle() {
+        val n = ezSonraki ?: return
+        // Hız yalnız çalan sese verilebildiği için yavaş okumada bağlanmaz, ayet bitince hazır ses hemen başlatılır
+        if (ezZincirli || !ezSonrakiHazir || tekrarKalan > 1 || ayar.ezberHiz != 1f) return
+        ezZincirli = medya?.let { runCatching { it.setNextMediaPlayer(n) }.isSuccess } ?: false
+    }
+
+    private fun ezSonrakiHazirla(alan: LinearLayout) {
+        val calan = medya ?: return
+        val i = ezberAyet + 1
+        if (!ayar.ezberSurekli || i >= ezberAyetler.size) return
+        val uc = applicationContext; val hafiz = ayar.hafiz; val sure = ezberSure; val kirpik = ezKesintisiz
+        val no = ezberAyetler[i].no; val sonraki = ezberAyetler.getOrNull(i + 1)?.no
+        Thread {
+            val f = if (kirpik) KesintisizSes.hazirla(uc, hafiz, sure, no) else { SesOnbellek.indir(uc, hafiz, sure, no); null }
+            runOnUiThread {
+                if (medya !== calan || ezberAyet + 1 != i || ezSonraki != null || hafiz != ayar.hafiz || !ayar.ezberSurekli || kirpik != ezKesintisiz) return@runOnUiThread
+                val n = ezOynatici(alan)
+                ezSonraki = n; ezSonrakiNo = i; ezSonrakiHazir = false; ezZincirli = false
+                n.setOnPreparedListener { if (ezSonraki === n) { ezSonrakiHazir = true; ezZincirle() } }
+                runCatching { n.setDataSource(f?.absolutePath ?: SesOnbellek.kaynak(this, hafiz, sure, no)); n.prepareAsync() }.onFailure { ezSonrakiBirak() }
+            }
+            // Bir sonraki de şimdiden hazır olsun: kısa ayetlerde yetişmesi için
+            if (sonraki != null) { if (kirpik) KesintisizSes.hazirla(uc, hafiz, sure, sonraki) else SesOnbellek.indir(uc, hafiz, sure, sonraki) }
+        }.start()
+    }
+
+    private fun ezOynatici(alan: LinearLayout) = android.media.MediaPlayer().also { mp ->
+        mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        mp.setOnCompletionListener {
+            if (medya !== mp) return@setOnCompletionListener
+            dinleVurguTemizle()
+            tekrarKalan--
+            when {
+                // Aynı ayetin tekrarı: ses yeniden yüklenmeden baştan çalar, arada bekleme olmaz
+                tekrarKalan > 0 -> runCatching { mp.seekTo(0); mp.start(); dinleIzle(mp); ezZincirle() }.onFailure { ezberSesCal(alan) }
+                // Sürekli okuma: ayet bitince sıradaki ayete geçilir
+                ayar.ezberSurekli && sayfa == Sayfa.EZBER_CALIS && ezberMod == 2 && ezberAyet < ezberAyetler.size - 1 -> ezIlerle(alan)
+                ayar.ezberSurekli -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Okuma bitti") }
+                else -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
+            }
+        }
+        mp.setOnErrorListener { _, _, _ ->
+            if (medya === mp) { toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); mikDugme?.text = "▶" }
+            else if (ezSonraki === mp) ezSonrakiBirak()
+            true
+        }
+    }
+
+    /** Ayet bitti: hazırlanmış sıradaki ayete geçilir (bağlıysa ses çoktan başlamıştır, yalnız ekran yenilenir) */
+    private fun ezIlerle(alan: LinearLayout) {
+        val n = ezSonraki
+        if (n == null || !ezSonrakiHazir || ezSonrakiNo != ezberAyet + 1) { ayeteGec(alan, ezberAyet + 1); return }
+        val basladi = ezZincirli; val biten = medya
+        ezSonraki = null; ezSonrakiNo = -1; ezSonrakiHazir = false; ezZincirli = false
+        ezberAyet++; tekrarKalan = ezberTekrar
+        medya = n
+        if (!basladi && runCatching { ezBaslat(n) }.isFailure) { ezberSesCal(alan); return }
+        runCatching { biten?.release() }
+        if (dinleYenile?.invoke() != true) ezberCiz(alan)
+        dinleIzle(n)
+        ezSonrakiHazirla(alan)
+    }
+
+    private fun ezBaslat(mp: android.media.MediaPlayer) {
+        if (ayar.ezberHiz != 1f) runCatching { mp.playbackParams = mp.playbackParams.setSpeed(ayar.ezberHiz) }
+        mp.start()
+    }
+
     private fun ezberSesCal(alan: LinearLayout) {
         val a = ezberAyetler.getOrNull(ezberAyet) ?: return
         medya?.let { runCatching { it.stop() }; it.release() }
-        val mp = android.media.MediaPlayer(); medya = mp
+        ezSonrakiBirak()
+        val mp = ezOynatici(alan); medya = mp
         mikDugme?.text = "■"
-        try {
-            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            val kaynak = SesOnbellek.kaynak(this, ayar.hafiz, ezberSure, a.no)
-            mp.setDataSource(kaynak)
-            if (kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ezberSure, a.no)
-            mp.setOnPreparedListener { p -> runCatching { if (ayar.ezberHiz != 1f) p.playbackParams = p.playbackParams.setSpeed(ayar.ezberHiz) }; p.start(); dinleIzle(mp) }
-            mp.setOnCompletionListener {
-                if (medya !== mp) return@setOnCompletionListener
-                dinleVurguTemizle()
-                tekrarKalan--
-                when {
-                    tekrarKalan > 0 -> ezberSesCal(alan)
-                    // Sürekli okuma: ayet bitince sıradaki ayete geçilir
-                    ayar.ezberSurekli && sayfa == Sayfa.EZBER_CALIS && ezberMod == 2 && ezberAyet < ezberAyetler.size - 1 -> ayeteGec(alan, ezberAyet + 1)
-                    ayar.ezberSurekli -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Okuma bitti") }
-                    else -> { medyaDurdur(); mikDugme?.text = "▶"; toast("Şimdi ezberden okumayı deneyin") }
-                }
-            }
-            mp.setOnErrorListener { _, _, _ -> toast("Ses çalınamadı (internet gerekli)"); medyaDurdur(); mikDugme?.text = "▶"; true }
-            mp.prepareAsync()
-        } catch (e: Exception) { medyaDurdur(); mikDugme?.text = "▶" }
+        mp.setOnPreparedListener { if (medya === mp) { ezBaslat(mp); dinleIzle(mp); ezSonrakiHazirla(alan) } }
+        var verildi = false
+        fun ver(f: java.io.File?) {
+            if (verildi || medya !== mp) return
+            verildi = true
+            try {
+                val kaynak = f?.absolutePath ?: SesOnbellek.kaynak(this, ayar.hafiz, ezberSure, a.no)
+                mp.setDataSource(kaynak)
+                if (kaynak.startsWith("http")) SesOnbellek.arkaplandaIndir(this, ayar.hafiz, ezberSure, a.no)
+                mp.prepareAsync()
+            } catch (e: Exception) { medyaDurdur(); mikDugme?.text = "▶" }
+        }
+        if (!ezKesintisiz) { ver(null); return }
+        val uc = applicationContext; val hafiz = ayar.hafiz; val sure = ezberSure
+        Thread { val f = KesintisizSes.hazirla(uc, hafiz, sure, a.no); runOnUiThread { ver(f) } }.start()
+        // Yavaş internette ilk ayet indirilmeyi beklemesin, internetten çalmaya başlasın
+        handler.postDelayed({ ver(null) }, 1500)
     }
 
     // ------------------------------------------------------------------ TEBRİK KARTLARI
