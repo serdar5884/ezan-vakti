@@ -7,6 +7,9 @@ on:
     paths: [ 'app/**', 'veri/**', '.github/workflows/kuran-deneme.yml' ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   derle:
     runs-on: ubuntu-latest
@@ -19,7 +22,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > app/release.jks; fi
       - name: APK derle
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: gradle assembleRelease --stacktrace
       - name: Boyut
         run: |
@@ -29,3 +40,14 @@ jobs:
         with:
           name: deneme-apk
           path: app/build/outputs/apk/release/app-release.apk
+      - name: Deneme APK'sını ön sürüm olarak koy (telefondan indirmek için)
+        run: cp app/build/outputs/apk/release/app-release.apk EzanVakti-deneme.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-google-giris-${{ github.run_number }}
+          name: Deneme (Google giriş tanı) ${{ github.run_number }}
+          body: "Yalnız deneme içindir. Play'den kurulu uygulamanın üstüne kurulmaz."
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          files: EzanVakti-deneme.apk
