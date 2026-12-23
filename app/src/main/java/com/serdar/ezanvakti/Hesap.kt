@@ -56,6 +56,15 @@ object Hesap {
         return if (id == 0) null else c.getString(id).ifBlank { null }
     }
 
+    /** Telefondaki uygulamanın imza sertifikasının SHA-1'i (Firebase'e kayıtlı olanla karşılaştırmak için) */
+    fun imzaSha1(c: Context): String = runCatching {
+        val imza = if (android.os.Build.VERSION.SDK_INT >= 28)
+            c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!.apkContentsSigners.first()
+        else @Suppress("DEPRECATION")
+            c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first()
+        java.security.MessageDigest.getInstance("SHA-1").digest(imza.toByteArray()).joinToString(":") { "%02X".format(it) }
+    }.getOrDefault("okunamadı")
+
     // ---------- Google kimliği (Credential Manager) ----------
     /** Google hesap seçicisini açar; sonuç ana iş parçacığında döner: (googleKimlikJetonu, hataMesajı) */
     fun googleSec(a: Activity, sonuc: (String?, String?) -> Unit) {
@@ -71,10 +80,15 @@ object Hesap {
                     } else sonuc(null, "Google hesabı alınamadı")
                 }
                 override fun onError(e: GetCredentialException) {
-                    when (e) {
-                        is GetCredentialCancellationException -> sonuc(null, null)
-                        is NoCredentialException -> sonuc(null, "Telefonda Google hesabı bulunamadı")
-                        else -> sonuc(null, "Google girişi açılamadı")
+                    val ayrinti = (e.errorMessage?.toString() ?: e.message ?: "").trim()
+                    // Kullanıcı pencereyi kendisi kapattıysa sessiz kal; hesap seçildikten sonra
+                    // Google'ın geri çevirmesi de bu türle gelir ("[16] Account reauth failed" gibi), onu göster.
+                    val kullaniciKapatti = e is GetCredentialCancellationException &&
+                        (ayrinti.isEmpty() || ayrinti.contains("cancelled by the user", true) || ayrinti.contains("canceled by the user", true))
+                    when {
+                        kullaniciKapatti -> sonuc(null, null)
+                        e is NoCredentialException -> sonuc(null, "Telefonda Google hesabı bulunamadı")
+                        else -> sonuc(null, "Google girişi tamamlanamadı.\n\nGoogle'ın yanıtı: ${ayrinti.ifEmpty { e.type }}\n\nUygulama imzası (SHA-1): ${imzaSha1(a)}")
                     }
                 }
             })
