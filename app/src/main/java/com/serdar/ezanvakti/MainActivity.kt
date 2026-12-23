@@ -1589,13 +1589,11 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
 
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        // Ara / Bildirim / Menü: hazır simgeler temanın renklerine boyanır (UstIkon)
+        // Paylaş / Bildirim / Dil / Menü (arama menünün içinde): hazır simgeler temanın renklerine boyanır (UstIkon)
         fun ustIkon(res: Int) = ImageView(this).apply { setImageBitmap(UstIkon.al(this@MainActivity, res, tema)); scaleType = ImageView.ScaleType.FIT_CENTER }
         // Paylaş: uygulamanın Play Store bağlantısını paylaşır
         ust.addView(ustIkon(R.drawable.ust_ikon_paylas).apply { contentDescription = "Uygulamayı paylaş"; setOnClickListener { uygulamayiPaylas() } },
             LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(4) })
-        ust.addView(ustIkon(R.drawable.ust_ikon_ara).apply { contentDescription = "Ara"; setOnClickListener { anaMenu(true) } },
-            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(6) })
         ust.addView(FrameLayout(this).apply {
             addView(ustIkon(R.drawable.ust_ikon_duyuru), FrameLayout.LayoutParams(-1, -1))
             contentDescription = "Bildirimler ve alarm ayarları"
