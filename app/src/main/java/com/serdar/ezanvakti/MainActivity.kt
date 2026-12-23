@@ -5980,7 +5980,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun googleGiris() {
         if (hesapMesgul) return
         Hesap.googleSec(this) { gJeton, hata ->
-            if (gJeton == null) { if (hata != null) toast(hata); return@googleSec }
+            if (gJeton == null) { if (hata != null) girisHatasi(hata); return@googleSec }
             hesapMesgul = true; toast("Giriş yapılıyor…")
             val uc = applicationContext
             Thread {
@@ -5990,10 +5990,18 @@ class MainActivity : Activity(), SensorEventListener {
                     hesapMesgul = false
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     r.onSuccess { geldi -> toast(if (geldi) "Giriş yapıldı, verilerin bu telefona geldi ✓" else "Giriş yapıldı, verilerin buluta kaydedildi ✓"); if (geldi) recreate() else if (sayfa == Sayfa.AYAR) goster(Sayfa.AYAR) }
-                        .onFailure { e -> toast(e.message ?: "Giriş yapılamadı"); if (sayfa == Sayfa.AYAR) goster(Sayfa.AYAR) }
+                        .onFailure { e -> girisHatasi(e.message ?: "Giriş yapılamadı"); if (sayfa == Sayfa.AYAR) goster(Sayfa.AYAR) }
                 }
             }.start()
         }
+    }
+
+    /** Giriş hatası kısa bir bildirimde kaybolmasın: okunup ekran görüntüsü alınabilsin diye pencerede gösterilir */
+    private fun girisHatasi(m: String) {
+        if (isFinishing || isDestroyed) return
+        if (!m.contains('\n')) { toast(m); return }
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Giriş yapılamadı").setMessage(m)
+            .setPositiveButton("Tamam", null).show()
     }
 
     private fun simdiEsitle() {
@@ -6026,7 +6034,7 @@ class MainActivity : Activity(), SensorEventListener {
             .setMessage("Google hesabınla bağlı Ezan Vaktim hesabın ve buluttaki bütün verilerin (yer imleri, ezber, hatim, ayarlar) kalıcı olarak silinir. Bu telefondaki veriler kalır.\n\nHatim halkalarında aldığın cüzler ve adın, o halkanın ortak listesi olduğu için halkada kalır; istersen önce halkadan çık.\n\nOnaylamak için Google hesabını bir kez daha seçeceksin.")
             .setPositiveButton("Hesabımı sil") { _, _ ->
                 Hesap.googleSec(this) { gJeton, hata ->
-                    if (gJeton == null) { if (hata != null) toast(hata); return@googleSec }
+                    if (gJeton == null) { if (hata != null) girisHatasi(hata); return@googleSec }
                     hesapMesgul = true; toast("Hesap siliniyor…")
                     val uc = applicationContext
                     Thread {
