@@ -1077,6 +1077,16 @@ class MainActivity : Activity(), SensorEventListener {
         }, "Vakitleri paylaş"))
     }
 
+    /** Üstteki paylaş düğmesi: kısa tanıtım + Play Store bağlantısı */
+    private fun uygulamayiPaylas() {
+        HayirKapisi.gorev(this, "paylas")
+        val m = "Ezan Vaktim: namaz vakitleri, ezan, kıble, Kur'an-ı Kerim, hatim ve daha fazlası. Reklamsız ve ücretsiz.\n" +
+            "https://play.google.com/store/apps/details?id=com.serdar.ezanvakti"
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, m)
+        }, "Uygulamayı paylaş"))
+    }
+
     /** Simge düğmelerin ekran okuyucu (TalkBack) açıklamaları */
     private fun simgeAciklama(m: String): String? = when (m.trim().take(2).trim()) {
         "‹" -> "Geri / önceki"; "›" -> "Sonraki"; "⟲" -> "Baştan başla"; "✗" -> "Hatalar"
@@ -1581,8 +1591,11 @@ class MainActivity : Activity(), SensorEventListener {
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
         // Ara / Bildirim / Menü: hazır simgeler temanın renklerine boyanır (UstIkon)
         fun ustIkon(res: Int) = ImageView(this).apply { setImageBitmap(UstIkon.al(this@MainActivity, res, tema)); scaleType = ImageView.ScaleType.FIT_CENTER }
-        ust.addView(ustIkon(R.drawable.ust_ikon_ara).apply { contentDescription = "Ara"; setOnClickListener { anaMenu(true) } },
+        // Paylaş: uygulamanın Play Store bağlantısını paylaşır
+        ust.addView(ustIkon(R.drawable.ust_ikon_paylas).apply { contentDescription = "Uygulamayı paylaş"; setOnClickListener { uygulamayiPaylas() } },
             LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(4) })
+        ust.addView(ustIkon(R.drawable.ust_ikon_ara).apply { contentDescription = "Ara"; setOnClickListener { anaMenu(true) } },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(6) })
         ust.addView(FrameLayout(this).apply {
             addView(ustIkon(R.drawable.ust_ikon_duyuru), FrameLayout.LayoutParams(-1, -1))
             contentDescription = "Bildirimler ve alarm ayarları"
