@@ -257,11 +257,16 @@ class Ayarlar(ctx: Context) {
         get() = sp.getFloat("ezberHiz", 1f)
         set(v) = sp.edit().putFloat("ezberHiz", v).apply()
 
+    /** Ezber ekranındaki Arapça yazının boyutu (sp) */
+    var ezberYaziBoy: Int
+        get() = sp.getInt("ezberYaziBoy", 27).coerceIn(EZBER_YAZI_EN_AZ, EZBER_YAZI_EN_COK)
+        set(v) = sp.edit().putInt("ezberYaziBoy", v.coerceIn(EZBER_YAZI_EN_AZ, EZBER_YAZI_EN_COK)).apply()
+
     /** Ezber Dinle & Tekrar: true sürekli okuma (ayet bitince sıradakine geçer), false ayet ayet */
     var ezberSurekli: Boolean
         get() = sp.getBoolean("ezberSurekli", true)
         set(v) = sp.edit().putBoolean("ezberSurekli", v).apply()
-    /** Ezber (Dinle & Tekrar) sayfasında meal: varsayılan kapalı, sayfanın altındaki seçenekle açılır */
+    /** Ezber (Dinle & Tekrar) sayfasında meal: varsayılan kapalı, alt çubuktaki ayarlardan açılır */
     var ezberMeal: Boolean
         get() = sp.getBoolean("ezberMeal", false)
         set(v) = sp.edit().putBoolean("ezberMeal", v).apply()
@@ -396,6 +401,8 @@ class Ayarlar(ctx: Context) {
         set(v) = sp.edit().putInt("kuranYazi", v).apply()
 
     companion object {
+        const val EZBER_YAZI_EN_AZ = 19
+        const val EZBER_YAZI_EN_COK = 45
         @Volatile private var ramazanGun: java.time.LocalDate? = null
         @Volatile private var ramazanSonuc = 0
     }
