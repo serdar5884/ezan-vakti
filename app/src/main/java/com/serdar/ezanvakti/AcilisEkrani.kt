@@ -37,7 +37,8 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
     private var gok: Shader? = null
     private var hale: Shader? = null
     private var huzme: Shader? = null
-    private val huzmeler = Path()
+    /** Aynı huzmenin iç içe dört genişliği: üst üste çizilince kenarları yumuşak görünür */
+    private val huzmeler = List(4) { Path() }
     private val cami = Path()
     private val yildizlar = java.util.Random(4).let { r -> List(130) { floatArrayOf(r.nextFloat(), r.nextFloat(), 1f + r.nextFloat().let { it * it * it } * 3f, 0.25f + r.nextFloat() * 0.75f) } }
 
@@ -88,14 +89,16 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
         gok = LinearGradient(0f, 0f, 0f, h, intArrayOf(UST, Color.parseColor("#0A3560"), Color.parseColor("#0B4C78"), Color.parseColor("#062A50")),
             floatArrayOf(0f, 0.38f, 0.62f, 1f), Shader.TileMode.CLAMP)
         hale = RadialGradient(cx, merkezY, 820 * u, intArrayOf(0x8C1E7FA6.toInt(), 0x3D1E7FA6, 0x001E7FA6), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-        huzme = RadialGradient(cx, merkezY, 900 * u, intArrayOf(0x00FFE296, 0x24FFE296, 0x00FFE296), floatArrayOf(0.2f, 0.42f, 1f), Shader.TileMode.CLAMP)
-        huzmeler.reset()
-        for (i in 0 until 18) {
-            val a = Math.toRadians(i * 20.0); val y = Math.toRadians(3.6)
-            huzmeler.moveTo(cx, merkezY)
-            huzmeler.lineTo(cx + 900 * u * cos(a - y).toFloat(), merkezY + 900 * u * sin(a - y).toFloat())
-            huzmeler.lineTo(cx + 900 * u * cos(a + y).toFloat(), merkezY + 900 * u * sin(a + y).toFloat())
-            huzmeler.close()
+        huzme = RadialGradient(cx, merkezY, 900 * u, intArrayOf(0x00FFE296, 0x07FFE296, 0x00FFE296), floatArrayOf(0.1f, 0.4f, 1f), Shader.TileMode.CLAMP)
+        for ((k, yol) in huzmeler.withIndex()) {
+            yol.reset()
+            for (i in 0 until 18) {
+                val a = Math.toRadians(i * 20.0); val y = Math.toRadians(1.3 + 1.5 * k)
+                yol.moveTo(cx, merkezY)
+                yol.lineTo(cx + 900 * u * cos(a - y).toFloat(), merkezY + 900 * u * sin(a - y).toFloat())
+                yol.lineTo(cx + 900 * u * cos(a + y).toFloat(), merkezY + 900 * u * sin(a + y).toFloat())
+                yol.close()
+            }
         }
         // Cami: yüksek minareler başlığın altından başlasın (kısa ekranda küçülür)
         val o = min(u, (h - baslik.bottom - 20 * u) / 820f)
@@ -124,7 +127,7 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
         p.color = Color.BLACK
         p.shader = gok; c.drawRect(0f, 0f, w, h, p)
         p.shader = hale; c.drawRect(0f, 0f, w, h, p)
-        p.shader = huzme; c.drawPath(huzmeler, p)
+        p.shader = huzme; for (yol in huzmeler) c.drawPath(yol, p)
         p.shader = null
         for (y in yildizlar) { p.color = Color.argb((200 * y[3] * (1 - 0.6f * y[1])).toInt(), 255, 244, 214); c.drawCircle(y[0] * w, y[1] * h * 0.75f, y[2] * u, p) }
         p.color = ALT; c.drawPath(cami, p)
