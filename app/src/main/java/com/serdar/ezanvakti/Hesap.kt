@@ -58,11 +58,13 @@ object Hesap {
 
     /** Telefondaki uygulamanın imza sertifikasının SHA-1'i (Firebase'e kayıtlı olanla karşılaştırmak için) */
     fun imzaSha1(c: Context): String = runCatching {
-        val imza = if (android.os.Build.VERSION.SDK_INT >= 28)
-            c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!.apkContentsSigners.first()
-        else @Suppress("DEPRECATION")
-            c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.first()
-        java.security.MessageDigest.getInstance("SHA-1").digest(imza.toByteArray()).joinToString(":") { "%02X".format(it) }
+        // Play imza anahtarı yenilendiyse geçmişteki anahtarlar da listelenir (en son kullanılan önce)
+        val imzalar = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val si = c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+            (si.apkContentsSigners.toList() + if (si.hasMultipleSigners()) emptyList() else si.signingCertificateHistory.toList().reversed()).distinct()
+        } else @Suppress("DEPRECATION")
+            c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures!!.toList()
+        imzalar.joinToString("\nönceki: ") { imza -> java.security.MessageDigest.getInstance("SHA-1").digest(imza.toByteArray()).joinToString(":") { "%02X".format(it) } }
     }.getOrDefault("okunamadı")
 
     // ---------- Google kimliği (Credential Manager) ----------
