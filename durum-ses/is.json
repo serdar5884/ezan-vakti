@@ -1,6 +1,50 @@
 [
- {"ad": "r2", "text": "Tecvitli Kuranı renkli harflerle, sesli olarak okursun."},
- {"ad": "r4", "text": "Zikir matik, dualar ve Kuran ezberi de cebinde."},
- {"ad": "r2b", "ssml": "<speak><sub alias=\"tecvit li\">Tecvidli</sub> <sub alias=\"kuranı\">Kur'an'ı</sub> renkli harflerle, sesli olarak okursun.</speak>"},
- {"ad": "r4b", "ssml": "<speak><sub alias=\"zikir\">Zikir</sub><break time=\"40ms\"/><sub alias=\"matik\">matik</sub>, dualar ve Kuran ezberi de cebinde.</speak>"}
+ {
+  "ad": "c1",
+  "text": "Tec vitli Kuranı renkli harflerle, sesli olarak okursun."
+ },
+ {
+  "ad": "c2",
+  "text": "Tecc vidli Kuranı renkli harflerle, sesli olarak okursun."
+ },
+ {
+  "ad": "c3",
+  "ssml": "<speak><phoneme alphabet=\"ipa\" ph=\"tedʒvidli\">Tecvidli</phoneme> Kuranı renkli harflerle, sesli olarak okursun.</speak>"
+ },
+ {
+  "ad": "c4",
+  "text": "Tec, vidli Kuranı renkli harflerle, sesli olarak okursun."
+ },
+ {
+  "ad": "c5",
+  "text": "Tecvîdli Kuranı renkli harflerle, sesli olarak okursun."
+ },
+ {
+  "ad": "c6",
+  "text": "Tecvid li Kuranı renkli harflerle, sesli olarak okursun."
+ },
+ {
+  "ad": "n1",
+  "text": "Bir."
+ },
+ {
+  "ad": "n2",
+  "text": "İki."
+ },
+ {
+  "ad": "n3",
+  "text": "Üç."
+ },
+ {
+  "ad": "n4",
+  "text": "Dört."
+ },
+ {
+  "ad": "n5",
+  "text": "Beş."
+ },
+ {
+  "ad": "n6",
+  "text": "Altı."
+ }
 ]
