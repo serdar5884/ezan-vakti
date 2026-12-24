@@ -301,6 +301,21 @@ object Ogren {
     }
     fun enIyi(c: Context, no: Int) = sp(c).getInt("e$no", -1)
     fun enIyiKaydet(c: Context, no: Int, puan: Int) { if (puan > enIyi(c, no)) sp(c).edit().putInt("e$no", puan).apply() }
+
+    fun ogrenilenHarfler(c: Context): Set<String> = sp(c).getStringSet("harfler", null) ?: emptySet()
+    fun harfOgren(c: Context, harf: String, evet: Boolean) {
+        val s = HashSet(ogrenilenHarfler(c)); if (evet) s.add(harf) else s.remove(harf)
+        sp(c).edit().putStringSet("harfler", s).apply()
+    }
+
+    /** Harfin geçtiği kısa Kur'an kelimeleri; önce harfle başlayanlar */
+    fun ornekKelimeler(h: ElifHarf, n: Int = 3): List<KuranKelime> =
+        TUM_KELIMELER.filter { h.harf in it.ar }.distinctBy { it.ar }.sortedWith(compareBy({ !it.ar.startsWith(h.harf) }, { it.ar.length })).take(n)
+
+    /** Sınavların en iyi sonucu (10 üzerinden); hiç çözülmediyse -1 */
+    fun sinavEnIyi(c: Context, konu: Int) = sp(c).getInt("sinav$konu", -1)
+    fun sinavKaydet(c: Context, konu: Int, puan: Int) { if (puan > sinavEnIyi(c, konu)) sp(c).edit().putInt("sinav$konu", puan).apply() }
+
     fun sonDers(c: Context) = sp(c).getInt("son", 1)
     fun sonDersKaydet(c: Context, no: Int) = sp(c).edit().putInt("son", no).apply()
 

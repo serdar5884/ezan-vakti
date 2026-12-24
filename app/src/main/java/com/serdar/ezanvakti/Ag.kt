@@ -9,6 +9,9 @@ import java.net.URL
 object Ag {
     @Volatile private var sonHata = 0L
 
+    /** Son hatayı unutur: bir sonraki istek beklemeden denenir */
+    fun sifirla() { sonHata = 0L }
+
     fun getir(adres: String): String {
         // İnternet yokken her istekte 15 sn beklenmesin: son hatadan sonra kısa süre hemen vazgeç
         if (System.currentTimeMillis() - sonHata < 20_000) throw RuntimeException("Bağlantı yok")

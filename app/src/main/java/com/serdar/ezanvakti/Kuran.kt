@@ -495,33 +495,16 @@ object Hatim {
 
 data class Kelime(val arapca: String, val okunus: String, val anlam: String)
 
-/** Kelime kelime meal ve Türkçe sesli meal: Açık Kuran (acikkuran.com, CC BY-NC-SA 4.0). */
+/** Türkçe sesli meal: Açık Kuran (acikkuran.com, CC BY-NC-SA 4.0). */
 object AcikKuran {
-    const val KAYNAK = "Kelime meali ve sesli meal: Açık Kuran (acikkuran.com) · CC BY-NC-SA 4.0"
-    private fun klasor(ctx: Context) = File(ctx.filesDir, "kelime").apply { mkdirs() }
-
-    fun kelimeler(ctx: Context, sure: Int, ayet: Int): List<Kelime> {
-        val m = Ag.onbellekli(File(klasor(ctx), "${sure}_$ayet.json"), "https://api.acikkuran.com/surah/$sure/verse/$ayet/verseparts")
-        val d = org.json.JSONObject(m).getJSONArray("data")
-        return (0 until d.length()).map { d.getJSONObject(it) }.sortedBy { it.optInt("sort_number") }.map {
-            Kelime(it.optString("arabic"), it.optString("transcription_tr"), it.optString("translation_tr"))
-        }
-    }
-
     /** Surenin Türkçe sesli meali (tüm sure tek dosya) */
     fun sesliMeal(sure: Int) = "https://audio.acikkuran.com/tr/$sure.mp3"
-
-    /** Sure bilgisinden gerçek ses adresini al (yoksa varsayılan adres) */
-    private fun sesAdresi(ctx: Context, sure: Int): String = runCatching {
-        val m = Ag.onbellekli(File(klasor(ctx), "sure_$sure.json"), "https://api.acikkuran.com/surah/$sure")
-        org.json.JSONObject(m).getJSONObject("data").optJSONObject("audio")?.optString("mp3")?.takeIf { it.startsWith("http") }
-    }.getOrNull() ?: sesliMeal(sure)
 
     /** Sesli meali telefona indirir (bir kez); dosyayı döndürür */
     fun sesliMealDosya(ctx: Context, sure: Int, ilerleme: (Int) -> Unit): File {
         val d = File(File(ctx.filesDir, "meal_ses").apply { mkdirs() }, "$sure.mp3")
         if (d.exists() && d.length() > 10_000) return d
-        var adres = sesAdresi(ctx, sure)
+        var adres = sesliMeal(sure)
         var c: java.net.HttpURLConnection
         var yonlendirme = 0
         while (true) {
