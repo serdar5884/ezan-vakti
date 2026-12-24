@@ -657,7 +657,6 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.canlandir()
         fun kapat(sure: Long) {
             if (acilisOrtu !== ortu) return
-            cubukRenkleri()
             ortu.animate().alpha(0f).setDuration(sure).withEndAction { if (acilisOrtu === ortu) acilisKaldir() }.start()
         }
         ortu.setOnClickListener { kapat(200) }
