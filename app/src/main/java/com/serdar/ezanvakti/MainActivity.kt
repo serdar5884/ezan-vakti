@@ -154,13 +154,16 @@ class MainActivity : Activity(), SensorEventListener {
         }
         temaUygula()
 
-        // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil)
+        // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil). Telefon uygulamayı
+        // arka planda kapattıysa kayıtlı durumla açılır; o da yeni açılıştır. recreate() (dil, yazı boyu) değildir.
+        val karsila = karsilamaIste || ((savedInstanceState == null || !surecAcildi) && simgeden(intent))
+        surecAcildi = true; karsilamaIste = false
         if (ayar.ilkAcilis) {
             karsilamaGoster()
         } else if (savedInstanceState == null && ayar.karsilamaSurum < surumKodu()) {
             // Güncellemeden sonraki ilk açılış: kurulum adımları olmadan yalnız "Hayırla Geldiniz" ekranı
             karsilamaGoster(guncelleme = true)
-        } else if (savedInstanceState == null && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) acilisGoster()
+        } else if (karsila) acilisGoster()
         Duyurular.kanal(this); Duyurular.abone(this)
         if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent); okumaIsle(intent) }, 500)
     }
@@ -168,9 +171,56 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onNewIntent(yeni: Intent) {
         super.onNewIntent(yeni)
         setIntent(yeni)
+        hedefliGeldi = hedefli(yeni); simgeGeldi = simgeden(yeni)
         davetIsle(yeni)
         duyuruIsle(yeni)
         okumaIsle(yeni)
+    }
+
+    // ---- Yeniden açılış: uygulamadan çıkılıp en az 5 dakika sonra dönülünce ana sayfadan başlar
+
+    companion object {
+        private const val YENI_ACILIS_MS = 5 * 60_000L
+        /** Bu süreçte pencere daha önce açıldı mı */
+        private var surecAcildi = false
+        /** recreate() sonrası karşılama gösterilsin */
+        private var karsilamaIste = false
+    }
+
+    /** Bildirim ya da davet bağlantısı belirli bir sayfayı mı açıyor */
+    private fun hedefli(i: Intent?): Boolean = i != null && (i.data != null ||
+        listOf("ac", "sayfa", "link", "duyuru", "google.message_id").any { i.hasExtra(it) })
+    private fun simgeden(i: Intent?): Boolean = i?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && !hedefli(i)
+
+    /** Kullanıcının uygulamadan çıktığı an (elapsedRealtime; telefon uykudayken de sayar). 0: çıkmadı */
+    private var cikisZamani = 0L
+    private var hedefliGeldi = false
+    private var simgeGeldi: Boolean? = null
+    private var sonucGeldi = false
+
+    /** Ekran kapanması ve telefon görüşmesi çıkış sayılmaz: okuyan kişi kaldığı yere döner */
+    private fun cikisNotu() {
+        val ekranAcik = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
+        val gorusme = (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode != android.media.AudioManager.MODE_NORMAL
+        cikisZamani = if (ekranAcik && !gorusme) SystemClock.elapsedRealtime() else 0L
+    }
+
+    private fun sesCaliyor() = listOf(medya, hutbeMedya).any { m -> m != null && runCatching { m.isPlaying }.getOrDefault(false) }
+
+    /** Uzun aradan sonra ana sayfaya döner; simgeden (ya da son uygulamalardan) gelindiyse karşılama da gösterilir */
+    private fun yenidenAcilis() {
+        val cikis = cikisZamani; val hedef = hedefliGeldi; val simge = simgeGeldi != false; val sonuc = sonucGeldi
+        cikisZamani = 0L; hedefliGeldi = false; simgeGeldi = null; sonucGeldi = false
+        if (cikis == 0L || SystemClock.elapsedRealtime() - cikis < YENI_ACILIS_MS) return
+        if (hedef || sonuc || karsilamaOrtu != null || sesCaliyor()) return
+        // Açık kalmış pencere (menü, seçim kutusu) ana sayfanın üstünde durmasın: ekran baştan kurulur
+        if (Build.VERSION.SDK_INT >= 29 && android.view.inspector.WindowInspector.getGlobalWindowViews().size > 1) {
+            karsilamaIste = simge; recreate(); return
+        }
+        hikayeKapat(); tanitimOrtu?.let { kok.removeView(it) }; tanitimOrtu = null
+        geriSayfa = Sayfa.VAKIT; seciliGun = LocalDate.now(); takipGun = LocalDate.now()
+        goster(Sayfa.VAKIT)
+        if (simge) acilisGoster()
     }
 
     /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
@@ -272,8 +322,7 @@ class MainActivity : Activity(), SensorEventListener {
         // Uygulama açıkken duyuru gelirse rozet hemen güncellensin
         Duyurular.dinleyici = { if (onPlanda && !isFinishing && (sayfa == Sayfa.VAKIT)) goster(Sayfa.VAKIT); panelCiz?.invoke() }
         Duyurular.topla(this)
-        if (acilisOrtu != null && SystemClock.uptimeMillis() >= acilisBitis) acilisKaldir()
-        else if (acilisOrtu != null) handler.postDelayed({ acilisKaldir() }, acilisBitis - SystemClock.uptimeMillis())
+        yenidenAcilis()
         val gunDegisti = cizilenGun != null && cizilenGun != LocalDate.now()
         if (gunDegisti) { seciliGun = LocalDate.now(); takipGun = LocalDate.now() }
         // Sayfayı yalnızca gerektiğinde yeniden kur (ezber dinlemesi, ses, kaydırma yeri bozulmasın)
@@ -310,6 +359,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onStop() {
         super.onStop()
+        cikisNotu()
         // Kur'an dinlerken ekran kapanınca okuma sürsün (uyku zamanlayıcısı için)
         if (sayfa != Sayfa.SURE) medyaDurdur()
     }
@@ -370,7 +420,17 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Durum ve gezinme çubuğu renkleri (varsayılan: temanın renkleri) */
     @Suppress("DEPRECATION")
+    private fun cubukRenkleri(ust: Int = tema.ust, alt: Int = if (tema.koyu) tema.menu else Color.WHITE, koyu: Boolean = tema.koyu) {
+        window.statusBarColor = ust
+        window.navigationBarColor = alt
+        var bayrak = window.decorView.systemUiVisibility
+        bayrak = if (koyu) bayrak and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+        else bayrak or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = bayrak
+    }
+
     private fun temaUygula() {
         tema = Temalar.secili(this)
         kok.removeView(arka)
@@ -378,12 +438,7 @@ class MainActivity : Activity(), SensorEventListener {
         kok.addView(arka, 0, FrameLayout.LayoutParams(-1, -1))
         // Pencere zemini de temanın rengi olsun (arka plan çizilmeden önce bile doğru renk)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(tema.orta))
-        window.statusBarColor = tema.ust
-        window.navigationBarColor = if (tema.koyu) tema.menu else Color.WHITE
-        var bayrak = window.decorView.systemUiVisibility
-        bayrak = if (tema.koyu) bayrak and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-        else bayrak or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        window.decorView.systemUiVisibility = bayrak
+        cubukRenkleri()
         altMenu.background = GradientDrawable().apply {
             setColor(if (tema.koyu) (tema.menu and 0x00FFFFFF) or 0xF2000000.toInt() else Color.WHITE)
             cornerRadii = floatArrayOf(dpf(24), dpf(24), dpf(24), dpf(24), 0f, 0f, 0f, 0f)
@@ -591,37 +646,29 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ açılış ekranı
 
+    /** Kısa "Hayırla Geldiniz" ekranı: yaklaşık 2 saniye görünür, dokununca hemen geçer */
     private fun acilisGoster() {
-        val ortu = FrameLayout(this).apply { isClickable = true }
-        ortu.addView(ArkaPlanView(this, karsilamaTema()), FrameLayout.LayoutParams(-1, -1))
-        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        k.addView(ImageView(this).apply {
-            setImageResource(R.drawable.logo)
-            elevation = dpf(12)
-        }, LinearLayout.LayoutParams(dp(124), dp(124)))
-        k.addView(yazi("Ezan Vaktim", 32f, Color.WHITE, true).apply {
-            typeface = yaziBaslik; gravity = Gravity.CENTER
-        }, lp(ust = 20))
-        k.addView(yazi("Namaz vakitleri, imsakiye ve dualar", 14f, karsilamaTema().yazi2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 22))
-        val ciftler = listOf(listOf("◷  Canlı vakit sayacı", "🔔︎  Vakit hatırlatması"), listOf("▦  Aylık imsakiye", "❁  Dualar ve zikir"))
-        for (cift in ciftler) {
-            val s = LinearLayout(this).apply { gravity = Gravity.CENTER }
-            for (m in cift) s.addView(yazi(m, 12.5f, Color.WHITE).apply {
-                background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(16), dp(1), Color.parseColor("#33FFFFFF"))
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
-            k.addView(s)
-        }
-        ortu.addView(k, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        acilisKaldir()
+        val ortu = AcilisEkrani(this, yaziBaslik, yaziKalin)
+        Ceviri.uygula(this, ortu.baslik)
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
-        k.alpha = 0f; k.translationY = dpf(20)
-        k.animate().alpha(1f).translationY(0f).setDuration(700).start()
         acilisOrtu = ortu
-        acilisBitis = SystemClock.uptimeMillis() + 2800
-        handler.postDelayed({ if (acilisOrtu === ortu) ortu.animate().alpha(0f).setDuration(400).start() }, 2400)
-        handler.postDelayed({ if (acilisOrtu === ortu) acilisKaldir() }, 2800)
-        // dokununca hemen geç
-        ortu.setOnClickListener { ortu.animate().alpha(0f).setDuration(250).withEndAction { if (acilisOrtu === ortu) acilisKaldir() }.start() }
+        cubukRenkleri(AcilisEkrani.UST, AcilisEkrani.ALT, true)
+        ortu.canlandir()
+        fun kapat(sure: Long) {
+            if (acilisOrtu !== ortu) return
+            cubukRenkleri()
+            ortu.animate().alpha(0f).setDuration(sure).withEndAction { if (acilisOrtu === ortu) acilisKaldir() }.start()
+        }
+        ortu.setOnClickListener { kapat(200) }
+        // Süre ekran gerçekten çizilince başlar (yavaş telefonda karşılama kısalmasın)
+        ortu.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                kok.viewTreeObserver.removeOnPreDrawListener(this)
+                handler.postDelayed({ kapat(350) }, 1700)
+                return true
+            }
+        })
     }
 
     // ------------------------------------------------------------------ İLK KURULUM (karşılama)
@@ -902,7 +949,6 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private var acilisOrtu: View? = null
-    private var acilisBitis = 0L
 
     // ------------------------------------------------------------------ reklam alanları
     // Şimdilik gizli (GONE): yer kaplamaz, kullanıcı görmez. İleride AdMob eklenince
@@ -916,8 +962,10 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun acilisKaldir() {
-        acilisOrtu?.let { it.animate().cancel(); kok.removeView(it) }
+        val o = acilisOrtu ?: return
         acilisOrtu = null
+        o.animate().cancel(); kok.removeView(o)
+        cubukRenkleri()
     }
 
     // ------------------------------------------------------------------ gezinme
@@ -6044,6 +6092,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
         super.onActivityResult(kod, sonuc, veri)
+        sonucGeldi = true
         if (kod == 430 && sonuc == RESULT_OK) {
             @Suppress("DEPRECATION")
             val uri = veri?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)

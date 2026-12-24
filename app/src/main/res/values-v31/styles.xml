@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: telefonun kendi açılış ekranı da karşılama ekranıyla aynı lacivert olsun -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:statusBarColor">@color/koyu</item>
+        <item name="android:navigationBarColor">@color/koyu</item>
+        <item name="android:colorAccent">@color/altin</item>
+        <item name="android:colorPrimary">@color/ana</item>
+        <item name="android:colorPrimaryDark">@color/koyu</item>
+        <item name="android:windowSplashScreenBackground">#0A3560</item>
+    </style>
+</resources>
