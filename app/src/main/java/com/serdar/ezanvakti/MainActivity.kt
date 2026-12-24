@@ -3116,7 +3116,7 @@ class MainActivity : Activity(), SensorEventListener {
 
 • Konum: Namaz vakitlerini ve kıble yönünü hesaplamak için yalnızca telefonda kullanılır. İlçe/şehir adı için telefonun konum hizmeti (Geocoder) kullanılabilir.
 • Mikrofon: Yalnızca Kur'an Ezber bölümünde mikrofona dokunduğunuzda, okuduğunuzu kontrol etmek için açılır. Ses, telefonunuzun ses tanıma hizmetine (Google) iletilir; uygulama ses kaydı saklamaz.
-• İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan; kelime kelime meal ve Türkçe sesli meal Açık Kuran'dan (acikkuran.com, CC BY-NC-SA 4.0) indirilir ve telefonda saklanır.
+• İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan; kelime kelime meal ve Türkçe sesli meal Açık Kuran'dan (acikkuran.com, CC BY-NC-SA 4.0) indirilir ve telefonda saklanır. ${KelimeSes.KAYNAK}.
 • Ortak hatim: Halka adı, girdiğiniz görünen ad, üstlendiğiniz cüzler ve telefonunuza verilen anonim kimlik Google Firebase sunucusunda saklanır. Hesap ya da e-posta istenmez. Herkese açık hatimlerin adı listede herkese görünür; diğer halkaları yalnızca bağlantısı ya da kodu olanlar görebilir.
 • Bildirim, alarm ve Rahatsız Etmeyin izinleri: Vakit bildirimi, ezan ve namazda sessize alma için.
 • Zikir, namaz takibi, ezber ilerlemesi ve ayarlar yalnızca telefonunuzda tutulur.
@@ -5244,8 +5244,8 @@ class MainActivity : Activity(), SensorEventListener {
             ham = sb.toString()
         }
         if (!renkli && ayar.kuranYazi != 0 && !Kuran.diyanetVar(applicationContext, a.sure, a.ayet)) ham = turkiyeImla(ham)
-        if (renkliTr) return Mushaf.tecvidMetni(TurkiyeTecvid.isaretle(ham), ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) }
-        return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, kelime -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, kelime) } else ham
+        if (renkliTr) return Mushaf.tecvidMetni(TurkiyeTecvid.isaretle(ham), ayar.kuranTema == 2) { kod, renk, parca, ilk, son -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, ilk, son, true) }
+        return if (renkli) Mushaf.tecvidMetni(ham, ayar.kuranTema == 2) { kod, renk, parca, ilk, son -> tecvidKarti(kod, renk, parca, a.sure, a.ayet, ilk, son, false) } else ham
     }
 
     /** Türkiye mushafı imlası: dik üstünün (ٰ) önündeki fazladan üstün kalkar; ayet başındaki harekesiz vasl elifine hareke konur
@@ -5388,17 +5388,45 @@ class MainActivity : Activity(), SensorEventListener {
         return sb.toString()
     }
 
-    /** Ayetteki tek bir kelimenin okunuşu (Quran.com kelime kelime ses kaydı) */
-    private fun kelimeDinle(sure: Int, ayet: Int, kelime: Int) {
+    private var kelimeJeton = 0
+    /** Ayetteki kelimeyi (ya da kuralın geçtiği iki kelimeyi) Saad el-Gâmidî'nin ayet kaydının içinden çalar */
+    private fun kelimeDinle(sure: Int, ayet: Int, ilk: Int, son: Int, diyanet: Boolean) {
         tts?.stop(); medyaDurdur()
+        val jeton = ++kelimeJeton
+        val uc = applicationContext
+        Thread {
+            val (indi, ar) = KelimeSes.hazirla(uc, sure, ayet, ilk, son, diyanet)
+            runOnUiThread {
+                if (jeton != kelimeJeton || isFinishing) return@runOnUiThread
+                when {
+                    !indi -> toast("Ses açılamadı (internet gerekli)")
+                    ar == null -> { toast("Bu kelimenin yeri bulunamadı, âyetin tamamı okunuyor"); hafizSirali(listOf(sure to ayet)) }
+                    else -> aralikCal(SesOnbellek.kaynak(this, NamazRehberi.HAFIZ, sure, ayet), ar[0], ar[1])
+                }
+            }
+        }.start()
+    }
+
+    /** Ses dosyasının [bas, bit] ms aralığını çalar (bit -1: sonuna kadar) */
+    private fun aralikCal(yol: String, bas: Int, bit: Int) {
         val mp = android.media.MediaPlayer(); medya = mp
+        val izle = object : Runnable {
+            override fun run() {
+                if (medya !== mp) return
+                val t = runCatching { mp.currentPosition }.getOrDefault(Int.MAX_VALUE)
+                if (t >= bit) medyaDurdur() else handler.postDelayed(this, (bit - t).toLong().coerceIn(5L, 25L))
+            }
+        }
         runCatching {
-            mp.setDataSource("https://audio.qurancdn.com/wbw/%03d_%03d_%03d.mp3".format(sure, ayet, kelime))
-            mp.setOnPreparedListener { it.start() }
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(yol)
+            mp.setOnPreparedListener { it.seekTo(bas.toLong(), android.media.MediaPlayer.SEEK_CLOSEST) }
+            mp.setOnSeekCompleteListener { if (medya === mp) { it.start(); if (bit > 0) handler.post(izle) } }
             mp.setOnCompletionListener { if (medya === mp) medyaDurdur() }
-            mp.setOnErrorListener { _, _, _ -> toast("Kelime sesi açılamadı (internet gerekli)"); medyaDurdur(); true }
+            mp.setOnErrorListener { _, _, _ -> if (medya === mp) { toast("Ses çalınamadı"); medyaDurdur() }; true }
             mp.prepareAsync()
-        }.onFailure { medyaDurdur(); toast("Kelime sesi açılamadı") }
+        }.onFailure { medyaDurdur(); toast("Ses çalınamadı") }
     }
 
     /** Sûre hakkında kartı: ad, iniş yeri ve sırası, ayet sayısı, kısa tanıtım, Diyanet bağlantısı */
@@ -5437,7 +5465,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private var tecvidSon = 0L
     /** Renkli harfe dokununca: hangi tecvid kuralı olduğunu ve açıklamasını gösteren alttan kart */
-    private fun tecvidKarti(kod: Char, renk: Int, parca: String, sure: Int = 0, ayet: Int = 0, kelime: Int = 0) {
+    private fun tecvidKarti(kod: Char, renk: Int, parca: String, sure: Int = 0, ayet: Int = 0, kelime: Int = 0, kelimeSon: Int = kelime, diyanet: Boolean = false) {
         if (SystemClock.uptimeMillis() - tecvidSon < 400) return
         tecvidSon = SystemClock.uptimeMillis()
         val ad = Mushaf.TECVID[kod]?.first ?: return
@@ -5452,7 +5480,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(View(this).apply { background = yuvarlak(CIZGI, dpf(3)) }, LinearLayout.LayoutParams(dp(44), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(TextView(this).apply {
-            text = parca.ifBlank { "ـ" }; typeface = mushafYazi; textSize = 34f; setTextColor(renk); gravity = Gravity.CENTER
+            text = parca.ifBlank { "ـ" }; typeface = mushafYazi; textSize = 24f; setTextColor(renk); gravity = Gravity.CENTER
             background = yuvarlak((renk and 0x00FFFFFF) or 0x1F000000, dpf(18)); includeFontPadding = true
         }, LinearLayout.LayoutParams(dp(76), dp(76)).apply { marginEnd = dp(14) })
         val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -5469,12 +5497,17 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(yazi(kural?.aciklama ?: ad, 15.5f, YAZI).apply { setLineSpacing(dpf(3), 1f) })
         if (sure > 0 && ayet > 0) {
             val ses = LinearLayout(this)
-            if (kelime > 0) ses.addView(anaButon("▶  Kelimeyi dinle") { kelimeDinle(sure, ayet, kelime) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-            ses.addView(ikinciButon("▶  Ayeti dinle") { hafizSirali(listOf(sure to ayet)) }, LinearLayout.LayoutParams(0, -2, 1f))
+            // Kart açılınca ses ve kelime zamanları hazırlanır: düğmeye basınca beklenmez
+            val uc = applicationContext
+            if (kelime > 0) Thread { KelimeSes.hazirla(uc, sure, ayet, kelime, kelimeSon, diyanet) }.start()
+            if (kelime > 0) ses.addView((anaButon("▶ Kelimeyi dinle") { kelimeDinle(sure, ayet, kelime, kelimeSon, diyanet) }).apply { textSize = 14f },
+                LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(8) })
+            ses.addView((ikinciButon("▶ Ayeti dinle") { kelimeJeton++; hafizSirali(listOf(sure to ayet)) }).apply { textSize = 14f },
+                LinearLayout.LayoutParams(0, -1, 1f))
             k.addView(ses, lp(ust = 18))
-            k.addView(yazi("Kelime: kelime kelime okuma kaydı · Ayet: Saad el-Ghamdi", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
+            k.addView(yazi("Saad el-Ghamdi okuyor" + if (kelimeSon > kelime) " · Kural iki kelime arasında duyulur, ikisi birlikte okunur" else "", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         }
-        d.setOnDismissListener { medyaDurdur() }
+        d.setOnDismissListener { kelimeJeton++; medyaDurdur() }
         val b = LinearLayout(this)
         b.addView(ikinciButon("Tüm kurallar") { d.dismiss(); mahrecSekme = 1; altSayfa(Sayfa.MAHREC) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         b.addView(anaButon("Tamam") { d.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f))
