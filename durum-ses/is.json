@@ -1,8 +1,9 @@
-[{"ad":"r0","text":"Telefonunda reklamsız bir ezan uygulaması var mı?"},
- {"ad":"r1","text":"Namaz vakitleri."},
- {"ad":"r2","text":"Renkli, sesli Kur'an."},
- {"ad":"r3","text":"Namaz rehberi."},
- {"ad":"r4","text":"Kıble pusulası."},
- {"ad":"r5","text":"Kur'an ezberi."},
- {"ad":"r6","text":"Ve dualar."},
- {"ad":"r7","text":"Ezan Vaktim. Reklamsız ve ücretsiz. Link profilde!"}]
+[
+ {"ad": "r0", "text": "Namaz vakitlerini hiç kaçırmamak ister misin?"},
+ {"ad": "r1", "text": "Ezan Vaktim, bulunduğun yerin vakitlerini gösterir, vakit girince ezanla haber verir."},
+ {"ad": "r2", "text": "Tecvidli Kur'an'ı renkli harflerle, sesli olarak okursun."},
+ {"ad": "r3", "text": "Kıble pusulası, yönünü saniyeler içinde bulur."},
+ {"ad": "r4", "text": "Zikirmatik, dualar ve Kur'an ezberi de cebinde."},
+ {"ad": "r5", "text": "Üstelik tamamen ücretsiz ve reklamsız."},
+ {"ad": "r6", "text": "Ezan Vaktim'i hemen Google Play'den indir."}
+]
