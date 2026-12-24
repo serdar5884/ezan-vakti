@@ -1,9 +1,6 @@
 [
- {"ad": "r0", "text": "Namaz vakitlerini hiç kaçırmamak ister misin?"},
- {"ad": "r1", "text": "Ezan Vaktim, bulunduğun yerin vakitlerini gösterir, vakit girince ezanla haber verir."},
- {"ad": "r2", "text": "Tecvidli Kur'an'ı renkli harflerle, sesli olarak okursun."},
- {"ad": "r3", "text": "Kıble pusulası, yönünü saniyeler içinde bulur."},
- {"ad": "r4", "text": "Zikirmatik, dualar ve Kur'an ezberi de cebinde."},
- {"ad": "r5", "text": "Üstelik tamamen ücretsiz ve reklamsız."},
- {"ad": "r6", "text": "Ezan Vaktim'i hemen Google Play'den indir."}
+ {"ad": "r2", "text": "Tecvitli Kuranı renkli harflerle, sesli olarak okursun."},
+ {"ad": "r4", "text": "Zikir matik, dualar ve Kuran ezberi de cebinde."},
+ {"ad": "r2b", "ssml": "<speak><sub alias=\"tecvit li\">Tecvidli</sub> <sub alias=\"kuranı\">Kur'an'ı</sub> renkli harflerle, sesli olarak okursun.</speak>"},
+ {"ad": "r4b", "ssml": "<speak><sub alias=\"zikir\">Zikir</sub><break time=\"40ms\"/><sub alias=\"matik\">matik</sub>, dualar ve Kuran ezberi de cebinde.</speak>"}
 ]
