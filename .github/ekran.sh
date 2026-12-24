@@ -41,38 +41,32 @@ dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
 snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
-done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+
+ac() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $P/.MainActivity >/dev/null 2>&1; }
+ev() { adb shell input keyevent KEYCODE_HOME; }
+video() { adb shell screenrecord --bit-rate 8000000 --time-limit 12 /sdcard/$1.mp4 & sleep 2; }
+al() { wait %+; adb pull /sdcard/$1.mp4 ekranlar/$1.mp4 >/dev/null 2>&1; }
+for a in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $a 1; done
+# 1) Kapatılıp simgeden açılış
+adb shell am force-stop $P; sleep 2; video v1; ac; al v1; snap t1_sonra
+# 2) Kur'an sayfası, kısa çıkış: aynı sayfa kalmalı
+git_ kuran; snap t2_once; ev; sleep 6; ac; sleep 1; snap t2_kisa
+# 3) Uzun çıkış: karşılama + ana sayfa
+ev; sleep 26; video v3; ac; al v3; snap t3_sonra
+# 4) Kategorisiz (widget) açılış: karşılamasız ana sayfa
+git_ kuran; ev; sleep 26; adb shell am start -n $P/.MainActivity >/dev/null; sleep 0.8; snap t4_hemen; sleep 3; snap t4_sonra
+# 5) Bildirim/hedefli açılış: karşılamasız hedef sayfa
+git_ kuran; ev; sleep 26; adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 0.8; snap t5_hemen; sleep 3; snap t5_sonra
+# 5b) Soğuk davet bağlantısı
+adb shell am force-stop $P; sleep 2; adb shell am start -a android.intent.action.VIEW -d "ezanvakti://hatim?kod=AAAAAA" $P >/dev/null; sleep 6; snap t5b_davet
+# 6) Ekran kapanıp açılınca sayfa kalmalı
+git_ kuran; adb shell input keyevent KEYCODE_SLEEP; sleep 26; adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 3; snap t6_kilit
+# 7) Açık menü penceresi varken uzun çıkış
+adb shell am start -n $P/.MainActivity >/dev/null; sleep 1; adb shell input tap 540 2280; sleep 1
+git_ dualar; adb shell input keyevent 4; sleep 2; dokun "Menü"; sleep 2; snap t7_once; ev; sleep 26; video v7; ac; al v7; snap t7_sonra
+# 8) Süreç arka planda öldürülünce (kayıtlı durumla dönüş)
+git_ kuran; ev; sleep 3; adb shell am kill $P; sleep 2; adb shell pidof $P > ekranlar/t8_pid.txt; video v8; ac; al v8; snap t8_sonra
+# 9) Kısa ekran
+adb shell wm size 1080x1920; sleep 3; adb shell am force-stop $P; sleep 1; ac; sleep 1; snap t9a; sleep 0.6; snap t9b; adb shell wm size reset
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
