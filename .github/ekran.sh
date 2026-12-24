@@ -35,20 +35,23 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Bismillah"; sleep 6
+adb shell settings put global hide_error_dialogs 1
+var() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; grep -q "$1" /tmp/u.xml; }
+for i in $(seq 1 30); do var "isn't responding" && { dokun "Wait"; sleep 2; }; var 'text="Başlayalım"' && break; sleep 3; done
+dokun "Başlayalım"; sleep 3
+for i in 1 2 3 4 5 6; do var "Bismillah" && break; dokun "Devam"; sleep 3; done
+dokun "Bismillah"; sleep 8
 gec; sleep 2
+var 'Anasayfa' || { snap 00_kurulamadi; exit 1; }
 snap 01_ana; dump 01_ana
 
 ac() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $P/.MainActivity >/dev/null 2>&1; }
 ev() { adb shell input keyevent KEYCODE_HOME; }
-video() { adb shell screenrecord --bit-rate 8000000 --time-limit 12 /sdcard/$1.mp4 & sleep 2; }
+video() { adb shell screenrecord --bit-rate 8000000 --time-limit 20 /sdcard/$1.mp4 & sleep 2; }
 al() { wait %+; adb pull /sdcard/$1.mp4 ekranlar/$1.mp4 >/dev/null 2>&1; }
 for a in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $a 1; done
 # 1) Kapatılıp simgeden açılış
-adb shell am force-stop $P; sleep 2; video v1; ac; al v1; snap t1_sonra
+adb shell am force-stop $P; sleep 2; video v1; ac; al v1; sleep 3; snap t1_sonra
 # 2) Kur'an sayfası, kısa çıkış: aynı sayfa kalmalı
 git_ kuran; snap t2_once; ev; sleep 6; ac; sleep 1; snap t2_kisa
 # 3) Uzun çıkış: karşılama + ana sayfa
@@ -62,11 +65,10 @@ adb shell am force-stop $P; sleep 2; adb shell am start -a android.intent.action
 # 6) Ekran kapanıp açılınca sayfa kalmalı
 git_ kuran; adb shell input keyevent KEYCODE_SLEEP; sleep 26; adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 3; snap t6_kilit
 # 7) Açık menü penceresi varken uzun çıkış
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 1; adb shell input tap 540 2280; sleep 1
-git_ dualar; adb shell input keyevent 4; sleep 2; dokun "Menü"; sleep 2; snap t7_once; ev; sleep 26; video v7; ac; al v7; snap t7_sonra
+git_ kuran; adb shell input keyevent 4; sleep 3; dokun "Menü"; sleep 2; snap t7_once; ev; sleep 26; video v7; ac; al v7; snap t7_sonra
 # 8) Süreç arka planda öldürülünce (kayıtlı durumla dönüş)
 git_ kuran; ev; sleep 3; adb shell am kill $P; sleep 2; adb shell pidof $P > ekranlar/t8_pid.txt; video v8; ac; al v8; snap t8_sonra
 # 9) Kısa ekran
-adb shell wm size 1080x1920; sleep 3; adb shell am force-stop $P; sleep 1; ac; sleep 1; snap t9a; sleep 0.6; snap t9b; adb shell wm size reset
+adb shell wm size 1080x1920; sleep 3; adb shell am force-stop $P; sleep 1; for v in a; do video v9; ac; al v9; done; snap t9_sonra; adb shell wm size reset
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
