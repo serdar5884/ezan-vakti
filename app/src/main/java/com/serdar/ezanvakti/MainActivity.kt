@@ -4516,9 +4516,9 @@ class MainActivity : Activity(), SensorEventListener {
     /** Kur'an yazı tipleri: (ad, açıklama) — sıra ayar.kuranYazi değeridir */
     private val YAZI_TIPLERI = listOf(
         "Medine hattı" to "Osmanî imla · tecvid renkleri kullanılabilir",
-        "Türkiye hattı" to "Diyanet metni · tecvid renkleri kullanılabilir",
-        "Türkiye hattı (kalın)" to "Diyanet metni · kalın",
-        "Nesih" to "Diyanet metni · Noto Naskh"
+        "Türkiye hattı" to "Diyanet metni esas alınmıştır · tecvid renkleri kullanılabilir",
+        "Türkiye hattı (kalın)" to "Diyanet metni esas alınmıştır · kalın",
+        "Nesih" to "Diyanet metni esas alınmıştır · Noto Naskh"
     )
 
     /** Alttan açılan pencere (yazı tipi, otomatik kaydırma) */
@@ -4757,7 +4757,7 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(etiket("Kur'an yazısı"), lp(alt = 8))
         k.addView(menuSatiri("Aa", "Yazı tipi", YAZI_TIPLERI.getOrNull(ayar.kuranYazi)?.first ?: "") { dlg.dismiss(); yaziTipiSec() }, lp(alt = 6))
         k.addView(yazi(if (ayar.kuranYazi == 0) "Osmanî (Medine) imlası, mushaf hattı. Tecvid renkleri kullanılabilir."
-            else "Türkiye hattı: Diyanet İşleri Başkanlığı Kur'an-ı Kerim metni. Tecvid renkleri kullanılabilir.",
+            else "Türkiye hattı: Diyanet metni esas alınmıştır, yazım gösterimi uyarlanmıştır. Tecvid renkleri kullanılabilir.",
             12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(alt = 6))
         k.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; typeface = mushafYazi; textSize = 24f; setTextColor(YAZI); gravity = Gravity.CENTER

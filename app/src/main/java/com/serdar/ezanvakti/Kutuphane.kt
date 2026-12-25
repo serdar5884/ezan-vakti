@@ -51,10 +51,10 @@ object Kutuphane {
             ad = "Kur'an-ı Kerîm ve Meali",
             yazar = "Diyanet İşleri Başkanlığı",
             kisa = "114 sûre, 6236 ayet · Arapça metin ve meal",
-            tanitim = "Diyanet İşleri Başkanlığı'nın Türkiye hattı Kur'an-ı Kerîm metni ve Türkçe meali, ayet ayet. " +
+            tanitim = "Türkiye hattıyla Kur'an-ı Kerîm ve Diyanet İşleri Başkanlığı'nın Türkçe meali, ayet ayet. Arapça bölümde Diyanet metni esas alınmıştır, yazım gösterimi uyarlanmıştır. " +
                 "Sûrelere göre okuyabilir, mealde ya da sûre adında arayarak aradığınız ayeti bulabilirsiniz.",
             maddeler = listOf("Arapça metin ve Türkçe meal, ayet ayet", "114 sûre, sûre sûre okuma", "Mealde çevrimdışı arama"),
-            kaynak = "Kur'an-ı Kerîm (Türkiye hattı) ve Kur'an-ı Kerîm Meali, Diyanet İşleri Başkanlığı",
+            kaynak = "Kur'an-ı Kerîm (Türkiye hattı) ve Kur'an-ı Kerîm Meali, Diyanet İşleri Başkanlığı. Arapça bölümde Diyanet metni esas alınmıştır, yazım gösterimi uyarlanmıştır.",
             lisans = "Uygulamanın Kur'an bölümündeki metin ve mealle aynıdır; uygulamayla birlikte gelir.",
             surum = "1", boyut = 0L, sha256 = "", acikBoyut = 0L, birim = "ayet", gomulu = true,
         ),
