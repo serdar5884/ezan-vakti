@@ -22,8 +22,8 @@ import kotlin.math.min
 object FotoVakit {
     /** İkisi de aynı boyda: birinden ötekine geçerken alttaki bölümler oynamaz */
     private const val BOY = 236f
-    val MINARELER = WidgetCizim.Tasarim("Işıklı minareler", 379f, BOY, 9f, WidgetCizim.MINARELER.ciz)
-    val HILAL = WidgetCizim.Tasarim("Hilal ve cami", 379f, BOY, 9f, WidgetCizim.HILAL.ciz)
+    val MINARELER = WidgetCizim.Tasarim("Işıklı minareler", 379f, BOY, 9f, ciz = WidgetCizim.MINARELER.ciz)
+    val HILAL = WidgetCizim.Tasarim("Hilal ve cami", 379f, BOY, 9f, ciz = WidgetCizim.HILAL.ciz)
 
     /** Görünümlerin kayıttaki adları, kaydırma sırasıyla (Ayarlar.anaGorunum) */
     val SIRA = listOf("sayac", "zamanlar", "minareler", "hilal")
