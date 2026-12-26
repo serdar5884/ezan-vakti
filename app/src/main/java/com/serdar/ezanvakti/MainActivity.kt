@@ -4084,13 +4084,24 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun kuranListe(): View {
         val k = kolon()
-        // Üst başlık: gece camisi resmi, ortada başlık, solda ana sayfa düğmesi
+        // Üst başlık: Serdar'ın akşam üstü cami fotoğrafı (hilal ve kubbeler), ortada başlık, solda ana sayfa düğmesi
         val bnr = FrameLayout(this).apply { clipToOutline = true; background = yuvarlak(Color.BLACK, dpf(22)) }
-        bnr.addView(ImageView(this).apply { setImageResource(R.drawable.ramazan_sahur); scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
-        bnr.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(120, 0, 0, 0), Color.argb(30, 0, 0, 0), Color.argb(170, 0, 0, 0))) }, FrameLayout.LayoutParams(-1, -1))
+        bnr.addView(ImageView(this).apply {
+            setImageResource(R.drawable.widget_foto_yan); scaleType = ImageView.ScaleType.MATRIX
+            // Kare resmin hilalden başlayan yatay şeridi: genişliğe sığar, altta kalan avlu görünmez
+            addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+                val d = drawable ?: return@addOnLayoutChangeListener
+                val g = (r - l).toFloat(); val y = (b - t).toFloat(); val bw = d.intrinsicWidth.toFloat(); val bh = d.intrinsicHeight.toFloat()
+                if (g <= 0 || y <= 0) return@addOnLayoutChangeListener
+                val o = maxOf(g / bw, y / bh)
+                imageMatrix = android.graphics.Matrix().apply { setScale(o, o); postTranslate((g - bw * o) / 2, -(bh * o * 0.105f).coerceIn(0f, bh * o - y)) }
+            }
+        }, FrameLayout.LayoutParams(-1, -1))
+        // Cephe açık renk: başlık her temada okunsun diye perde ortada da koyu
+        bnr.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(80, 8, 12, 30), Color.argb(105, 8, 12, 30), Color.argb(150, 8, 12, 30))) }, FrameLayout.LayoutParams(-1, -1))
         val bt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        bt.addView(yazi("Kur'ân-ı Kerîm", 26f, Color.WHITE, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER })
-        bt.addView(yazi("Mushaf · 604 sayfa · Diyanet meali", 12.5f, Color.parseColor("#E6FFFFFF")).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+        bt.addView(yazi("Kur'ân-ı Kerîm", 26f, Color.WHITE, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER; setShadowLayer(dpf(4), 0f, dpf(1), 0xB3000000.toInt()) })
+        bt.addView(yazi("Mushaf · 604 sayfa · Diyanet meali", 12.5f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setShadowLayer(dpf(3), 0f, dpf(1), 0xB3000000.toInt()) }, lp(ust = 2))
         bnr.addView(bt, FrameLayout.LayoutParams(-1, -1))
         bnr.addView(yazi("⌂", 24f, Color.parseColor("#F2CC6B"), true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(Color.argb(150, 10, 20, 40), dpf(22), dp(2), Color.parseColor("#F2CC6B"))
