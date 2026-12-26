@@ -7868,7 +7868,7 @@ class MainActivity : Activity(), SensorEventListener {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL; addView(yazi(ad, 14f, YAZI, true)); addView(yazi(aciklama, 11f, YAZI2), lp(ust = 1))
-                }, LinearLayout.LayoutParams(0, -2, 1.15f))
+                }, LinearLayout.LayoutParams(0, -2, 1.15f).apply { marginEnd = dp(8) })
                 addView(LinearLayout(this@MainActivity).apply {
                     background = yuvarlak(if (tema.koyu) saydam(Color.WHITE, 0x22) else CIZGI, dpf(5))
                     if (y > 0) addView(View(this@MainActivity).apply { background = yuvarlak(renk, dpf(5)) }, LinearLayout.LayoutParams(0, -1, y.toFloat()))
@@ -8066,7 +8066,7 @@ class MainActivity : Activity(), SensorEventListener {
         val sure = ezberSure
         return SonucKaynak(Kuran.sureler[sure - 1].ad + " Sûresi",
             (if (ezGizli) "Ezberden okuma" else "Bakarak okuma") + if (ezSonModel) " · " + listOf("Tecvidsiz", "Tecvidli kolay", "Tecvidli zor")[ayar.ezberSeviye.coerceIn(0, 2)] else "",
-            "âyet", "sûreyi", (ezOturumMs / 1000).toInt(), ezGizli, ezTekrarNolar != null,
+            "âyet", if (ezberAyetler.size < Kuran.sureler[sure - 1].ayetSayisi) "bu âyetleri" else "sûreyi", (ezOturumMs / 1000).toInt(), ezGizli, ezTekrarNolar != null,
             hesapla = { ezSonucHesapla() },
             dogruDinle = { e -> kelimeDinle(sure, ezberAyetler[e.grup].no, e.kelime - ezAyetBas[e.grup] + 1, e.kelimeSon - ezAyetBas[e.grup] + 1, Kuran.diyanetVar(this, sure, ezberAyetler[e.grup].no)) },
             kendiSes = { e -> if (e.fazla) ezFazlaSes.getOrNull(e.kelime) else kelimeSesi(e.kelime) },
@@ -8121,7 +8121,10 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Mikrofon durdurulunca, okunmuş kelime varsa "Bitir ve sonucu gör" çıkar */
-    private fun ezBitirGuncelle() { ezBitirBtn?.visibility = if (!dinliyor && ezDurum.any { it in 1..3 }) View.VISIBLE else View.GONE }
+    private fun ezBitirGuncelle() {
+        ((ezBitirBtn as? LinearLayout)?.getChildAt(1) as? TextView)?.text = if (ezImlec >= ezKelime.size) "Sonucu gör" else "Bitir ve sonucu gör"
+        ezBitirBtn?.visibility = if (!dinliyor && ezDurum.any { it in 1..3 }) View.VISIBLE else View.GONE
+    }
 
     /** ✗ düğmesi: okuma sürerken de o ana kadarki hatalar */
     private fun hatalarGoster() {
