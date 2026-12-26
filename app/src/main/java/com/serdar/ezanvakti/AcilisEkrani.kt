@@ -55,10 +55,10 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
     /** Hilal belirir, yazılar alttan gelir. */
     fun canlandir() {
         logo.alpha = 0f; logo.scaleX = 0.9f; logo.scaleY = 0.9f
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550).start()
-        for ((v, bekle) in listOf(baslik to 150L, ad to 280L)) {
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start()
+        for ((v, bekle) in listOf(baslik to 60L, ad to 130L)) {
             v.alpha = 0f; v.translationY = 26 * u
-            v.animate().alpha(1f).translationY(0f).setStartDelay(bekle).setDuration(450).start()
+            v.animate().alpha(1f).translationY(0f).setStartDelay(bekle).setDuration(300).start()
         }
     }
 

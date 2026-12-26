@@ -39,7 +39,7 @@ object Hesap {
     /** Senkrona girmeyen, cihaza özgü dosyalar */
     private val HARIC_DOSYA = setOf("hesap", "guncelleme", "alarm_durum", "kuran_model", "durum_simge", "duyurular", "bildirim_ses", "tanitim", "adet_takvimi", "zekat")
     /** Senkrona girmeyen anahtarlar (dosya/anahtar) */
-    private val HARIC_ANAHTAR = setOf("ortak_hatim/jeton", "ortak_hatim/yenile", "ortak_hatim/uid", "ortak_hatim/jeton_son", "ezan/ozelGun")
+    private val HARIC_ANAHTAR = setOf("ortak_hatim/jeton", "ortak_hatim/yenile", "ortak_hatim/uid", "ortak_hatim/jeton_son", "ezan/ozelGun", "ezan/sonGorulme")
 
     private fun haric(yol: String) = yol.substringBefore('/') in HARIC_DOSYA || yol in HARIC_ANAHTAR
 

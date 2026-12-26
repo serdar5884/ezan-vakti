@@ -156,7 +156,7 @@ class MainActivity : Activity(), SensorEventListener {
 
         // Açılış ekranı yalnızca simgeden açılınca gösterilir (widget/bildirimden değil). Telefon uygulamayı
         // arka planda kapattıysa kayıtlı durumla açılır; o da yeni açılıştır. recreate() (dil, yazı boyu) değildir.
-        val karsila = karsilamaIste || ((savedInstanceState == null || !surecAcildi) && simgeden(intent))
+        val karsila = karsilamaIste || ((savedInstanceState == null || !surecAcildi) && simgeden(intent) && karsilamaZamani())
         surecAcildi = true; karsilamaIste = false
         if (ayar.ilkAcilis) {
             karsilamaGoster()
@@ -181,6 +181,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     companion object {
         private const val YENI_ACILIS_MS = 5 * 60_000L
+        /** Karşılama ekranı uygulamadan en az bu kadar uzak kalınınca yeniden görünür */
+        private const val KARSILAMA_ARA_MS = 60 * 60_000L
         /** Bu süreçte pencere daha önce açıldı mı */
         private var surecAcildi = false
         /** recreate() sonrası karşılama gösterilsin */
@@ -207,9 +209,12 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun sesCaliyor() = listOf(medya, hutbeMedya).any { m -> m != null && runCatching { m.isPlaying }.getOrDefault(false) }
 
-    /** Uzun aradan sonra ana sayfaya döner; simgeden (ya da son uygulamalardan) gelindiyse karşılama da gösterilir */
+    /** Son kullanımdan bu yana 1 saat geçti mi (uygulama kapatılmış olsa da kayıttan bilinir; telefon saati geri alındıysa evet) */
+    private fun karsilamaZamani() = System.currentTimeMillis() - ayar.sonGorulme !in 0 until KARSILAMA_ARA_MS
+
+    /** 5 dakikadan uzun aradan sonra ana sayfaya döner; simgeden (ya da son uygulamalardan) gelindiyse ve 1 saat geçtiyse karşılama da gösterilir */
     private fun yenidenAcilis() {
-        val cikis = cikisZamani; val hedef = hedefliGeldi; val simge = simgeGeldi != false; val sonuc = sonucGeldi
+        val cikis = cikisZamani; val hedef = hedefliGeldi; val simge = simgeGeldi != false && karsilamaZamani(); val sonuc = sonucGeldi
         cikisZamani = 0L; hedefliGeldi = false; simgeGeldi = null; sonucGeldi = false
         if (cikis == 0L || SystemClock.elapsedRealtime() - cikis < YENI_ACILIS_MS) return
         if (hedef || sonuc || karsilamaOrtu != null || sesCaliyor()) return
@@ -394,6 +399,7 @@ class MainActivity : Activity(), SensorEventListener {
         handler.removeCallbacks(tik)
         sensorKapat()
         durakZaman = SystemClock.uptimeMillis()
+        ayar.sonGorulme = System.currentTimeMillis()
     }
 
     @Deprecated("Deprecated in Java")
@@ -647,7 +653,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ açılış ekranı
 
-    /** Kısa "Hayırla Geldiniz" ekranı: yaklaşık 2 saniye görünür, dokununca hemen geçer */
+    /** Kısa "Hayırla Geldiniz" ekranı: yaklaşık 1 saniye görünür, dokununca hemen geçer */
     private fun acilisGoster() {
         acilisKaldir()
         val ortu = AcilisEkrani(this, yaziBaslik, yaziKalin)
@@ -665,7 +671,7 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 kok.viewTreeObserver.removeOnPreDrawListener(this)
-                handler.postDelayed({ kapat(350) }, 1700)
+                handler.postDelayed({ kapat(250) }, 950)
                 return true
             }
         })

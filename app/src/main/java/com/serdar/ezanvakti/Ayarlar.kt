@@ -33,6 +33,11 @@ class Ayarlar(ctx: Context) {
         get() = sp.getLong("karsilamaSurum", 0L)
         set(v) = sp.edit().putLong("karsilamaSurum", v).apply()
 
+    /** Uygulamanın ekranda en son görüldüğü an (saat, ms): açılış karşılaması uzun aradan sonra gösterilir. Senkrona girmez. */
+    var sonGorulme: Long
+        get() = sp.getLong("sonGorulme", 0L)
+        set(v) = sp.edit().putLong("sonGorulme", v).apply()
+
     /** Hicri tarih düzeltmesi (gün, -2..+2) */
     var hicriFark: Int
         get() = sp.getInt("hicriFark", 1)
