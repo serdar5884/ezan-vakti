@@ -161,6 +161,8 @@ class MainActivity : Activity(), SensorEventListener {
         val karsila = karsilamaIste || ((savedInstanceState == null || !surecAcildi) && simgeden(intent) && karsilamaZamani())
         surecAcildi = true; karsilamaIste = false
         if (ayar.ilkAcilis) {
+            // Yeni kurulumda ana sayfa Işıklı minareler görünümüyle açılır; eskiden beri kullananın görünümü değişmez
+            if (ayar.anaGorunum.isEmpty()) ayar.anaGorunum = "minareler"
             karsilamaGoster()
         } else if (savedInstanceState == null && ayar.karsilamaSurum < surumKodu()) {
             // Güncellemeden sonraki ilk açılış: kurulum adımları olmadan yalnız "Hayırla Geldiniz" ekranı
@@ -8786,6 +8788,10 @@ class MainActivity : Activity(), SensorEventListener {
         val tik = android.os.Handler(mainLooper)
         var sayacGuncelle: () -> Unit = {}
         val tikla = object : Runnable { override fun run() { sayacGuncelle(); tik.postDelayed(this, 1000) } }
+        // Üst resim kamera çentiğinin arkasına kadar uzanır; çentik yüksekliği (px) kadar süsleme payı eklenir
+        fun centikOku(v: View): Int? = if (Build.VERSION.SDK_INT >= 28) v.rootWindowInsets?.let { it.displayCutout?.safeInsetTop ?: 0 } else 0
+        var centik = centikOku(window.decorView) ?: 0
+        var baslikYerles: () -> Unit = {}
         val tr = java.util.Locale("tr")
         val kisaAy = java.time.format.DateTimeFormatter.ofPattern("d MMM", tr)
         val gunAd = java.time.format.DateTimeFormatter.ofPattern("EEE", tr)
@@ -8796,27 +8802,43 @@ class MainActivity : Activity(), SensorEventListener {
             val ramazanda = Oruc.ramazanMi(this)
             val vBugun = Vakit.bugunIcin(this, bugun); val vYarin = Vakit.bugunIcin(this, bugun.plusDays(1))
 
-            // ---- Başlık: Serdar'ın Ramazan resmi (yazısı içinde), kesilmeden; sayaç resmin altında
-            val ust = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#06122B"), Color.parseColor("#0A1A3C"), Color.parseColor("#0E2350")))
-            }
-            val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(26), dp(16), dp(6)) }
-            bas.addView(yazi("←", 24f, Color.WHITE, true).apply { setPadding(dp(4), dp(4), dp(20), dp(4)); contentDescription = "Geri"; setOnClickListener { d.dismiss() } })
-            ust.addView(bas, lp(-1, -2))
+            // ---- Başlık: Serdar'ın Ramazan resmi ekranın en üstünden başlar, sayaç resmin alt kısmının üstünde.
+            // Resmin en üstündeki EK satırları süslemenin devamıdır: yalnız kamera çentiğinin arkasını doldurur.
+            val ekran = resources.displayMetrics
             // Yatay ekranda ve tablette resim ekranı kaplamasın
-            val gorselEn = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, dp(640))
-            ust.addView(ImageView(this).apply {
-                setImageResource(R.drawable.ramazan_ust); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "Hayırlı Ramazanlar"
-            }, LinearLayout.LayoutParams(gorselEn, gorselEn * 831 / 1242).apply { gravity = Gravity.CENTER_HORIZONTAL })
-            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(4), dp(16), dp(14)) }
-            val etiket = yazi("", 13f, Color.parseColor("#FFE8C8"), true).apply { gravity = Gravity.CENTER; letterSpacing = 0.1f }
-            val hedefYazi = yazi("", 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
-            val sayac = yazi("", 56f, Color.WHITE, true).apply { gravity = Gravity.CENTER; typeface = yaziCokKalin; includeFontPadding = false }
-            ui.addView(etiket, lp(ust = 10)); ui.addView(hedefYazi, lp(ust = 2)); ui.addView(sayac, lp(ust = 2))
-            ust.addView(ui, lp(-1, -2))
-            k.addView(ust, lp(-1, -2))
+            val gorselEn = minOf(ekran.widthPixels, ekran.heightPixels, dp(640)); val gorselBoy = gorselEn * 831 / 1242; val olcek = gorselEn / 1242f
+            val ust = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#050814")) }
+            val gorsel = ImageView(this).apply { setImageResource(R.drawable.ramazan_ust); scaleType = ImageView.ScaleType.MATRIX; contentDescription = "Hayırlı Ramazanlar" }
+            ust.addView(gorsel, FrameLayout.LayoutParams(gorselEn, -1, Gravity.CENTER_HORIZONTAL))
+            ust.addView(View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00050A1E, 0x9E050A1E.toInt(), 0xE0050A1E.toInt()))
+            }, FrameLayout.LayoutParams(gorselEn, gorselBoy * 47 / 100, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            // Yazı boyları resme oranlı: her ekranda aynı yerde durur, camiyi ve fenerleri kapatmaz
+            fun ustYazi(oran: Float, renk: Int, tip: Typeface) = yazi("", 13f, renk, true).apply {
+                gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false; typeface = tip
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, gorselBoy * oran); setShadowLayer(dpf(4), 0f, dpf(1), 0xCC000000.toInt())
+            }
+            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(12), 0, dp(12), gorselBoy * 2 / 100) }
+            val etiket = ustYazi(0.047f, Color.parseColor("#FFE8C8"), yaziKalin).apply { letterSpacing = 0.1f }
+            val hedefYazi = ustYazi(0.072f, Color.WHITE, yaziKalin)
+            val sayac = ustYazi(0.165f, Color.WHITE, yaziCokKalin)
+            ui.addView(etiket, lp()); ui.addView(hedefYazi, lp(ust = 1)); ui.addView(sayac, lp())
+            ust.addView(ui, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            // Ana sayfa düğmesi: yazı karakteri değil çizim (yazı tipinde olmayan işaret bazı telefonlarda bozuk çıkıyordu)
+            val ev = ImageView(this).apply {
+                setImageResource(R.drawable.nav_ana); setColorFilter(Color.parseColor("#F2CC6B")); setPadding(dp(10), dp(10), dp(10), dp(10))
+                background = yuvarlak(Color.argb(190, 8, 16, 38), dpf(22), dp(2), Color.parseColor("#F2CC6B"))
+                contentDescription = "Ana sayfa"
+                setOnClickListener { d.dismiss(); if (sayfa != Sayfa.VAKIT) { seciliGun = LocalDate.now(); geriSayfa = Sayfa.VAKIT; goster(Sayfa.VAKIT) } }
+            }
+            ust.addView(ev, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START))
+            k.addView(ust, lp(-1, gorselBoy))
+            baslikYerles = {
+                ust.layoutParams = (ust.layoutParams as LinearLayout.LayoutParams).apply { height = gorselBoy + centik }
+                gorsel.imageMatrix = android.graphics.Matrix().apply { setScale(olcek, olcek); postTranslate(0f, centik - 130 * olcek) }
+                ev.layoutParams = (ev.layoutParams as FrameLayout.LayoutParams).apply { topMargin = centik + dp(8); marginStart = dp(10) }
+            }
+            baslikYerles()
             sayacGuncelle = {
                 val simdi = System.currentTimeMillis()
                 val (et, ad, hedef) = when {
@@ -9084,7 +9106,15 @@ class MainActivity : Activity(), SensorEventListener {
             Ceviri.uygula(this, k)
         }
         ciz()
-        sistemBoslugu(kok)
+        sistemBoslugu(kok, ust = false)
+        // Pencere çentiğin altından başlamasın (yoksa üstte arkadaki sayfanın rengi şerit gibi kalıyor)
+        if (Build.VERSION.SDK_INT >= 28) d.window?.let { p -> p.attributes = p.attributes.apply {
+            layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES } }
+        sv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val yer = IntArray(2); sv.getLocationOnScreen(yer)
+            val yeni = ((centikOku(sv) ?: return@addOnLayoutChangeListener) - yer[1]).coerceAtLeast(0)
+            if (yeni != centik) { centik = yeni; sv.post { baslikYerles() } }
+        }
         d.setContentView(kok)
         d.setOnDismissListener { tik.removeCallbacksAndMessages(null) }
         d.show()
