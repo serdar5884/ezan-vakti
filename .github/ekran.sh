@@ -49,14 +49,13 @@ for s in 0 1 2 3; do
   dene n_$s --es s $s
   dene k_$s --es s $s --es kb 0.88 --es ke 0.95 --es sira 3
   dene u_$s --es s $s --es kb 1.25 --es ke 1.08 --es sira 3 --es sn 11050
-  dene o_$s --es s $s --es kb 1.106 --es sira 0 --es sn 39130
   dene b_$s --es s $s --es kb 1.106 --es buyut 1.25 --es sira 3 --es sn 3590
 done
 adb shell settings put system font_scale 1.3
 for s in 1 2; do dene f_$s --es s $s --es kb 1.106 --es sira 1 --es sn 582 --es uyari 1; done
 adb shell settings put system font_scale 1.0
 adb shell am force-stop $P
-for w in WidgetKartpostal WidgetYarim; do
+for w in WidgetYarim; do
   adb shell am start -n $P/.WidgetDene --es sabitle $w >/dev/null 2>&1; sleep 5; dokun "Add to home"; sleep 3
 done
 adb shell input keyevent 3; sleep 4; snap a1; adb shell input swipe 900 1200 150 1200 300; sleep 2; snap a2
