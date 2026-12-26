@@ -39,7 +39,7 @@ data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: I
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST) + anonim giriş. */
 object OrtakHatim {
-    const val DB = "https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app"
+    const val DB = "http://10.0.2.2:9000"
     const val API = "AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w"
     private const val HARFLER = "ABCDEFGHJKLMNPRSTUVYZ23456789"
     const val EN_FAZLA = 5
@@ -89,12 +89,12 @@ object OrtakHatim {
         if (j.isNotEmpty() && System.currentTimeMillis() < p.getLong("jeton_son", 0)) return j
         val yenile = p.getString("yenile", "") ?: ""
         val o = if (yenile.isNotEmpty()) runCatching {
-            val r = post("https://securetoken.googleapis.com/v1/token?key=$API",
+            val r = post("http://10.0.2.2:9099/securetoken.googleapis.com/v1/token?key=$API",
                 "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(yenile, "UTF-8"), "application/x-www-form-urlencoded")
             Triple(r.getString("id_token"), r.getString("refresh_token"), r.getString("user_id")) to r.optString("expires_in", "3600")
         }.getOrNull() else null
         val (uc, sure) = o ?: run {
-            val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$API", "{\"returnSecureToken\":true}", "application/json")
+            val r = post("http://10.0.2.2:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=$API", "{\"returnSecureToken\":true}", "application/json")
             Triple(r.getString("idToken"), r.getString("refreshToken"), r.getString("localId")) to r.optString("expiresIn", "3600")
         }
         p.edit().putString("jeton", uc.first).putString("yenile", uc.second).putString("uid", uc.third)
@@ -157,7 +157,7 @@ object OrtakHatim {
 
     private fun istek(yontem: String, yol: String, govde: String? = null): String {
         val j = jeton(uygulama)
-        val c = URL("$DB/$yol.json?auth=$j").openConnection() as HttpURLConnection
+        val c = URL("$DB/$yol.json?ns=ezan-vakti-87e62-default-rtdb&auth=$j").openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 15000
         if (yontem == "PATCH") { c.requestMethod = "POST"; c.setRequestProperty("X-HTTP-Method-Override", "PATCH") } else c.requestMethod = yontem
         try {

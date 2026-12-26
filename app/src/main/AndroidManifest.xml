@@ -25,6 +25,7 @@
     </queries>
 
     <application
+        android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:fullBackupContent="@xml/yedek_kurallari"
         android:dataExtractionRules="@xml/veri_aktarim_kurallari"

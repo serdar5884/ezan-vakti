@@ -35,6 +35,15 @@ jobs:
           gradle assembleDebug --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk EzanVakti.apk
 
+      - name: Kopya Firebase sunucusu
+        run: |
+          mkdir -p /tmp/fb && cp .github/fb/* /tmp/fb/ && cd /tmp/fb
+          export JAVA_HOME=$JAVA_HOME_21_X64 PATH=$JAVA_HOME_21_X64/bin:$PATH
+          npm init -y >/dev/null; npm i firebase-tools@14 >/dev/null 2>&1
+          nohup npx firebase emulators:start --project ezan-vakti-87e62 > /tmp/fb/log.txt 2>&1 &
+          for i in $(seq 1 60); do curl -s http://127.0.0.1:9000/.json?ns=x >/dev/null && break; sleep 2; done
+          python3 .github/fb/tohum.py
+
       - name: KVM aç
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -51,11 +60,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash .github/ekran.sh
 
-      - name: Görüntüleri ekranlar dalına yükle
+      - name: Görüntüleri ekranlar-grup dalına yükle
         if: always()
         run: |
           cd ekranlar
-          git init -q -b ekranlar
+          git init -q -b ekranlar-grup
           git config user.email ci@example.com; git config user.name ci
           git add -A; git commit -qm "ekranlar ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar-grup
