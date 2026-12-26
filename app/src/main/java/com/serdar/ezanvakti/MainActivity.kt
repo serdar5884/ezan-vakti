@@ -4098,7 +4098,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }, FrameLayout.LayoutParams(-1, -1))
         // Cephe açık renk: başlık her temada okunsun diye perde ortada da koyu
-        bnr.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(80, 8, 12, 30), Color.argb(105, 8, 12, 30), Color.argb(150, 8, 12, 30))) }, FrameLayout.LayoutParams(-1, -1))
+        bnr.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(35, 8, 12, 30), Color.argb(80, 8, 12, 30), Color.argb(125, 8, 12, 30))) }, FrameLayout.LayoutParams(-1, -1))
         val bt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         bt.addView(yazi("Kur'ân-ı Kerîm", 26f, Color.WHITE, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER; setShadowLayer(dpf(4), 0f, dpf(1), 0xB3000000.toInt()) })
         bt.addView(yazi("Mushaf · 604 sayfa · Diyanet meali", 12.5f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setShadowLayer(dpf(3), 0f, dpf(1), 0xB3000000.toInt()) }, lp(ust = 2))
