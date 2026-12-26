@@ -8811,18 +8811,19 @@ class MainActivity : Activity(), SensorEventListener {
             val gorsel = ImageView(this).apply { setImageResource(R.drawable.ramazan_ust); scaleType = ImageView.ScaleType.MATRIX; contentDescription = "Hayırlı Ramazanlar" }
             ust.addView(gorsel, FrameLayout.LayoutParams(gorselEn, -1, Gravity.CENTER_HORIZONTAL))
             ust.addView(View(this).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00050A1E, 0x9E050A1E.toInt(), 0xE0050A1E.toInt()))
-            }, FrameLayout.LayoutParams(gorselEn, gorselBoy * 47 / 100, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00050A1E, 0x8C050A1E.toInt(), 0xB8050A1E.toInt(), 0xE0050A1E.toInt()))
+            }, FrameLayout.LayoutParams(gorselEn, gorselBoy * 52 / 100, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
             // Yazı boyları resme oranlı: her ekranda aynı yerde durur, camiyi ve fenerleri kapatmaz
             fun ustYazi(oran: Float, renk: Int, tip: Typeface) = yazi("", 13f, renk, true).apply {
                 gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false; typeface = tip
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, gorselBoy * oran); setShadowLayer(dpf(4), 0f, dpf(1), 0xCC000000.toInt())
+                setPadding(dp(8), dp(6), dp(8), dp(6))   // gölge yazı kutusunun kenarında kesilmesin
             }
-            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(12), 0, dp(12), gorselBoy * 2 / 100) }
+            val ui = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, (gorselBoy * 2 / 100 - dp(6)).coerceAtLeast(0)) }
             val etiket = ustYazi(0.047f, Color.parseColor("#FFE8C8"), yaziKalin).apply { letterSpacing = 0.1f }
             val hedefYazi = ustYazi(0.072f, Color.WHITE, yaziKalin)
             val sayac = ustYazi(0.165f, Color.WHITE, yaziCokKalin)
-            ui.addView(etiket, lp()); ui.addView(hedefYazi, lp(ust = 1)); ui.addView(sayac, lp())
+            ui.addView(etiket, lp()); ui.addView(hedefYazi, lp(ust = -11)); ui.addView(sayac, lp(ust = -12))
             ust.addView(ui, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             // Ana sayfa düğmesi: yazı karakteri değil çizim (yazı tipinde olmayan işaret bazı telefonlarda bozuk çıkıyordu)
             val ev = ImageView(this).apply {
