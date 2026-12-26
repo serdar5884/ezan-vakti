@@ -139,7 +139,10 @@ object Hesap {
 
     /** Google ile giriş + ilk senkron. Ağ işi: arka planda çağır. Döner: telefona buluttan veri geldi mi */
     fun girisYap(c: Context, googleJeton: String): Boolean {
+        // Google hesabı başka telefonda bağlandıysa kimlik değişir; bu telefonun önceki kimliği saklanır ki onunla alınan cüzler sahipsiz kalmasın
+        val onceki = if (girisli(c)) "" else OrtakHatim.cihaz(c)
         val o = idpGiris(c, googleJeton, true)
+        if (onceki.isNotEmpty() && onceki != o.getString("localId") && onceki == OrtakHatim.cihaz(c)) OrtakHatim.esEkle(c, onceki, OrtakHatim.yenilemeJetonu(c))
         OrtakHatim.oturumYaz(c, o.getString("idToken"), o.getString("refreshToken"), o.getString("localId"), o.optString("expiresIn", "3600"))
         val ad = o.optString("displayName").ifEmpty { o.optString("fullName") }
         sp(c).edit().putBoolean("google", true).putString("uid", o.getString("localId"))
@@ -147,7 +150,7 @@ object Hesap {
         // Hatim halkalarında görünen ad boşsa Google adı kullanılsın
         if (OrtakHatim.isim(c).isBlank() && ad.isNotBlank()) OrtakHatim.setIsim(c, ad)
         tabanSil(c) // yeni hesapla ilk senkron: taban yok
-        return senkron(c)
+        return try { senkron(c) } finally { Thread { runCatching { OrtakHatim.hepsiniEsitle(c.applicationContext) } }.start() }
     }
 
     /** Çıkış: telefondaki veriler kalır, bulut senkronu durur. */

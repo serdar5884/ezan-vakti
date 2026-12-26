@@ -24,8 +24,11 @@ data class Halka(
     val yardimcilar: Map<String, String> = emptyMap(),
     val hatirlatma: HalkaHatirlatma? = null,
     /** Grup resminin sürümü (yüklenme zamanı, 0 = resim yok). Resmin kendisi resimler/KOD altında durur. */
-    val resim: Long = 0
+    val resim: Long = 0,
+    /** "Bu cüz benim" diyen, yöneticinin onayını bekleyen kişiler */
+    val talepler: List<HalkaTalep> = emptyList()
 )
+data class HalkaTalep(val uid: String, val isim: String, val no: Int, val t: Long)
 data class HalkaHatirlatma(val metin: String, val t: Long, val gonderen: String, val gonderenAd: String)
 /** Ortak hatim istatistikleri: kişisel sayaç + Halkalarım listesindeki gruplar */
 data class HatimIstatistik(
@@ -57,13 +60,22 @@ object OrtakHatim {
     /** Bu telefonun kimliği (anonim giriş uid). Giriş henüz yapılmadıysa boş. */
     fun cihaz(ctx: Context): String = sp(ctx).getString("uid", "") ?: ""
 
+    /** Sunucunun "bu hesap artık yok" yanıtları. Yalnız bunlarda yeni kimlik açılır; bağlantı kopması ya da
+     *  sunucunun geçici hatası kimliği değiştirmez, yoksa kişi aldığı cüzleri bir daha işaretleyemez. */
+    private val KIMLIK_YOK = listOf("USER_NOT_FOUND", "USER_DISABLED", "TOKEN_EXPIRED", "INVALID_REFRESH_TOKEN")
+    private class KimlikYok : RuntimeException("Giriş yapılamadı")
+
     private fun post(adres: String, govde: String, tur: String): JSONObject {
         val c = URL(adres).openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 15000; c.requestMethod = "POST"; c.doOutput = true
         c.setRequestProperty("Content-Type", tur)
         try {
             c.outputStream.use { it.write(govde.toByteArray()) }
-            if (c.responseCode !in 200..299) throw RuntimeException("Giriş yapılamadı (${c.responseCode})")
+            if (c.responseCode !in 200..299) {
+                val m = runCatching { JSONObject(c.errorStream.bufferedReader().use { it.readText() }).getJSONObject("error").optString("message") }.getOrDefault("")
+                if (KIMLIK_YOK.any { m.startsWith(it) }) throw KimlikYok()
+                throw RuntimeException("Giriş yapılamadı (${c.responseCode})")
+            }
             return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         } finally { c.disconnect() }
     }
@@ -74,6 +86,8 @@ object OrtakHatim {
         sp(ctx).edit().putString("jeton", jeton).putString("yenile", yenile).putString("uid", uid)
             .putLong("jeton_son", System.currentTimeMillis() + ((sure.toLongOrNull() ?: 3600) - 120) * 1000).apply()
     }
+
+    fun yenilemeJetonu(ctx: Context): String = sp(ctx).getString("yenile", "") ?: ""
 
     /** Oturumu siler (çıkış / hesap silme). Sonraki hatim işinde yeni anonim giriş yapılır. */
     @Synchronized
@@ -88,11 +102,7 @@ object OrtakHatim {
         val j = p.getString("jeton", "") ?: ""
         if (j.isNotEmpty() && System.currentTimeMillis() < p.getLong("jeton_son", 0)) return j
         val yenile = p.getString("yenile", "") ?: ""
-        val o = if (yenile.isNotEmpty()) runCatching {
-            val r = post("https://securetoken.googleapis.com/v1/token?key=$API",
-                "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(yenile, "UTF-8"), "application/x-www-form-urlencoded")
-            Triple(r.getString("id_token"), r.getString("refresh_token"), r.getString("user_id")) to r.optString("expires_in", "3600")
-        }.getOrNull() else null
+        val o = if (yenile.isNotEmpty()) try { yenile(yenile) } catch (e: KimlikYok) { null } else null
         val (uc, sure) = o ?: run {
             val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$API", "{\"returnSecureToken\":true}", "application/json")
             Triple(r.getString("idToken"), r.getString("refreshToken"), r.getString("localId")) to r.optString("expiresIn", "3600")
@@ -100,6 +110,113 @@ object OrtakHatim {
         p.edit().putString("jeton", uc.first).putString("yenile", uc.second).putString("uid", uc.third)
             .putLong("jeton_son", System.currentTimeMillis() + ((sure.toLongOrNull() ?: 3600) - 120) * 1000).apply()
         return uc.first
+    }
+
+    /** Yenileme jetonuyla taze oturum: (jeton, yenileme, uid) ve süresi */
+    private fun yenile(yenile: String): Pair<Triple<String, String, String>, String> {
+        val r = post("https://securetoken.googleapis.com/v1/token?key=$API",
+            "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(yenile, "UTF-8"), "application/x-www-form-urlencoded")
+        return Triple(r.getString("id_token"), r.getString("refresh_token"), r.getString("user_id")) to r.optString("expires_in", "3600")
+    }
+
+    // ---------- Kişinin öbür kimlikleri ----------
+    // Aynı kişi tarayıcıda, uygulamada ve Google girişinden önce ayrı anonim kimliklerle cüz almış olabilir.
+    // Bunlar burada tutulur ("uid|yenileme jetonu"), Google hesabıyla kişinin öbür telefonlarına da geçer.
+    // Cüzler, tarayıcı bağlandıysa onun kimliğiyle alınır: böylece web sayfası da uygulama da aynı cüzü "senin" gösterir.
+    private fun esler(ctx: Context): Map<String, String> =
+        (sp(ctx).getStringSet("es", emptySet()) ?: emptySet()).filter { it.contains('|') }.associate { it.substringBefore('|') to it.substringAfter('|') }
+    private val esJetonlar = HashMap<String, Pair<String, Long>>()
+
+    @Synchronized
+    fun esEkle(ctx: Context, uid: String, yenile: String) {
+        if (uid.isEmpty() || yenile.isEmpty()) return
+        val m = esler(ctx) + (uid to yenile)
+        sp(ctx).edit().putStringSet("es", m.map { "${it.key}|${it.value}" }.toHashSet()).commit()
+    }
+    private fun esSil(ctx: Context, uid: String) {
+        val m = esler(ctx) - uid
+        sp(ctx).edit().putStringSet("es", m.map { "${it.key}|${it.value}" }.toHashSet()).commit()
+    }
+    /** Bu kişinin bütün kimlikleri: bir cüz bunlardan birine kayıtlıysa onundur */
+    fun benler(ctx: Context): Set<String> = (esler(ctx).keys + cihaz(ctx)).filterTo(HashSet()) { it.isNotEmpty() }
+    /** Yeni cüzlerin yazıldığı kimlik: bağlanmış tarayıcı, yoksa bu telefon */
+    fun cuzKimligi(ctx: Context): String = (sp(ctx).getString("cuz_kimlik", "") ?: "").takeIf { it.isNotEmpty() && it in esler(ctx) } ?: cihaz(ctx)
+
+    @Synchronized
+    private fun jeton(ctx: Context, kim: String): String {
+        if (kim.isEmpty() || kim == cihaz(ctx)) return jeton(ctx)
+        esJetonlar[kim]?.let { (j, son) -> if (System.currentTimeMillis() < son) return j }
+        val y = esler(ctx)[kim] ?: throw RuntimeException("Bu işlem için yetkiniz yok")
+        val (uc, sure) = try { yenile(y) } catch (e: KimlikYok) { esSil(ctx, kim); throw RuntimeException("Bu cüzü aldığınız eski oturum kapanmış") }
+        esJetonlar[kim] = uc.first to System.currentTimeMillis() + ((sure.toLongOrNull() ?: 3600) - 120) * 1000
+        return uc.first
+    }
+
+    /** Web sayfasından gelen tarayıcı kimliğini doğrular; uid'ini verir (henüz bağlamaz) */
+    fun tarayiciKim(yenileJetonu: String): String = yenile(yenileJetonu).first.third
+    fun tarayiciBagliMi(ctx: Context, uid: String) = uid == cihaz(ctx) || cuzKimligi(ctx) == uid
+    /** Kişi onaylayınca: tarayıcıyla uygulama aynı kişi sayılır */
+    fun tarayiciBagla(ctx: Context, uid: String, yenileJetonu: String) {
+        if (uid == cihaz(ctx)) return
+        esEkle(ctx, uid, yenileJetonu)
+        sp(ctx).edit().putString("cuz_kimlik", uid).commit()
+    }
+
+    /** Kişinin eski kimliklerinde kalan yöneticiliği bu telefonun kimliğine, cüzlerini cüz kimliğine geçirir.
+     *  Yalnız kendi kimliklerinin yetkisiyle yazar; başkasının kaydına dokunamaz. Değişiklik olduysa true. */
+    fun esitle(ctx: Context, h: Halka): Boolean {
+        val es = esler(ctx).keys
+        if (es.isEmpty()) return false
+        val ana = cihaz(ctx); val hedef = cuzKimligi(ctx); val ben = benler(ctx)
+        if (ana.isEmpty()) return false
+        var degisti = false
+        if (h.yonetici != ana && h.yonetici in es) runCatching { istek("PUT", "halkalar/${h.kod}/yonetici", JSONObject.quote(ana), h.yonetici); degisti = true }
+        val eski = (h.cuzler.values.map { it.cihaz } + h.uyeler.map { it.uid }).filter { it in ben && it != hedef }.toSet()
+        for (e in eski) if (runCatching { kimlikTasi(h, e, hedef, e) }.getOrDefault(false)) degisti = true
+        return degisti
+    }
+    /** Listedeki bütün halkalarda [esitle] */
+    fun hepsiniEsitle(ctx: Context) {
+        if (esler(ctx).isEmpty()) return
+        for ((kod, _) in halkalar(ctx)) runCatching { getir(kod)?.let { esitle(ctx, it) } }
+    }
+
+    /** Bir kimliğin cüzlerini ve kişi kaydını başka kimliğe geçirir. [yetki]: yazan kimlik (cüzün sahibi ya da yönetici) */
+    private fun kimlikTasi(h: Halka, eski: String, yeni: String, yetki: String): Boolean {
+        if (eski.isEmpty() || eski == yeni) return false
+        var degisti = false
+        // Davetlide kişinin yeni kimlikle ayrı kaydı varsa cüzler oraya geçer, yoksa eski kayıt yeni kimliğe bağlanır
+        val yeniUye = if (h.tur == DAVET) h.uyeler.firstOrNull { it.uid == yeni } else null
+        val eskiUyeler = h.uyeler.filter { it.uid == eski && it.id != yeniUye?.id }
+        for (n in 1..30) {
+            val c = h.cuzler[n] ?: continue
+            if (c.cihaz != eski) continue
+            val uye = if (yeniUye != null && c.uye.isNotEmpty()) yeniUye.id else c.uye
+            istek("PUT", "halkalar/${h.kod}/cuzler/$n", cuzJson(c.isim, c.durum, yeni, uye, c.sayfa).toString(), yetki)
+            degisti = true
+        }
+        for (u in eskiUyeler) runCatching {
+            if (yeniUye != null) istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}", null, yetki)
+            else istek("PUT", "halkalar/${h.kod}/uyeler/${u.id}/uid", JSONObject.quote(yeni), yetki)
+            degisti = true
+        }
+        return degisti
+    }
+
+    // ---------- "Bu cüz benim" onayı ----------
+    fun talepGonder(ctx: Context, h: Halka, n: Int) {
+        val kim = cuzKimligi(ctx)
+        istek("PUT", "halkalar/${h.kod}/talepler/$kim", JSONObject().put("isim", isim(ctx).ifBlank { "İsimsiz" }.take(40)).put("no", n).put("t", System.currentTimeMillis()).toString(), kim)
+    }
+    /** Kişi vazgeçer (kendi talebi) ya da yönetici reddeder */
+    fun talepSil(ctx: Context, h: Halka, t: HalkaTalep) { istek("DELETE", "halkalar/${h.kod}/talepler/${t.uid}", null, if (t.uid in benler(ctx)) t.uid else "") }
+    /** Yönetici onaylar: cüzü alan eski kimliğin bu halkadaki bütün cüzleri isteyen kişiye geçer */
+    fun talepOnayla(kod: String, t: HalkaTalep) {
+        val h = getir(kod) ?: throw RuntimeException("Halka bulunamadı")
+        val c = h.cuzler[t.no] ?: throw RuntimeException("${t.no}. cüz artık boş")
+        if (c.cihaz.isEmpty()) throw RuntimeException("${t.no}. cüz henüz kabul edilmemiş, kişi listeden adını seçebilir")
+        kimlikTasi(h, c.cihaz, t.uid, "")
+        istek("DELETE", "halkalar/$kod/talepler/${t.uid}")
     }
 
     /** Ağ işlerinden önce çağrılır: giriş yoksa yapar (arka planda) */
@@ -155,8 +272,9 @@ object OrtakHatim {
     private lateinit var uygulama: Context
     fun baslat(ctx: Context) { uygulama = ctx.applicationContext }
 
-    private fun istek(yontem: String, yol: String, govde: String? = null): String {
-        val j = jeton(uygulama)
+    /** [kim]: yazan kimlik (boşsa bu telefonunki) */
+    private fun istek(yontem: String, yol: String, govde: String? = null, kim: String = ""): String {
+        val j = jeton(uygulama, kim)
         val c = URL("$DB/$yol.json?auth=$j").openConnection() as HttpURLConnection
         c.connectTimeout = 10000; c.readTimeout = 15000
         if (yontem == "PATCH") { c.requestMethod = "POST"; c.setRequestProperty("X-HTTP-Method-Override", "PATCH") } else c.requestMethod = yontem
@@ -200,7 +318,9 @@ object OrtakHatim {
             o.optJSONObject("yardimcilar")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
             o.optJSONObject("hatirlatma")?.let { j -> HalkaHatirlatma(j.optString("m"), j.optLong("t"), j.optString("g"), j.optString("a")) }
                 ?.takeIf { it.metin.isNotBlank() && it.t > 0 },
-            o.optLong("resim").coerceAtLeast(0))
+            o.optLong("resim").coerceAtLeast(0),
+            o.optJSONObject("talepler")?.let { j -> j.keys().asSequence().mapNotNull { u -> j.optJSONObject(u)?.let { HalkaTalep(u, it.optString("isim"), it.optInt("no"), it.optLong("t")) } }
+                .filter { it.no in 1..30 }.sortedBy { it.t }.toList() } ?: emptyList())
     }
 
     /** Yönetici ya da yardımcı mı? */
@@ -276,8 +396,18 @@ object OrtakHatim {
         if (gorulen < 0) { p.edit().putLong(anahtar, y.t).apply(); return null }  // ilk yoklama: eski mesajı gösterme
         if (y.t <= gorulen) return null
         p.edit().putLong(anahtar, y.t).apply()
-        if (y.gonderen == cihaz(ctx) || System.currentTimeMillis() - y.t > 3L * GUN) return null
+        if (y.gonderen in benler(ctx) || System.currentTimeMillis() - y.t > 3L * GUN) return null
         return y
+    }
+
+    /** Yönetici / yardımcı için: daha önce bildirilmemiş en yeni "bu cüz benim" isteği */
+    fun yeniTalep(ctx: Context, h: Halka): HalkaTalep? {
+        if (!yetkili(ctx, h)) return null
+        val t = h.talepler.lastOrNull { it.uid !in benler(ctx) } ?: return null
+        val p = sp(ctx); val anahtar = "talep_" + h.kod
+        if (t.t <= p.getLong(anahtar, 0L)) return null
+        p.edit().putLong(anahtar, t.t).apply()
+        return t
     }
 
     /** Bitiş gününe göre süre (gün) — başlangıç gününden itibaren */
@@ -305,8 +435,8 @@ object OrtakHatim {
 
     /** Bu telefonun okunmamış cüzleri ve kalan sayfa sayısı */
     fun kalanSayfa(ctx: Context, h: Halka): Pair<List<Int>, Int> {
-        val ben = cihaz(ctx)
-        val l = (1..30).filter { val c = h.cuzler[it]; c != null && ben.isNotEmpty() && c.cihaz == ben && c.durum == 0 }
+        val ben = benler(ctx)
+        val l = (1..30).filter { val c = h.cuzler[it]; c != null && c.cihaz in ben && c.durum == 0 }
         return l to l.sumOf { (cuzSayfa(it) - (h.cuzler[it]?.sayfa ?: 0)).coerceAtLeast(0) }
     }
 
@@ -360,7 +490,7 @@ object OrtakHatim {
         if (runCatching { istek("DELETE", "halkalar/${h.kod}") }.isFailure) {
             for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
             for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
-            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim", "kilit", "gizli", "hatirlatma", "yardimcilar", "resim")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
+            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim", "kilit", "gizli", "hatirlatma", "yardimcilar", "resim", "talepler")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
             istek("DELETE", "halkalar/${h.kod}/yonetici")
         }
         cik(ctx, h.kod)
@@ -377,12 +507,13 @@ object OrtakHatim {
     /** Boşsa cüzü alır. 1: alındı, 0: başkası almış, 2: kişi sınırı doldu, 3: grup kilitli */
     fun cuzAl(ctx: Context, kod: String, no: Int, uye: String = ""): Int {
         val h = getir(kod) ?: return 0
-        val ben = cihaz(ctx)
+        val ben = benler(ctx)
         val mevcut = h.cuzler[no]
-        if (mevcut != null) return if (mevcut.cihaz == ben) 1 else 0
+        if (mevcut != null) return if (mevcut.cihaz in ben) 1 else 0
         if (h.kilit && uye.isEmpty() && !yetkili(ctx, h)) return 3
-        if ((uye.isEmpty() || h.tur == DAVET) && h.cuzler.values.count { it.cihaz == ben } >= EN_FAZLA) return 2
-        istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), 0, ben, uye).toString())
+        if ((uye.isEmpty() || h.tur == DAVET) && h.cuzler.values.count { it.cihaz in ben } >= EN_FAZLA) return 2
+        val kim = h.uyeler.firstOrNull { it.id == uye }?.uid?.takeIf { it in ben } ?: cuzKimligi(ctx)
+        istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), 0, kim, uye).toString(), if (yetkili(ctx, h)) "" else kim)
         if (h.tur == DAVET && uye.isNotEmpty()) runCatching { uyeListeYaz(kod, uye) }
         acikGuncelleSessiz(kod)
         return 1
@@ -392,9 +523,11 @@ object OrtakHatim {
     fun yaz(ctx: Context, kod: String, no: Int, durum: Int, sayfa: Int = 0, uye: String = "") {
         val once = runCatching { JSONObject(istek("GET", "halkalar/$kod/cuzler/$no")) }.getOrNull()
         val u = uye.ifEmpty { once?.optString("uye") ?: "" }
-        istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), durum, cihaz(ctx), u, sayfa).toString())
+        val ben = benler(ctx)
+        val kim = once?.optString("cihaz")?.takeIf { it in ben } ?: cuzKimligi(ctx)
+        istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx).ifBlank { once?.optString("isim") ?: "" }, durum, kim, u, sayfa).toString(), kim)
         // Kişisel sayaç: "Okudum" denince artar, "Okunmadı" denince geri alınır
-        val onceOkundu = once?.optInt("durum") == 1 && once.optString("cihaz") == cihaz(ctx)
+        val onceOkundu = once?.optInt("durum") == 1 && once.optString("cihaz") in ben
         if (durum == 1 && !onceOkundu) okunanEkle(ctx, 1) else if (durum == 0 && onceOkundu) okunanEkle(ctx, -1)
         acikGuncelleSessiz(kod)
     }
@@ -421,9 +554,9 @@ object OrtakHatim {
     }
 
     fun istatistik(ctx: Context): HatimIstatistik {
-        val ben = cihaz(ctx)
+        val ben = cihaz(ctx); val benler = benler(ctx)
         val hl = halkalarimiGetir(ctx)
-        fun benim(c: HalkaCuz) = ben.isNotEmpty() && c.cihaz == ben
+        fun benim(c: HalkaCuz) = c.cihaz in benler
         var aldim = 0; var okuyorum = 0; var okudum = 0
         var bos = 0; var alinan = 0; var okunuyor = 0; var okunan = 0
         var gAcik = 0; var gDolu = 0; var gBitti = 0
@@ -442,7 +575,7 @@ object OrtakHatim {
                 }
                 if (c != null && benim(c)) when { c.durum == 1 -> okudum++; c.sayfa > 0 -> okuyorum++; else -> aldim++ }
                 if (c != null && c.durum == 1) {
-                    val anahtar = c.cihaz.ifEmpty { if (c.uye.isNotEmpty()) "${h.kod}/${c.uye}" else "ad:" + c.isim }
+                    val anahtar = (if (benim(c)) ben else c.cihaz).ifEmpty { if (c.uye.isNotEmpty()) "${h.kod}/${c.uye}" else "ad:" + c.isim }
                     val (ad, say) = kisiler[anahtar] ?: (c.isim.ifBlank { "İsimsiz" } to 0)
                     kisiler[anahtar] = ad to say + 1
                 }
@@ -460,13 +593,13 @@ object OrtakHatim {
     }
 
     fun aralikOkudum(ctx: Context, kod: String, bas: Int, son: Int, mevcut: Halka): List<Int> {
-        val atlanan = ArrayList<Int>(); val ben = cihaz(ctx)
+        val atlanan = ArrayList<Int>(); val ben = benler(ctx)
         for (n in 1..30) {
             val cb = Mushaf.CUZ_SAYFA[n - 1]; val cs = cb + cuzSayfa(n) - 1
             val ortak = minOf(son, cs) - maxOf(bas, cb) + 1
             if (ortak <= 0) continue
             val cz = mevcut.cuzler[n]
-            if (cz == null || cz.cihaz != ben) { if (cz?.durum != 1) atlanan.add(n); continue }
+            if (cz == null || cz.cihaz !in ben) { if (cz?.durum != 1) atlanan.add(n); continue }
             if (cz.durum == 1) continue
             val top = minOf(cuzSayfa(n), cz.sayfa + ortak)
             if (top >= cuzSayfa(n)) yaz(ctx, kod, n, 1, uye = cz.uye) else yaz(ctx, kod, n, 0, top, cz.uye)
@@ -474,8 +607,9 @@ object OrtakHatim {
         return atlanan
     }
 
-    fun birak(kod: String, no: Int, uye: String = "") {
-        istek("DELETE", "halkalar/$kod/cuzler/$no")
+    /** [sahip]: kendi cüzünü bırakanın o cüzdeki kimliği (yönetici boşaltıyorsa boş) */
+    fun birak(kod: String, no: Int, uye: String = "", sahip: String = "") {
+        istek("DELETE", "halkalar/$kod/cuzler/$no", null, sahip)
         if (uye.isNotEmpty()) runCatching { uyeListeYaz(kod, uye) }
         acikGuncelleSessiz(kod)
     }
@@ -485,7 +619,7 @@ object OrtakHatim {
         val g = getir(kod) ?: return
         if (g.tur != DAVET) return
         val l = (1..30).filter { g.cuzler[it]?.uye == uye }
-        istek("PATCH", "halkalar/$kod/uyeler/$uye", JSONObject().put("cuzler", l.joinToString(",")).toString())
+        istek("PATCH", "halkalar/$kod/uyeler/$uye", JSONObject().put("cuzler", l.joinToString(",")).toString(), if (uye in benler(uygulama)) uye else "")
     }
 
     // ---------- Üyeler (davetli / yönetici belirler) ----------
@@ -512,34 +646,38 @@ object OrtakHatim {
 
     /** Yönetici belirler: kişi listeden adını seçer, cüzleri telefonuna bağlanır */
     fun uyeSahiplen(ctx: Context, h: Halka, u: HalkaUye) {
-        val ben = cihaz(ctx)
-        if (u.uid.isNotEmpty() && u.uid != ben) throw RuntimeException("Bu isim başka bir telefonda kabul edilmiş")
-        istek("PUT", "halkalar/${h.kod}/uyeler/${u.id}/uid", JSONObject.quote(ben))
+        if (u.uid.isNotEmpty() && u.uid !in benler(ctx)) throw RuntimeException("Bu isim başka bir telefonda kabul edilmiş")
+        val ben = u.uid.ifEmpty { cuzKimligi(ctx) }
+        istek("PUT", "halkalar/${h.kod}/uyeler/${u.id}/uid", JSONObject.quote(ben), ben)
         if (isim(ctx).isBlank()) setIsim(ctx, u.isim)
         for (n in u.cuzler) {
             val c = h.cuzler[n]
-            if (c != null && c.uye == u.id) istek("PUT", "halkalar/${h.kod}/cuzler/$n", cuzJson(u.isim, c.durum, ben, u.id, c.sayfa).toString())
+            if (c != null && c.uye == u.id) istek("PUT", "halkalar/${h.kod}/cuzler/$n", cuzJson(u.isim, c.durum, ben, u.id, c.sayfa).toString(), ben)
         }
     }
 
     /** Davetli halka: bağlantıyı açan kişi boş cüzlerden istediklerini seçer (toplam en çok EN_FAZLA).
      *  Dönen: (alınan cüzler, başkası almış olduğu için alınamayanlar) */
     fun davetCuzSec(ctx: Context, kod: String, secilen: List<Int>): Pair<List<Int>, List<Int>> {
-        val ben = cihaz(ctx)
         val h = getir(kod) ?: throw RuntimeException("Halka bulunamadı")
-        if (h.kilit && h.uyeler.none { it.id == ben } && !yetkili(ctx, h)) throw RuntimeException("Bu grup kilitli, yeni katılım kapalı")
-        val mevcut = (1..30).filter { h.cuzler[it]?.uye == ben || (h.cuzler[it]?.cihaz == ben && ben.isNotEmpty()) }
+        val benler = benler(ctx)
+        val uyem = h.uyeler.firstOrNull { it.uid in benler || it.id in benler }
+        val ben = uyem?.uid?.takeIf { it in benler } ?: cuzKimligi(ctx)
+        val uyeId = uyem?.id ?: ben
+        if (h.kilit && uyem == null && !yetkili(ctx, h)) throw RuntimeException("Bu grup kilitli, yeni katılım kapalı")
+        val mevcut = (1..30).filter { h.cuzler[it]?.uye == uyeId || h.cuzler[it]?.cihaz in benler }
         val hak = (EN_FAZLA - mevcut.size).coerceAtLeast(0)
         val istek = secilen.distinct().filter { it in 1..30 && it !in mevcut }
         val bos = istek.filter { h.cuzler[it] == null }.take(hak)
         val dolu = istek.filter { h.cuzler[it] != null }
         val ad = isim(ctx).ifBlank { "İsimsiz" }.take(40)
-        if (h.uyeler.none { it.id == ben })
+        if (uyem == null)
             istek("PUT", "halkalar/$kod/uyeler/$ben", JSONObject().put("isim", ad).put("cuzler", mevcut.joinToString(","))
-                .put("uid", ben).put("t", System.currentTimeMillis()).toString())
+                .put("uid", ben).put("t", System.currentTimeMillis()).toString(), ben)
         val alinan = ArrayList<Int>()
-        for (n in bos) if (runCatching { istek("PUT", "halkalar/$kod/cuzler/$n", cuzJson(ad, 0, ben, ben).toString()) }.isSuccess) alinan.add(n)
-        istek("PATCH", "halkalar/$kod/uyeler/$ben", JSONObject().put("isim", ad).put("cuzler", (mevcut + alinan).sorted().joinToString(",")).toString())
+        for (n in bos) if (runCatching { istek("PUT", "halkalar/$kod/cuzler/$n", cuzJson(ad, 0, ben, uyeId).toString(), ben) }.isSuccess) alinan.add(n)
+        // Kayıt başka bir kimliğiyle açılmışsa bu listeyi yalnız yönetici değiştirebilir; cüz tablosu yeterli
+        if (uyeId == ben) istek("PATCH", "halkalar/$kod/uyeler/$ben", JSONObject().put("isim", ad).put("cuzler", (mevcut + alinan).sorted().joinToString(",")).toString(), ben)
         return alinan to (dolu + (bos - alinan.toSet()))
     }
 
@@ -619,6 +757,8 @@ object HatimHatirlatici {
     const val ID = 341
     /** Üyelere gönderilen hatırlatmaların bildirim kimliği (halka sırasına göre artar) */
     const val MESAJ_ID = 370
+    /** "Bu cüz benim" onayı bekleyen yöneticiye bildirim */
+    const val TALEP_ID = 460
     const val UYARI_GUN = 3
     private const val REQ = 340
     private const val REQ_YOKLA = 342
@@ -661,6 +801,9 @@ object HatimHatirlatici {
         OrtakHatim.baslat(ctx)
         OrtakHatim.halkalar(ctx).forEachIndexed { i, (kod, _) ->
             val h = runCatching { OrtakHatim.getir(kod) }.getOrNull() ?: return@forEachIndexed
+            OrtakHatim.yeniTalep(ctx, h)?.let { t ->
+                Alarmlar.bildir(ctx, TALEP_ID + i, "\u201C${h.ad}\u201D onayınızı bekliyor", "${t.isim}, ${t.no}. cüzün kendisine ait olduğunu söylüyor.", acilis = "hatim:$kod")
+            }
             val y = OrtakHatim.yeniHatirlatma(ctx, h) ?: return@forEachIndexed
             Alarmlar.bildir(ctx, MESAJ_ID + i, "\u201C${h.ad}\u201D \u00B7 ${y.gonderenAd}", y.metin, uzun = y.metin, acilis = "hatim:$kod")
         }

@@ -88,7 +88,10 @@ input:focus{border-color:var(--yesil)}
   <div class="kart benimler" id="benimKart">
     <h2>Senin cüzlerin</h2>
     <div id="benim"></div>
+    <a class="btn ikinci" id="uygTani" style="display:none;text-align:center;text-decoration:none">Uygulama da beni tanısın</a>
   </div>
+
+  <div class="kart" id="taniKart" style="display:none"></div>
 
   <div class="kart" id="islemKart" style="display:none"></div>
 
@@ -120,6 +123,8 @@ const APK = 'https://github.com/serdar5884/ezan-vakti/releases/latest/download/E
 const DB = 'https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app';
 const API = 'AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w';
 const EN_FAZLA = 5;
+// Uygulamayla eşleşme ve yönetici onayı: ikisini de bilen uygulama sürümü herkese yayınlanıp yeni veritabanı kuralları girilince true yapılır
+const ESLEME = false;
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const kod = (q.get('kod') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -127,34 +132,53 @@ let istenenCuz = parseInt(q.get('cuz') || '0', 10) || 0;
 let h = null, uid = '', jeton = '', seciliUye = null;
 const secim = new Set();
 const AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const android = /Android/i.test(navigator.userAgent);
 const uygLink = ek => 'intent://hatim?kod=' + kod + (ek || '') + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(PLAY || APK) + ';end';
 const cuzSayfa = n => { const b = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]; return b[n] - b[n - 1]; };
 
 $('indir').href = PLAY || APK;
-$('uygAc').href = uygLink('');
 
 function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('goster'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('goster'), 2600); }
-const ls = { al: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, koy: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+const bellek = {}; // depolama kapalıysa (gizli sekme) sayfa açık kaldıkça kimlik burada durur
+const ls = { al: k => { try { return localStorage.getItem(k) || bellek[k] || ''; } catch (e) { return bellek[k] || ''; } }, koy: (k, v) => { bellek[k] = v; try { localStorage.setItem(k, v); } catch (e) {} } };
+// Uygulamayı açan bağlantı. Bu tarayıcıda cüz varsa uygulama da aynı kişiyi tanısın diye tarayıcının (anonim) kimliği
+// yalnız dokunma anında eklenir; bağlantı kopyalanıp paylaşılırsa içinde kimlik olmaz.
+function uygBagla(a, ek, hep) {
+  a.href = uygLink(ek);
+  a.onclick = () => {
+    const y = ESLEME && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
+    a.href = uygLink(ek + (y ? '&kimlik=' + encodeURIComponent(y) : '') + (hep ? '&tani=1' : ''));
+    setTimeout(() => { a.href = uygLink(ek); }, 1500);
+  };
+}
 $('isim').value = ls.al('ev_isim');
 $('isim').addEventListener('input', () => ls.koy('ev_isim', $('isim').value.trim()));
 const isim = () => ($('isim').value.trim() || 'İsimsiz').slice(0, 40);
 
 // ---- Anonim giriş (uygulamadaki ile aynı sistem) ----
-async function giris() {
+// Kimlik bu tarayıcıda durur; aynı bağlantıyla dönen kişi onunla tanınır. Bu yüzden yenisi ancak sunucu
+// "bu hesap artık yok" derse açılır; bağlantı koptuysa ya da sunucu meşgulse eskisi korunur, işlem hata verir.
+const KIMLIK_YOK = /^(USER_NOT_FOUND|USER_DISABLED|TOKEN_EXPIRED|INVALID_REFRESH_TOKEN)/;
+let girisIsi = null;
+function giris() {
+  if (!girisIsi) girisIsi = (navigator.locks ? navigator.locks.request('ev_giris', girisYap) : girisYap()).finally(() => { girisIsi = null; });
+  return girisIsi;
+}
+async function girisYap() {
   const son = parseInt(ls.al('ev_jeton_son') || '0', 10);
   if (ls.al('ev_jeton') && Date.now() < son) { jeton = ls.al('ev_jeton'); uid = ls.al('ev_uid'); return; }
   let r;
   const yenile = ls.al('ev_yenile');
   if (yenile) {
-    try {
-      const x = await fetch('https://securetoken.googleapis.com/v1/token?key=' + API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(yenile) });
-      if (x.ok) { const j = await x.json(); r = { t: j.id_token, y: j.refresh_token, u: j.user_id, s: j.expires_in }; }
-    } catch (e) {}
+    const x = await fetch('https://securetoken.googleapis.com/v1/token?key=' + API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(yenile) }).catch(() => null);
+    const j = x ? await x.json().catch(() => null) : null;
+    if (x && x.ok && j && j.id_token) r = { t: j.id_token, y: j.refresh_token, u: j.user_id, s: j.expires_in };
+    else if (!KIMLIK_YOK.test((j && j.error && j.error.message) || '')) throw new Error('giris');
   }
   if (!r) {
-    const x = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
-    if (!x.ok) throw new Error('giris');
+    const x = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' }).catch(() => null);
+    if (!x || !x.ok) throw new Error('giris');
     const j = await x.json(); r = { t: j.idToken, y: j.refreshToken, u: j.localId, s: j.expiresIn };
   }
   jeton = r.t; uid = r.u;
@@ -200,17 +224,25 @@ async function resimCiz() {
 }
 function cuzler() { const c = h.cuzler || {}; const m = {}; if (Array.isArray(c)) c.forEach((v, i) => { if (v) m[i] = v; }); else for (const k in c) if (c[k]) m[k] = c[k]; return m; }
 function uyeler() { return Object.entries(h.uyeler || {}).filter(([, u]) => u).map(([id, u]) => ({ id, isim: u.isim || 'İsimsiz', cuzler: String(u.cuzler || '').split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 30), uid: u.uid || '' })); }
+// Bu tarayıcının sahibine ait cüzler [no, kayıt] ve kişi kaydı
+function cuzum(c) { return h && uid ? Object.entries(c || cuzler()).filter(([, v]) => v.cihaz === uid).map(([n, v]) => [+n, v]).sort((a, b) => a[0] - b[0]) : []; }
+function uyem() { return uid ? uyeler().find(u => u.uid === uid || u.id === uid) : null; }
 function ciz() {
-  const c = cuzler(), tur = h.tur || 'acik';
+  const c = cuzler(), tur = h.tur || 'acik', benim = cuzum(c);
+  // Dönen kişi: adı aldığı cüzden bilinir, yeniden sorulmaz
+  const adim = benim.length ? (benim[0][1].isim || '') : '';
+  if (adim && !$('isim').value.trim()) { $('isim').value = adim; ls.koy('ev_isim', adim); }
   $('ad').textContent = h.ad || 'Hatim halkası';
   const biten = Object.values(c).filter(x => x.durum === 1).length;
   $('bar').style.width = (biten / 30 * 100) + '%';
   $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
   sureCiz(c); resimCiz();
-  $('durum').textContent = tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
+  $('durum').textContent = benim.length ? 'Hoş geldin' + (adim && adim !== 'İsimsiz' ? ' ' + adim : '') + '. ' + (benim.every(([, v]) => v.durum === 1) ? 'Okuman tamam, Allah kabul etsin.' : 'Okuyunca aşağıdan "Okudum"a dokun.')
+    : tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
     : tur === 'atama' ? 'Adını seç, sana ayrılan cüzleri kabul et.' : 'Boş bir cüze dokunup al; okuyunca "Okudum" de.';
-  $('adKart').style.display = tur === 'atama' ? 'none' : 'block';
+  $('adKart').style.display = tur === 'atama' || benim.length ? 'none' : 'block';
   benimCiz(c);
+  taniCiz(c);
   islemCiz(c, tur);
   izgaraCiz(c, tur);
 }
@@ -228,22 +260,57 @@ function sureCiz(c) {
     + (mine.length && Date.now() <= b ? ' · Senin ' + sayfa + ' sayfan var' : '');
 }
 function benimCiz(c) {
-  const mine = Object.entries(c).filter(([, v]) => uid && v.cihaz === uid).map(([n, v]) => [parseInt(n, 10), v]).sort((a, b) => a[0] - b[0]);
+  const mine = cuzum(c);
   $('benimKart').style.display = mine.length ? 'block' : 'none';
   const k = $('benim'); k.innerHTML = '';
   mine.forEach(([n, v]) => {
     const d = document.createElement('div'); d.className = 'bc' + (v.durum === 1 ? ' ok' : '');
     d.innerHTML = '<div class="no">' + n + '</div><div class="bilgi"><b>' + n + '. cüz</b><small></small></div>';
     d.querySelector('small').textContent = v.durum === 1 ? 'Okundu · Allah kabul etsin' : 'Okuyunca "Okudum"a dokun';
-    const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; ok.href = uygLink('&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; d.appendChild(ok);
+    const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; uygBagla(ok, '&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; d.appendChild(ok);
     if (v.durum !== 1) {
       const b = document.createElement('button'); b.textContent = 'Okudum'; b.onclick = () => okudum(n, v); d.appendChild(b);
-      if (!v.uye || (h.tur === 'davet' && v.uye === uid)) { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
+      if (!v.uye || h.tur === 'davet') { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
     } else {
       const b = document.createElement('button'); b.className = 'bos'; b.textContent = 'Geri al'; b.onclick = () => geriAl(n, v); d.appendChild(b);
     }
     k.appendChild(d);
   });
+}
+// Kendini tanıtma: cüz başka bir tarayıcıdan ya da uygulamadan alındıysa. Bağlantı herkeste aynı olduğu için yalnız adla
+// kimseye cüz verilmez; ya uygulama ile bu tarayıcı eşleşir ya da halkanın yöneticisi onaylar.
+let taniNo = 0;
+const kucuk = s => String(s || '').trim().toLocaleLowerCase('tr');
+function taniCiz(c) {
+  const k = $('taniKart'); k.style.display = 'none'; k.innerHTML = '';
+  $('uygTani').style.display = ESLEME && android && q.get('tani') && cuzum(c).length ? 'block' : 'none';
+  if (cuzum(c).length || !uid) return;
+  const t = (h.talepler || {})[uid], ad = kucuk(ls.al('ev_isim'));
+  const uygun = n => c[n] && c[n].cihaz && c[n].durum !== 1;
+  let n = t && uygun(t.no) ? t.no : uygun(taniNo) ? taniNo : 0;
+  if (!n && ad) n = +(Object.keys(c).find(i => uygun(i) && kucuk(c[i].isim) === ad) || 0);
+  if (!n) return;
+  const v = c[n], hepsi = Object.keys(c).filter(i => c[i].cihaz === v.cihaz).join(', ');
+  k.style.display = 'block'; k.innerHTML = '<h2></h2><div class="alt"></div>';
+  const yaz = (b, a) => { k.querySelector('h2').textContent = b; k.querySelector('.alt').textContent = a; };
+  const btn = (etiket, m, f) => { const b = document.createElement(m || 'button'); b.className = 'btn' + (k.querySelector('.btn') ? ' ikinci' : ''); b.textContent = etiket; if (f) b.onclick = f; if (m === 'a') b.style.cssText = 'text-align:center;text-decoration:none'; k.appendChild(b); return b; };
+  if (t && +t.no === n) {
+    yaz('Yöneticinin onayı bekleniyor', hepsi + '. cüzün sana ait olduğunu yönetici onaylayınca burada "Oku" ve "Okudum" çıkar.');
+    btn('Vazgeç', 'button', () => talep(0)).classList.add('ikinci'); return;
+  }
+  yaz(hepsi + '. cüz senin mi?', '“' + (v.isim || 'İsimsiz') + '” adına alınmış, ama bu tarayıcıdan değil. '
+    + (ESLEME ? 'Seninse kendini tanıt, yeniden cüz alman gerekmez.' : 'Aldığın yerde (öbür tarayıcı ya da uygulama) açarsan orada tanınırsın. Olmuyorsa yöneticiden bu cüzü boşaltmasını iste, sonra buradan yeniden al.'));
+  if (!ESLEME) return;
+  if (android) uygBagla(btn('Uygulamadan almıştım', 'a'), '', true);
+  btn('Yöneticinin onayına gönder', 'button', () => talep(n));
+}
+async function talep(n) {
+  try {
+    if (n && !$('isim').value.trim()) { $('isim').focus(); mesaj('Önce adını yaz'); return; }
+    if (n) await istek('PUT', 'halkalar/' + kod + '/talepler/' + (await giris(), uid), { isim: isim(), no: n, t: Date.now() });
+    else { await giris(); await istek('DELETE', 'halkalar/' + kod + '/talepler/' + uid); taniNo = 0; }
+    mesaj(n ? 'Yöneticiye iletildi' : 'Vazgeçildi'); yukle();
+  } catch (e) { if (n && e.message === 'yetki') mesaj('Gönderilemedi. Yöneticiden bu cüzü boşaltmasını iste.'); else hata(e); }
 }
 function islemCiz(c, tur) {
   const k = $('islemKart'); k.innerHTML = ''; k.style.display = 'none';
@@ -262,8 +329,7 @@ function islemCiz(c, tur) {
   }
   if (tur === 'atama') {
     const uy = uyeler().sort((a, b) => (a.cuzler[0] || 99) - (b.cuzler[0] || 99));
-    const ben = uy.find(u => uid && u.uid === uid);
-    if (ben) return;
+    if (uyem() || cuzum(c).length) return;
     k.style.display = 'block';
     k.innerHTML = '<h2>Adını seç</h2>';
     seciliUye = null;
@@ -274,6 +340,7 @@ function islemCiz(c, tur) {
       d.querySelector('b').textContent = u.isim;
       d.querySelector('small').textContent = (u.cuzler.length ? u.cuzler.join(', ') + '. cüz' : 'Cüz atanmamış') + (alinmis ? ' · kabul edildi' : '');
       if (!alinmis) d.onclick = () => { k.querySelectorAll('.ad').forEach(x => x.classList.remove('sec')); d.classList.add('sec'); seciliUye = u; kb.disabled = false; };
+      else d.onclick = () => taniAc(u.cuzler.find(n => c[n] && c[n].uye === u.id));
       k.appendChild(d);
     });
     if (!uy.length) { const a = document.createElement('div'); a.className = 'alt'; a.textContent = 'Yönetici henüz isim eklememiş.'; k.appendChild(a); }
@@ -281,6 +348,7 @@ function islemCiz(c, tur) {
     k.appendChild(kb);
   }
 }
+function taniAc(n) { taniNo = n || 0; taniCiz(cuzler()); if (n) $('taniKart').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 function secBtn() {
   const b = $('secBtn'); if (!b) return;
   b.disabled = !secim.size;
@@ -301,6 +369,7 @@ function izgaraCiz(c, tur) {
     d.innerHTML = '<b>' + n + '</b><small></small>';
     d.querySelector('small').textContent = v ? (v.cihaz === uid && uid ? 'senin' : (v.isim || '')) : (serbest ? 'al' : secilir ? (secim.has(n) ? 'seçildi' : 'seç') : '');
     if (!v && serbest) d.onclick = () => cuzAl(n);
+    if (v && v.cihaz && v.cihaz !== uid && v.durum !== 1 && !benimSay) d.onclick = () => taniAc(n);
     if (secilir) d.onclick = () => {
       if (secim.has(n)) secim.delete(n);
       else if (secim.size >= EN_FAZLA - benimSay) { mesaj('En fazla ' + EN_FAZLA + ' cüz alabilirsin.'); return; }
@@ -343,6 +412,7 @@ async function birak(n, uye) {
 // Davetli üyenin kayıtlı cüz listesi (eski sürümler yeni hatimde bunu kullanır)
 async function uyeListe() {
   const c = await istek('GET', 'halkalar/' + kod + '/cuzler') || {};
+  const u = uyem(); if (!u || u.id !== uid) return; // kayıt başka bir kimliğiyle açılmışsa liste elle tutulmaz
   const l = []; for (let i = 1; i <= 30; i++) if (c[i] && c[i].uye === uid) l.push(i);
   await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { cuzler: l.join(',') });
 }
@@ -353,14 +423,15 @@ async function davetSec() {
     await giris();
     const g = await istek('GET', 'halkalar/' + kod); h = g || h;
     const c = cuzler();
-    const mevcut = []; for (let i = 1; i <= 30; i++) if (c[i] && (c[i].uye === uid || c[i].cihaz === uid)) mevcut.push(i);
+    const u = uyem(), uyeId = u ? u.id : uid;
+    const mevcut = []; for (let i = 1; i <= 30; i++) if (c[i] && (c[i].uye === uyeId || c[i].cihaz === uid)) mevcut.push(i);
     const hak = Math.max(0, EN_FAZLA - mevcut.length);
     const istenen = [...secim].sort((a, b) => a - b);
     const bos = istenen.filter(i => !c[i]).slice(0, hak), dolu = istenen.filter(i => c[i]);
-    if (!(h.uyeler || {})[uid]) await istek('PUT', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.join(','), uid, t: Date.now() });
+    if (!u) await istek('PUT', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.join(','), uid, t: Date.now() });
     const alinan = [];
-    for (const i of bos) { try { await istek('PUT', 'halkalar/' + kod + '/cuzler/' + i, cuzJson(isim(), 0, uid)); alinan.push(i); } catch (e) {} }
-    await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.concat(alinan).sort((a, b) => a - b).join(',') });
+    for (const i of bos) { try { await istek('PUT', 'halkalar/' + kod + '/cuzler/' + i, cuzJson(isim(), 0, uyeId)); alinan.push(i); } catch (e) {} }
+    if (uyeId === uid) await istek('PATCH', 'halkalar/' + kod + '/uyeler/' + uid, { isim: isim(), cuzler: mevcut.concat(alinan).sort((a, b) => a - b).join(',') });
     secim.clear();
     mesaj(!alinan.length ? 'Seçtiğin cüzleri az önce başkası aldı.' : alinan.join(', ') + '. cüz senin. Hayırlı okumalar!' + (dolu.length ? ' (' + dolu.join(', ') + '. cüzü başkası aldı)' : ''));
     yukle();
@@ -379,11 +450,14 @@ async function sahiplen(u) {
   } catch (e) { hata(e); }
 }
 
+uygBagla($('uygAc'), ''); uygBagla($('uygTani'), '', true);
 if (kod.length !== 6) { $('durum').textContent = 'Davet bağlantısı geçersiz.'; }
 else {
   uid = ls.al('ev_uid');
   yukle().catch(() => { $('durum').textContent = 'Halka yüklenemedi. Bağlantını kontrol et.'; });
   giris().then(() => h && ciz()).catch(() => {});
+  // Uygulamadan ya da başka sekmeden dönünce (seçim yapılmıyorsa) güncel durumu göster
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && h && !secim.size) yukle().catch(() => {}); });
 }
 </script>
 </body>
