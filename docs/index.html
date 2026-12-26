@@ -194,7 +194,7 @@ footer a{color:var(--altin)}
 <nav id="nav">
   <a class="marka" href="#"><img src="logo.png" alt="">Ezan Vaktim</a>
   <div class="linkler"><a href="#ozellikler">Özellikler</a><a href="#ezber">Kur'an Ezber</a><a href="#hatim">Ortak Hatim</a><a href="#kurulum">Kurulum</a><a href="#sss">SSS</a><a href="namaz-vakitleri.html">Namaz Vakitleri</a><a href="rehber.html">Rehberler</a></div>
-  <a class="mini" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">İndir</a>
+  <a class="mini" href="https://play.google.com/store/apps/details?id=com.serdar.ezanvakti">İndir</a>
 </nav>
 
 <header class="hero">
@@ -204,9 +204,9 @@ footer a{color:var(--altin)}
     <h1>Vakit, Kur'an ve zikir<br><span class="parla">tek bir kapıda.</span></h1>
     <p class="alt">Diyanet hesabıyla dakikası dakikasına namaz vakitleri, şık widget'lar, ezan ve kıble; kelime kelime meal ve sesli mealiyle Kur'an-ı Kerîm, sesinizi dinleyen Kur'an Ezber, arkadaşlarınızla ortak hatim, haftanın cuma hutbesi ve hicri takvim.</p>
     <div class="dugmeler">
-      <a class="indir" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk">
+      <a class="indir" href="https://play.google.com/store/apps/details?id=com.serdar.ezanvakti">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
-        <span>Android için indir<small id="boyut">APK · Android 8 ve üzeri</small></span>
+        <span>Android için indir<small>Google Play · Android 8 ve üzeri</small></span>
       </a>
       <a class="ikinci" href="#ozellikler">Özellikleri gör ↓</a>
     </div>
@@ -292,9 +292,9 @@ footer a{color:var(--altin)}
 <section id="kurulum">
   <div class="baslik gorun"><div class="ust">Kurulum</div><h2>3 adımda telefonunuzda</h2></div>
   <div class="adimlar">
-    <div class="adim gorun"><h3>İndirin</h3><p>Yukarıdaki "Android için indir" düğmesine dokunun; EzanVakti.apk dosyası iner.</p></div>
-    <div class="adim gorun"><h3>İzin verin</h3><p>Dosyayı açın. Telefon sorarsa "Bu kaynaktan yüklemeye izin ver"i açın.</p></div>
-    <div class="adim gorun"><h3>Kurun ve başlayın</h3><p>Yükle'ye dokunun, ilinizi seçin. Widget için ana ekrana basılı tutup Ezan Vaktim'i ekleyin.</p></div>
+    <div class="adim gorun"><h3>İndirin</h3><p>Yukarıdaki "Android için indir" düğmesine dokunun; Google Play'de Ezan Vaktim sayfası açılır.</p></div>
+    <div class="adim gorun"><h3>Kurun</h3><p>Google Play'de Yükle'ye dokunun, kurulumun bitmesini bekleyin.</p></div>
+    <div class="adim gorun"><h3>Başlayın</h3><p>Uygulamayı açın, ilinizi seçin. Widget için ana ekrana basılı tutup Ezan Vaktim'i ekleyin.</p></div>
   </div>
 </section>
 
@@ -314,7 +314,7 @@ footer a{color:var(--altin)}
     <img src="logo.png" alt="Ezan Vaktim logosu">
     <h2>Vaktinizi bereketlendirin</h2>
     <p>Ezan Vaktim'i şimdi indirin, namaz ve Kur'an yolculuğunuzda yanınızda olsun.</p>
-    <a class="indir" href="https://github.com/serdar5884/ezan-vakti/releases/latest/download/EzanVakti.apk"><span>Ücretsiz indir<small>Android · APK</small></span></a>
+    <a class="indir" href="https://play.google.com/store/apps/details?id=com.serdar.ezanvakti"><span>Ücretsiz indir<small>Android · Google Play</small></span></a>
   </div>
 </section>
 </main>
@@ -348,7 +348,6 @@ document.getElementById('yil').textContent=new Date().getFullYear();
 // ---------- son sürüm bilgisi
 fetch('https://api.github.com/repos/serdar5884/ezan-vakti/releases/latest').then(r=>r.json()).then(j=>{
   if(!j.tag_name)return;document.getElementById('surum').textContent='Sürüm '+j.tag_name.replace(/^v/,'');
-  const a=(j.assets||[]).find(a=>a.name==='EzanVakti.apk');if(a)document.getElementById('boyut').textContent='APK · '+(a.size/1048576).toFixed(1)+' MB · Android 8+';
 }).catch(()=>{});
 
 // ---------- ezber demosu: kelimeler okudukça açılır
