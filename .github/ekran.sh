@@ -52,22 +52,21 @@ adb shell cmd media_session volume --stream 2 --set 0 >> ekranlar/ses.txt 2>&1
 adb shell dumpsys audio | grep -i -A3 "ringer mode\|STREAM_MUSIC" | head -40 >> ekranlar/ses.txt
 guc() { echo "$(adb shell date +%H:%M:%S.%3N) $1" >> ekranlar/zaman.txt; }
 olc() { adb shell dumpsys media.audio_flinger > ekranlar/flinger_$1.txt; }
-ez gercek::kisik.pcm; sleep 45; snap 40_sonuc
-guc eski-1; ez cal:eski:3; sleep 5
-guc yeni-1; ez cal:yeni:3; sleep 5
-guc eski-hepsi; ez cal:eski:hepsi; sleep 12
-guc yeni-hepsi; ez cal:yeni:hepsi; sleep 12; guc son1; olc 1
+ez gercek::kisik.pcm; sleep 25
+dokun "Geç"; sleep 2; dokun "Geç"; sleep 1; snap 40_sonuc
+ses() { for i in $(seq 1 $2); do adb shell input keyevent $1; done; sleep 1; }
+ez cal:yeni:3; sleep 1; ses 24 15   # medya sesi en yüksek (volumeControlStream)
+adb shell dumpsys media.audio_flinger | grep "Stream volumes" > ekranlar/duzey.txt
+sleep 4
+guc eski-1; ez cal:eski:3; sleep 4; olc 1
+guc yeni-1; ez cal:yeni:3; sleep 4; olc 2
+dokun "Okumamı dinle"; guc dugme-okumam; sleep 6; olc 3
 ez hatalar; sleep 3; snap 41_hatalar
-guc dugme-kendi; dokun "Kendi sesiniz"; sleep 6; snap 42_kendi
-guc dugme-dogru; dokun "Doğrusunu dinle"; sleep 9
-guc son2; olc 2; geri
-ez gercek::normal.pcm; sleep 45
-guc normal-eski; ez cal:eski:3; sleep 5
-guc normal-yeni; ez cal:yeni:3; sleep 5; guc son3; olc 3
-adb shell cmd media_session volume --stream 3 --set 0 >/dev/null
-ez cal:yeni:3; sleep 1; snap 43_ses_kapali; sleep 4
-adb shell cmd media_session volume --stream 3 --set 15 >/dev/null
-adb shell run-as $P rm -rf files/ezber_ses; ez cal:yeni:3; sleep 1; snap 44_kayit_yok
+dokun "Kendi sesiniz"; guc dugme-kendi; sleep 4; olc 4; snap 42_kendi
+dokun "Doğrusunu dinle"; guc dugme-dogru; sleep 9; olc 5
+guc son; geri
+ez cal:yeni:3; sleep 1; ses 25 18; adb shell dumpsys media.audio_flinger | grep "Stream volumes" >> ekranlar/duzey.txt; sleep 4
+ez cal:yeni:3; sleep 1; snap 43_ses_kapali
 adb logcat -d -s EZTEST > ekranlar/eztest.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
