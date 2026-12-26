@@ -66,7 +66,7 @@ object YeniWidgetlar {
     private val son = ConcurrentHashMap<Int, Son>()
     fun unut(ids: IntArray) { ids.forEach { son.remove(it) } }
 
-    private class ResKaynak(val ctx: Context) : WidgetCizim.Kaynak {
+    internal class ResKaynak(val ctx: Context) : WidgetCizim.Kaynak {
         override fun font(ad: String): Typeface = when (ad) {
             WidgetCizim.SAAT -> Typeface.DEFAULT_BOLD
             WidgetCizim.SAAT_ORTA -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -91,16 +91,19 @@ object YeniWidgetlar {
             .onFailure { android.util.Log.e("YeniWidget", t.tasarim.ad, it) }
     }
 
-    private fun veri(d: Durum, p: Ayarlar, konum: String): WidgetCizim.Veri {
-        val dilim = java.time.ZoneId.systemDefault(); val an = java.time.ZonedDateTime.now(dilim); val gun = an.toLocalDate()
-        val ms = LongArray(6) { if (it == d.sonrakiIndex) d.sonrakiZaman else d.bugun[it] }
+    /** seciliGun ve vakitler: uygulamanın ana sayfasında başka bir gün seçiliyse o günün saatleri; cevir: uygulama dili */
+    internal fun veri(d: Durum, p: Ayarlar, konum: String, seciliGun: java.time.LocalDate? = null, vakitler: LongArray? = null, cevir: ((String) -> String)? = null): WidgetCizim.Veri {
+        val dilim = java.time.ZoneId.systemDefault(); val an = java.time.ZonedDateTime.now(dilim); val gun = seciliGun ?: an.toLocalDate()
+        val ms = vakitler ?: LongArray(6) { if (it == d.sonrakiIndex) d.sonrakiZaman else d.bugun[it] }
         val h = Takvim.hicri(gun, p.hicriFark)
         return WidgetCizim.Veri(
             saat = Array(6) { Alarmlar.saat(ms[it]) },
             dk = IntArray(6) { java.time.Instant.ofEpochMilli(ms[it]).atZone(dilim).let { z -> z.hour * 60 + z.minute } },
             simdi = an.hour * 60 + an.minute, sonraki = d.sonrakiIndex, bulunulan = WidgetGuncelle.bulunulan(d),
             gun = gun.dayOfMonth, ayYil = Takvim.AYLAR[gun.monthValue - 1].uppercase(java.util.Locale("tr")) + " " + gun.year, gunAdi = Takvim.GUNLER[gun.dayOfWeek.value - 1],
-            hicri = h.toString(), hicriKisa = "${h.gun} ${h.ayAdi}", il = konum.substringAfterLast(", ").ifBlank { konum })
+            hicri = h.toString().let { cevir?.invoke(it) ?: it }, hicriKisa = "${h.gun} ${h.ayAdi}", il = konum.substringAfterLast(", ").ifBlank { konum },
+            adlar = if (cevir == null) VakitHesap.ADLAR else Array(6) { cevir(VakitHesap.ADLAR[it]) },
+            yonelmeYazi = cevir?.invoke(VakitHesap.ADLAR[d.sonrakiIndex]), vurgulu = vakitler == null)
     }
 
     private fun yenile(ctx: Context, m: AppWidgetManager, id: Int, t: Tanim, v: WidgetCizim.Veri, hedef: Long, uyari: Boolean, kay: WidgetCizim.Kaynak) {

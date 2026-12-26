@@ -13,10 +13,12 @@ object WidgetCizim {
         val saat: Array<String>, val dk: IntArray, val simdi: Int,
         val sonraki: Int, val bulunulan: Int,
         val gun: Int, val ayYil: String, val gunAdi: String,
-        val hicri: String, val hicriKisa: String, val il: String
+        val hicri: String, val hicriKisa: String, val il: String,
+        /** Uygulama içi görünüm başka dildeyse çevrilmiş adlar; başka gün seçiliyse sıradaki vakit vurgulanmaz */
+        val adlar: Array<String> = VakitHesap.ADLAR, val yonelmeYazi: String? = null, val vurgulu: Boolean = true
     ) {
         val ad get() = VakitHesap.ADLAR[sonraki]
-        val yonelme get() = VakitHesap.YONELME[sonraki]
+        val yonelme get() = yonelmeYazi ?: VakitHesap.YONELME[sonraki]
         val sonraSaat get() = saat[sonraki]
         /** sıradakinden sonraki vakit: "Yatsı 19:15" */
         val ikinci get() = ((sonraki + 1) % 6).let { VakitHesap.ADLAR[it] + " " + saat[it] }
@@ -66,8 +68,7 @@ object WidgetCizim {
     }
 
     /** enPx x boyPx: widget'ın ekrandaki boyutu; olcek: resmin küçültme oranı (bellek için) */
-    fun ciz(t: Tasarim, enPx: Int, boyPx: Int, yog: Float, v: Veri, kaynak: Kaynak): Sonuc {
-        val azami = 900_000f
+    fun ciz(t: Tasarim, enPx: Int, boyPx: Int, yog: Float, v: Veri, kaynak: Kaynak, azami: Float = 900_000f): Sonuc {
         val kucult = min(1f, sqrt(azami / (enPx.toFloat() * boyPx)))
         val bmp = Bitmap.createBitmap((enPx * kucult).roundToInt().coerceAtLeast(1), (boyPx * kucult).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val o = olcu(t, enPx, boyPx, yog)
@@ -142,8 +143,8 @@ object WidgetCizim {
         fun vakitler(w: Float, y: Float, v: Veri, ad: String = "#FFFFFF", saat: String = "#FFFFFF", vurgu: String = "#FFD98A", adA: Float = .8f) {
             val k = w / 6 * .965f; val x0 = (w - k * 6) / 2
             for (i in 0 until 6) {
-                val x = x0 + k * (i + .5f); val a = i == v.sonraki
-                yaz(VakitHesap.ADLAR[i], x, y, if (a) KALIN else DUZ, 10.5f, if (a) vurgu else ad, if (a) 1f else adA, 0)
+                val x = x0 + k * (i + .5f); val a = v.vurgulu && i == v.sonraki
+                yaz(v.adlar[i], x, y, if (a) KALIN else DUZ, 10.5f, if (a) vurgu else ad, if (a) 1f else adA, 0, enCok = k - 2)
                 yaz(v.saat[i], x, y + 17, SAAT, 14f, if (a) vurgu else saat, 1f, 0)
             }
         }

@@ -87,6 +87,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var sayacRenk = Color.BLACK
     private var sayacAlt: TextView? = null
     private var halka: HalkaView? = null
+    /** Üst bölümdeki cami fotoğraflı görünümler */
+    private var fotoGorunumler: List<FotoVakitView> = emptyList()
     private var cizilenVakit = -2
     private var cizilenGun: LocalDate? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -398,7 +400,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (medya == null) siraliDur()
         runCatching { tts?.stop(); trTts?.stop() }
         tanimaDurdur()
-        acilisKaldir()
+        acilisKaldir(); havaIpucuKapat()
         handler.removeCallbacks(tik)
         sensorKapat()
         durakZaman = SystemClock.uptimeMillis()
@@ -409,6 +411,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onBackPressed() {
         if (tanitimOrtu != null) { tanitimKapat(); return }
         if (karsilamaOrtu != null) { if (karsilamaGuncelleme) karsilamaBitir() else if (karsilamaAdim > 0) { karsilamaAdim--; karsilamaCiz() } else finish(); return }
+        if (havaIpucu != null) { havaIpucuKapat(1000); return }
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
         if (yatayKapat()) return
@@ -957,6 +960,72 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.post { goster(); ortu.animate().alpha(1f).setDuration(250).start() }
     }
 
+    // ------------------------------------------------------------------ hava durumu ipucu (kurulumda bir kez)
+    private var havaIpucu: View? = null
+    /** Üst bölümün "Kaydır" ipucu bu ana kadar ekranda: iki ipucu üst üste gelmesin */
+    private var kaydirIpucuBitis = 0L
+    private var havaIpucuAni = 0L
+
+    /** Hava yüklenince çağrılır: karşılama, tanıtım, izin pencereleri ve öteki ipucu bitene kadar bekler */
+    private fun havaIpucuBekle(hedef: View) {
+        if (tanitimGoruldu("hava")) return
+        lateinit var bak: Runnable
+        var hazir = 0
+        bak = Runnable {
+            if (tanitimGoruldu("hava") || havaIpucu != null || !hedef.isAttachedToWindow || isFinishing) return@Runnable
+            val r = android.graphics.Rect()
+            val uygun = sayfa == Sayfa.VAKIT && onPlanda && hasWindowFocus() && karsilamaOrtu == null && tanitimOrtu == null && acilisOrtu == null &&
+                tanitimGoruldu("ana") && SystemClock.uptimeMillis() > kaydirIpucuBitis && hedef.width > 0 &&
+                hedef.getGlobalVisibleRect(r) && r.height() >= hedef.height
+            // Ekran bir an sakin kalsın, sonra göster
+            if (uygun) hazir++ else hazir = 0
+            if (hazir >= 3) havaIpucuGoster(hedef) else handler.postDelayed(bak, 600)
+        }
+        handler.postDelayed(bak, 600)
+    }
+
+    private fun havaIpucuGoster(hedef: View) {
+        val zemin = Color.parseColor("#1F3A5F"); val ok = dp(9)
+        val balon = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; elevation = dpf(10) }
+        val ucgen = object : View(this) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = zemin }
+            override fun onDraw(c: Canvas) { c.drawPath(Path().apply { moveTo(0f, height.toFloat()); lineTo(width / 2f, 0f); lineTo(width.toFloat(), height.toFloat()); close() }, p) }
+        }
+        val metin = yazi("Yarının ve diğer günlerin havası için buraya dokun", 14.5f, Color.WHITE, true).apply {
+            background = yuvarlak(zemin, dpf(14)); setPadding(dp(14), dp(11), dp(14), dp(11)); setLineSpacing(dpf(2), 1f)
+            maxWidth = minOf(dp(250), kok.width - dp(32))
+        }
+        val okLp = LinearLayout.LayoutParams(ok * 2, ok)
+        balon.addView(ucgen, okLp); balon.addView(metin, LinearLayout.LayoutParams(-2, -2))
+        // Dokunuş alttaki sayfaya geçer, ipucu yalnızca kapanır: havaya dokunan doğrudan hava sayfasını açar
+        val ortu = object : FrameLayout(this) {
+            override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) havaIpucuKapat(1000)
+                return false
+            }
+        }
+        ortu.addView(balon, FrameLayout.LayoutParams(-2, -2))
+        Ceviri.uygula(this, metin)
+        kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
+        havaIpucu = ortu; havaIpucuAni = SystemClock.uptimeMillis()
+        val a = IntArray(2); kok.getLocationInWindow(a); val b = IntArray(2); hedef.getLocationInWindow(b)
+        balon.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val orta = b[0] - a[0] + hedef.paddingLeft + (hedef.width - hedef.paddingLeft) / 2
+        val x = (orta - balon.measuredWidth / 2).coerceIn(dp(12), maxOf(dp(12), kok.width - dp(12) - balon.measuredWidth))
+        okLp.leftMargin = (orta - x - ok).coerceIn(dp(14), maxOf(dp(14), balon.measuredWidth - dp(14) - 2 * ok))
+        balon.translationX = x.toFloat(); balon.translationY = (b[1] - a[1] + hedef.height + dp(2)).toFloat()
+        balon.alpha = 0f; balon.animate().alpha(1f).setDuration(250).start()
+        balon.announceForAccessibility(metin.text)
+    }
+
+    /** okundu: ipucu en az bu kadar (ms) göründüyse bir daha çıkmaz; hemen kapandıysa sonraki açılışta yeniden çıkar */
+    private fun havaIpucuKapat(okundu: Long = 3000) {
+        val o = havaIpucu ?: return
+        havaIpucu = null
+        if (SystemClock.uptimeMillis() - havaIpucuAni > okundu) getSharedPreferences("tanitim", MODE_PRIVATE).edit().putBoolean("hava", true).apply()
+        o.animate().alpha(0f).setDuration(160).withEndAction { kok.removeView(o) }.start()
+    }
+
     private var acilisOrtu: View? = null
 
     // ------------------------------------------------------------------ reklam alanları
@@ -1002,7 +1071,8 @@ class MainActivity : Activity(), SensorEventListener {
             Sayfa.DUALAR -> HayirKapisi.gorev(this, "dua")
             else -> {}
         }
-        sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; pusula = null; kibleDurum = null; zikirKutu = null
+        havaIpucuKapat()
+        sayacEtiket = null; sayacYazi = null; sayacAlt = null; halka = null; fotoGorunumler = emptyList(); pusula = null; kibleDurum = null; zikirKutu = null
         icerik.removeAllViews()
         val v = when (s) {
             Sayfa.VAKIT -> anaSayfa()
@@ -1695,7 +1765,8 @@ class MainActivity : Activity(), SensorEventListener {
         fun havaGoster(v: Hava.Veri) {
             havaYazi.text = "${Hava.simge(v.kod)} ${v.sicak}° · ${Hava.ad(v.kod)}"
             havaYazi.visibility = View.VISIBLE
-            havaYazi.setOnClickListener { havaSayfasi(v) }
+            havaYazi.setOnClickListener { havaIpucuKapat(1000); havaSayfasi(v) }
+            havaIpucuBekle(havaYazi)
         }
         Hava.onbellek(this)?.let { havaGoster(it) } ?: Hava.yukle(this) { v ->
             if (v != null) runOnUiThread { if (havaYazi.isAttachedToWindow) havaGoster(v) }
@@ -1765,22 +1836,56 @@ class MainActivity : Activity(), SensorEventListener {
         tanitimHedef["sayac"] = ustKaydir
         ustKaydir.ekle(FrameLayout(this).apply { addView(halkaKutu, FrameLayout.LayoutParams(-1, dp(200), Gravity.CENTER)) })
         ustKaydir.ekle(gunZamanlari(vakitler, bugunMu))
+        // Cami fotoğraflı görünümler (aynı adlı widget'ların tasarımı)
+        fotoGorunumler = listOf(FotoVakit.MINARELER, FotoVakit.HILAL).map { FotoVakitView(this, it) }
+        fotoGorunumler.forEach { ustKaydir.ekle(it) }
+        val fotolar = fotoGorunumler
+        fun fotoKur() {
+            val cevir: ((String) -> String)? = if (!Ceviri.acik(this)) null else { s -> Ceviri.t(this, s) { fotoKur() } }
+            val v = YeniWidgetlar.veri(durum, ayar, ayar.konumAdi.replace(" (Konumum)", ""), if (bugunMu) null else seciliGun, if (bugunMu) null else vakitler, cevir)
+            fotolar.forEach { it.kur(v) }
+        }
+        fotoKur()
+        ustKaydir.kaydi = { fotolar.forEach { it.hazirla() } }
+        // Son kalınan görünümle açılır
+        ustKaydir.basla(FotoVakit.SIRA.indexOf(ayar.anaGorunum).coerceAtLeast(0))
         basKutu.addView(ustKaydir, LinearLayout.LayoutParams(-1, -2))
-        // Sekmeler: iki sayfa olduğunu açıkça gösterir, dokununca geçer
+        // Sekmeler: başka sayfalar olduğunu açıkça gösterir, dokununca geçer
         val sekmeler = LinearLayout(this).apply { gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(20), dp(1), CIZGI); setPadding(dp(4), dp(4), dp(4), dp(4)) }
         // Renkler şimdiden alınır: sekme sonradan değişince de üst bölümün renkleriyle çizilsin
         val sVurgu = VURGU; val sVurguYazi = VURGU_YAZI; val sYazi2 = YAZI2
+        // Dar ekranda ya da büyük yazıda sekmeler satıra sığsın diye adlar kısalır
+        val sekmeAlani = resources.displayMetrics.widthPixels - dp(if (basModu) 64 else 32) - dp(8) - 2 * dp(40)
+        val sekmeAdlari = listOf(listOf("⏱  Vakit sayacı", "☾  Günün zamanları"), listOf("⏱  Sayaç", "☾  Zamanlar"), listOf("⏱", "☾")).let { l ->
+            l.firstOrNull { ikisi -> ikisi.sumOf { ad -> (yazi(Ceviri.t(this, ad), 13f, sYazi2, true).let { it.paint.measureText(it.text.toString()) } + dp(24)).toInt() + 1 } <= sekmeAlani } ?: l.last()
+        }
         fun sekmeCiz(s: Int) {
             sekmeler.removeAllViews()
-            listOf("⏱  Vakit sayacı", "☾  Günün zamanları").forEachIndexed { i, ad ->
+            sekmeAdlari.forEachIndexed { i, ad ->
                 sekmeler.addView(yazi(ad, 13f, if (i == s) sVurguYazi else sYazi2, i == s).apply {
                     gravity = Gravity.CENTER; setPadding(dp(12), dp(6), dp(12), dp(6))
                     background = if (i == s) yuvarlak(sVurgu, dpf(16)) else null
-                    setOnClickListener { ustKaydir.git(i); sekmeCiz(i) }
+                    if (sekmeAdlari[0].length < 3) contentDescription = if (i == 0) "Vakit sayacı" else "Günün zamanları"
+                    setOnClickListener { ustKaydir.git(i) }
                 })
             }
+            // Fotoğraflı görünümler: küçük yuvarlak resim, seçilince çevresi boyanır
+            fotolar.forEachIndexed { j, _ ->
+                val i = 2 + j
+                sekmeler.addView(FrameLayout(this).apply {
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageBitmap(FotoVakit.kucuk(this@MainActivity, j == 0, dp(26)))
+                        setPadding(dp(3), dp(3), dp(3), dp(3))
+                        if (i == s) background = yuvarlak(sVurgu, dpf(16))
+                    }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+                    contentDescription = if (j == 0) "Işıklı minareler" else "Hilal ve cami"
+                    isSelected = i == s
+                    setOnClickListener { ustKaydir.git(i) }
+                }, LinearLayout.LayoutParams(dp(40), dp(32)))
+            }
         }
-        sekmeCiz(0); ustKaydir.sayfaDegisti = { sekmeCiz(it) }
+        sekmeCiz(ustKaydir.sayfa)
+        ustKaydir.sayfaDegisti = { i -> sekmeCiz(i); FotoVakit.SIRA.getOrNull(i)?.let { if (it != ayar.anaGorunum) ayar.anaGorunum = it } }
         basKutu.addView(sekmeler, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(0); bottomMargin = dp(6) })
         // Koyu üst bölüm: yuvarlak köşeli kutu; gövde renklerine geri dönülür
         if (basModu) {
@@ -1793,7 +1898,8 @@ class MainActivity : Activity(), SensorEventListener {
         // İlk 3 açılışta: çember hafifçe kayıp ikinci sayfayı gösterir, bir ipucu belirir
         if (bugunMu) {
             val ip = getSharedPreferences("ipuclari", MODE_PRIVATE); val n = ip.getInt("gunZamani", 0)
-            if (n < 3 && !ipucuGosterildi && tanitimGoruldu("ana")) {
+            if (n < 3 && !ipucuGosterildi && ustKaydir.sayfa == 0 && tanitimGoruldu("ana")) {
+                kaydirIpucuBitis = SystemClock.uptimeMillis() + 7000
                 ipucuGosterildi = true; ip.edit().putInt("gunZamani", n + 1).apply()
                 val balon = yazi("Kaydır →  İşrak, Kuşluk, Teheccüd ve Seher vakitleri", 12.5f, VURGU_YAZI, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14)); setPadding(dp(14), dp(8), dp(14), dp(8)); alpha = 0f
@@ -2169,7 +2275,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (bugunMu && !tanitimGoruldu("ana") && karsilamaOrtu == null) handler.postDelayed({
             if (sayfa == Sayfa.VAKIT && tanitimOrtu == null && karsilamaOrtu == null) tanitimBaslat("ana", listOf(
                 Triple("konum", "Konumun", "Konumunu buradan değiştir; ilçeni de seçebilirsin."),
-                Triple("sayac", "Sıradaki vakit", "Sıradaki vakte kalan süre. Alttaki sekmeden ya da yana kaydırarak günün diğer zamanlarına bakabilirsin."),
+                Triple("sayac", "Sıradaki vakit", "Sıradaki vakte kalan süre. Yana kaydırarak ya da alttaki sekmeden günün diğer zamanlarına ve cami fotoğraflı görünümlere geçebilirsin. Hangisinde kalırsan uygulama onunla açılır."),
                 Triple("namaz", "Namazlarını işaretle", "Kıldığın vakte dokun. Basılı tutarsan kaza veya cemaatle seçeneği çıkar."),
                 Triple("hayir", "Hayır Kapısı", "Her gün küçük iyiliklerle puan topla, seriyi sürdür, rozet kazan."),
                 Triple("menu", "Menü", "Tüm bölümler burada: Ramazan, Namaz Rehberi, Kıble, Takvim ve diğerleri."),
@@ -2310,6 +2416,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         sayacYazi?.text = WidgetGuncelle.kalanYazi(d.sonrakiZaman - simdi)
         sayacAlt?.text = "◷ ${Ceviri.t(this, VakitHesap.ADLAR[d.sonrakiIndex])} • ${Alarmlar.saat(d.sonrakiZaman)}"
+        fotoGorunumler.forEach { it.guncelle(d.sonrakiZaman - simdi) }
         halka?.gece = d.sonrakiIndex == 0 || d.sonrakiIndex == 1 || d.simdikiIndex >= 4
         halka?.oran = (simdi - d.oncekiZaman).toFloat() / (d.sonrakiZaman - d.oncekiZaman).toFloat()
         halka?.let { h ->

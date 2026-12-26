@@ -38,6 +38,11 @@ class Ayarlar(ctx: Context) {
         get() = sp.getLong("sonGorulme", 0L)
         set(v) = sp.edit().putLong("sonGorulme", v).apply()
 
+    /** Ana sayfanın üstünde en son kalınan görünüm (FotoVakit.SIRA); uygulama onunla açılır. Senkrona girmez. */
+    var anaGorunum: String
+        get() = sp.getString("anaGorunum", "") ?: ""
+        set(v) = sp.edit().putString("anaGorunum", v).apply()
+
     /** Hicri tarih düzeltmesi (gün, -2..+2) */
     var hicriFark: Int
         get() = sp.getInt("hicriFark", 1)

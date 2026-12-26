@@ -1121,7 +1121,12 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private 
         orientation = android.widget.LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = android.view.Gravity.TOP
     }
     var sayfaDegisti: ((Int) -> Unit)? = null
+    /** Yana her kayışta çağrılır (görünür olan sayfa o an hazırlansın) */
+    var kaydi: (() -> Unit)? = null
     var sayfa = 0; private set
+    /** İlk yerleşimde (ve ekran dönünce) kaydırmadan bu sayfada durulur */
+    private var yerlestir = false
+    fun basla(i: Int) { sayfa = i; yerlestir = true }
     private var sonDokunma = 0L
     private var basX = 0f; private var basY = 0f; private var basScroll = 0
     private var yatayKaydirma = false
@@ -1174,6 +1179,7 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private 
                 val c = ic.getChildAt(k)
                 c.layoutParams.height = -2
                 val g = if (gen > 0) gen else maxOf(1, c.layoutParams.width)
+                if (gen > 0 && c.layoutParams.width != gen) { c.layoutParams.width = gen; ic.forceLayout() }
                 c.measure(MeasureSpec.makeMeasureSpec(g, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
                 sayfaH[k] = c.measuredHeight
             }
@@ -1203,11 +1209,19 @@ class SayfaliKaydirici(ctx: Context, private val aralikMs: Long = 6000, private 
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
+        if (w > 0 && w != ow) yerlestir = true
         if (w > 0 && w != ow) post {
             for (i in 0 until ic.childCount) ic.getChildAt(i).layoutParams.width = w
             ic.requestLayout(); scrollTo(sayfa * w, 0)
         }
     }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (yerlestir && width > 0 && ic.width >= ic.childCount * width) { yerlestir = false; scrollTo(sayfa * width, 0) }
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); kaydi?.invoke() }
 
     override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
         sonDokunma = android.os.SystemClock.uptimeMillis()
