@@ -97,9 +97,8 @@ class FotoVakitView(ctx: Context, private val tasarim: WidgetCizim.Tasarim) : Vi
 
     /** Kaydırıcıda görünen yere uzaklık (px): 0 tam karşıda, genişlikten azsa bir kısmı görünüyor */
     private fun uzaklik(): Int {
-        var x = left; var p = parent
-        while (p is View && p !is HorizontalScrollView) { x += p.left; p = p.parent }
-        return abs(x - ((p as? HorizontalScrollView)?.scrollX ?: x))
+        val kaydirici = parent?.parent as? HorizontalScrollView ?: return 0
+        return abs(left - kaydirici.scrollX)
     }
 
     /** Resim ancak bu görünüm ekrandaysa ya da bir kaydırma ötedeyse çizilir; hiç bakmayan için iş yapılmaz */
