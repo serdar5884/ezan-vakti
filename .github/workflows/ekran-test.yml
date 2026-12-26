@@ -58,7 +58,7 @@ jobs:
         if: always()
         run: |
           cd ekranlar
-          git init -q -b ekranlar-359-${{ inputs.api }}
+          git init -q -b ekranlar-359g-${{ inputs.api }}
           git config user.email ci@example.com; git config user.name ci
           git add -A; git commit -qm "ekranlar ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar-359-${{ inputs.api }}
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar-359g-${{ inputs.api }}

@@ -70,18 +70,12 @@ adb shell cmd alarm set-timezone Europe/Istanbul
 saat() { adb shell "date $1" >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
 
 adb shell wm size 1080x2460; adb shell wm density 440
-adb shell am force-stop $P; adb uninstall $P >/dev/null; adb install EzanVakti.apk >> ekranlar/kurulum.txt 2>&1
-saat 122618312026.00; kurulum; snap g1_acilis; gec; sleep 1; yaz "temiz kurulum: $(gorunum)"; kapat
-ac; sleep 7; snap g2_ana; yaz "yeniden açılış: $(gorunum)"
-dokun "Ramazan &"; sleep 4; snap g3_ramazan; dokun "Ana sayfa"; sleep 3; snap g4_donus
-git_ kuran; snap g5_kuran; git_ ayarlar; snap g6_ayarlar
+saat 122618312026.00; kurulum; gec; sleep 1; yaz "eski: $(gorunum)"
+dokun "Ana ekran sayacı ekle"; sleep 4; snap h1_liste; dokun "Ana Ekrana Ekle"; sleep 5; dokun "Add to home"; sleep 4
+adb shell input keyevent 3; sleep 4; snap h2_eski_widget; adb shell dumpsys package $P | grep versionName >> $KAYIT
+adb install -r EzanVakti.apk >> ekranlar/kurulum.txt 2>&1; sleep 15; snap h3_guncel_widget; adb shell dumpsys package $P | grep versionName >> $KAYIT
+ac; sleep 8; snap h4_ana; yaz "güncelleyen: $(gorunum)"; dokun "Ramazan &"; sleep 4; snap h5_ramazan; adb shell input keyevent 3; sleep 2; snap h6_widget
 dene() { a=$1; shift; kapat; adb shell am start -W -n $P/.WidgetDene "$@" >/dev/null 2>&1; sleep 3; snap $a; }
 for s in 0 1 2 3; do dene w_$s --es s $s --es kb 1.106; done
-kapat
-for w in WidgetKadran WidgetKartpostal WidgetYarim WidgetKemerliHilal; do
-  adb shell am start -n $P/.WidgetDene --es sabitle $w >/dev/null 2>&1; sleep 5; dokun "Add to home"; sleep 3
-done
-adb shell input keyevent 3; sleep 4; snap a1; adb shell input swipe 900 1200 150 1200 300; sleep 2; snap a2; sleep 62; snap a3
 adb logcat -d > /tmp/l.txt; grep -E "FATAL|YeniWidget|Error inflating|AppWidgetHostView" /tmp/l.txt | tail -40 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
-adb shell pidof $P > ekranlar/calisiyor.txt
