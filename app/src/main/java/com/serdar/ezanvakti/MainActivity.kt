@@ -8634,7 +8634,10 @@ class MainActivity : Activity(), SensorEventListener {
     private fun sesCal(l: List<SesParca>) {
         if (l.isEmpty()) { toast("Bu yerin kaydı yok"); return }
         if (dinliyor) tanimaDurdur()
-        EzberKayit.cal(l)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC   // ses tuşları (titreşimde de) medya sesini ayarlasın
+        if ((getSystemService(AUDIO_SERVICE) as? android.media.AudioManager)?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0)
+            toast("Telefonun medya sesi kapalı, ses tuşuyla açın")
+        EzberKayit.cal(l, hata = { m -> runOnUiThread { if (!isFinishing) toast(m) } })
     }
 
     /** ▶ düğmesi: dokununca verilen kaydı çalar */
