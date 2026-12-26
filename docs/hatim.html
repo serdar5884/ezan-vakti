@@ -123,7 +123,8 @@ const APK = 'https://github.com/serdar5884/ezan-vakti/releases/latest/download/E
 const DB = 'https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app';
 const API = 'AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w';
 const EN_FAZLA = 5;
-// Uygulamayla eşleşme ve yönetici onayı: ikisini de bilen uygulama sürümü herkese yayınlanıp yeni veritabanı kuralları girilince true yapılır
+// Uygulamayla eşleşme ve yönetici onayı düğmeleri: bunları bilen uygulama sürümü (1.0.360+) Play'de herkese ulaşınca true yapılır.
+// O zamana kadar yalnız yeni sürümün açtığı tarayıcıda (&tani=1) görünür.
 const ESLEME = false;
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -141,12 +142,14 @@ $('indir').href = PLAY || APK;
 function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('goster'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('goster'), 2600); }
 const bellek = {}; // depolama kapalıysa (gizli sekme) sayfa açık kaldıkça kimlik burada durur
 const ls = { al: k => { try { return localStorage.getItem(k) || bellek[k] || ''; } catch (e) { return bellek[k] || ''; } }, koy: (k, v) => { bellek[k] = v; try { localStorage.setItem(k, v); } catch (e) {} } };
+if (q.get('tani')) ls.koy('ev_yeni_uyg', '1');
+const esleme = () => ESLEME || !!ls.al('ev_yeni_uyg');
 // Uygulamayı açan bağlantı. Bu tarayıcıda cüz varsa uygulama da aynı kişiyi tanısın diye tarayıcının (anonim) kimliği
 // yalnız dokunma anında eklenir; bağlantı kopyalanıp paylaşılırsa içinde kimlik olmaz.
 function uygBagla(a, ek, hep) {
   a.href = uygLink(ek);
   a.onclick = () => {
-    const y = ESLEME && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
+    const y = esleme() && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
     a.href = uygLink(ek + (y ? '&kimlik=' + encodeURIComponent(y) : '') + (hep ? '&tani=1' : ''));
     setTimeout(() => { a.href = uygLink(ek); }, 1500);
   };
@@ -283,7 +286,7 @@ let taniNo = 0;
 const kucuk = s => String(s || '').trim().toLocaleLowerCase('tr');
 function taniCiz(c) {
   const k = $('taniKart'); k.style.display = 'none'; k.innerHTML = '';
-  $('uygTani').style.display = ESLEME && android && q.get('tani') && cuzum(c).length ? 'block' : 'none';
+  $('uygTani').style.display = esleme() && android && q.get('tani') && cuzum(c).length ? 'block' : 'none';
   if (cuzum(c).length || !uid) return;
   const t = (h.talepler || {})[uid], ad = kucuk(ls.al('ev_isim'));
   const uygun = n => c[n] && c[n].cihaz && c[n].durum !== 1;
@@ -299,8 +302,8 @@ function taniCiz(c) {
     btn('Vazgeç', 'button', () => talep(0)).classList.add('ikinci'); return;
   }
   yaz(hepsi + '. cüz senin mi?', '“' + (v.isim || 'İsimsiz') + '” adına alınmış, ama bu tarayıcıdan değil. '
-    + (ESLEME ? 'Seninse kendini tanıt, yeniden cüz alman gerekmez.' : 'Aldığın yerde (öbür tarayıcı ya da uygulama) açarsan orada tanınırsın. Olmuyorsa yöneticiden bu cüzü boşaltmasını iste, sonra buradan yeniden al.'));
-  if (!ESLEME) return;
+    + (esleme() ? 'Seninse kendini tanıt, yeniden cüz alman gerekmez.' : 'Aldığın yerde (öbür tarayıcı ya da uygulama) açarsan orada tanınırsın. Olmuyorsa yöneticiden bu cüzü boşaltmasını iste, sonra buradan yeniden al.'));
+  if (!esleme()) return;
   if (android) uygBagla(btn('Uygulamadan almıştım', 'a'), '', true);
   btn('Yöneticinin onayına gönder', 'button', () => talep(n));
 }
