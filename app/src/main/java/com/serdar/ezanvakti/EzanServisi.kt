@@ -16,6 +16,9 @@ class EzanServisi : Service() {
     companion object {
         const val KANAL = "ezan_okunuyor"
         private const val ID = 50
+        /** Şu an ezan okunuyor mu (sesli uyarı üstüne konuşmasın) */
+        @Volatile var okunuyor = false
+            private set
         val MAKAMLAR = arrayOf("Sabâ", "Râst", "Hicâz", "Segâh", "Uşşâk")
         val ADLAR = arrayOf("Sabah (İmsak)", "Öğle", "İkindi", "Akşam", "Yatsı")
 
@@ -156,6 +159,7 @@ class EzanServisi : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(ID, n)
 
+        okunuyor = true
         oynatici?.release()
         // Müzik vb. çalıyorsa ezan süresince dursun
         val aa = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -178,6 +182,7 @@ class EzanServisi : Service() {
     }
 
     private fun bitir() {
+        okunuyor = false
         oynatici?.let { runCatching { it.stop() }; it.release() }
         oynatici = null
         odak?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; odak = null
@@ -187,6 +192,7 @@ class EzanServisi : Service() {
     }
 
     override fun onDestroy() {
+        okunuyor = false
         oynatici?.release(); oynatici = null
         odak?.let { runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) } }; odak = null
         oturum?.let { runCatching { it.isActive = false; it.release() } }; oturum = null
