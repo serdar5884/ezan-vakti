@@ -19,6 +19,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(
 .kart{background:var(--kart);border:1px solid rgba(184,134,47,.25);border-radius:26px;padding:24px 18px;box-shadow:0 20px 50px -24px rgba(31,107,74,.35);margin-bottom:14px}
 .bas{text-align:center}
 .logo{width:64px;height:64px;border-radius:18px}
+.logo.grup{width:104px;height:104px;border-radius:50%;object-fit:cover}
 .ust{color:var(--altin);font-weight:700;letter-spacing:2px;font-size:12px;margin-top:12px}
 h1{font-family:Georgia,serif;font-size:27px;margin:6px 0 2px}
 .ar{font-family:'Amiri','Scheherazade New',serif;font-size:24px;color:var(--yesil);margin:4px 0}
@@ -68,7 +69,7 @@ input:focus{border-color:var(--yesil)}
 <body>
 <div class="kap">
   <div class="kart bas">
-    <img class="logo" src="logo.png" alt="Ezan Vaktim">
+    <img class="logo" id="logo" src="logo.png" alt="Ezan Vaktim">
     <div class="ust">HATİM HALKASI</div>
     <h1 id="ad">Hatim halkası</h1>
     <div class="ar">خَتْمُ الْقُرْآن</div>
@@ -122,7 +123,8 @@ const APK = 'https://github.com/serdar5884/ezan-vakti/releases/latest/download/E
 const DB = 'https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app';
 const API = 'AIzaSyCSY3GDXeBz6gWuQu3hd1Nc77hh5ShCF8w';
 const EN_FAZLA = 5;
-// Uygulamayla eşleşme ve yönetici onayı: ikisini de bilen uygulama sürümü herkese yayınlanıp yeni veritabanı kuralları girilince true yapılır
+// Uygulamayla eşleşme ve yönetici onayı düğmeleri: bunları bilen uygulama sürümü (1.0.360+) Play'de herkese ulaşınca true yapılır.
+// O zamana kadar yalnız yeni sürümün açtığı tarayıcıda (&tani=1) görünür.
 const ESLEME = false;
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -140,12 +142,14 @@ $('indir').href = PLAY || APK;
 function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('goster'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('goster'), 2600); }
 const bellek = {}; // depolama kapalıysa (gizli sekme) sayfa açık kaldıkça kimlik burada durur
 const ls = { al: k => { try { return localStorage.getItem(k) || bellek[k] || ''; } catch (e) { return bellek[k] || ''; } }, koy: (k, v) => { bellek[k] = v; try { localStorage.setItem(k, v); } catch (e) {} } };
+if (q.get('tani')) ls.koy('ev_yeni_uyg', '1');
+const esleme = () => ESLEME || !!ls.al('ev_yeni_uyg');
 // Uygulamayı açan bağlantı. Bu tarayıcıda cüz varsa uygulama da aynı kişiyi tanısın diye tarayıcının (anonim) kimliği
 // yalnız dokunma anında eklenir; bağlantı kopyalanıp paylaşılırsa içinde kimlik olmaz.
 function uygBagla(a, ek, hep) {
   a.href = uygLink(ek);
   a.onclick = () => {
-    const y = ESLEME && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
+    const y = esleme() && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
     a.href = uygLink(ek + (y ? '&kimlik=' + encodeURIComponent(y) : '') + (hep ? '&tani=1' : ''));
     setTimeout(() => { a.href = uygLink(ek); }, 1500);
   };
@@ -212,6 +216,15 @@ async function yukle() {
   if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; return; }
   ciz();
 }
+// Grup resmi (varsa logonun yerine): uygulamadan eklenir, resimler/KOD altında base64 JPEG durur
+let resimT = 0;
+async function resimCiz() {
+  const t = +h.resim || 0; if (t === resimT) return; resimT = t;
+  const e = $('logo'); let m = null;
+  if (t) try { m = await (await fetch(DB + '/resimler/' + kod + '.json')).json(); } catch (x) { resimT = 0; }
+  const var_ = typeof m === 'string' && /^\/9j\/[A-Za-z0-9+/=]+$/.test(m);
+  e.src = var_ ? 'data:image/jpeg;base64,' + m : 'logo.png'; e.alt = var_ ? 'Grup resmi' : 'Ezan Vaktim'; e.classList.toggle('grup', var_);
+}
 function cuzler() { const c = h.cuzler || {}; const m = {}; if (Array.isArray(c)) c.forEach((v, i) => { if (v) m[i] = v; }); else for (const k in c) if (c[k]) m[k] = c[k]; return m; }
 function uyeler() { return Object.entries(h.uyeler || {}).filter(([, u]) => u).map(([id, u]) => ({ id, isim: u.isim || 'İsimsiz', cuzler: String(u.cuzler || '').split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 30), uid: u.uid || '' })); }
 // Bu tarayıcının sahibine ait cüzler [no, kayıt] ve kişi kaydı
@@ -226,7 +239,7 @@ function ciz() {
   const biten = Object.values(c).filter(x => x.durum === 1).length;
   $('bar').style.width = (biten / 30 * 100) + '%';
   $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
-  sureCiz(c);
+  sureCiz(c); resimCiz();
   $('durum').textContent = benim.length ? 'Hoş geldin' + (adim && adim !== 'İsimsiz' ? ' ' + adim : '') + '. ' + (benim.every(([, v]) => v.durum === 1) ? 'Okuman tamam, Allah kabul etsin.' : 'Okuyunca aşağıdan "Okudum"a dokun.')
     : tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
     : tur === 'atama' ? 'Adını seç, sana ayrılan cüzleri kabul et.' : 'Boş bir cüze dokunup al; okuyunca "Okudum" de.';
@@ -273,7 +286,7 @@ let taniNo = 0;
 const kucuk = s => String(s || '').trim().toLocaleLowerCase('tr');
 function taniCiz(c) {
   const k = $('taniKart'); k.style.display = 'none'; k.innerHTML = '';
-  $('uygTani').style.display = ESLEME && android && q.get('tani') && cuzum(c).length ? 'block' : 'none';
+  $('uygTani').style.display = esleme() && android && q.get('tani') && cuzum(c).length ? 'block' : 'none';
   if (cuzum(c).length || !uid) return;
   const t = (h.talepler || {})[uid], ad = kucuk(ls.al('ev_isim'));
   const uygun = n => c[n] && c[n].cihaz && c[n].durum !== 1;
@@ -289,8 +302,8 @@ function taniCiz(c) {
     btn('Vazgeç', 'button', () => talep(0)).classList.add('ikinci'); return;
   }
   yaz(hepsi + '. cüz senin mi?', '“' + (v.isim || 'İsimsiz') + '” adına alınmış, ama bu tarayıcıdan değil. '
-    + (ESLEME ? 'Seninse kendini tanıt, yeniden cüz alman gerekmez.' : 'Aldığın yerde (öbür tarayıcı ya da uygulama) açarsan orada tanınırsın. Olmuyorsa yöneticiden bu cüzü boşaltmasını iste, sonra buradan yeniden al.'));
-  if (!ESLEME) return;
+    + (esleme() ? 'Seninse kendini tanıt, yeniden cüz alman gerekmez.' : 'Aldığın yerde (öbür tarayıcı ya da uygulama) açarsan orada tanınırsın. Olmuyorsa yöneticiden bu cüzü boşaltmasını iste, sonra buradan yeniden al.'));
+  if (!esleme()) return;
   if (android) uygBagla(btn('Uygulamadan almıştım', 'a'), '', true);
   btn('Yöneticinin onayına gönder', 'button', () => talep(n));
 }
