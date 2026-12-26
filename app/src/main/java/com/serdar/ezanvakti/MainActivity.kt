@@ -7655,7 +7655,10 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezBitirBtn: View? = null
     private var ezKayitliDeger = 0                      // oturum geçmişine en son yazılan kelime sayısı
     private var ezTekrarNolar: Set<Int>? = null         // "Hataları tekrarla": yalnız bu ayetler çalışılır
-    private val EZ_YANLIS = Color.parseColor("#E5484D"); private val EZ_ATLANAN = Color.parseColor("#E8912D"); private val EZ_NOT = Color.parseColor("#9B6BDF")
+    // Koyu temada yazılar okunsun diye hata renklerinin açık tonları
+    private val EZ_YANLIS get() = Color.parseColor(if (tema.koyu) "#FF9A9A" else "#E5484D")
+    private val EZ_ATLANAN get() = Color.parseColor(if (tema.koyu) "#FFBE73" else "#E8912D")
+    private val EZ_NOT get() = Color.parseColor(if (tema.koyu) "#CDB0FF" else "#9B6BDF")
     private val EZ_DOGRU get() = if (tema.koyu) Color.parseColor("#7BD88F") else Color.parseColor("#1E8E3E")
     private fun ezTurRenk(t: EzberHata.Tur) = when (t) { EzberHata.Tur.YANLIS -> EZ_YANLIS; EzberHata.Tur.ATLANAN -> EZ_ATLANAN; EzberHata.Tur.NOT -> EZ_NOT }
     private fun saydam(renk: Int, alfa: Int) = (renk and 0x00FFFFFF) or (alfa shl 24)
@@ -7846,7 +7849,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val (renk, yaz) = when {
                     yn > 0 -> EZ_YANLIS to "${yn + at} hata"
                     at > 0 -> EZ_ATLANAN to "$at atlama"
-                    !okundu -> YAZI2 to "Okunmadı"
+                    !okundu -> YAZI2 to (if (s.grupNo.size <= 4) "Okunmadı" else "–")
                     nt > 0 -> EZ_NOT to "$nt not"
                     else -> EZ_DOGRU to "Hatasız"
                 }
@@ -7948,7 +7951,7 @@ class MainActivity : Activity(), SensorEventListener {
         val c = kart(14)
         c.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(yazi("${s.grupNo[e.grup]}. ${k.birim}", 12f, Color.WHITE, true).apply { background = yuvarlak(renk, dpf(11)); setPadding(dp(10), dp(4), dp(10), dp(4)) },
+            addView(yazi("${s.grupNo[e.grup]}. ${k.birim}", 12f, if (tema.koyu) Color.parseColor("#1A1A1A") else Color.WHITE, true).apply { background = yuvarlak(renk, dpf(11)); setPadding(dp(10), dp(4), dp(10), dp(4)) },
                 LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(9) })
             addView(yazi(e.baslik, 15.5f, renk, true).apply { typeface = yaziKalin }, LinearLayout.LayoutParams(0, -2, 1f))
         })
@@ -7987,19 +7990,22 @@ class MainActivity : Activity(), SensorEventListener {
             c.addView(yazi("$m ›", 13f, VURGU, true).apply { setPadding(dp(10), dp(8), dp(10), dp(8)); background = yuvarlak(saydam(VURGU, 0x14), dpf(10)); setOnClickListener { ac() } }, lp(ust = 9))
         }
         val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        // Dar ekranda ya da büyük yazıda üç düğme yan yana sığmaz: simge üstte, yazı altta
+        val dar = resources.configuration.let { it.screenWidthDp / it.fontScale } < 360f
         fun eylem(res: Int, m: String, tikla: () -> Unit) {
             alt.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4))
-                addView(ezIkon(res, VURGU), LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(4) })
-                addView(yazi(m, 12.5f, VURGU, true)); contentDescription = m
+                if (dar) orientation = LinearLayout.VERTICAL
+                addView(ezIkon(res, VURGU), LinearLayout.LayoutParams(dp(17), dp(17)).apply { if (dar) bottomMargin = dp(3) else marginEnd = dp(4) })
+                addView(yazi(m, if (dar) 12f else 12.5f, VURGU, true).apply { gravity = Gravity.CENTER }); contentDescription = m
                 setOnClickListener { tikla() }
-            }, LinearLayout.LayoutParams(-2, -2))
-            alt.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            }, if (dar) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-2, -2))
+            if (!dar) alt.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         }
         eylem(R.drawable.ez_ses, "Doğrusunu dinle") { EzberKayit.durdur(); k.dogruDinle(e) }
         k.kendiSes(e)?.let { p -> eylem(R.drawable.ez_cal, "Kendi sesiniz") { medyaDurdur(); sesCal(listOf(p)) } }
         if (k.dogruOkudum != null && e.tur != EzberHata.Tur.NOT) eylem(R.drawable.ez_tik, if (e.fazla) "Fazla okumadım" else "Doğru okudum") { dogruSay() }
-        if (alt.childCount > 2) alt.removeViewAt(alt.childCount - 1)
+        if (!dar && alt.childCount > 2) alt.removeViewAt(alt.childCount - 1)
         c.addView(alt, lp(ust = 6))
         return c
     }
