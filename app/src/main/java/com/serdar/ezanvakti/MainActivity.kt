@@ -14041,7 +14041,7 @@ class MainActivity : Activity(), SensorEventListener {
         val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sol.addView(yazi("$biten / 30 cüz okundu", 17f, YAZI, true))
-        sol.addView(yazi("$alinan cüz alındı" + if (h.hatim > 0) "  ·  ${h.hatim} hatim tamamlandı" else "", 12.5f, YAZI2), lp(ust = 2))
+        if (h.hatim > 0) sol.addView(yazi("${h.hatim} hatim tamamlandı", 12.5f, YAZI2), lp(ust = 2))
         OrtakHatim.kalanGun(h)?.let { kalan ->
             val tarih = OrtakHatim.bitisGunu(h).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale("tr")))
             val (benimCuz, benimSayfa) = OrtakHatim.kalanSayfa(this, h)
@@ -14062,6 +14062,14 @@ class MainActivity : Activity(), SensorEventListener {
         bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
         ozet.addView(bar, lp(-1, dp(8), ust = 10))
         bar.post { dolu.layoutParams.width = bar.width * biten / 30; dolu.requestLayout() }
+        // Alınan: okunanlar da içinde, birine ayrılmış ya da alınmış bütün cüzler
+        val sayi = LinearLayout(this)
+        listOf("Alınan: $alinan cüz" to ((VURGU and 0x00FFFFFF) or 0x24000000), "Alınmayan: ${30 - alinan} cüz" to CIZGI).forEachIndexed { i, (metin, zemin) ->
+            sayi.addView(yazi(metin, 13.5f, YAZI, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(zemin, dpf(12)); setPadding(dp(6), dp(7), dp(6), dp(7))
+            }, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(8) })
+        }
+        ozet.addView(sayi, lp(ust = 10))
         val dg = LinearLayout(this)
         dg.addView(yazi("Arkadaşlarını davet et", 14f, VURGU_YAZI, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(VURGU, dpf(14)); setPadding(dp(8), dp(10), dp(8), dp(10))

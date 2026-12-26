@@ -29,13 +29,15 @@ h2{font-size:17px;margin-bottom:10px}
 label{display:block;font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--yesil);margin-bottom:6px}
 input{width:100%;padding:14px 15px;border:1.5px solid var(--cizgi);border-radius:14px;font-size:16px;background:#fff;color:var(--yazi);outline:none}
 input:focus{border-color:var(--yesil)}
-.izgara{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:6px}
+.izgara{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:6px}
 .c{border-radius:13px;padding:9px 2px 7px;text-align:center;background:#efe9d8;border:1.5px solid transparent;cursor:pointer;user-select:none;min-height:58px}
-.c b{display:block;font-size:18px}.c small{display:block;font-size:10px;color:var(--yazi2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.c b{display:block;font-size:18px}.c small{display:block;font-size:10px;line-height:1.25;max-height:2.5em;color:var(--yazi2);overflow:hidden;margin-top:2px}
+.c small span{display:inline-block;vertical-align:top;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c.alindi{background:#d6e9df}.c.okundu{background:#efd9ad}.c.okundu small{color:#6b4c12}
 .c.benim{border-color:var(--yesil);background:#fff;box-shadow:0 0 0 3px rgba(31,107,74,.15)}
 .c.kilit{cursor:default}
 .c.sec{background:var(--yesil);color:#fff}.c.sec small{color:#e4f2ea}
+.sayi{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}.sayi span{padding:6px 13px;border-radius:20px;font-size:13.5px;background:#d6e9df}.sayi span+span{background:#efe9d8}
 .sure{font-size:13.5px;margin-top:6px;color:var(--yazi2)}.sure.yakin{color:#b03a2e;font-weight:700}
 .bc a.oku{color:var(--yesil);font-weight:700;font-size:14px;text-decoration:none;padding:10px 6px}
 .lej{display:flex;gap:14px;justify-content:center;font-size:12.5px;color:var(--yazi2);margin-top:10px}
@@ -45,11 +47,11 @@ input:focus{border-color:var(--yesil)}
 .btn.ikinci{background:#fff;color:var(--yesil);border:1.5px solid var(--yesil);box-shadow:none}
 .btn:disabled{opacity:.45}
 .benimler{display:none}
-.bc{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--cizgi)}
+.bc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 4px;border-bottom:1px solid var(--cizgi)}
 .bc:last-child{border-bottom:0}
 .bc .no{width:44px;height:44px;border-radius:50%;background:var(--yesil);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:none}
 .bc.ok .no{background:var(--altin)}
-.bc .bilgi{flex:1}.bc .bilgi small{display:block;color:var(--yazi2);font-size:12.5px}
+.bc .bilgi{flex:1 1 140px;min-width:0}.bc .isl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px;margin-left:auto}.bc .bilgi small{display:block;color:var(--yazi2);font-size:12.5px}
 .bc button{border:0;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px;cursor:pointer;background:var(--yesil);color:#fff;font-family:inherit}
 .bc button.bos{background:transparent;color:var(--yazi2);padding:10px 6px}
 .ad{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--cizgi);border-radius:15px;margin-bottom:8px;cursor:pointer;background:#fff}
@@ -76,6 +78,7 @@ input:focus{border-color:var(--yesil)}
     <div class="alt" id="durum">Halka bilgileri yükleniyor…</div>
     <div class="bar"><i id="bar"></i></div>
     <div class="alt" id="ilerleme"></div>
+    <div class="sayi" id="sayi" style="display:none"><span>Alınan: <b id="alinan"></b> cüz</span><span>Alınmayan: <b id="alinmayan"></b> cüz</span></div>
     <div class="sure" id="sure" style="display:none"></div>
   </div>
 
@@ -240,6 +243,9 @@ function ciz() {
   const biten = Object.values(c).filter(x => x.durum === 1).length;
   $('bar').style.width = (biten / 30 * 100) + '%';
   $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
+  // Alınan: okunanlar da içinde, birine ayrılmış ya da alınmış bütün cüzler
+  let alinan = 0; for (let n = 1; n <= 30; n++) if (c[n]) alinan++;
+  $('alinan').textContent = alinan; $('alinmayan').textContent = 30 - alinan; $('sayi').style.display = 'flex';
   sureCiz(c); resimCiz();
   $('durum').textContent = benim.length ? 'Hoş geldin' + (adim && adim !== 'İsimsiz' ? ' ' + adim : '') + '. ' + (benim.every(([, v]) => v.durum === 1) ? 'Okuman tamam, Allah kabul etsin.' : 'Okuyunca aşağıdan "Okudum"a dokun.')
     : tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
@@ -271,12 +277,14 @@ function benimCiz(c) {
     const d = document.createElement('div'); d.className = 'bc' + (v.durum === 1 ? ' ok' : '');
     d.innerHTML = '<div class="no">' + n + '</div><div class="bilgi"><b>' + n + '. cüz</b><small></small></div>';
     d.querySelector('small').textContent = v.durum === 1 ? 'Okundu · Allah kabul etsin' : 'Okuyunca "Okudum"a dokun';
-    const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; uygBagla(ok, '&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; d.appendChild(ok);
+    // Düğmeler tek grup: dar ekranda ya da büyük yazıda birlikte alt satıra iner, kartın dışına taşmaz.
+    const isl = document.createElement('div'); isl.className = 'isl'; d.appendChild(isl);
+    const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; uygBagla(ok, '&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; isl.appendChild(ok);
     if (v.durum !== 1) {
-      const b = document.createElement('button'); b.textContent = 'Okudum'; b.onclick = () => okudum(n, v); d.appendChild(b);
-      if (!v.uye || h.tur !== 'atama') { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
+      const b = document.createElement('button'); b.textContent = 'Okudum'; b.onclick = () => okudum(n, v); isl.appendChild(b);
+      if (!v.uye || h.tur !== 'atama') { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); isl.appendChild(b2); }
     } else {
-      const b = document.createElement('button'); b.className = 'bos'; b.textContent = 'Geri al'; b.onclick = () => geriAl(n, v); d.appendChild(b);
+      const b = document.createElement('button'); b.className = 'bos'; b.textContent = 'Geri al'; b.onclick = () => geriAl(n, v); isl.appendChild(b);
     }
     k.appendChild(d);
   });
@@ -387,7 +395,9 @@ function izgaraCiz(c, tur) {
     const secilir = davet && !v && benimSay < EN_FAZLA;
     d.className = 'c' + (v ? (v.durum === 1 ? ' okundu' : ' alindi') : '') + (v && uid && v.cihaz === uid ? ' benim' : '') + (!v && (serbest || secilir) ? '' : ' kilit') + (secilir && secim.has(n) ? ' sec' : '');
     d.innerHTML = '<b>' + n + '</b><small></small>';
-    d.querySelector('small').textContent = v ? (v.cihaz === uid && uid ? 'senin' : (v.isim || '')) : (serbest ? 'al' : secilir ? (secim.has(n) ? 'seçildi' : 'seç') : '');
+    // Uzun ad iki satıra iner, sığmayan kelime üç noktayla kısalır
+    if (v && !(uid && v.cihaz === uid)) String(v.isim || '').split(/\s+/).forEach((w, i) => { const s = document.createElement('span'); s.textContent = w; d.querySelector('small').append(i ? ' ' : '', s); });
+    else d.querySelector('small').textContent = v ? 'senin' : (serbest ? 'al' : secilir ? (secim.has(n) ? 'seçildi' : 'seç') : '');
     if (!v && serbest) d.onclick = () => cuzAl(n);
     if (v && v.cihaz && v.cihaz !== uid && v.durum !== 1 && !benimSay) d.onclick = () => taniAc(n);
     if (secilir) d.onclick = () => {
