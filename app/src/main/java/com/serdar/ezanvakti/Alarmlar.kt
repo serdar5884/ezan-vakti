@@ -173,26 +173,28 @@ object Alarmlar {
         // 2) En yakın hatırlatma
         var enYakin: Long = Long.MAX_VALUE
         var metin = ""
+        var hv = -1; var hdk = 0   // hatırlatmanın vakti ve süresi (sesli uyarı için)
         for ((gi, v) in vakitler.withIndex()) {
             for (i in 0 until 6) {
                 val dk = p.onceDk(i)
                 if (dk > 0) {
                     val t = v[i] - dk * 60_000L
                     if (t > simdi + 1000 && t < enYakin) {
-                        enYakin = t; metin = "${VakitHesap.ADLAR[i]} · $dk dk kaldı · ${saat(v[i])}"
+                        enYakin = t; metin = "${VakitHesap.ADLAR[i]} · $dk dk kaldı · ${saat(v[i])}"; hv = i; hdk = dk
                     }
                 }
             }
             if (p.cumaHatirlat && gunler[gi].dayOfWeek == DayOfWeek.FRIDAY) {
                 val t = v[2] - 45 * 60_000L
                 if (t > simdi + 1000 && t < enYakin) {
-                    enYakin = t; metin = "Cuma namazına 45 dakika kaldı (${saat(v[2])}). Hayırlı Cumalar."
+                    enYakin = t; metin = "Cuma namazına 45 dakika kaldı (${saat(v[2])}). Hayırlı Cumalar."; hv = -1; hdk = 0
                 }
             }
         }
         if (enYakin != Long.MAX_VALUE) {
             val ni = Intent(ctx, VakitAlarmReceiver::class.java).apply {
                 action = "HATIRLAT"; putExtra("metin", metin); putExtra("t", enYakin)
+                putExtra("vakit", hv); putExtra("dk", hdk)
             }
             kur(ctx, REQ_HATIRLAT, enYakin, ni)
         }
@@ -274,9 +276,17 @@ object Alarmlar {
 
     fun bildir(ctx: Context, id: Int, baslik: String, metin: String, sessiz: Boolean = false, uzun: String? = null, acilis: String? = null) {
         kanalOlustur(ctx); DurumBildirimi.kanal(ctx)
+        val n = bildirimKur(ctx, id, baslik, metin, if (sessiz) DurumBildirimi.KANAL else kanal(ctx), uzun, acilis)
+        try {
+            ctx.getSystemService(NotificationManager::class.java).notify(id, n)
+        } catch (_: SecurityException) { }
+    }
+
+    /** Bildirimi hazırlar (göstermez) */
+    fun bildirimKur(ctx: Context, id: Int, baslik: String, metin: String, kanalId: String, uzun: String? = null, acilis: String? = null): Notification {
         val ac = PendingIntent.getActivity(ctx, if (acilis != null) id else 0, Intent(ctx, MainActivity::class.java).apply { if (acilis != null) putExtra("ac", acilis) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, if (sessiz) DurumBildirimi.KANAL else kanal(ctx))
+        return Notification.Builder(ctx, kanalId)
             .setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle(baslik)
             .setContentText(metin)
@@ -287,9 +297,6 @@ object Alarmlar {
             .setCategory(Notification.CATEGORY_REMINDER)
             .apply { zamanAsimi(id)?.let { setTimeoutAfter(it) } }
             .build()
-        try {
-            ctx.getSystemService(NotificationManager::class.java).notify(id, n)
-        } catch (_: SecurityException) { }
     }
 }
 
@@ -364,8 +371,10 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             "HATIRLAT" -> {
                 if (!zamanindaMi(intent, 15 * 60_000L) || p.ozelGun) return
                 val m = intent.getStringExtra("metin") ?: ""
-                if (p.sozSiklik == 3) Alarmlar.bildir(ctx, 20, m, Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1))
-                else Alarmlar.bildir(ctx, 20, m, "Namaza hazırlanma vakti")
+                val alt = if (p.sozSiklik == 3) Hadisler.kisaSoz(java.time.LocalTime.now().hour + 1) else "Namaza hazırlanma vakti"
+                // Sesli uyarı açıksa kalan süre söylenir; söylenemeyecekse (sessiz mod, görüşme...) normal bildirim gelir
+                if (!SesliUyari.hatirlat(ctx, intent.getIntExtra("vakit", -1), intent.getIntExtra("dk", 0), intent.getLongExtra("t", 0L), m, alt))
+                    Alarmlar.bildir(ctx, 20, m, alt)
             }
             "KERAHAT" -> if (p.kerahatBildirim && zamanindaMi(intent, 15 * 60_000L)) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "OKUMA" -> if (OkumaPlani.aktif(ctx) && OkumaPlani.bildirim(ctx) && !OkumaPlani.bugunTamam(ctx)) {

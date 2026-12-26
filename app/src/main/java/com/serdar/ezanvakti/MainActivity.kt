@@ -187,6 +187,9 @@ class MainActivity : Activity(), SensorEventListener {
         private var surecAcildi = false
         /** recreate() sonrası karşılama gösterilsin */
         private var karsilamaIste = false
+        /** Açık pencere (sesli uyarı, uygulamada Kur'an ya da hutbe dinlenirken üstüne konuşmasın diye bakar) */
+        private var acikPencere: java.lang.ref.WeakReference<MainActivity>? = null
+        fun okumaSuruyor(): Boolean = acikPencere?.get()?.let { it.sesCaliyor() || it.hazirOynatici != null } ?: false
     }
 
     /** Bildirim ya da davet bağlantısı belirli bir sayfayı mı açıyor */
@@ -323,7 +326,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        onPlanda = true
+        onPlanda = true; acikPencere = java.lang.ref.WeakReference(this)
         // Uygulama açıkken duyuru gelirse rozet hemen güncellensin
         Duyurular.dinleyici = { if (onPlanda && !isFinishing && (sayfa == Sayfa.VAKIT)) goster(Sayfa.VAKIT); panelCiz?.invoke() }
         Duyurular.topla(this)
@@ -13924,6 +13927,20 @@ class MainActivity : Activity(), SensorEventListener {
     /** Her vakit için bildirim ve önceden hatırlatma ayarları (Ezan sayfasının altında da gösterilir) */
     private fun bildirimIcerik(k: LinearLayout) {
         val v = Vakit.bugunIcin(this)
+        // Sesli uyarı: önceden hatırlatma gelince kalan süreyi söyler
+        val su = kart()
+        val sureYok = yazi("Şu an hiçbir vakitte önceden hatırlatma açık değil. Aşağıdan bir vaktin \"Önceden hatırlat\" süresini seçin.", 12.5f, VURGU, true)
+        fun sureYokBak() { sureYok.visibility = if (ayar.sesliUyari && (0 until 6).none { ayar.onceDk(it) > 0 }) View.VISIBLE else View.GONE }
+        su.addView(anahtar("Sesli uyarı", "Önceden hatırlatma gelince kalan süre sesli söylenir: \"Ezana 10 dakika kaldı\"", ayar.sesliUyari) {
+            ayar.sesliUyari = it; sureYokBak()
+            if (it && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        })
+        su.addView(sureYok, lp(ust = 2, alt = 6)); sureYokBak()
+        su.addView(ikinciButon("▶ Sesli uyarıyı dinle") { SesliUyari.dene(this)?.let { m -> Toast.makeText(this, m, Toast.LENGTH_LONG).show() } }, lp(ust = 6))
+        su.addView(yazi("Telefon sessizde, titreşimde veya Rahatsız Etmeyin modundayken ve görüşme sırasında konuşmaz, yalnız bildirim gelir. Ses yüksekliği telefonun bildirim sesine göredir.", 11.5f, YAZI2)
+            .apply { setLineSpacing(dpf(2), 1f) }, lp(ust = 8))
+        k.addView(su)
         for (i in 0 until 6) {
             val c = kart()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -13939,7 +13956,7 @@ class MainActivity : Activity(), SensorEventListener {
             }
             deger.setOnClickListener {
                 val n = ONCE_SECENEK[(ONCE_SECENEK.indexOf(ayar.onceDk(i)) + 1) % ONCE_SECENEK.size]
-                ayar.setOnceDk(i, n); deger.text = onceYazi(n) + "  ⌄"; degisti()
+                ayar.setOnceDk(i, n); deger.text = onceYazi(n) + "  ⌄"; sureYokBak(); degisti()
             }
             ob.addView(deger)
             c.addView(ob)

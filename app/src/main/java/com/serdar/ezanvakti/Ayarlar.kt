@@ -57,6 +57,11 @@ class Ayarlar(ctx: Context) {
     fun onceDk(i: Int) = sp.getInt("once$i", 0)
     fun setOnceDk(i: Int, v: Int) = sp.edit().putInt("once$i", v).apply()
 
+    /** Önceden hatırlatma gelince kalan süre sesli söylensin ("Ezana on dakika kaldı"). Varsayılan kapalı. */
+    var sesliUyari: Boolean
+        get() = sp.getBoolean("sesliUyari", false)
+        set(v) = sp.edit().putBoolean("sesliUyari", v).apply()
+
     /** Kadınlar için özel gün (hayız/nifas) modu: vakit bildirimi, ezan ve hatırlatmalar susar */
     var ozelGun: Boolean
         get() = sp.getBoolean("ozelGun", false)
