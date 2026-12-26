@@ -180,9 +180,9 @@ class MainActivity : Activity(), SensorEventListener {
     // ---- Yeniden açılış: uygulamadan çıkılıp en az 5 dakika sonra dönülünce ana sayfadan başlar
 
     companion object {
-        private const val YENI_ACILIS_MS = 5 * 60_000L
+        private const val YENI_ACILIS_MS = 15_000L // yalnız test dalı
         /** Karşılama ekranı uygulamadan en az bu kadar uzak kalınınca yeniden görünür */
-        private const val KARSILAMA_ARA_MS = 60 * 60_000L
+        private const val KARSILAMA_ARA_MS = 60_000L // yalnız test dalı
         /** Bu süreçte pencere daha önce açıldı mı */
         private var surecAcildi = false
         /** recreate() sonrası karşılama gösterilsin */
