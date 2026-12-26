@@ -32,8 +32,8 @@ jobs:
         env:
           EMULATOR_ABI: "1"
         run: |
-          gradle assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk EzanVakti.apk
+          gradle assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/*.apk EzanVakti.apk
 
       - name: Kopya Firebase sunucusu
         run: |

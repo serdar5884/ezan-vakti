@@ -44,52 +44,21 @@ adb shell am force-stop $P
 adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"isim\">Ahmet</string></map>' > $SP/ortak_hatim.xml; chown \$(stat -c %u:%g $SP) $SP/ortak_hatim.xml; chmod 660 $SP/ortak_hatim.xml"
 adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6
 bekle "Mahalle hatmi"; sleep 2; snap 01_katil
-# Resimli yeni grup
-dokun "Grup kur" -1; bekle "Grup resmi ekle"; snap 02_kur_bos
-dokun "Grup resmi ekle"; sleep 5; snap 03_secici; cp /tmp/u.xml ekranlar/secici.xml
-agac; cp /tmp/u.xml ekranlar/secici.xml
-dokun "Photo taken" ; sleep 2; var "Kullan" || { dokun "Media grid" ; }
-var "Kullan" || { adb shell input tap 180 1300; sleep 3; }
-var "Kullan" || { adb shell input tap 180 900; sleep 3; }
-bekle "Kullan"; snap 04_yerlestir
-adb shell input swipe 540 1100 540 1300 400; sleep 1; snap 05_kaydirildi
-dokun "Kullan" -1; bekle "Resmi değiştir"; snap 06_kur_resimli
-dokun "Örn. Annem"; adb shell input text "Bozkurt%sailesi%shatmi"; sleep 1; klavye; snap 07_kur_dolu
-dokun "Oluştur" -1; sleep 4; bekle "cüz okundu"; sleep 2; snap 08_grup
-KOD=$(db halkalar | python3 -c "import json,sys;d=json.load(sys.stdin);print([k for k in d if not k.startswith('GRP')][0])")
-yaz "yeni grup kod: $KOD, resim surumu: $(db halkalar/$KOD/resim), acik: $(db acik/$KOD | cut -c1-200)"
-db resimler/$KOD > ekranlar/resim1.json; yaz "resim harf sayisi $(wc -c < ekranlar/resim1.json)"
-dokun "Grup resmi"; sleep 1; snap 09_buyuk; dokun "Kapat" -1
-adb shell input keyevent 4; sleep 5; snap 10_gruplarim
-# Resimsiz grup + ayarlardan sonradan ekleme
-dokun "Grup kur" -1; bekle "Grup resmi ekle"; dokun "Örn. Annem"; adb shell input text "Eski%sgrup"; sleep 1; klavye
-dokun "Oluştur" -1; sleep 4; bekle "cüz okundu"; snap 11_resimsiz
-KOD2=$(db halkalar | python3 -c "import json,sys;d=json.load(sys.stdin);print([k for k in d if d[k].get('ad')=='Eski grup'][0])"); yaz "eski grup $KOD2 resim: $(db halkalar/$KOD2/resim)"
 ayarlar() { for i in 1 2 3 4 5 6 7; do var 'text="⚙ Ayarlar"' && break; adb shell input swipe 540 1800 540 900 400; sleep 1; done; dokun "⚙ Ayarlar"; }
-sec() { sleep 4; dokun "Photo taken"; sleep 2; var "Kullan" || { adb shell input tap 180 1300; sleep 3; }; bekle "Kullan"; dokun "Kullan" -1; }
-ayarlar; bekle "Grup resmi ekle"; snap 12_ayar_resimsiz
-dokun "Grup resmi ekle"; sec; snap 13_ayar_resimli
-dokun "Kaydet" -1; sleep 5; snap 14_eski_resimli
-yaz "ayardan ekleme: $(db halkalar/$KOD2/resim) harf $(db resimler/$KOD2 | wc -c) acik $(db acik/$KOD2/resim)"
-adb shell input keyevent 4; sleep 5; snap 15_gruplarim2
-# Yeniden açılış: önbellekten gelsin (sunucuda resim silinmiş olsa da)
-ls_() { adb shell ls -l /data/data/$P/cache/grup_resim; }; ls_ >> $K
-# Kaldırma
-dokun "Eski grup"; sleep 4; ayarlar; bekle "Resmi kaldır"; dokun "Resmi kaldır"; snap 16_kaldirildi_pencere; dokun "Kaydet" -1; sleep 4; snap 17_kaldirildi
-yaz "kaldirma: surum $(db halkalar/$KOD2/resim) resim $(db resimler/$KOD2) acik $(db acik/$KOD2/resim)"
-# Gruba katıl listesinde resimler (yeni açılış)
-adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6; dokun "Gruba katıl"; sleep 5; snap 18_katil_liste
-# Kurallar henüz değişmemişken: grup yine kurulmalı, resim için uyarı
-curl -s -X PUT -H "Authorization: Bearer owner" --data-binary @/tmp/fb/eski-kural.json "http://127.0.0.1:9000/.settings/rules.json$NS" >> $K; echo >> $K
-dokun "Grup kur" -1; bekle "Grup resmi ekle"; dokun "Grup resmi ekle"; sec; dokun "Örn. Annem"; adb shell input text "Kuralsiz"; sleep 1; klavye
-adb shell screenrecord --time-limit 9 /sdcard/k.mp4 & 
-dokun "Oluştur" -1; for i in 1 2 3 4; do snap 19_kuralsiz_$i; done; wait; adb pull /sdcard/k.mp4 /tmp/k.mp4 >/dev/null
-yaz "eski kural: $(db halkalar | python3 -c "import json,sys;d=json.load(sys.stdin);print([(k,d[k].get('resim')) for k in d if d[k].get('ad')=='Kuralsiz'])")"
-curl -s -X PUT -H "Authorization: Bearer owner" --data-binary @/tmp/fb/kural.json "http://127.0.0.1:9000/.settings/rules.json$NS" >> $K; echo >> $K
-# Grubu silince resmi de gitsin
-adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6; dokun "Bozkurt"; sleep 4
-for i in 1 2 3 4 5 6 7 8; do var 'Halkayı sil' && break; adb shell input swipe 540 1800 540 900 400; sleep 1; done
-dokun "Halkayı sil"; dokun "Sil" -1; sleep 4; yaz "silme: grup $(db halkalar/$KOD) resim $(db resimler/$KOD) acik $(db acik/$KOD)"; snap 20_silindi
+sec() { sleep 4; dokun "Photo taken" "$1"; sleep 2; bekle "Kullan"; }
+# Davetli grup, kurarken resimli
+dokun "Grup kur" -1; bekle "Grup resmi ekle"; dokun "Davetli"; dokun "Grup resmi ekle"; sec 0; dokun "Kullan" -1; dokun "Örn. Annem"; adb shell input text "Aile%sgrubu"; sleep 1; klavye
+dokun "Oluştur" -1; sleep 4; bekle "cüz okundu"; snap 21_davetli
+KOD=$(db halkalar | python3 -c "import json,sys;d=json.load(sys.stdin);print([k for k in d if not k.startswith('GRP')][0])")
+T1=$(db halkalar/$KOD/resim); yaz "davetli $KOD surum $T1 harf $(db resimler/$KOD | wc -c) acik $(db acik/$KOD)"; M1=$(db resimler/$KOD | md5sum)
+# Değiştir (kaydırıp başka yer), sonra ad da aynı anda değişsin
+ayarlar; bekle "Resmi değiştir"; dokun "Resmi değiştir"; sec 0; adb shell input swipe 540 1000 700 1200 400; dokun "Kullan" -1; dokun "Kaydet" -1; sleep 4
+yaz "degistirme: surum $(db halkalar/$KOD/resim) ayni mi: $([ "$M1" = "$(db resimler/$KOD | md5sum)" ] && echo ayni || echo farkli)"
+# Vazgeç hiçbir şeyi değiştirmesin
+T2=$(db halkalar/$KOD/resim); ayarlar; bekle "Resmi kaldır"; dokun "Resmi kaldır"; dokun "Vazgeç" -1; sleep 2; yaz "vazgec: $([ "$T2" = "$(db halkalar/$KOD/resim)" ] && echo degismedi || echo DEGISTI)"
+adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6; dokun "Gruplarım"; sleep 4; snap 22_gruplarim
+dokun "Aile grubu"; sleep 4; ayarlar; bekle "Resmi kaldır"; dokun "Resmi kaldır"; snap 23_kaldir; dokun "Kaydet" -1; sleep 5; snap 24_kaldirildi
+yaz "kaldirma: surum $(db halkalar/$KOD/resim) resim $(db resimler/$KOD | cut -c1-20) grup $(db halkalar/$KOD/ad)"
 adb logcat -d -b crash > ekranlar/cokme.txt; adb logcat -d | grep -i "ezanvakti" | grep -i " E " | tail -30 > ekranlar/hata.txt
 yaz "calisiyor: $(adb shell pidof $P)"; cp /tmp/fb/log.txt ekranlar/fb-log.txt
 true
