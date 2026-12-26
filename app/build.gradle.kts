@@ -72,5 +72,5 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // Kur'an'a özel model için yalnız gereken işlemlerle derlenmiş küçük ONNX Runtime (bkz. ort/ ve ort-kucuk.yml)
-    implementation(files("libs/onnxruntime-kucuk.aar"))
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }

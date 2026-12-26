@@ -48,7 +48,7 @@ adb shell run-as $P ls -l files > ekranlar/dosyalar.txt 2>&1
 adb logcat -c
 ez hazirla; for i in $(seq 1 40); do adb logcat -d -s EZTEST | grep -q "model" && break; sleep 3; done
 adb shell cmd media_session volume --stream 3 --set 15 > ekranlar/ses.txt 2>&1
-adb shell cmd audio set-ringer-mode VIBRATE >> ekranlar/ses.txt 2>&1
+adb shell cmd media_session volume --stream 2 --set 0 >> ekranlar/ses.txt 2>&1
 adb shell dumpsys audio | grep -i -A3 "ringer mode\|STREAM_MUSIC" | head -40 >> ekranlar/ses.txt
 guc() { echo "$(adb shell date +%H:%M:%S.%3N) $1" >> ekranlar/zaman.txt; }
 olc() { adb shell dumpsys media.audio_flinger > ekranlar/flinger_$1.txt; }

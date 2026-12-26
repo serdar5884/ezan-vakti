@@ -261,7 +261,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (ad == "gercek") {   // gercek::dosya -> gerçek okunuş, gerçek çözücü
             ezberSure = 114; ezberAyet = 0; ezberMod = 0; ezGizli = true; ezSureDurumu = -1; ezTekrarNolar = null; goster(Sayfa.EZBER_CALIS)
             Thread {
-                val coz = KuranCozucu.ac(applicationContext)!!; val ref = Fonetik.sure(applicationContext, 114)!!
+                val coz = KuranCozucu.ac(applicationContext); val ref = Fonetik.sure(applicationContext, 114)
+                android.util.Log.i("EZTEST", "coz ${coz != null} ref ${ref != null}"); if (coz == null || ref == null) return@Thread
                 Thread.sleep(2500)
                 runOnUiThread { ezModelRef = ref; ezModelRefSure = 114; ezEsle.clear(); dinliyor = true; ezBaslangic = System.currentTimeMillis() - 30000; ezDinlemeBas = ezBaslangic; ezYeniOturum = true; ezArtik = FloatArray(0) }
                 val b = java.io.File(filesDir, p[2]).readBytes()
