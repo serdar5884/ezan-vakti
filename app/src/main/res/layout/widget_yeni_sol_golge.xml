@@ -1,10 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Çizimli widget'lar: bütün tasarım tek resim, üstünde sistem sayacı. Yeri ve boyu YeniWidgetlar.kt verir. -->
+<!-- Çizimli widget'lar: bütün tasarım tek resim, üstünde sistem sayacı.
+     Sayacın yeri resmin yüzdesiyle verilir (y_u: üstteki, y_a: alttaki, y_s: soldaki, y_g: sağdaki boşluklar; ağırlıkları
+     1, 2, 4 ... 512, hangileri görünürse toplamı o kadar olur). Böylece ana ekran widget'ı bildirdiğinden uzun ya da
+     kısa gösterip resmi esnetse de sayaç etiketinin altında kalır. Bkz. YeniWidgetlar.kt -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/y_kok" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/y_resim" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-    <LinearLayout android:id="@+id/y_kap" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="top|left">
-        <Chronometer android:id="@+id/y_say" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="40sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
-        <TextView android:id="@+id/y_say_ik" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=":" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
-        <Chronometer android:id="@+id/y_say_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layoutDirection="ltr" android:clipChildren="false">
+        <FrameLayout android:id="@+id/y_u0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="64" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u7" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="128" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u8" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="256" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_u9" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="512" android:visibility="gone" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="1px" android:clipChildren="false">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="300dp" android:orientation="horizontal" android:baselineAligned="false" android:clipChildren="false">
+                <FrameLayout android:id="@+id/y_s0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="8" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="16" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="32" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="64" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="128" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="256" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_s9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="512" android:visibility="gone" />
+                <FrameLayout android:layout_width="1px" android:layout_height="match_parent" android:clipChildren="false">
+                    <LinearLayout android:id="@+id/y_kap" android:layout_width="600dp" android:layout_height="300dp" android:orientation="horizontal" android:gravity="top|left">
+                        <Chronometer android:id="@+id/y_say" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="40sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
+                        <TextView android:id="@+id/y_say_ik" android:text=":" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
+                        <Chronometer android:id="@+id/y_say_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" android:shadowColor="#73000000" android:shadowDx="0" android:shadowDy="2" android:shadowRadius="6" />
+                    </LinearLayout>
+                </FrameLayout>
+                <FrameLayout android:id="@+id/y_g0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="8" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="16" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="32" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="64" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="128" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="256" android:visibility="gone" />
+                <FrameLayout android:id="@+id/y_g9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="512" android:visibility="gone" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout android:id="@+id/y_a0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="64" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a7" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="128" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a8" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="256" android:visibility="gone" />
+        <FrameLayout android:id="@+id/y_a9" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="512" android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

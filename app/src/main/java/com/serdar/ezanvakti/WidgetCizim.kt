@@ -31,12 +31,13 @@ object WidgetCizim {
 
     interface Kaynak { fun font(ad: String): Typeface; fun foto(ad: String): Bitmap }
 
-    class Tasarim(val ad: String, val en: Float, val boy: Float, val enCokOran: Float, val ciz: Kalem.(Float, Float, Veri) -> Sayac)
+    /** oranli: ana ekran resmi esnetirse biçimi bozulacak olan (yuvarlak kadran), esnetilmeden ortalanır */
+    class Tasarim(val ad: String, val en: Float, val boy: Float, val enCokOran: Float, val oranli: Boolean = false, val ciz: Kalem.(Float, Float, Veri) -> Sayac)
 
     val GOKYUZU = Tasarim("Gökyüzü", 379f, 176f, 2f) { w, h, v -> gokyuzu(w, h, v) }
     val KANDILLER = Tasarim("Kandiller", 379f, 176f, 2f) { w, h, v -> kandiller(w, h, v) }
     val KEMER = Tasarim("Kemer", 183f, 194f, 1.2f) { w, h, v -> kemer(w, h, v) }
-    val KADRAN = Tasarim("Kadran", 183f, 183f, 9f) { w, h, v -> kadran(w, h, v) }
+    val KADRAN = Tasarim("Kadran", 183f, 183f, 9f, oranli = true) { w, h, v -> kadran(w, h, v) }
     val TAKVIM = Tasarim("Takvim yaprağı", 183f, 284f, 1.35f) { w, h, v -> takvim(w, h, v) }
     val SAYDAM = Tasarim("Saydam", 183f, 146f, 9f) { w, h, v -> saydam(w, h, v) }
     val MINI = Tasarim("Mini", 183f, 84f, 1f) { w, h, v -> mini(w, h, v) }
@@ -55,7 +56,8 @@ object WidgetCizim {
 
     /** Çizim sonucu: resim ve sayacın resim içindeki yeri (px) */
     class Sonuc(val resim: Bitmap, val sayac: Yer)
-    class Yer(val x: Float, val y: Float, val boy: Float, val s: Sayac)
+    /** resimEn, resimBoy: resmin ekrandaki eni ve boyu (px); sayacın yeri bunlara oranla kurulur */
+    class Yer(val x: Float, val y: Float, val boy: Float, val s: Sayac, val resimEn: Float, val resimBoy: Float)
 
     private class Olcu(val k: Float, val w: Float, val h: Float, val dx: Float, val dy: Float)
     private fun olcu(t: Tasarim, enPx: Int, boyPx: Int, yog: Float): Olcu {
@@ -75,7 +77,7 @@ object WidgetCizim {
         val cv = Canvas(bmp)
         cv.scale(kucult, kucult); cv.translate(o.dx, o.dy); cv.scale(o.k * yog, o.k * yog)
         val s = t.ciz(Kalem(cv, kaynak), o.w, o.h, v)
-        return Sonuc(bmp, Yer(o.dx + s.x * o.k * yog, o.dy + s.y * o.k * yog, s.boy * o.k * yog, s))
+        return Sonuc(bmp, Yer(o.dx + s.x * o.k * yog, o.dy + s.y * o.k * yog, s.boy * o.k * yog, s, enPx.toFloat(), boyPx.toFloat()))
     }
 
     // ------------------------------------------------------------------ yardımcılar
@@ -459,8 +461,8 @@ object WidgetCizim {
             perde(0f, h - 122, 0f, h, w, h, intArrayOf(c("#1E1A3A", 0f), c("#1E1A3A", .86f), c("#1E1A3A", .95f)), floatArrayOf(0f, .42f, 1f))
         }
         cv.drawPath(kemerYolu(m + 1, 1.4f, g - 2, h - 2.4f, 87f), cizgi("#F3D9A0", 1f, 2.6f)); cv.drawPath(kemerYolu(m + 6.5f, 9f, g - 13, h - 15.5f, 83f), cizgi("#FFFFFF", .55f, .9f))
-        yaz(v.yonelme, o, h - 66, "cormorant_kalin", 21f, "#F8DDA6", 1f, 0, .5f); yaz(v.sonraSaat, o, h - 13.5f, SAAT_ORTA, 12f, "#FFFFFF", .9f, 0)
-        return Sayac(o, h - 29, 40f, Color.WHITE, orta = true)
+        yaz(v.yonelme, o, h - 72, "cormorant_kalin", 21f, "#F8DDA6", 1f, 0, .5f); yaz(v.sonraSaat, o, h - 13.5f, SAAT_ORTA, 12f, "#FFFFFF", .9f, 0)
+        return Sayac(o, h - 33, 40f, Color.WHITE, orta = true)
     }
 
     private fun Kalem.kartpostal(w: Float, h: Float, v: Veri): Sayac {
