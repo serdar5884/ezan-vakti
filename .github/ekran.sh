@@ -46,19 +46,11 @@ adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6
 bekle "Mahalle hatmi"; sleep 2; snap 01_katil
 ayarlar() { for i in 1 2 3 4 5 6 7; do var 'text="⚙ Ayarlar"' && break; adb shell input swipe 540 1800 540 900 400; sleep 1; done; dokun "⚙ Ayarlar"; }
 sec() { sleep 4; dokun "Photo taken" "$1"; sleep 2; bekle "Kullan"; }
-# Davetli grup, kurarken resimli
-dokun "Grup kur" -1; bekle "Grup resmi ekle"; dokun "Davetli"; dokun "Grup resmi ekle"; sec 0; dokun "Kullan" -1; dokun "Örn. Annem"; adb shell input text "Aile%sgrubu"; sleep 1; klavye
-dokun "Oluştur" -1; sleep 4; bekle "cüz okundu"; snap 21_davetli
-KOD=$(db halkalar | python3 -c "import json,sys;d=json.load(sys.stdin);print([k for k in d if not k.startswith('GRP')][0])")
-T1=$(db halkalar/$KOD/resim); yaz "davetli $KOD surum $T1 harf $(db resimler/$KOD | wc -c) acik $(db acik/$KOD)"; M1=$(db resimler/$KOD | md5sum)
-# Değiştir (kaydırıp başka yer), sonra ad da aynı anda değişsin
-ayarlar; bekle "Resmi değiştir"; dokun "Resmi değiştir"; sec 0; adb shell input swipe 540 1000 700 1200 400; dokun "Kullan" -1; dokun "Kaydet" -1; sleep 4
-yaz "degistirme: surum $(db halkalar/$KOD/resim) ayni mi: $([ "$M1" = "$(db resimler/$KOD | md5sum)" ] && echo ayni || echo farkli)"
-# Vazgeç hiçbir şeyi değiştirmesin
-T2=$(db halkalar/$KOD/resim); ayarlar; bekle "Resmi kaldır"; dokun "Resmi kaldır"; dokun "Vazgeç" -1; sleep 2; yaz "vazgec: $([ "$T2" = "$(db halkalar/$KOD/resim)" ] && echo degismedi || echo DEGISTI)"
-adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es sayfa hatim >/dev/null; sleep 6; dokun "Gruplarım"; sleep 4; snap 22_gruplarim
-dokun "Aile grubu"; sleep 4; ayarlar; bekle "Resmi kaldır"; dokun "Resmi kaldır"; snap 23_kaldir; dokun "Kaydet" -1; sleep 5; snap 24_kaldirildi
-yaz "kaldirma: surum $(db halkalar/$KOD/resim) resim $(db resimler/$KOD | cut -c1-20) grup $(db halkalar/$KOD/ad)"
+dokun "Grup kur" -1; bekle "Grup resmi ekle"; dokun "Grup resmi ekle"; sec 0; snap 31_yatay
+adb shell input swipe 300 1100 900 1100 500; sleep 1; snap 32_saga
+adb shell input swipe 900 1100 100 1100 500; adb shell input swipe 900 1100 100 1100 500; sleep 1; snap 33_sola
+adb shell "input motionevent DOWN 540 1100; input motionevent UP 540 1100; input motionevent DOWN 540 1100; input motionevent MOVE 540 1200; input motionevent MOVE 540 1350; input motionevent MOVE 540 1500; input motionevent UP 540 1500"; sleep 1; snap 34_yakin
+dokun "Kullan" -1; dokun "Örn. Annem"; adb shell input text "Kirpma"; sleep 1; klavye; dokun "Oluştur" -1; sleep 5; dokun "Grup resmi"; sleep 1; snap 35_sonuc
 adb logcat -d -b crash > ekranlar/cokme.txt; adb logcat -d | grep -i "ezanvakti" | grep -i " E " | tail -30 > ekranlar/hata.txt
 yaz "calisiyor: $(adb shell pidof $P)"; cp /tmp/fb/log.txt ekranlar/fb-log.txt
 true
