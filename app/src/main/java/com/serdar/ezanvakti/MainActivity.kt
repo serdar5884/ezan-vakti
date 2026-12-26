@@ -11629,6 +11629,12 @@ class MainActivity : Activity(), SensorEventListener {
             acik = !acik
             if (acik && kalan == null) kalan = satirlar(sira.drop(ILK)).also { c.addView(it, c.indexOfChild(dugme), LinearLayout.LayoutParams(-1, -2)) }
             duzenle()
+            // Uzun liste kapanınca sayfa bölümün başına döner (yoksa Ayarlar'ın dibinde kalınırdı)
+            if (!acik) c.post {
+                var u: android.view.ViewParent? = c.parent
+                while (u != null && u !is ScrollView) u = u.parent
+                (u as? ScrollView)?.let { sv -> val r = android.graphics.Rect(); c.getDrawingRect(r); sv.offsetDescendantRectToMyCoords(c, r); sv.scrollTo(0, (r.top - dp(8)).coerceAtLeast(0)) }
+            }
         }
         c.addView(dugme, LinearLayout.LayoutParams(-1, -2)); duzenle()
         return c
