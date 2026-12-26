@@ -32,8 +32,20 @@ jobs:
         env:
           EMULATOR_ABI: "1"
         run: |
-          gradle assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk EzanVakti.apk
+          sed -i 's#android:allowBackup="false"#android:usesCleartextTraffic="true" android:allowBackup="false"#' app/src/main/AndroidManifest.xml
+          sed -i 's#https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app#http://10.0.2.2:9000#; s#"https://identitytoolkit#"http://10.0.2.2:9098/identitytoolkit#; s#"https://securetoken#"http://10.0.2.2:9098/securetoken#; s#\.json?auth=#.json?ns=ezan-vakti-87e62-default-rtdb\&auth=#' app/src/main/java/com/serdar/ezanvakti/OrtakHatim.kt
+          git diff --stat; grep -n "10.0.2.2" app/src/main/java/com/serdar/ezanvakti/OrtakHatim.kt
+          gradle assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/*.apk EzanVakti.apk
+
+      - name: Kopya Firebase sunucusu
+        run: |
+          mkdir -p /tmp/fb && cp .github/fb/* /tmp/fb/ && cd /tmp/fb
+          export JAVA_HOME=$JAVA_HOME_21_X64 PATH=$JAVA_HOME_21_X64/bin:$PATH
+          npm init -y >/dev/null; npm i firebase-tools@14 >/dev/null 2>&1
+          nohup npx firebase emulators:start --project ezan-vakti-87e62 > /tmp/fb/log.txt 2>&1 &
+          for i in $(seq 1 60); do curl -s http://127.0.0.1:9000/.json?ns=x >/dev/null && break; sleep 2; done
+          npm i playwright-core >/dev/null 2>&1
 
       - name: KVM aç
         run: |
@@ -51,11 +63,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash .github/ekran.sh
 
-      - name: Görüntüleri ekranlar dalına yükle
+      - name: Görüntüleri ekranlar-tani dalına yükle
         if: always()
         run: |
           cd ekranlar
-          git init -q -b ekranlar
+          git init -q -b ekranlar-tani
           git config user.email ci@example.com; git config user.name ci
           git add -A; git commit -qm "ekranlar ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar-tani
