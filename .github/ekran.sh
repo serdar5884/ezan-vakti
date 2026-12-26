@@ -1,13 +1,10 @@
 #!/bin/bash
 mkdir -p ekranlar
 P=com.serdar.ezanvakti
-adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
+adb install -r Eski.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
 adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow
-adb logcat -c
-adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-sleep 12
 snap() { adb exec-out screencap -p > ekranlar/$1.png; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
 # Metni içeren ilk öğeye dokun
@@ -38,10 +35,14 @@ adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi s
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
 adb shell settings put global hide_error_dialogs 1
 var() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; grep -q "$1" /tmp/u.xml; }
+kurulum() {
+for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 12
 for i in $(seq 1 30); do var "isn't responding" && { dokun "Wait"; sleep 2; }; var 'text="Başlayalım"' && break; sleep 3; done
 dokun "Başlayalım"; sleep 3
 for i in 1 2 3 4 5 6; do var "Bismillah" && break; dokun "Devam"; sleep 3; done
 dokun "Bismillah"; sleep 8
+}
 export TZ=Europe/Istanbul
 KAYIT=ekranlar/sonuc.txt
 yaz() { echo "$@" >> $KAYIT; }
@@ -68,16 +69,21 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 adb shell cmd alarm set-timezone Europe/Istanbul
 saat() { adb shell "date $1" >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
 
-# 1) İlk kurulum: tur sürerken hava ipucu çıkmamalı
-snap 01_tur; sleep 3; snap 01_tur_b
-gec; sleep 1; snap 02_tur_bitti
-for i in 1 2 3 4 5 6; do sleep 1; adb shell cat $SP/tanitim.xml 2>/dev/null | grep -c hava >> $KAYIT; done
-adb shell input swipe 540 600 540 1800 300; sleep 4; snap 03_hava_ipucu; dump 03
-yaz "ipucu metni: $(grep -c 'Yarının ve diğer günlerin' ekranlar/03.xml)"
-# Havaya dokun: ipucu kapanır, hava sayfası açılır
-dokun "°"; sleep 3; snap 04_hava_sayfasi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
-adb shell input keyevent 4; sleep 2; kapat
+# 0) Eski sürüm: önce görüntüleri
+bolumler() { # önek
+  git_ kuran; snap $1_kuran; adb shell am start -n $P/.MainActivity --es sayfa vakit >/dev/null 2>&1; sleep 3; kapat; ac; sleep 7
+  dokun "Menü"; sleep 3; dokun "Ramazan"; sleep 4; snap $1_ramazan; adb shell input keyevent 4; sleep 1; }
+kurulum; gec; sleep 2; snap 00_eski_ana
 saat 122616302026.00
+bolumler 01_once
+# 1) Üstüne yeni sürüm: ilk açılışta hava ipucu bir kez
+kapat; adb install -r EzanVakti.apk >> ekranlar/kurulum.txt 2>&1
+ac; for i in 1 2 3 4 5 6 7 8; do sleep 2; snap 02_guncel_$i; done; dump 02
+yaz "ipucu metni: $(grep -c 'Yarının ve diğer günlerin' ekranlar/02.xml)"
+dokun "°"; sleep 3; snap 04_hava_sayfasi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
+adb shell input keyevent 4; sleep 2; kapat; ac; sleep 7; bolumler 03_sonra
+for t in "Sade Krem" "Gece Siyahı"; do ayar "s|tema|$t" "b|temaSecildi|true"; bolumler "03_$(echo $t | tr -c 'A-Za-z\n' _)"; done
+ayar "s|tema|Zeytin Bahçesi"
 ac; sleep 9; snap 05_ikinci_acilis; dump 05; yaz "ikinci açılışta ipucu: $(grep -c 'Yarının ve diğer' ekranlar/05.xml)"
 sleep 6; dump 05
 # Kaydırıcının ortası
@@ -128,9 +134,11 @@ adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><
 adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"dil\">tr</string></map>' > $SP/ceviri.xml"
 # 5 dakika sonra dönüş: başka sayfadan ana sayfaya, kalınan görünümle
 kapat; ac; sleep 6; dokun "Hilal ve cami"; sleep 2; adb shell am start -n $P/.MainActivity --es sayfa kuran >/dev/null; sleep 3; adb shell input keyevent 3; sleep 312; ac; sleep 1; snap 50_donus_1sn; sleep 4; snap 50_donus; yaz "dönüş: $(gorunum)"
-# Güncelleyen kullanıcı: ipucu bir kez, boş yere dokununca kapanır
-kapat; adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><boolean name=\"ana\" value=\"true\" /></map>' > $SP/tanitim.xml"
-ac; sleep 10; snap 60_guncelleyen_ipucu; dokun "Işıklı minareler"; sleep 2; snap 61_kapandi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
+# Sıfırdan kurulum: tur bitmeden hava ipucu çıkmaz; tur bitince çıkar, boş yere dokununca kapanır
+kapat; adb shell pm clear $P >/dev/null; kurulum; snap 60_tur; sleep 4; snap 60_tur_b
+yaz "tur sırasında hava kaydı: $(adb shell cat $SP/tanitim.xml 2>/dev/null | grep -c hava)"
+gec; sleep 2; adb shell input swipe 540 700 540 1900 300; for i in 1 2 3 4 5; do sleep 2; snap 61_tur_sonrasi_$i; done
+dokun "Günün zamanları"; sleep 2; snap 62_kapandi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
 adb logcat -d > /tmp/l.txt; grep -E "FotoVakit|HavaTest|FATAL" /tmp/l.txt | tail -40 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
