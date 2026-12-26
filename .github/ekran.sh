@@ -70,25 +70,11 @@ adb shell cmd alarm set-timezone Europe/Istanbul
 saat() { adb shell "date $1" >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
 
 adb shell wm size 1080x2460; adb shell wm density 440
-# Eski sürümü kullanan, hiç kaydırmamış kişi güncelliyor: görünümü değişmemeli
-kurulum; gec; sleep 1; saat 122618002026.00; kapat
-adb install -r EzanVakti.apk >> ekranlar/kurulum.txt 2>&1
-ac; sleep 7; snap c01_guncelleyen; yaz "güncelleyen: [$(gorunum)]"
-# Temiz kurulum
-adb shell pm clear $P >/dev/null; kurulum; sleep 2; snap c02_temiz_tur; gec; sleep 2; snap c02_temiz; yaz "temiz: [$(gorunum)]"
-kapat; ac; sleep 6; snap c02_temiz_acilis
-saga 900; yaz "kaydırınca: [$(gorunum)]"; kapat; ac; sleep 6; snap c03_kaydirinca; yaz "yeniden: [$(gorunum)]"
-ram() { dokun "Ramazan &"; sleep 4; snap $1; }
-ram c10_ramazan; adb shell input swipe 540 1700 540 1200 400; sleep 1; snap c10_ramazan_kaydir; adb shell input swipe 540 900 540 1700 300; sleep 1
-dokun "Ana sayfa"; sleep 2; snap c11_ev; yaz "ev düğmesi sonrası ramazan açık mı: $(var 'Hayırlı Ramazanlar' && echo evet || echo hayir)"
-for t in "Sütlü Kahve" "Gece Siyahı" "Papatya"; do ayar "s|tema|$t" "b|temaSecildi|true"; ac; sleep 6; ram "c12_$(echo $t | tr -c 'A-Za-z\n' _)"; done
-ayar "s|tema|Zeytin Bahçesi"; saat 122616302026.00; ac; sleep 6; ram c13_aksam
-saat 122703302026.00; kapat; ac; sleep 6; ram c13_gece
-adb shell settings put system font_scale 1.3; ayar "f|yaziOlcek|1.3"; ac; sleep 7; for i in 1 2; do var 'Ramazan &' || adb shell input swipe 540 1500 540 1000 300; done; ram c14_buyuk_yazi
-adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.0; ayar "f|yaziOlcek|1.0"; ac; sleep 8; adb shell input swipe 360 900 360 600 300; sleep 1; ram c15_kucuk
-adb shell wm size 1600x2560; adb shell wm density 320; kapat; ac; sleep 8; ram c16_tablet
-adb shell wm size 1080x2460; adb shell wm density 440; kapat; ac; sleep 7; ram c17; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 5; snap c17_yatay; adb shell settings put system user_rotation 0; sleep 3
-adb shell cmd overlay list | grep -i cutout > ekranlar/centik.txt; adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall; sleep 4; kapat; ac; sleep 7; ram c18_uzun_centik
+kurulum; gec; kapat; adb install -r EzanVakti.apk >> ekranlar/kurulum.txt 2>&1
+ram() { ac; sleep 7; dokun "Ramazan &"; sleep 4; snap $1; kapat; }
+ayar "s|tema|Zeytin Bahçesi" "b|temaSecildi|true" "s|anaGorunum|sayac"; saat 122618002026.00; ram d1_uzun
+adb shell wm size 720x1280; adb shell wm density 320; ram d2_kucuk; adb shell wm size 720x1600; ram d3_kucuk_uzun
+adb shell wm size 1080x2460; adb shell wm density 440; ac; sleep 7; dokun "Ramazan &"; sleep 3; adb shell am start -n $P/.MainActivity >/dev/null; sleep 2; snap d4; adb shell input keyevent 4; sleep 2; snap d5_geri
 adb logcat -d > /tmp/l.txt; grep -E "FotoVakit|HavaTest|FATAL" /tmp/l.txt | tail -40 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
