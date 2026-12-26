@@ -10,7 +10,9 @@ let bozuk=false; http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d).on('end
 const adb=(...a)=>{try{return execFileSync('adb',a,{encoding:'utf8',maxBuffer:5e7,stdio:['ignore','pipe','ignore']})}catch(e){return e.stdout||''}}, sh=c=>adb('shell',c);
 const snap=n=>fs.writeFileSync(O+n+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:5e7}));
 const kc=s=>s.replace(/İ/g,'i').replace(/I/g,'i').replace(/ı/g,'i').toLowerCase();
-const agac=()=>{sh('uiautomator dump /sdcard/u.xml');return adb('exec-out','cat','/sdcard/u.xml')};
+const agac0=()=>{sh('uiautomator dump /sdcard/u.xml');return adb('exec-out','cat','/sdcard/u.xml')};
+// Emülatörün "Pixel Launcher isn't responding" penceresi dokunuşları keser: kapatılır
+const agac=()=>{let x=agac0();for(let i=0;i<4&&x.includes('responding');i++){const n=[...x.matchAll(/<node [^>]*>/g)].map(a=>a[0]).find(n=>/text="(Close app|Wait)"/.test(n));const q=n&&/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n);if(q){sh(`input tap ${(+q[1]+ +q[3])>>1} ${(+q[2]+ +q[4])>>1}`);console.log('  sistem penceresi kapatıldı')}execFileSync('sleep',['2']);x=agac0()}return x};
 const bul=(x,m)=>[...x.matchAll(/<node [^>]*>/g)].map(a=>a[0]).filter(n=>kc((/ text="([^"]*)"/.exec(n)||[])[1]||'').includes(kc(m))||kc((/content-desc="([^"]*)"/.exec(n)||[])[1]||'').includes(kc(m)));
 const varmi=m=>bul(agac(),m).length>0; const bekle=async(m,s=20)=>{for(let i=0;i<s;i++){if(varmi(m))return true;await bek(700)}console.log('  görünmedi: '+m);return false};
 const dokun=async(m,i=0)=>{const l=bul(agac(),m);const n=i<0?l[l.length+i]:l[i];if(!n){console.log('  dokunulamadı: '+m);return false}const [a,b,c,d]=/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n).slice(1).map(Number);sh(`input tap ${(a+c)>>1} ${(b+d)>>1}`);await bek(1500);return true};
@@ -28,7 +30,7 @@ async function tarayici(){const x=await b.newContext({viewport:{width:412,height
 // ---- kurulum ----
 adb('root');await bek(4000);adb('wait-for-device');adb('install','-r',process.env.APK);sh('settings put global hide_error_dialogs 1');
 for(const i of ['POST_NOTIFICATIONS','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION'])sh(`pm grant ${P} android.permission.${i}`);
-sh(`monkey -p ${P} -c android.intent.category.LAUNCHER 1`);await bekle('Başlayalım',60);await dokun('Başlayalım');for(let i=0;i<6;i++){if(varmi('Bismillah'))break;await dokun('Devam')}await dokun('Bismillah');await bek(5000);sh('am force-stop '+P);
+sh(`monkey -p ${P} -c android.intent.category.LAUNCHER 1`);if(!await bekle('Başlayalım',60)){snap('acilis');console.log('KURULUM OLMADI');process.exit(1)}await dokun('Başlayalım');for(let i=0;i<6;i++){if(varmi('Bismillah'))break;await dokun('Devam')}await dokun('Bismillah');await bek(5000);sh('am force-stop '+P);
 const D=SP.replace('/ortak_hatim.xml','');fs.writeFileSync('/tmp/oh.xml','<?xml version="1.0" encoding="utf-8"?><map><string name="isim">Serdar</string></map>');adb('push','/tmp/oh.xml','/sdcard/oh.xml');sh(`cp /sdcard/oh.xml ${SP}; chown $(stat -c %u:%g ${D}) ${SP}; chmod 660 ${SP}; restorecon ${SP}`);console.log('ad: '+pref('isim'));
 const S={
  async A(){ await halka('TANAAA','Deneme halkası'); await ac(link('TANAAA','&cuz=30')); await bekle('Cüzleri al');await dokun('Cüzleri al',-1);await bek(4000);
