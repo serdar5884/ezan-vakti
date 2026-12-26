@@ -1,0 +1,39 @@
+ad: Serdar
+--- A
+✓ uygulama: cüz alındı
+✓ uygulama: aynı bağlantıyla dönünce Oku ve Okudum var, cüz seçme penceresi açılmaz
+--- D
+✓ uygulama: sunucu hatasında kimlik değişmez
+✓ uygulama: düzelince aynı kişi
+--- B
+✓ web: tanımıyor, soruyor
+✓ onaydan önce cüz değişmedi
+✓ onaydan sonra cüz tarayıcı kimliğinde
+✓ web: artık tanıyor
+✓ uygulama: hâlâ tanıyor
+✓ tek üye kaydı
+✓ uygulamadan Okudum
+✓ web Okundu gösterir
+--- C
+✓ bağlıyken web cüzü uygulamada sorusuz tanınır
+✓ uygulamadan eklenen cüz web kimliğinde: 12,20
+✓ web ikisini de gösterir
+✓ Oku bağlantısı önce sorar
+✓ Vazgeç: bağlanmaz
+--- E
+✓ eski kimlik eklendi
+✓ Google girişinde kalan cüz ve yöneticilik şimdiki kimliğe geçti
+✓ ekranda Okudum
+--- F
+✓ onay isteği gitti
+✓ yönetici isteği görür
+✓ onaydan sonra web tanır
+✓ istek silindi
+--- G
+✓ uygulama: 30. cüz sizin mi
+✓ uygulama isteği yazıldı
+✓ bekleniyor kartı
+--- H
+✓ açık halka: aynı bağlantı ikinci cüz aldırmaz (1)
+✓ uygulama ayakta
+geçti 29, kaldı 0
