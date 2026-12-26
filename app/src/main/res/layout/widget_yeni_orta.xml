@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Çizimli widget'lar: bütün tasarım tek resim, üstünde sistem sayacı. Yeri ve boyu YeniWidgetlar.kt verir. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/y_kok" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/y_resim" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    <LinearLayout android:id="@+id/y_kap" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="top|center_horizontal">
+        <Chronometer android:id="@+id/y_say" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="40sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" />
+        <TextView android:id="@+id/y_say_ik" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=":" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" />
+        <Chronometer android:id="@+id/y_say_sn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:maxLines="1" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#FFFFFFFF" android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

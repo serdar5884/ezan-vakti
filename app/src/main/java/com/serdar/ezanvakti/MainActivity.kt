@@ -11560,7 +11560,8 @@ class MainActivity : Activity(), SensorEventListener {
             W("Halka sayaç", "Sıradaki vakte kalan süreyi halka üzerinde gösterir", "4×2", WidgetHalka::class.java, R.drawable.widget_onizleme_halka),
             W("Zaman çizgisi", "Günün vakitlerini bir zaman çizgisinde gösterir", "4×2", WidgetCizgi::class.java, R.drawable.widget_onizleme_cizgi),
             W("Vakit şeridi", "Vakitler yan yana, tek satırlık şerit", "4×1", WidgetSerit::class.java, R.drawable.widget_onizleme_serit),
-            W("Küçük widget", "Sıradaki vakit ve kalan süre, kompakt görünüm", "4×1", WidgetKucuk::class.java, R.drawable.widget_onizleme_kucuk))
+            W("Küçük widget", "Sıradaki vakit ve kalan süre, kompakt görünüm", "4×1", WidgetKucuk::class.java, R.drawable.widget_onizleme_kucuk)) +
+            YeniWidgetlar.LISTE.map { W(it.tasarim.ad, it.aciklama, it.boyut, it.sinif, it.onizleme) }
         val awm = android.appwidget.AppWidgetManager.getInstance(this)
         fun elle() {
             AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
@@ -11568,7 +11569,15 @@ class MainActivity : Activity(), SensorEventListener {
                 .setMessage("Ana ekranda boş bir yere uzun basın → Widget'lar → Ezan Vaktim'i seçin ve istediğiniz widget'ı ekrana sürükleyin.")
                 .setPositiveButton("Tamam", null).show()
         }
+        // Bölüm başlıkları: temaya uyan widget'lar, çizimliler, cami fotoğraflılar
+        val ilkCizim = YeniWidgetlar.LISTE.first().sinif; val ilkFoto = YeniWidgetlar.LISTE.first { it.fotolu }.sinif
         for (w in liste) {
+            when (w.sinif) {
+                WidgetBuyuk::class.java -> "Temanıza uyanlar"
+                ilkCizim -> "Çizimli tasarımlar"
+                ilkFoto -> "Cami fotoğraflılar"
+                else -> null
+            }?.let { k.addView(yazi(it, 18f, YAZI, true), lp(ust = 10, alt = 8)) }
             val adet = runCatching { awm.getAppWidgetIds(android.content.ComponentName(this, w.sinif)).size }.getOrDefault(0)
             val c = kart()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -11588,7 +11597,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, lp(ust = 10))
             k.addView(c)
         }
-        k.addView(yazi("Elle eklemek için: ana ekranda boş bir yere basılı tutun → Widget'lar → Ezan Vaktim. Boyutu, widget'ı basılı tutup kenar tutamaçlarını çekerek değiştirebilirsiniz; tek satıra küçülünce ince görünüme geçer. Renkler seçtiğiniz temaya uyar. Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        k.addView(yazi("Elle eklemek için: ana ekranda boş bir yere basılı tutun → Widget'lar → Ezan Vaktim. Boyutu, widget'ı basılı tutup kenar tutamaçlarını çekerek değiştirebilirsiniz; tek satıra küçülünce ince görünüme geçer. İlk beş widget'ın renkleri seçtiğiniz temaya uyar, diğerlerinin renkleri sabittir. Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         return kaydirma(k)
     }
 

@@ -73,7 +73,7 @@ object WidgetGuncelle {
     /** İçinde bulunulan vakit (imsaktan önce: dünün yatsısı) */
     fun bulunulan(d: Durum) = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
 
-    private fun acPi(ctx: Context) = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java),
+    internal fun acPi(ctx: Context) = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** Kalan süre "SS:DD" (saniyesiz, yukarı yuvarlanmış dakika). */
@@ -312,6 +312,9 @@ object WidgetGuncelle {
             }
             m.updateAppWidget(id, rv)
         }
+
+        // Çizimli ve cami fotoğraflı widget'lar
+        YeniWidgetlar.hepsi(ctx, m, d, p, konum, uyari)
 
         // Vakit şeridi
         val seritIds = m.getAppWidgetIds(ComponentName(ctx, WidgetSerit::class.java))

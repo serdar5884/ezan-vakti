@@ -134,5 +134,185 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_kucuk_info" />
         </receiver>
+
+        <receiver
+            android:name=".WidgetGokyuzu"
+            android:label="Ezan Vaktim (Gökyüzü)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gokyuzu_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetKandiller"
+            android:label="Ezan Vaktim (Kandiller)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kandiller_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetCini"
+            android:label="Ezan Vaktim (Çini)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cini_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetTakvim"
+            android:label="Ezan Vaktim (Takvim yaprağı)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_takvim_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetKemer"
+            android:label="Ezan Vaktim (Kemer)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kemer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetKadran"
+            android:label="Ezan Vaktim (Kadran)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kadran_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetSaydam"
+            android:label="Ezan Vaktim (Saydam)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_saydam_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetMini"
+            android:label="Ezan Vaktim (Mini)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mini_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetHilalCami"
+            android:label="Ezan Vaktim (Hilal ve cami)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hilalcami_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetMinareler"
+            android:label="Ezan Vaktim (Işıklı minareler)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_minareler_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetYarim"
+            android:label="Ezan Vaktim (Yarım fotoğraf)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_yarim_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetInce"
+            android:label="Ezan Vaktim (İnce şerit)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ince_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetKemerliHilal"
+            android:label="Ezan Vaktim (Kemerli hilal)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kemerlihilal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetKartpostal"
+            android:label="Ezan Vaktim (Kartpostal)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kartpostal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetAksamGece"
+            android:label="Ezan Vaktim (Akşam ve gece)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_aksamgece_info" />
+        </receiver>
     </application>
 </manifest>

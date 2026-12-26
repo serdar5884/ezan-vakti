@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ezan Vaktim</string>
+    <string name="widget_gokyuzu">Güneş ve hilal gün boyu ilerler</string>
+    <string name="widget_kandiller">Sıradaki vaktin kandili yanar</string>
+    <string name="widget_cini">Çini kenarlı, altı vakit listeli</string>
+    <string name="widget_takvim">Tarih ve altı vakit</string>
+    <string name="widget_kemer">Kalan süre ve sıradaki iki vakit</string>
+    <string name="widget_kadran">24 saatlik kadranda vakitler</string>
+    <string name="widget_saydam">Arka plansız, yalnız yazı</string>
+    <string name="widget_mini">Yalnız kalan süre</string>
+    <string name="widget_hilalcami">Cami, hilal ve altı vakit</string>
+    <string name="widget_minareler">Gece minareler ve altı vakit</string>
+    <string name="widget_yarim">Kalan süre ve cami</string>
+    <string name="widget_ince">Tek satır, kubbe ve hilal</string>
+    <string name="widget_kemerlihilal">Kemer içinde cami</string>
+    <string name="widget_kartpostal">Gece resmi ve kalan süre</string>
+    <string name="widget_aksamgece">Akşam olunca geceye döner</string>
 </resources>
