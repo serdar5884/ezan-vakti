@@ -1,0 +1,2 @@
+12-26 18:33:38.796  4428  4428 I LauncherAppWidgetHostView: App widget created with id: 2
+12-26 18:33:38.800  4428  4428 I LauncherAppWidgetHostView: App widget with id: 2 loaded

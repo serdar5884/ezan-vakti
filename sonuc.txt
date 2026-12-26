@@ -1,0 +1,2 @@
+temiz kurulum: name="anaGorunum">minareler
+yeniden açılış: name="anaGorunum">minareler
