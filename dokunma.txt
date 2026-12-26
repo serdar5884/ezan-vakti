@@ -1,0 +1,15 @@
+Wait -> 540 1359
+Başlayalım -> 540 2217
+Devam -> 540 2138
+Devam -> 540 2138
+Bismillah -> 540 2217
+Geç -> 160 710
+Geç -> 
+Ana ekran sayacı ekle -> 865 216
+Ayarlar -> 959 2222
+Tüm widget -> 
+Dil / Language -> 
+Hilal ve cami -> 540 1502
+Add to home -> 831 2253
+Ramazan & -> 539 1755
+Ayarlar -> 959 2222

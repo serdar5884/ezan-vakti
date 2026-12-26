@@ -1,0 +1,5 @@
+zamanlar: name="anaGorunum">zamanlar
+minareler: name="anaGorunum">minareler
+hilal: name="anaGorunum">hilal
+geri: name="anaGorunum">minareler
+widget sayfasından dönüş: name="anaGorunum">minareler
