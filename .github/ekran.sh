@@ -41,6 +41,7 @@ dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
 
+adb shell settings put secure immersive_mode_confirmations confirmed
 dene() { a=$1; shift; adb shell am force-stop $P; adb shell am start -W -n $P/.WidgetDene "$@" >/dev/null 2>&1; sleep 3; snap $a; }
 for s in 0 1 2 3; do
   dene e_$s --es s $s --es eski 1 --es kb 1.106
@@ -55,7 +56,7 @@ adb shell settings put system font_scale 1.3
 for s in 1 2; do dene f_$s --es s $s --es kb 1.106 --es sira 1 --es sn 582 --es uyari 1; done
 adb shell settings put system font_scale 1.0
 adb shell am force-stop $P
-for w in WidgetKadran WidgetKartpostal WidgetYarim WidgetKemerliHilal; do
+for w in WidgetKartpostal WidgetYarim; do
   adb shell am start -n $P/.WidgetDene --es sabitle $w >/dev/null 2>&1; sleep 5; dokun "Add to home"; sleep 3
 done
 adb shell input keyevent 3; sleep 4; snap a1; adb shell input swipe 900 1200 150 1200 300; sleep 2; snap a2
