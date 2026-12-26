@@ -253,7 +253,7 @@ object WidgetCizim {
             cv.drawPath(Path().apply { moveTo(0f, uf - 4); cubicTo(w * .185f, uf - 18, w * .317f, uf + 2, w * .5f, uf - 5); cubicTo(w * .66f, uf - 12, w * .844f, uf, w, uf - 14); lineTo(w, h); lineTo(0f, h); close() }, boya(r[4], .75f))
             val yer = boya(r[5]); cami(w - 72, uf + 3, .78f, yer)
             cv.drawPath(Path().apply { moveTo(0f, uf + 4); cubicTo(w * .237f, uf - 4, w * .528f, uf + 7, w, uf - 1); lineTo(w, h); lineTo(0f, h); close() }, yer)
-            yaz(v.yonelme, o, uf - 59, KALIN, 14f, "#FFFFFF", .97f, 0, .35f)
+            yaz(v.yonelme, o, uf - 63, KALIN, 14f, "#FFFFFF", .97f, 0, .35f)
             vakitler(w, h - 30, v, adA = .75f)
         }
         return Sayac(o, uf - 16, 46f, Color.WHITE, orta = true, golge = true)
@@ -289,7 +289,7 @@ object WidgetCizim {
         cv.drawPath(ic, gecis(0f, 17f, 0f, h, intArrayOf(c("#FFFBF3"), c("#F6E8D3"))))
         kirpYol(ic, w, h) { cv.translate(0f, 17f); kandil(o, 10f, true, .86f, "#A8713A"); cv.translate(0f, -17f) }
         cv.drawPath(ic, cizgi("#EBCB92", 1f, 1f))
-        yaz(v.yonelme, o, h - 103, "cormorant_kalin", 22f, "#8B5E3C", 1f, 0)
+        yaz(v.yonelme, o, h - 106, "cormorant_kalin", 22f, "#8B5E3C", 1f, 0)
         for (s in floatArrayOf(-1f, 1f)) cv.drawLine(o + s * 30, h - 51, o + s * 6, h - 51, cizgi("#C9A06B", 1f, 1f))
         yerde(o, h - 51, aci = 45f) { cv.drawRect(-2.4f, -2.4f, 2.4f, 2.4f, boya("#C9A06B")) }
         yaz(v.ad + " " + v.sonraSaat, o, h - 32, SAAT_ORTA, 14f, "#6E472B", 1f, 0); yaz(v.ikinci, o, h - 15.5f, "saat_duz", 11.5f, "#8A6E58", 1f, 0)
@@ -321,7 +321,7 @@ object WidgetCizim {
             val ok = Path().apply { moveTo(q + 11, 0f); lineTo(q - 15, -5.5f); lineTo(q - 15, 5.5f); close() }
             cv.drawPath(ok, bulanik("#000000", .4f, 2f)); cv.drawPath(ok, boya("#FFFFFF"))
         }
-        yaz(v.yonelme, o, oy - 15, KALIN, 12.5f, "#F2C94C", 1f, 0); yaz(v.sonraSaat, o, oy + 35, SAAT_ORTA, 13f, "#FFFFFF", .85f, 0)
+        yaz(v.yonelme, o, oy - 17, KALIN, 12.5f, "#F2C94C", 1f, 0); yaz(v.sonraSaat, o, oy + 35, SAAT_ORTA, 13f, "#FFFFFF", .85f, 0)
         return Sayac(o, oy + 18, 34f, Color.WHITE, orta = true)
     }
 
@@ -355,11 +355,11 @@ object WidgetCizim {
     // ------------------------------------------------------------------ 6 Saydam
     private fun Kalem.saydam(w: Float, h: Float, v: Veri): Sayac {
         val o = w / 2; val u = (h - 146) / 2
-        yaz(v.yonelme, o, u + 36, "great_vibes", 31f, "#FFFFFF", 1f, 0, .5f)
+        yaz(v.yonelme, o, u + 31, "great_vibes", 28f, "#FFFFFF", 1f, 0, .5f)
         cv.drawLine(o - 44, u + 116, o + 44, u + 116, cizgi("#000000", .3f, 1.6f).apply { maskFilter = BlurMaskFilter(1.5f, BlurMaskFilter.Blur.NORMAL) })
         cv.drawLine(o - 44, u + 115, o + 44, u + 115, cizgi("#FFFFFF", .8f, .9f))
         yaz(v.ad + " " + v.sonraSaat + " · " + v.ikinci, o, u + 133, SAAT_ORTA, 12.2f, "#FFFFFF", 1f, 0, .55f, enCok = w - 8)
-        return Sayac(o, u + 100, 72f, Color.WHITE, orta = true, golge = true, ince = true)
+        return Sayac(o, u + 103, 66f, Color.WHITE, orta = true, golge = true, ince = true)
     }
 
     // ------------------------------------------------------------------ 7 Mini
@@ -386,7 +386,7 @@ object WidgetCizim {
                 }
             }
         }
-        yaz(v.yonelme, h + 5, m - 10, KALIN, 13f, "#1F6F5C")
+        yaz(v.yonelme, h + 5, m - 13, KALIN, 13f, "#1F6F5C")
         return Sayac(h + 4, m + 21, 34f, Color.parseColor("#1C1F1E"), acikZemin = true)
     }
 
@@ -416,7 +416,7 @@ object WidgetCizim {
                 lineTo(a + u, g); cubicTo(a + u, g - 10, a + 8, g - u, a, g - u - 2); lineTo(a, b + u + 2); cubicTo(a + 8, b + u, a + u, b + 10, a + u, b); close()
             }
             cv.drawPath(pano(4f), boya("#1B3F8F")); cv.drawPath(pano(1.6f), al); cv.drawPath(pano(0f), boya("#FDFCF7"))
-            yaz(v.yonelme, 46f, 57 + ek, "playfair_kalin", 17f, "#C8372D")
+            yaz(v.yonelme, 46f, 55 + ek, "playfair_kalin", 17f, "#C8372D")
             yaz(v.il, 46f, 121 + ek, KALIN, 11.5f, "#0F747A", enCok = 106f); yaz(v.hicri, 46f, 136 + ek, DUZ, 11f, "#4C5A78", enCok = 106f)
             cv.drawLine(159f, 38f, 159f, h - 38, cizgi("#1B3F8F", .25f, 1f))
             val adim = (h - 64) / 6; val x0 = 172f; val x1 = w - 46
@@ -497,7 +497,7 @@ object WidgetCizim {
         kirp(w, h, 26f) {
             if (gece) foto("gece", 0f, 0f, w, h, 466f, 10f, 720f) else foto("yan", 0f, 0f, w, h, 488f, 24f, 860f)
             perde(0f, h - 100, 0f, h, w, h, intArrayOf(c(z, 0f), c(z, .8f), c(z, .93f)), floatArrayOf(0f, .5f, 1f))
-            yaz(v.yonelme, 18f, h - 50, KALIN, 13f, vr, 1f, -1, .4f); yaz(v.sonraSaat, w - 17, h - 15, SAAT_ORTA, 15f, vr, 1f, 1, .4f)
+            yaz(v.yonelme, 18f, h - 53, KALIN, 13f, vr, 1f, -1, .4f); yaz(v.sonraSaat, w - 17, h - 15, SAAT_ORTA, 15f, vr, 1f, 1, .4f)
         }
         return Sayac(17f, h - 15, 37f, Color.WHITE)
     }
@@ -507,7 +507,7 @@ object WidgetCizim {
         kirp(w, h, r) {
             foto("yan", 0f, 0f, w, h, 470f, 96f - ek, 924f)
             perde(0f, 0f, w * .5f, 0f, w, h, intArrayOf(c("#1D3440", .96f), c("#1D3440", .86f), c("#1D3440", 0f)), floatArrayOf(0f, .5f, 1f))
-            yaz(v.yonelme, 30f, 31 + ek, KALIN, 13f, "#FFDFA0")
+            yaz(v.yonelme, 30f, 29 + ek, KALIN, 13f, "#FFDFA0")
         }
         return Sayac(28f, 67 + ek, 38f, Color.WHITE)
     }
