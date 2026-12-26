@@ -35,44 +35,39 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Bismillah"; sleep 6
-gec; sleep 2
-snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
+ez() { adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; }
+geri() { adb shell input keyevent 4; sleep 2; }
+for a in 1 2 3 4 5 6; do curl -s -o /tmp/$a.mp3 https://everyayah.com/data/Ghamadi_40kbps/11400$a.mp3; echo "file /tmp/$a.mp3" >> /tmp/l.txt; done
+ffmpeg -v error -y -f concat -safe 0 -i /tmp/l.txt -ar 16000 -ac 1 /tmp/nas.wav
+for h in 50:kisik 25:normal; do   # ortalama -50 dB (ses tanıma mikrofonu) ve -25 dB
+  ffmpeg -v error -y -i /tmp/nas.wav -af "volume=-$(( ${h%%:*} - 19 ))dB" -f s16le /tmp/${h##*:}.pcm
+  adb push /tmp/${h##*:}.pcm /data/local/tmp/ >/dev/null; adb shell chmod 644 /data/local/tmp/${h##*:}.pcm
+  adb shell run-as $P cp /data/local/tmp/${h##*:}.pcm files/${h##*:}.pcm
 done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+adb shell run-as $P ls -l files > ekranlar/dosyalar.txt 2>&1
+adb logcat -c
+ez hazirla; for i in $(seq 1 40); do adb logcat -d -s EZTEST | grep -q "model" && break; sleep 3; done
+adb shell cmd media_session volume --stream 3 --set 15 > ekranlar/ses.txt 2>&1
+adb shell cmd audio set-ringer-mode VIBRATE >> ekranlar/ses.txt 2>&1
+adb shell dumpsys audio | grep -i -A3 "ringer mode\|STREAM_MUSIC" | head -40 >> ekranlar/ses.txt
+guc() { echo "$(adb shell date +%H:%M:%S.%3N) $1" >> ekranlar/zaman.txt; }
+olc() { adb shell dumpsys media.audio_flinger > ekranlar/flinger_$1.txt; }
+ez gercek::kisik.pcm; sleep 45; snap 40_sonuc
+guc eski-1; ez cal:eski:3; sleep 5
+guc yeni-1; ez cal:yeni:3; sleep 5
+guc eski-hepsi; ez cal:eski:hepsi; sleep 12
+guc yeni-hepsi; ez cal:yeni:hepsi; sleep 12; guc son1; olc 1
+ez hatalar; sleep 3; snap 41_hatalar
+guc dugme-kendi; dokun "Kendi sesiniz"; sleep 6; snap 42_kendi
+guc dugme-dogru; dokun "Doğrusunu dinle"; sleep 9
+guc son2; olc 2; geri
+ez gercek::normal.pcm; sleep 45
+guc normal-eski; ez cal:eski:3; sleep 5
+guc normal-yeni; ez cal:yeni:3; sleep 5; guc son3; olc 3
+adb shell cmd media_session volume --stream 3 --set 0 >/dev/null
+ez cal:yeni:3; sleep 1; snap 43_ses_kapali; sleep 4
+adb shell cmd media_session volume --stream 3 --set 15 >/dev/null
+adb shell run-as $P rm -rf files/ezber_ses; ez cal:yeni:3; sleep 1; snap 44_kayit_yok
+adb logcat -d -s EZTEST > ekranlar/eztest.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
