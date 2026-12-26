@@ -236,7 +236,45 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
+    /** YALNIZ EKRAN TESTİ (main'e birleştirilmez): gerçek kontrol motorunu hazır okunuşlarla çalıştırır */
+    private fun ezTest(t: String) {
+        val p = t.split(":"); val ad = p[0]
+        p.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { ayar.tema = it.replace('_', ' '); temaUygula() }
+        if (ad == "hazirla") { Thread { val h = KuranModel.indir(applicationContext) { _, _ -> }; runOnUiThread { toast("model: ${h ?: "hazır"}"); android.util.Log.i("EZTEST", "model ${h ?: "hazir"}") } }.start(); return }
+        if (ad == "dua" || ad == "duatam") {
+            duaId = "subhaneke"; duaParca = 0; duaGizli = true; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
+            val d = DuaEzber.bul(duaId)!!
+            duaDegerlendi = HashSet(); duaOturumSonuc = ArrayList(); duaDilim = HashMap(); duaDilimOkunan = HashMap(); duaBasMs = System.currentTimeMillis() - 21000; duaSegBas = 0; duaDinliyor = true
+            val tum = d.parcalar.joinToString(" ") { it.arapca }; val k = Ezber.kelimeler(tum).map { Ezber.normal(it) }.toMutableList()
+            if (ad == "dua") { k[3] = k[6]; k.removeAt(8) }
+            duaBitir(Ezber.karsilastir(tum, k.joinToString(" "), true)); return
+        }
+        ayar.ezberBilgiGor = true; ayar.ezberSeviye = 1
+        ezberSure = 109; ezberAyet = 0; ezberMod = 0; ezGizli = ad != "bakarak"; ezSureDurumu = -1; ezTekrarNolar = null; goster(Sayfa.EZBER_CALIS)
+        handler.postDelayed({
+            val ref = Fonetik.sure(this, 109)
+            if (ref == null) { toast("fonetik yok"); return@postDelayed }
+            ezModelRef = ref; ezModelRefSure = 109; ezEsle.clear()
+            dinliyor = true; ezBaslangic = System.currentTimeMillis() - 42000; ezDinlemeBas = ezBaslangic; ezYeniOturum = false
+            for (a in 1..(if (ad == "yarim") 3 else 6)) {
+                var h = ref[a]!!.ph
+                if (ad != "hatasiz") h = when (a) {
+                    1 -> h.replace("يَااااءَييُ", "يَءَييُ")
+                    2 -> h.replace("تَعبُدُ", "تَعبَدُ")
+                    3 -> h.replace("ںںںتُم", "ںتُم")
+                    4 -> h.replace("ءَنَعَاابِدُ", "ءَںںںتُمعَاابِدُ")
+                    5 -> h.replace("عَاابِدُۥۥنَ", "")
+                    else -> h
+                }
+                modelIsle(Duyulan(h, FloatArray(h.length) { 0.97f }, FloatArray(h.length + 1) { it * 0.12f }), ezModelSira, FloatArray((h.length * 0.12f * 16000).toInt()) { (Math.sin(it * 0.1) * 0.1).toFloat() })
+            }
+            android.util.Log.i("EZTEST", "durum ${ezDurum.toList()} imlec $ezImlec okunan ${ezOkunan.toList()} not ${ezTecvidNot.map { l -> l?.map { it.kural + "/" + it.mesaj } }}")
+            if (ad == "yarim") tanimaDurdur()
+        }, 3000)
+    }
+
     private fun okumaIsle(i: Intent?) {
+        i?.getStringExtra("ezt")?.let { i.removeExtra("ezt"); ezTest(it); return }
         val ac = i?.getStringExtra("ac") ?: return
         if (ac == "guncelle") { i.removeExtra("ac"); Guncelleme.ac(this); return }
         if (ac == "takvim" || ac == "takvim_ay") {
