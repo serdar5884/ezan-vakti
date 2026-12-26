@@ -103,20 +103,13 @@ yaz "ayar: $(adb shell cat /data/data/$P/shared_prefs/ezan.xml | grep -oE 'name=
 dokun "Kapalı"; sleep 2; snap 06b_gunes
 yaz "ayar: $(adb shell cat /data/data/$P/shared_prefs/ezan.xml | grep -oE 'name="(sesliUyari|once[0-5])"[^/]*' | tr '\n' ' ')"
 adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null
-# 1) Ekran kapalı, uygulama arka planda: sesli
-adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input keyevent KEYCODE_SLEEP; sleep 2
-hatirlatmaya "ekran kapalı"; sleep 13; bitince; adb shell input keyevent KEYCODE_WAKEUP; sleep 2; snap 07_kilit
-adb shell wm dismiss-keyguard; sleep 2
-# 2) Ekran açık: sesli, üstten bildirim
-hatirlatmaya "ekran açık"; sleep 13; snap 08_ust_bildirim; bitince; adb shell cmd statusbar expand-notifications; sleep 2; snap 09_golge; adb shell cmd statusbar collapse
-# 3) Rahatsız Etmeyin: konuşmaz, normal bildirim
-adb shell cmd notification set_dnd priority; hatirlatmaya "rahatsız etmeyin"; sleep 13; bitince; adb shell cmd notification set_dnd off
-# 4) Zil 0 / titreşim
-adb shell cmd audio set-ringer-mode VIBRATE >> $KAYIT 2>&1; adb shell dumpsys audio | grep -iE "ringer mode" -A3 | head -6 >> $KAYIT
-hatirlatmaya "titreşim"; sleep 13; bitince
-adb shell cmd audio set-ringer-mode NORMAL >> $KAYIT 2>&1
-# 5) Uygulama süreci öldürülmüş: sesli
-adb shell am kill $P; sleep 2; yaz "pid: $(adb shell pidof $P)"; hatirlatmaya "süreç kapalı"; sleep 13; bitince
+zil() { adb shell dumpsys audio | grep -A2 "Ringer mode" | tr '\n' ' ' >> $KAYIT; yaz ""; }
+hatirlatmaya "normal zil"; sleep 13; bitince
+adb shell cmd media_session volume --stream 2 --set 0 >> $KAYIT 2>&1; sleep 2; zil
+hatirlatmaya "zil kısık (titreşim)"; sleep 13; bitince
+adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 3; dokun "Sesli uyarıyı dinle"; sleep 1; snap 10_titresim_dinle
+adb shell cmd media_session volume --stream 2 --set 5 >> $KAYIT 2>&1; sleep 2; zil
+hatirlatmaya "zil açık"; sleep 13; bitince
 adb logcat -d > /tmp/l.txt; grep -iE "SesliUyari|ForegroundService|MediaPlayer|ezanvakti.*(FATAL|Exception)" /tmp/l.txt | tail -60 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
