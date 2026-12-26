@@ -461,8 +461,8 @@ object WidgetCizim {
             perde(0f, h - 122, 0f, h, w, h, intArrayOf(c("#1E1A3A", 0f), c("#1E1A3A", .86f), c("#1E1A3A", .95f)), floatArrayOf(0f, .42f, 1f))
         }
         cv.drawPath(kemerYolu(m + 1, 1.4f, g - 2, h - 2.4f, 87f), cizgi("#F3D9A0", 1f, 2.6f)); cv.drawPath(kemerYolu(m + 6.5f, 9f, g - 13, h - 15.5f, 83f), cizgi("#FFFFFF", .55f, .9f))
-        yaz(v.yonelme, o, h - 69, "cormorant_kalin", 21f, "#F8DDA6", 1f, 0, .5f); yaz(v.sonraSaat, o, h - 13.5f, SAAT_ORTA, 12f, "#FFFFFF", .9f, 0)
-        return Sayac(o, h - 29, 40f, Color.WHITE, orta = true)
+        yaz(v.yonelme, o, h - 72, "cormorant_kalin", 21f, "#F8DDA6", 1f, 0, .5f); yaz(v.sonraSaat, o, h - 13.5f, SAAT_ORTA, 12f, "#FFFFFF", .9f, 0)
+        return Sayac(o, h - 33, 40f, Color.WHITE, orta = true)
     }
 
     private fun Kalem.kartpostal(w: Float, h: Float, v: Veri): Sayac {
