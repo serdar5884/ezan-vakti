@@ -7647,7 +7647,7 @@ class MainActivity : Activity(), SensorEventListener {
     private class SonucKaynak(val ad: String, val alt: String, val birim: String, val butun: String, val sn: Int, val ezberden: Boolean, val tekrarMi: Boolean,
                               val hesapla: () -> EzberSonuc, val dogruDinle: (EzberHata) -> Unit, val kendiSes: (EzberHata) -> SesParca?,
                               val dogruOkudum: ((EzberHata) -> Unit)?, val karisan: (Int) -> Pair<String, () -> Unit>?,
-                              val tekrarla: (List<Int>) -> Unit, val bastan: () -> Unit)
+                              val tekrarla: (List<Int>) -> Unit, val bastan: () -> Unit, val okumaSesi: (() -> Unit)? = null)
 
     private var ezOrtu: View? = null                    // çalışma ekranının üstünde açık olan kontrol / sonuç / hatalar ekranı
     private var ezOrtuGeri: (() -> Unit)? = null
@@ -7802,7 +7802,11 @@ class MainActivity : Activity(), SensorEventListener {
         val c = kart(16)
         c.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(ezIkon(R.drawable.ez_mik, VURGU), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(7) }); addView(yazi("Okuma kontrolü", 15.5f, YAZI, true))
+            addView(ezIkon(R.drawable.ez_mik, VURGU), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(7) }); addView(yazi("Okuma kontrolü", 15.5f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
+            k.okumaSesi?.let { f ->
+                addView(ezIkon(R.drawable.ez_cal, VURGU), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(3) })
+                addView(yazi("Okumamı dinle", 12.5f, VURGU, true).apply { setPadding(0, dp(4), 0, dp(4)); setOnClickListener { medyaDurdur(); f() } })
+            }
         })
         fun cubuk(ad: String, aciklama: String, y: Int, renk: Int) {
             if (y < 0) return
@@ -8015,7 +8019,8 @@ class MainActivity : Activity(), SensorEventListener {
             },
             karisan = { g -> ezKarisma.getOrNull(g)?.let { b -> "${Kuran.sureler[b.first - 1].ad} ${b.second}. âyetle karıştırmış olabilirsiniz" to { benzerGoster(sure, ezberAyetler[g].no, b.first, b.second) } } },
             tekrarla = { l -> ezTekrarNolar = l.map { ezberAyetler[it].no }.toSet(); ezBastanAc() },
-            bastan = { ezTekrarNolar = null; ezBastanAc() })
+            bastan = { ezTekrarNolar = null; ezBastanAc() },
+            okumaSesi = ezKayitDir?.let { d -> { sesCal(EzberKayit.hepsi(d)) } })
     }
 
     private fun ezBastanAc() { tanimaDurdur(); ezSureDurumu = -1; ezberAyet = 0; ezberBaslaAyet = 0; goster(Sayfa.EZBER_CALIS) }
