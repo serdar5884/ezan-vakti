@@ -1,49 +1,22 @@
-name: Durum videosu sesi
+name: Uyarı seslerini yazıya dök
 
-# Sadece durum-ses dalında çalışır, ana dala birleştirilmez.
+# Sadece durum-ses dalında çalışır, ana dala birleştirilmez. Üretim adımının eski hâli git geçmişinde.
 on:
   push:
     branches: [ durum-ses ]
-
-permissions:
-  contents: write
-
 jobs:
-  uret:
-    if: ${{ !contains(github.event.head_commit.message, 'sesler eklendi') }}
+  dok:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Sesleri üret ve yazıya dök
-        env:
-          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
-        run: |
-          mkdir -p durum-ses/uyari
+      - run: |
+          pip install -q faster-whisper
           python3 - <<'PY'
-          import json, os, base64, urllib.request, subprocess
-          key = os.environ["GOOGLE_TTS_API_KEY"]
-          def post(url, body):
-              req = urllib.request.Request(url + "?key=" + key, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-              return json.load(urllib.request.urlopen(req))
-          sonuc = {}
-          for is_ in json.load(open("durum-ses/is.json", encoding="utf-8")):
-              ad = is_["ad"]
-              inp = {"ssml": is_["ssml"]} if "ssml" in is_ else {"text": is_["text"]}
-              try:
-                  r = post("https://texttospeech.googleapis.com/v1/text:synthesize", {"input": inp,
-                      "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
-                      "audioConfig": {"audioEncoding": "LINEAR16", "speakingRate": 1.0, "sampleRateHertz": 24000}})
-              except Exception as e:
-                  sonuc[ad] = "TTS HATA " + str(e); continue
-              mp3 = f"durum-ses/uyari/{ad}.wav"
-              open(mp3, "wb").write(base64.b64decode(r["audioContent"]))
-              sonuc[ad] = "tamam"
-          json.dump(sonuc, open("durum-ses/uyari/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-          print(sonuc)
+          import glob, json
+          from faster_whisper import WhisperModel
+          m = WhisperModel("medium", device="cpu", compute_type="int8")
+          t = {i["ad"]: i["text"] for i in json.load(open("durum-ses/is.json", encoding="utf-8"))}
+          for f in sorted(glob.glob("durum-ses/uyari/*.wav")):
+              s, _ = m.transcribe(f, language="tr")
+              print("SONUC", f.split("/")[-1], "|", t[f.split("/")[-1][:-4]], "|", " ".join(x.text for x in s))
           PY
-      - name: Dala kaydet
-        run: |
-          sudo true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add durum-ses/uyari && git commit -m "Durum sesler eklendi (uyari)" && git push
