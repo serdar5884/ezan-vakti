@@ -13,11 +13,18 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q faster-whisper
           python3 - <<'PY'
-          import glob, json, subprocess, numpy as np
+          import subprocess, numpy as np
           from faster_whisper import WhisperModel
-          m = WhisperModel("medium", device="cpu", compute_type="int8")
-          t = {i["ad"]: i["text"] for i in json.load(open("durum-ses/is.json", encoding="utf-8"))}
-          for f in sorted(glob.glob("durum-ses/uyari/*.mp3")):
-              s, _ = m.transcribe(np.frombuffer(subprocess.run(["ffmpeg","-loglevel","error","-i",f,"-f","f32le","-ac","1","-ar","16000","-"],capture_output=True,check=True).stdout,dtype=np.float32), language="tr")
-              print("SONUC", f.split("/")[-1], "|", t[f.split("/")[-1][:-4]], "|", " ".join(x.text for x in s))
+          U = "durum-ses/uyari/"
+          def oku(f): return np.frombuffer(subprocess.run(["ffmpeg","-loglevel","error","-i",U+f,"-f","f32le","-ac","1","-ar","16000","-"],capture_output=True,check=True).stdout,dtype=np.float32)
+          bos = np.zeros(12000, dtype=np.float32)
+          den = {"wav": oku("ezan_5.wav"), "mp3": oku("ezan_5.mp3"),
+                 "dolgulu": np.concatenate([bos, oku("ezan_5.mp3"), bos]),
+                 "sirali 10-5-15": np.concatenate([oku("ezan_10.mp3"), bos, oku("ezan_5.mp3"), bos, oku("ezan_15.mp3")])}
+          for ad in ("small", "medium"):
+              m = WhisperModel(ad, device="cpu", compute_type="int8")
+              for k, v in den.items():
+                  for t in (0.0, 0.4):
+                      s, _ = m.transcribe(v, language="tr", temperature=t, condition_on_previous_text=False)
+                      print("SONUC", ad, k, t, "|", " ".join(x.text for x in s))
           PY
