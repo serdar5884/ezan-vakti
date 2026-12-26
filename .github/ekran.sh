@@ -4,6 +4,7 @@ P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
+adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 12
@@ -81,7 +82,7 @@ PY
 }
 bitince() { yaz "ilk an:"; bild; yaz "servis: $(servis)"; sleep 6; yaz "sonra:"; bild; sesler; yaz "servis: $(servis)"; }
 
-git_ x; adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 2
+adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 2
 # Ayar sayfası: menüden
 dokun "Bildirimler ve alarm ayarları"; sleep 3; snap 02_panel; dump 02_panel
 var 'Vakit bildirimleri' || { dokun "⚙ Ayarlar"; sleep 3; }
@@ -99,7 +100,7 @@ PY
 adb shell input tap $b; sleep 2; snap 05_acik_uyarili; dump 05
 dokun "Kapalı"; sleep 1; dokun "5 dk önce"; sleep 2; snap 06_on_dk; dump 06
 yaz "ayar: $(adb shell cat /data/data/$P/shared_prefs/ezan.xml | grep -oE 'name="(sesliUyari|once[0-5])"[^/]*' | tr '\n' ' ')"
-adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow; sleep 1; dokun "10 dk önce"; for i in 1 2 3 4 5 6 7 8 9; do sleep 1; var '"10 dk önce' && break; dokun "önce  "; done
+dokun "Kapalı"; sleep 2; snap 06b_gunes
 yaz "ayar: $(adb shell cat /data/data/$P/shared_prefs/ezan.xml | grep -oE 'name="(sesliUyari|once[0-5])"[^/]*' | tr '\n' ' ')"
 adb shell am broadcast -a com.android.systemui.demo -e command exit >/dev/null
 # 1) Ekran kapalı, uygulama arka planda: sesli
