@@ -10,13 +10,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q faster-whisper
           python3 - <<'PY'
-          import glob, json
+          import glob, json, subprocess, numpy as np
           from faster_whisper import WhisperModel
           m = WhisperModel("medium", device="cpu", compute_type="int8")
           t = {i["ad"]: i["text"] for i in json.load(open("durum-ses/is.json", encoding="utf-8"))}
-          for f in sorted(glob.glob("durum-ses/uyari/*.wav")):
-              s, _ = m.transcribe(f, language="tr")
+          for f in sorted(glob.glob("durum-ses/uyari/*.mp3")):
+              s, _ = m.transcribe(np.frombuffer(subprocess.run(["ffmpeg","-loglevel","error","-i",f,"-f","f32le","-ac","1","-ar","16000","-"],capture_output=True,check=True).stdout,dtype=np.float32), language="tr")
               print("SONUC", f.split("/")[-1], "|", t[f.split("/")[-1][:-4]], "|", " ".join(x.text for x in s))
           PY
