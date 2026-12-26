@@ -42,7 +42,12 @@ jobs:
           npm init -y >/dev/null; npm i firebase-tools@14 >/dev/null 2>&1
           nohup npx firebase emulators:start --project ezan-vakti-87e62 > /tmp/fb/log.txt 2>&1 &
           for i in $(seq 1 60); do curl -s http://127.0.0.1:9000/.json?ns=x >/dev/null && break; sleep 2; done
-          python3 .github/fb/tohum.py
+          python3 /tmp/fb/tohum.py
+          mkdir -p $GITHUB_WORKSPACE/ekranlar /tmp/web && cp -r $GITHUB_WORKSPACE/docs/. /tmp/web/ && cd /tmp/web
+          sed -i "s#https://ezan-vakti-87e62-default-rtdb.europe-west1.firebasedatabase.app#http://127.0.0.1:9000#; s#https://identitytoolkit#http://127.0.0.1:9099/identitytoolkit#; s#https://securetoken#http://127.0.0.1:9099/securetoken#; s#\.json?auth=#.json?ns=ezan-vakti-87e62-default-rtdb\&auth=#; s#'\.json')#'.json?ns=ezan-vakti-87e62-default-rtdb')#g" hatim.html
+          nohup python3 -m http.server 8088 >/dev/null 2>&1 &
+          sleep 2
+          for k in GRPAAA GRPBBB; do google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=500,900 --virtual-time-budget=9000 --screenshot=$GITHUB_WORKSPACE/ekranlar/web_$k.png "http://127.0.0.1:8088/hatim.html?kod=$k" 2>&1 | tail -1; done
 
       - name: KVM aç
         run: |
