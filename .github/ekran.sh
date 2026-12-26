@@ -4,6 +4,7 @@ P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
+adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 12
@@ -35,44 +36,30 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Bismillah"; sleep 6
+adb shell settings put global hide_error_dialogs 1
+var() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; grep -q "$1" /tmp/u.xml; }
+for i in $(seq 1 30); do var "isn't responding" && { dokun "Wait"; sleep 2; }; var 'text="Başlayalım"' && break; sleep 3; done
+dokun "Başlayalım"; sleep 3
+for i in 1 2 3 4 5 6; do var "Bismillah" && break; dokun "Devam"; sleep 3; done
+dokun "Bismillah"; sleep 8
 gec; sleep 2
+var 'Anasayfa' || { snap 00_kurulamadi; exit 1; }
 snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
-done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+adb shell input tap 540 60 >/dev/null 2>&1
+dokun "Ana ekran sayacı ekle"; sleep 5; snap 02_dugme_sayfa; dump 02
+adb shell input swipe 540 1900 540 400 600; sleep 2; snap 02b_sayfa_asagi
+adb shell input keyevent 4; sleep 3; snap 03_geri
+git_ ayar; snap 04_ayar_ust; dump 04
+for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done; sleep 1
+snap 05_ayar_bolum; dump 05
+dokun "Işıklı minareler"; sleep 4; snap 06_ekle_penceresi; dokun "Cancel"; sleep 2
+dokun "Tüm widget"; sleep 3; snap 07_acik_1
+for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 600 700; sleep 2; snap 07_acik_$i; done
+for i in 1 2 3; do var "Daralt" && break; adb shell input swipe 540 1700 540 1000 500; sleep 1; done
+dokun "Daralt"; sleep 2; snap 08_daraldi
+git_ ayar_koyu; for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done; sleep 1; snap 09_koyu
+adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 2; dokun "Anasayfa"; sleep 3; snap 10_koyu_ana
+git_ ayar; dokun "Dil / Language"; sleep 2; snap 11_dil; dokun "English"; sleep 60; snap 12_ingilizce; dump 12
+git_ ayar; sleep 6; snap 13_ingilizce_ayar; dump 13
+dokun "Dil / Language"; sleep 2; dokun "Türkçe"; sleep 6; snap 14_turkce
 adb logcat -d -b crash > ekranlar/cokme.txt
-adb shell pidof $P > ekranlar/calisiyor.txt
