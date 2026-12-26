@@ -11093,6 +11093,7 @@ class MainActivity : Activity(), SensorEventListener {
             "dua", "dualar" -> altSayfa(Sayfa.DUALAR)
             "takvim" -> { takvimAy = YearMonth.now(); takvimSecili = LocalDate.now(); altSayfa(Sayfa.TAKVIM) }
             "hatim" -> { acikListe = null; altSayfa(Sayfa.HATIM_LISTE) }
+            "widget" -> altSayfa(Sayfa.WIDGET_EKLE)
             "tebrik" -> altSayfa(Sayfa.TEBRIK)
             "esma" -> altSayfa(Sayfa.ESMA)
             "dini" -> altSayfa(Sayfa.DINI)

@@ -40,39 +40,35 @@ dokun "Devam"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
-snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
+snap 01_ana
+adb shell appwidget grantbind --package $P --user 0 > ekranlar/grantbind.txt 2>&1
+adb root >/dev/null 2>&1; sleep 3
+adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+adb shell cmd alarm set-timezone Europe/Istanbul; adb shell setprop persist.sys.timezone Europe/Istanbul
+onizle() { # sayfa, ad
+  adb shell am force-stop $P; adb shell am start -n $P/.WidgetOnizleme --ei s $1 >/dev/null 2>&1; sleep 9; snap $2; }
+saat() { adb shell "date $1" >> ekranlar/tarih.txt 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
+saat 122616302026.00
+for s in 0 1 2 3; do onizle $s 30_ikindi_$s; done
+saat 122617162026.00
+for s in 0 1 2 3; do onizle $s 31_az_$s; done
+sleep 65; snap 31_az_3_bir_dk_sonra
+saat 122620102026.00
+for s in 0 1 2; do onizle $s 32_gece_$s; done
+saat 122617402026.00
+onizle 1 33_uyari_1; onizle 2 33_uyari_2
+saat 122609302026.00
+onizle 0 34_sabah_0; onizle 1 34_sabah_1
+# Gerçek ana ekrana ekleme
+saat 122616302026.00
+adb shell am force-stop $P
+for w in WidgetGokyuzu WidgetAksamGece WidgetMini; do
+  adb shell am start -n $P/.WidgetOnizleme --es sabitle $w >/dev/null 2>&1; sleep 5; snap 40_ekle_$w
+  dokun "Add to home"; sleep 3
 done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+adb shell am force-stop com.nothing 2>/dev/null; adb shell input keyevent 3; sleep 4; snap 41_anaekran; adb shell input swipe 900 1200 150 1200 300; sleep 2; snap 41_anaekran_b
+sleep 62; snap 42_anaekran_sonra
+adb shell am start -n $P/.MainActivity --es sayfa widget >/dev/null 2>&1; sleep 6; snap 43_liste
+for i in 1 2 3 4 5; do adb shell input swipe 540 1900 540 500 700; sleep 2; snap 44_liste_$i; done
 adb logcat -d -b crash > ekranlar/cokme.txt
-adb shell pidof $P > ekranlar/calisiyor.txt
+adb logcat -d | grep -i "YeniWidget\|AppWidget\|RemoteViews" | tail -200 > ekranlar/widget_log.txt
