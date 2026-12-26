@@ -1,0 +1,4 @@
+eski: 
+    versionName=1.0.172
+    versionName=1.0.172
+güncelleyen: 

@@ -1,0 +1,11 @@
+Wait -> 540 1388
+Başlayalım -> 540 2322
+Devam -> 540 2172
+Devam -> 540 2183
+Bismillah -> 540 2267
+Geç -> 169 741
+Geç -> 
+Ana ekran sayacı ekle -> 855 221
+Ana Ekrana Ekle -> 540 1249
+Add to home -> 831 2306
+Ramazan & -> 566 1725
