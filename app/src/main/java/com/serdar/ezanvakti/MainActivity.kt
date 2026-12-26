@@ -9111,6 +9111,9 @@ class MainActivity : Activity(), SensorEventListener {
         // Pencere çentiğin altından başlamasın (yoksa üstte arkadaki sayfanın rengi şerit gibi kalıyor)
         if (Build.VERSION.SDK_INT >= 28) d.window?.let { p -> p.attributes = p.attributes.apply {
             layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES } }
+        // Android 14 ve altında sistem içeriği yine çentiğin altına itip üstte siyah şerit bırakıyor
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT in 28..34) d.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         sv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val yer = IntArray(2); sv.getLocationOnScreen(yer)
             val yeni = ((centikOku(sv) ?: return@addOnLayoutChangeListener) - yer[1]).coerceAtLeast(0)
