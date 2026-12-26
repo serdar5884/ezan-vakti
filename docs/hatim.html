@@ -19,6 +19,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(
 .kart{background:var(--kart);border:1px solid rgba(184,134,47,.25);border-radius:26px;padding:24px 18px;box-shadow:0 20px 50px -24px rgba(31,107,74,.35);margin-bottom:14px}
 .bas{text-align:center}
 .logo{width:64px;height:64px;border-radius:18px}
+.logo.grup{width:104px;height:104px;border-radius:50%;object-fit:cover}
 .ust{color:var(--altin);font-weight:700;letter-spacing:2px;font-size:12px;margin-top:12px}
 h1{font-family:Georgia,serif;font-size:27px;margin:6px 0 2px}
 .ar{font-family:'Amiri','Scheherazade New',serif;font-size:24px;color:var(--yesil);margin:4px 0}
@@ -68,7 +69,7 @@ input:focus{border-color:var(--yesil)}
 <body>
 <div class="kap">
   <div class="kart bas">
-    <img class="logo" src="logo.png" alt="Ezan Vaktim">
+    <img class="logo" id="logo" src="logo.png" alt="Ezan Vaktim">
     <div class="ust">HATİM HALKASI</div>
     <h1 id="ad">Hatim halkası</h1>
     <div class="ar">خَتْمُ الْقُرْآن</div>
@@ -188,6 +189,15 @@ async function yukle() {
   if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; return; }
   ciz();
 }
+// Grup resmi (varsa logonun yerine): uygulamadan eklenir, resimler/KOD altında base64 JPEG durur
+let resimT = 0;
+async function resimCiz() {
+  const t = +h.resim || 0; if (t === resimT) return; resimT = t;
+  const e = $('logo'); let m = null;
+  if (t) try { m = await (await fetch(DB + '/resimler/' + kod + '.json')).json(); } catch (x) { resimT = 0; }
+  const var_ = typeof m === 'string' && /^\/9j\/[A-Za-z0-9+/=]+$/.test(m);
+  e.src = var_ ? 'data:image/jpeg;base64,' + m : 'logo.png'; e.alt = var_ ? 'Grup resmi' : 'Ezan Vaktim'; e.classList.toggle('grup', var_);
+}
 function cuzler() { const c = h.cuzler || {}; const m = {}; if (Array.isArray(c)) c.forEach((v, i) => { if (v) m[i] = v; }); else for (const k in c) if (c[k]) m[k] = c[k]; return m; }
 function uyeler() { return Object.entries(h.uyeler || {}).filter(([, u]) => u).map(([id, u]) => ({ id, isim: u.isim || 'İsimsiz', cuzler: String(u.cuzler || '').split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 30), uid: u.uid || '' })); }
 function ciz() {
@@ -196,7 +206,7 @@ function ciz() {
   const biten = Object.values(c).filter(x => x.durum === 1).length;
   $('bar').style.width = (biten / 30 * 100) + '%';
   $('ilerleme').textContent = biten + ' / 30 cüz okundu' + (h.hatim ? ' · ' + h.hatim + ' hatim tamamlandı' : '');
-  sureCiz(c);
+  sureCiz(c); resimCiz();
   $('durum').textContent = tur === 'davet' ? 'Davetli halka: boş cüzlerden istediklerini seç (en çok ' + EN_FAZLA + ').'
     : tur === 'atama' ? 'Adını seç, sana ayrılan cüzleri kabul et.' : 'Boş bir cüze dokunup al; okuyunca "Okudum" de.';
   $('adKart').style.display = tur === 'atama' ? 'none' : 'block';

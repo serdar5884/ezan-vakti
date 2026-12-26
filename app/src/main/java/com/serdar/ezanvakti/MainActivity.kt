@@ -3229,7 +3229,7 @@ class MainActivity : Activity(), SensorEventListener {
 • Konum: Namaz vakitlerini ve kıble yönünü hesaplamak için yalnızca telefonda kullanılır. İlçe/şehir adı için telefonun konum hizmeti (Geocoder) kullanılabilir.
 • Mikrofon: Yalnızca Kur'an Ezber bölümünde mikrofona dokunduğunuzda, okuduğunuzu kontrol etmek için açılır. Ses, telefonunuzun ses tanıma hizmetine (Google) iletilir; uygulama ses kaydı saklamaz.
 • İnternet: Kur'an metni, meal ve hafız sesleri alquran.cloud ve everyayah.com'dan; kelime kelime meal Quran.com'dan; Türkçe sesli meal Açık Kuran'dan (acikkuran.com, CC BY-NC-SA 4.0) indirilir ve telefonda saklanır. ${KelimeSes.KAYNAK}.
-• Ortak hatim: Halka adı, girdiğiniz görünen ad, üstlendiğiniz cüzler ve telefonunuza verilen anonim kimlik Google Firebase sunucusunda saklanır. Hesap ya da e-posta istenmez. Herkese açık hatimlerin adı listede herkese görünür; diğer halkaları yalnızca bağlantısı ya da kodu olanlar görebilir.
+• Ortak hatim: Halka adı, yöneticinin eklediği grup resmi, girdiğiniz görünen ad, üstlendiğiniz cüzler ve telefonunuza verilen anonim kimlik Google Firebase sunucusunda saklanır. Hesap ya da e-posta istenmez. Grup resmi küçültülerek yüklenir, fotoğraftaki konum bilgisi gönderilmez. Herkese açık hatimlerin adı ve resmi listede herkese görünür; diğer halkaları yalnızca bağlantısı ya da kodu olanlar görebilir.
 • Bildirim, alarm ve Rahatsız Etmeyin izinleri: Vakit bildirimi, ezan ve namazda sessize alma için.
 • Zikir, namaz takibi, ezber ilerlemesi ve ayarlar yalnızca telefonunuzda tutulur.
 
@@ -6256,6 +6256,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onActivityResult(kod: Int, sonuc: Int, veri: Intent?) {
         super.onActivityResult(kod, sonuc, veri)
         sonucGeldi = true
+        if (kod == 440) { if (sonuc == RESULT_OK) veri?.data?.let { grupResmiKirp(it) }; return }
         if (kod == 430 && sonuc == RESULT_OK) {
             @Suppress("DEPRECATION")
             val uri = veri?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
@@ -12890,10 +12891,90 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun turAdi(t: String) = when (t) { OrtakHatim.DAVET -> "Bağlantıyla katılım"; OrtakHatim.ATAMA -> "Yönetici belirler"; else -> "Herkese açık" }
 
+    // ---------- Grup resmi ----------
+    /** Fotoğraf seçilince çağrılır (seçim ekranına giderken kurulur) */
+    private var grupResmiSecildi: ((android.graphics.Bitmap) -> Unit)? = null
+
+    /** Telefonun fotoğraf seçicisini açar; izin istemez, uygulama yalnız seçilen fotoğrafı görür */
+    private fun grupResmiSec(sonuc: (android.graphics.Bitmap) -> Unit) {
+        grupResmiSecildi = sonuc
+        val eski = Intent(Intent.ACTION_GET_CONTENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }
+        val yeni = if (Build.VERSION.SDK_INT >= 33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply { type = "image/*" } else eski
+        if (runCatching { startActivityForResult(yeni, 440) }.isFailure)
+            runCatching { startActivityForResult(eski, 440) }.onFailure { toast("Fotoğraf seçici açılamadı") }
+    }
+
+    /** Seçilen fotoğrafı daireye yerleştirme penceresi */
+    private fun grupResmiKirp(uri: Uri) {
+        val sonuc = grupResmiSecildi ?: return
+        Thread {
+            val r = runCatching { GrupResmi.ac(applicationContext, uri) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val b = r.getOrNull()
+                if (b == null) { toast("Bu resim açılamadı, başka bir resim deneyin"); return@runOnUiThread }
+                val kirp = ResimKirp(this, b)
+                val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(20), dp(12), dp(20), 0) }
+                kap.addView(kirp, LinearLayout.LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                kap.addView(yazi("Kaydırıp iki parmakla yakınlaştırarak yerleştirin.", 12.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Grup resmi").setView(kap)
+                    .setPositiveButton("Kullan") { _, _ -> sonuc(kirp.sonuc()) }
+                    .setNegativeButton("Vazgeç", null).show()
+            }
+        }.start()
+    }
+
+    /** Daire biçiminde grup resmi; resim inene kadar yer tutmaz */
+    private fun grupResmi(kod: String, t: Long) = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
+        contentDescription = "Grup resmi"
+        GrupResmi.daire(this); GrupResmi.goster(this, kod, t)
+    }
+
+    /** Grup resmini büyük gösterir */
+    private fun grupResmiBuyut(h: Halka) {
+        val iv = grupResmi(h.kod, h.resim)
+        AlertDialog.Builder(this, diyalogTema()).setTitle(h.ad)
+            .setView(FrameLayout(this).apply { setPadding(dp(20), dp(12), dp(20), dp(4)); addView(iv, FrameLayout.LayoutParams(dp(260), dp(260), Gravity.CENTER)) })
+            .setPositiveButton("Kapat", null).show()
+    }
+
+    /** Kurma / ayar penceresinin başındaki resim satırı. degisti: yeni resim ya da null (kaldırıldı) */
+    private fun resimSatiri(h: Halka?, degisti: (android.graphics.Bitmap?) -> Unit): View {
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val cerceve = FrameLayout(this).apply { background = yuvarlak((VURGU and 0x00FFFFFF) or 0x1F000000, dpf(36), dp(1), VURGU); contentDescription = "Grup resmi seç" }
+        val bosIkon = yazi("📷", 24f).apply { gravity = Gravity.CENTER }
+        cerceve.addView(bosIkon, FrameLayout.LayoutParams(-1, -1))
+        val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; GrupResmi.daire(this) }
+        cerceve.addView(iv, FrameLayout.LayoutParams(-1, -1))
+        r.addView(cerceve, LinearLayout.LayoutParams(dp(72), dp(72)))
+        val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        val sec = yazi("", 15.5f, VURGU, true).apply { setPadding(0, dp(6), 0, dp(6)) }
+        val kaldir = yazi("Resmi kaldır", 13.5f, 0xFFC0392B.toInt()).apply { setPadding(0, dp(6), 0, dp(6)) }
+        val not = yazi("İsteğe bağlı. Grubu açan herkes görür.", 12f, YAZI2)
+        sag.addView(sec); sag.addView(not); sag.addView(kaldir)
+        r.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+        fun durum(resimli: Boolean) {
+            sec.text = if (resimli) "Resmi değiştir" else "Grup resmi ekle"
+            kaldir.visibility = if (resimli) View.VISIBLE else View.GONE
+            if (!resimli) { iv.tag = null; iv.visibility = View.GONE; iv.setImageDrawable(null) }
+        }
+        durum((h?.resim ?: 0) > 0)
+        if (h != null && h.resim > 0) GrupResmi.goster(iv, h.kod, h.resim)
+        val ac = View.OnClickListener { grupResmiSec { b -> durum(true); iv.tag = null; iv.setImageBitmap(b); iv.visibility = View.VISIBLE; degisti(b) } }
+        cerceve.setOnClickListener(ac); sec.setOnClickListener(ac)
+        kaldir.setOnClickListener { durum(false); degisti(null) }
+        return r
+    }
+
     /** Halka oluşturma / ayar penceresi */
     private fun halkaAyarPenceresi(h: Halka?) {
         val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
         val adK = girdiKutusu("Örn. Annem için hatim", false).apply { h?.let { setText(it.ad) } }
+        // Grup resmi (isteğe bağlı): yeni seçilen resim ya da kaldırma, "Oluştur" / "Kaydet" deyince uygulanır
+        var yeniResim: android.graphics.Bitmap? = null
+        var resimKalksin = false
+        kap.addView(resimSatiri(h) { b -> yeniResim = b; resimKalksin = b == null && (h?.resim ?: 0) > 0 }, lp(alt = 12))
         kap.addView(adK)
         var tur = h?.tur ?: OrtakHatim.ACIK
         var kisi = h?.kisiBasi ?: 1
@@ -12935,9 +13016,15 @@ class MainActivity : Activity(), SensorEventListener {
                 val uc = applicationContext
                 Thread {
                     val r = runCatching { if (h == null) OrtakHatim.olustur(ad, tur, kisi, serbest, sure) else { OrtakHatim.ayarla(h, tur, kisi, serbest, ad, sure); h.kod } }
+                    // Resim kaydedilemezse grup yine de kurulmuş / ayarlar kaydedilmiş olur
+                    val resimHata = r.getOrNull()?.let { k -> runCatching {
+                        val yr = yeniResim
+                        if (yr != null) OrtakHatim.resimKoy(uc, k, GrupResmi.sikistir(yr)) else if (resimKalksin) OrtakHatim.resimKaldir(k)
+                    }.isFailure } ?: false
                     runOnUiThread {
-                        r.onSuccess { k -> OrtakHatim.ekle(uc, k, ad); HatimHatirlatici.planla(uc); ortakKod = k; ortakVeri = null; goster(Sayfa.ORTAK)
-                            if (OrtakHatim.sureKaydedilemedi) toast("Bitirme süresi şu an kaydedilemedi, halkanın diğer ayarları kaydedildi")
+                        r.onSuccess { k -> OrtakHatim.ekle(uc, k, ad); HatimHatirlatici.planla(uc); ortakKod = k; ortakVeri = null; acikListe = null; halkalarimDetay = null; goster(Sayfa.ORTAK)
+                            if (resimHata) toast(if (resimKalksin) "Grup resmi şu an kaldırılamadı, diğer ayarlar kaydedildi" else "Grup resmi şu an kaydedilemedi. Ayarlardan yeniden ekleyebilirsiniz")
+                            else if (OrtakHatim.sureKaydedilemedi) toast("Bitirme süresi şu an kaydedilemedi, halkanın diğer ayarları kaydedildi")
                             else if (h == null && tur == OrtakHatim.ATAMA) toast("Şimdi \"Kişi ekle\" ile okuyacakları ve cüzlerini belirleyin") }
                             .onFailure { toast(if (it is java.io.IOException) "İnternet bağlantısı gerekli" else (it.message ?: "Hata")) }
                     }
@@ -13284,9 +13371,10 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Grup kartı: ad + rozet, alt satır, ilerleme çubuğu, "X cüz kaldı · Y/30 okundu" */
-    private fun grupKarti(ad: String, rozetYazi: String, rozetRenk: Int, alt: String, biten: Int?, tikla: () -> Unit, sag: View? = null): LinearLayout {
+    private fun grupKarti(ad: String, rozetYazi: String, rozetRenk: Int, alt: String, biten: Int?, tikla: () -> Unit, sag: View? = null, resim: View? = null): LinearLayout {
         val c = kart(16).apply { setOnClickListener { tikla() } }
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        if (resim != null) ust.addView(resim, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
         ust.addView(yazi(ad, 17.5f, YAZI, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
         if (rozetYazi.isNotEmpty()) ust.addView(rozet(rozetYazi, rozetRenk), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         if (sag != null) ust.addView(sag)
@@ -13363,7 +13451,8 @@ class MainActivity : Activity(), SensorEventListener {
                             if (benimCuz > 0) "sende $benimCuz cüz" else null).joinToString("  ·  ")
                     }
                     k.addView(grupKarti(h?.ad ?: ad, rz, rr, alt, h?.let { x -> (1..30).count { x.cuzler[it]?.durum == 1 } },
-                        { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }).apply {
+                        { ortakKod = kd; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) },
+                        resim = h?.resim?.takeIf { it > 0 }?.let { grupResmi(kd, it) }).apply {
                         // Basılı tutunca halka yalnız bu telefondaki listeden kaldırılır (sunucudaki halkaya dokunulmaz)
                         setOnLongClickListener {
                             AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("“$ad” listeden kaldırılsın mı?")
@@ -13420,13 +13509,14 @@ class MainActivity : Activity(), SensorEventListener {
                             setOnClickListener {
                                 if (a.benBildirdim) { toast("Bu hatmi zaten bildirdiniz"); return@setOnClickListener }
                                 AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Bildir")
-                                    .setMessage("\"${a.ad}\" uygunsuz mu? İki bildirim alan hatim listeden kaldırılır.")
+                                    .setMessage("\"${a.ad}\" adı ya da resmi uygunsuz mu? İki bildirim alan hatim listeden kaldırılır.")
                                     .setPositiveButton("Bildir") { _, _ -> ortakIs("Bildiriminiz alındı", yenile = false) { OrtakHatim.bildir(applicationContext, a.kod); acikListe = null; runOnUiThread { if (sayfa == Sayfa.HATIM_LISTE) goster(Sayfa.HATIM_LISTE) } } }
                                     .setNegativeButton("Vazgeç", null).show()
                             }
                         }
                         listeKap.addView(grupKarti(a.ad, "Cüz alınabilir", istatRenk(1), "Herkese açık  ·  ${a.bos} boş cüz", a.biten,
-                            { ortakKod = a.kod; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }, bayrak))
+                            { ortakKod = a.kod; ortakVeri = null; ortakDonus = Sayfa.HATIM_LISTE; goster(Sayfa.ORTAK) }, bayrak,
+                            a.resim.takeIf { it > 0 }?.let { grupResmi(a.kod, it) }))
                     }
                     if (f.isNotEmpty()) listeKap.addView(yazi("⚐ ile uygunsuz hatimleri bildirebilirsiniz.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
                 }
@@ -13505,6 +13595,8 @@ class MainActivity : Activity(), SensorEventListener {
             } + if (benimCuz.isNotEmpty() && kalan >= 0) "  ·  Senin $benimSayfa sayfan var" else "", 12.5f,
                 if (kalan in 0..HatimHatirlatici.UYARI_GUN.toLong() || kalan < 0) Color.parseColor("#C0392B") else YAZI2, kalan <= HatimHatirlatici.UYARI_GUN), lp(ust = 2))
         }
+        if (h.resim > 0) r.addView(grupResmi(kod, h.resim).apply { setOnClickListener { grupResmiBuyut(h) } },
+            LinearLayout.LayoutParams(dp(68), dp(68)).apply { marginEnd = dp(14) })
         r.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
         r.addView(yazi("⟳", 22f, VURGU, true).apply { setPadding(dp(10), 0, dp(10), 0); setOnClickListener { ortakYukle() } })
         ozet.addView(r)
@@ -13681,7 +13773,7 @@ class MainActivity : Activity(), SensorEventListener {
         } else if (h.tur == OrtakHatim.ACIK) k.addView(yazi("⚐ Bu hatmi bildir", 12.5f, YAZI2).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0)
             setOnClickListener {
-                AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("Bu hatim uygunsuz mu? İki bildirim alan hatim açık listeden kaldırılır.")
+                AlertDialog.Builder(this@MainActivity, diyalogTema()).setMessage("Bu hatmin adı ya da resmi uygunsuz mu? İki bildirim alan hatim açık listeden kaldırılır.")
                     .setPositiveButton("Bildir") { _, _ -> ortakIs("Bildiriminiz alındı", yenile = false) { OrtakHatim.bildir(applicationContext, kod) } }.setNegativeButton("Vazgeç", null).show()
             }
         })

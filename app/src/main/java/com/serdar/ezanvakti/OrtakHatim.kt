@@ -22,7 +22,9 @@ data class Halka(
     val kilit: Boolean = false, val gizli: Boolean = false,
     /** Grup yardımcıları: uid → isim (en çok YARDIMCI_EN_FAZLA) */
     val yardimcilar: Map<String, String> = emptyMap(),
-    val hatirlatma: HalkaHatirlatma? = null
+    val hatirlatma: HalkaHatirlatma? = null,
+    /** Grup resminin sürümü (yüklenme zamanı, 0 = resim yok). Resmin kendisi resimler/KOD altında durur. */
+    val resim: Long = 0
 )
 data class HalkaHatirlatma(val metin: String, val t: Long, val gonderen: String, val gonderenAd: String)
 /** Ortak hatim istatistikleri: kişisel sayaç + Halkalarım listesindeki gruplar */
@@ -33,7 +35,7 @@ data class HatimIstatistik(
     val bos: Int, val alinan: Int, val okunuyor: Int, val okunan: Int,
     val enCokHatim: List<Pair<String, Int>>, val enCokOkuyan: List<Triple<String, Int, Boolean>>
 )
-data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: Int, val t: Long, val bildirim: Int, val benBildirdim: Boolean)
+data class AcikHalka(val kod: String, val ad: String, val bos: Int, val biten: Int, val t: Long, val bildirim: Int, val benBildirdim: Boolean, val resim: Long = 0)
 
 /** Ortak hatim halkası: Firebase Realtime Database (REST) + anonim giriş. */
 object OrtakHatim {
@@ -197,7 +199,8 @@ object OrtakHatim {
             o.optBoolean("kilit"), o.optBoolean("gizli"),
             o.optJSONObject("yardimcilar")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
             o.optJSONObject("hatirlatma")?.let { j -> HalkaHatirlatma(j.optString("m"), j.optLong("t"), j.optString("g"), j.optString("a")) }
-                ?.takeIf { it.metin.isNotBlank() && it.t > 0 })
+                ?.takeIf { it.metin.isNotBlank() && it.t > 0 },
+            o.optLong("resim").coerceAtLeast(0))
     }
 
     /** Yönetici ya da yardımcı mı? */
@@ -212,6 +215,31 @@ object OrtakHatim {
         for ((u, a) in h.yardimcilar) if (!m.containsKey(u)) m[u] = a
         m.remove(h.yonetici)
         return m.entries.map { it.key to it.value.ifBlank { "İsimsiz" } }
+    }
+
+    // ---------- Grup resmi ----------
+    /** Resmin metni (base64 JPEG); yoksa null */
+    fun resimGetir(kod: String): String? =
+        (org.json.JSONTokener(istek("GET", "resimler/$kod")).nextValue() as? String)?.takeIf { it.isNotEmpty() }
+
+    /** Yönetici: grup resmini koyar / değiştirir. Önce resim, sonra sürümü yazılır; yarıda kalırsa eski görünüm bozulmaz. */
+    fun resimKoy(ctx: Context, kod: String, jpeg: ByteArray) {
+        istek("PUT", "resimler/$kod", JSONObject.quote(GrupResmi.metin(jpeg)))
+        val t = System.currentTimeMillis()
+        istek("PUT", "halkalar/$kod/resim", t.toString())
+        runCatching { GrupResmi.sakla(ctx, kod, t, jpeg) }
+        runCatching { getir(kod)?.let { acikResim(it) } }
+    }
+
+    /** Yönetici: grup resmini kaldırır */
+    fun resimKaldir(kod: String) {
+        istek("DELETE", "halkalar/$kod/resim")
+        runCatching { istek("DELETE", "acik/$kod/resim") }
+        runCatching { istek("DELETE", "resimler/$kod") }
+    }
+
+    private fun acikResim(h: Halka) {
+        if (h.tur == ACIK && !h.kilit && !h.gizli && h.resim > 0) istek("PUT", "acik/${h.kod}/resim", h.resim.toString())
     }
 
     // ---------- Grup yönetimi ----------
@@ -326,11 +354,13 @@ object OrtakHatim {
     }
     /** Yönetici halkayı herkes için siler. Kurallar tüm halkayı silmeye izin vermiyorsa alan alan siler. */
     fun halkaSil(ctx: Context, h: Halka) {
+        // Resim, yönetici kaydı dururken silinir (kurallar yöneticiye bakar)
+        if (h.resim > 0) runCatching { istek("DELETE", "resimler/${h.kod}") }
         runCatching { istek("DELETE", "acik/${h.kod}") }
         if (runCatching { istek("DELETE", "halkalar/${h.kod}") }.isFailure) {
             for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
             for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
-            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim", "kilit", "gizli", "hatirlatma", "yardimcilar")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
+            for (f in listOf("ad", "tur", "kisiBasi", "serbest", "sure", "baslangic", "bitis", "hatim", "kilit", "gizli", "hatirlatma", "yardimcilar", "resim")) runCatching { istek("DELETE", "halkalar/${h.kod}/$f") }
             istek("DELETE", "halkalar/${h.kod}/yonetici")
         }
         cik(ctx, h.kod)
@@ -553,6 +583,7 @@ object OrtakHatim {
         if (h.tur != ACIK) return
         if (h.kilit || h.gizli) { runCatching { istek("DELETE", "acik/${h.kod}") }; return }
         if (adDa) istek("PUT", "acik/${h.kod}/ad", JSONObject.quote(h.ad.take(60)))
+        if (adDa) runCatching { acikResim(h) }
         istek("PATCH", "acik/${h.kod}", JSONObject().put("bos", (1..30).count { h.cuzler[it] == null })
             .put("biten", (1..30).count { h.cuzler[it]?.durum == 1 }).put("t", System.currentTimeMillis()).toString())
     }
@@ -568,7 +599,7 @@ object OrtakHatim {
             val a = o.optJSONObject(k) ?: continue
             val b = a.optJSONObject("bildir")
             val bildirim = b?.length() ?: 0
-            val h = AcikHalka(k, a.optString("ad"), a.optInt("bos"), a.optInt("biten"), a.optLong("t"), bildirim, b?.has(ben) == true)
+            val h = AcikHalka(k, a.optString("ad"), a.optInt("bos"), a.optInt("biten"), a.optLong("t"), bildirim, b?.has(ben) == true, a.optLong("resim").coerceAtLeast(0))
             if (h.ad.isBlank() || h.bildirim >= 2 || h.bos <= 0 || h.t < sinir) continue
             l.add(h)
         }
