@@ -46,20 +46,16 @@ gec; sleep 2
 var 'Anasayfa' || { snap 00_kurulamadi; exit 1; }
 snap 01_ana; dump 01_ana
 adb shell input tap 540 60 >/dev/null 2>&1
-dokun "Ana ekran sayacı ekle"; sleep 5; snap 02_dugme_sayfa; dump 02
-adb shell input swipe 540 1900 540 400 600; sleep 2; snap 02b_sayfa_asagi
-adb shell input keyevent 4; sleep 3; snap 03_geri
-git_ ayar; snap 04_ayar_ust; dump 04
-for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done; sleep 1
-snap 05_ayar_bolum; dump 05
-dokun "Işıklı minareler"; sleep 4; snap 06_ekle_penceresi; dokun "Cancel"; sleep 2
-dokun "Tüm widget"; sleep 3; snap 07_acik_1
-for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 600 700; sleep 2; snap 07_acik_$i; done
-for i in 1 2 3; do var "Daralt" && break; adb shell input swipe 540 1700 540 1000 500; sleep 1; done
-dokun "Daralt"; sleep 2; snap 08_daraldi
-git_ ayar_koyu; for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done; sleep 1; snap 09_koyu
-adb shell am start -n $P/.MainActivity >/dev/null 2>&1; sleep 2; dokun "Anasayfa"; sleep 3; snap 10_koyu_ana
-git_ ayar; dokun "Dil / Language"; sleep 2; snap 11_dil; dokun "English"; sleep 60; snap 12_ingilizce; dump 12
-git_ ayar; sleep 6; snap 13_ingilizce_ayar; dump 13
-dokun "Dil / Language"; sleep 2; dokun "Türkçe"; sleep 6; snap 14_turkce
+yukari() { for i in $(seq 1 ${1:-9}); do adb shell input swipe 540 600 540 1900 250; done; sleep 2; }
+git_ ayar; yukari 2
+for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done
+dokun "Tüm widget"; sleep 3
+for i in $(seq 1 14); do var "Daralt" && break; adb shell input swipe 540 1700 540 700 400; sleep 1; done
+snap 08_daralt_once; dokun "Daralt"; sleep 2; snap 08_daraldi
+git_ ayar_koyu; yukari; for i in 1 2 3 4; do var "Tüm widget" && break; adb shell input swipe 540 1700 540 900 500; sleep 1; done; sleep 1; snap 09_koyu
+yukari 4; snap 10_koyu_ust; dokun "Dil / Language"; sleep 3; snap 11_dil; dokun "English"; sleep 5; snap 11b_indirme
+for i in $(seq 1 10); do sleep 10; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; grep -q "Downloading" /tmp/u.xml || break; done
+sleep 12; snap 12_ingilizce; dump 12
+git_ ayar; yukari 5; sleep 8; snap 13_ingilizce_ayar; dump 13
+dokun "Dil / Language"; sleep 3; dokun "Türkçe"; sleep 2; snap 13b; sleep 5; snap 14_turkce; dump 14
 adb logcat -d -b crash > ekranlar/cokme.txt
