@@ -238,7 +238,10 @@ class MainActivity : Activity(), SensorEventListener {
     /** Okuma planı bildirimine dokunulunca kaldığı sayfayı aç */
     /** YALNIZ EKRAN TESTİ (main'e birleştirilmez): gerçek kontrol motorunu hazır okunuşlarla çalıştırır */
     private fun ezTest(t: String) {
+        if (karsilamaOrtu != null) karsilamaBitir()
         val p = t.split(":"); val ad = p[0]
+        if (ad == "hatalar") { ezHatalarEkrani(ezKaynak(), 0, -1) { ezOrtuKapat() }; return }
+        if (ad == "alt") { ezOrtu?.let { ilkKaydirma(it) }?.let { v -> v.scrollTo(0, 99999) }; return }
         p.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { ayar.tema = it.replace('_', ' '); temaUygula() }
         if (ad == "hazirla") { Thread { val h = KuranModel.indir(applicationContext) { _, _ -> }; runOnUiThread { toast("model: ${h ?: "hazır"}"); android.util.Log.i("EZTEST", "model ${h ?: "hazir"}") } }.start(); return }
         if (ad == "dua" || ad == "duatam") {

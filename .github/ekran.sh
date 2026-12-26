@@ -35,18 +35,13 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Bismillah"; sleep 6
-gec; sleep 2
 ez() { adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; }
 geri() { adb shell input keyevent 4; sleep 2; }
 adb logcat -c
 ez hazirla; for i in $(seq 1 40); do adb logcat -d -s EZTEST | grep -q "model" && break; sleep 3; done
-adb shell wm density 480; sleep 3
-ez "gizli:Üç_Aylar"; sleep 10; snap 30_dar_sonuc; adb shell input swipe 540 1900 540 700 400; sleep 1; snap 31_dar_alt; dokun "Hataları gör"; sleep 2; snap 32_dar_hatalar
-geri; geri; snap 33_dar_calisma
-ez "gizli:Gece_Siyahı"; sleep 9; snap 34_dar_koyu
+adb shell wm density 480; sleep 4
+ez "gizli:Üç_Aylar"; sleep 12; snap 30_dar_sonuc; ez alt; sleep 1; snap 31_dar_alt; ez hatalar; sleep 2; snap 32_dar_hatalar
+geri; sleep 1; snap 33_dar_calisma
+ez "gizli:Gece_Siyahı"; sleep 12; snap 34_dar_koyu
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
