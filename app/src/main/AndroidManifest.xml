@@ -34,6 +34,7 @@
         android:theme="@style/AppTheme"
         android:supportsRtl="false">
 
+        <activity android:name=".WidgetDene" android:exported="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
