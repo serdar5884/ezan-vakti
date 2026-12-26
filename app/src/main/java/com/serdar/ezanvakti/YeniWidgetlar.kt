@@ -115,31 +115,57 @@ object YeniWidgetlar {
         val anahtar = listOf(en, boy, yog, v.sonraki, v.bulunulan, v.saat.joinToString(), v.gun, v.ayYil, v.hicri, v.il, if (t.dakikada > 0) v.simdi / t.dakikada else 0).joinToString("|")
         val eski = son[id]
         if (eski != null && eski.anahtar == anahtar) {
-            m.partiallyUpdateAppWidget(id, RemoteViews(ctx.packageName, yerlesim(eski.yer.s)).also { sayac(ctx, it, eski.yer, (en * yog).toInt(), hedef, uyari) })
+            m.partiallyUpdateAppWidget(id, RemoteViews(ctx.packageName, yerlesim(t.tasarim, eski.yer.s)).also { sayac(it, eski.yer, hedef, uyari) })
             return
         }
-        val r = WidgetCizim.ciz(t.tasarim, (en * yog).toInt(), (boy * yog).toInt(), yog, v, kay)
-        val rv = RemoteViews(ctx.packageName, yerlesim(r.sayac.s))
+        val (rv, yer) = gorunum(ctx, t.tasarim, (en * yog).toInt(), (boy * yog).toInt(), yog, v, hedef, uyari, kay)
+        m.updateAppWidget(id, rv)
+        son[id] = Son(anahtar, yer)
+    }
+
+    /** Widget'ın bütün görünümü. enPx, boyPx: ana ekranın bildirdiği ölçü; gerçekte biraz uzun ya da kısa olabilir */
+    internal fun gorunum(ctx: Context, t: WidgetCizim.Tasarim, enPx: Int, boyPx: Int, yog: Float, v: WidgetCizim.Veri, hedef: Long, uyari: Boolean, kay: WidgetCizim.Kaynak): Pair<RemoteViews, WidgetCizim.Yer> {
+        val r = WidgetCizim.ciz(t, enPx, boyPx, yog, v, kay)
+        val rv = RemoteViews(ctx.packageName, yerlesim(t, r.sayac.s))
         rv.setImageViewBitmap(R.id.y_resim, r.resim)
         rv.setContentDescription(R.id.y_resim, "${v.ad} ${v.sonraSaat}")
         rv.setOnClickPendingIntent(R.id.y_kok, WidgetGuncelle.acPi(ctx))
-        sayac(ctx, rv, r.sayac, (en * yog).toInt(), hedef, uyari)
-        m.updateAppWidget(id, rv)
-        son[id] = Son(anahtar, r.sayac)
+        yerlestir(rv, r.sayac); sayac(rv, r.sayac, hedef, uyari)
+        return rv to r.sayac
     }
 
-    private fun yerlesim(s: WidgetCizim.Sayac) = when {
+    private fun yerlesim(t: WidgetCizim.Tasarim, s: WidgetCizim.Sayac) = when {
+        t.oranli -> R.layout.widget_yeni_orta_oranli
         s.ince -> R.layout.widget_yeni_orta_ince
         s.orta -> if (s.golge) R.layout.widget_yeni_orta_golge else R.layout.widget_yeni_orta
         else -> if (s.golge) R.layout.widget_yeni_sol_golge else R.layout.widget_yeni_sol
     }
 
+    private val UST = intArrayOf(R.id.y_u0, R.id.y_u1, R.id.y_u2, R.id.y_u3, R.id.y_u4, R.id.y_u5, R.id.y_u6, R.id.y_u7, R.id.y_u8, R.id.y_u9)
+    private val ALT = intArrayOf(R.id.y_a0, R.id.y_a1, R.id.y_a2, R.id.y_a3, R.id.y_a4, R.id.y_a5, R.id.y_a6, R.id.y_a7, R.id.y_a8, R.id.y_a9)
+    private val SOL = intArrayOf(R.id.y_s0, R.id.y_s1, R.id.y_s2, R.id.y_s3, R.id.y_s4, R.id.y_s5, R.id.y_s6, R.id.y_s7, R.id.y_s8, R.id.y_s9)
+    private val SAG = intArrayOf(R.id.y_g0, R.id.y_g1, R.id.y_g2, R.id.y_g3, R.id.y_g4, R.id.y_g5, R.id.y_g6, R.id.y_g7, R.id.y_g8, R.id.y_g9)
+
+    private fun olcer(px: Float, ince: Boolean) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = px; typeface = if (ince) Typeface.create("sans-serif-thin", Typeface.NORMAL) else Typeface.DEFAULT_BOLD; fontFeatureSettings = "tnum"
+    }
+
+    /** Sayaç kutusunun üst (ve sol) kenarını resmin yüzdesi olarak yerine koyar: bazı telefonlarda ana ekran widget'ı
+     *  bildirdiğinden uzun gösterir, resim esner; sayaç da resimle birlikte kayar, etiketin üstüne binmez. */
+    private fun yerlestir(rv: RemoteViews, y: WidgetCizim.Yer) {
+        fun bol(oran: Float, once: IntArray, sonra: IntArray) {
+            val n = Math.round(oran.coerceIn(0f, 1f) * 1023)
+            for (i in 0 until 10) { val v = (n shr i) and 1 == 1
+                rv.setViewVisibility(once[i], if (v) View.VISIBLE else View.GONE); rv.setViewVisibility(sonra[i], if (v) View.GONE else View.VISIBLE) }
+        }
+        bol((y.y + olcer(y.boy, y.s.ince).fontMetrics.ascent) / y.resimBoy, UST, ALT)
+        if (!y.s.orta) bol(y.x / y.resimEn, SOL, SAG)
+    }
+
     /** Kalan süre: 1 saatten çoksa saat:dakika, azsa dakika ve küçük saniye (yöntem: WidgetGuncelle.sayacSnKucuk) */
-    private fun sayac(ctx: Context, rv: RemoteViews, y: WidgetCizim.Yer, enPx: Int, hedef: Long, uyari: Boolean) {
+    private fun sayac(rv: RemoteViews, y: WidgetCizim.Yer, hedef: Long, uyari: Boolean) {
         val sn = (hedef - System.currentTimeMillis()).coerceAtLeast(0) / 1000
         val boy = if (sn >= 36_000) y.boy * .82f else y.boy; val kucuk = y.boy * .5f
-        val yazi = if (y.s.ince) Typeface.create("sans-serif-thin", Typeface.NORMAL) else Typeface.DEFAULT_BOLD
-        fun olcer(px: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = px; typeface = yazi; fontFeatureSettings = "tnum" }
         val saniyeli = if (sn < 3600) View.VISIBLE else View.GONE
         rv.setViewVisibility(R.id.y_say_ik, saniyeli); rv.setViewVisibility(R.id.y_say_sn, saniyeli)
         rv.setTextViewTextSize(R.id.y_say, TypedValue.COMPLEX_UNIT_PX, boy)
@@ -148,15 +174,13 @@ object YeniWidgetlar {
         for (i in intArrayOf(R.id.y_say, R.id.y_say_ik, R.id.y_say_sn)) rv.setTextColor(i, renk)
         WidgetGuncelle.sayac(rv, R.id.y_say, hedef); WidgetGuncelle.sayac(rv, R.id.y_say_sn, hedef)
         val ham = android.text.format.DateUtils.formatElapsedTime(sn); val n = ham.length
-        val pB = olcer(boy)
+        val pB = olcer(boy, y.s.ince)
         val gizli = pB.measureText(ham) - pB.getRunAdvance(ham, 0, n, 0, n, false, n - 3)
         rv.setViewPadding(R.id.y_say, 0, 0, -Math.ceil((gizli + boy * .02f).toDouble()).toInt(), 0)
-        val on = maxOf(olcer(kucuk).getRunAdvance(ham, 0, n, 0, n, false, n - 2),
-            olcer(kucuk).apply { isSubpixelText = true; isLinearText = true }.getRunAdvance(ham, 0, n, 0, n, false, n - 2))
+        val on = maxOf(olcer(kucuk, y.s.ince).getRunAdvance(ham, 0, n, 0, n, false, n - 2),
+            olcer(kucuk, y.s.ince).apply { isSubpixelText = true; isLinearText = true }.getRunAdvance(ham, 0, n, 0, n, false, n - 2))
         rv.setViewPadding(R.id.y_say_sn, -Math.ceil((on + kucuk * .04f).toDouble()).toInt(), 0, 0, 0)
-        // Kutunun yeri: taban çizgisi y'ye, solu (ya da ortası) x'e gelir
-        val ust = (y.y + pB.fontMetrics.ascent).toInt().coerceAtLeast(0)
-        if (y.s.orta) rv.setViewPadding(R.id.y_kap, (2 * y.x - enPx).toInt().coerceAtLeast(0), ust, (enPx - 2 * y.x).toInt().coerceAtLeast(0), 0)
-        else rv.setViewPadding(R.id.y_kap, y.x.toInt(), ust, 0, 0)
+        // 10 saatten uzun sürede yazı küçülür, taban çizgisi yerinde kalsın
+        rv.setViewPadding(R.id.y_kap, 0, (pB.fontMetrics.ascent - olcer(y.boy, y.s.ince).fontMetrics.ascent).toInt().coerceAtLeast(0), 0, 0)
     }
 }
