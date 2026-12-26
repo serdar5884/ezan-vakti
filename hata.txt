@@ -1,0 +1,4 @@
+12-26 16:30:07.721  4841  4841 E erdar.ezanvakti: Not starting debugger since process cannot load the jdwp agent.
+12-26 16:30:56.491  6105  6105 E erdar.ezanvakti: Not starting debugger since process cannot load the jdwp agent.
+12-26 16:31:54.162  6105  6105 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.serdar.ezanvakti>
+12-26 16:31:56.710  6105  6105 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.serdar.ezanvakti>
