@@ -18,7 +18,7 @@ jobs:
         env:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
         run: |
-          mkdir -p durum-ses/varyant
+          mkdir -p durum-ses/uyari
           python3 - <<'PY'
           import json, os, base64, urllib.request, subprocess
           key = os.environ["GOOGLE_TTS_API_KEY"]
@@ -32,18 +32,13 @@ jobs:
               try:
                   r = post("https://texttospeech.googleapis.com/v1/text:synthesize", {"input": inp,
                       "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"},
-                      "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.12, "sampleRateHertz": 44100}})
+                      "audioConfig": {"audioEncoding": "LINEAR16", "speakingRate": 1.0, "sampleRateHertz": 24000}})
               except Exception as e:
                   sonuc[ad] = "TTS HATA " + str(e); continue
-              mp3 = f"durum-ses/varyant/{ad}.mp3"
+              mp3 = f"durum-ses/uyari/{ad}.wav"
               open(mp3, "wb").write(base64.b64decode(r["audioContent"]))
-              try:
-                  s = post("https://speech.googleapis.com/v1p1beta1/speech:recognize", {"config": {"encoding": "MP3", "sampleRateHertz": 44100, "languageCode": "tr-TR", "maxAlternatives": 3},
-                      "audio": {"content": base64.b64encode(open(mp3, "rb").read()).decode()}})
-                  sonuc[ad] = [a["transcript"] for res in s.get("results", []) for a in res["alternatives"]]
-              except Exception as e:
-                  sonuc[ad] = "STT HATA " + str(e)
-          json.dump(sonuc, open("durum-ses/varyant/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+              sonuc[ad] = "tamam"
+          json.dump(sonuc, open("durum-ses/uyari/yazi.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           print(sonuc)
           PY
       - name: Dala kaydet
@@ -51,4 +46,4 @@ jobs:
           sudo true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add durum-ses/varyant && git commit -m "Durum sesler eklendi (varyant)" && git push
+          git add durum-ses/uyari && git commit -m "Durum sesler eklendi (uyari)" && git push

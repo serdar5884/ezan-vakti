@@ -1,50 +1,74 @@
 [
  {
-  "ad": "c1",
-  "text": "Tec vitli Kuranı renkli harflerle, sesli olarak okursun."
+  "ad": "ezan_5",
+  "text": "Ezana beş dakika kaldı."
  },
  {
-  "ad": "c2",
-  "text": "Tecc vidli Kuranı renkli harflerle, sesli olarak okursun."
+  "ad": "gunes_5",
+  "text": "Güneşin doğmasına beş dakika kaldı."
  },
  {
-  "ad": "c3",
-  "ssml": "<speak><phoneme alphabet=\"ipa\" ph=\"tedʒvidli\">Tecvidli</phoneme> Kuranı renkli harflerle, sesli olarak okursun.</speak>"
+  "ad": "ezan_10",
+  "text": "Ezana on dakika kaldı."
  },
  {
-  "ad": "c4",
-  "text": "Tec, vidli Kuranı renkli harflerle, sesli olarak okursun."
+  "ad": "gunes_10",
+  "text": "Güneşin doğmasına on dakika kaldı."
  },
  {
-  "ad": "c5",
-  "text": "Tecvîdli Kuranı renkli harflerle, sesli olarak okursun."
+  "ad": "ezan_15",
+  "text": "Ezana on beş dakika kaldı."
  },
  {
-  "ad": "c6",
-  "text": "Tecvid li Kuranı renkli harflerle, sesli olarak okursun."
+  "ad": "gunes_15",
+  "text": "Güneşin doğmasına on beş dakika kaldı."
  },
  {
-  "ad": "n1",
-  "text": "Bir."
+  "ad": "ezan_20",
+  "text": "Ezana yirmi dakika kaldı."
  },
  {
-  "ad": "n2",
-  "text": "İki."
+  "ad": "gunes_20",
+  "text": "Güneşin doğmasına yirmi dakika kaldı."
  },
  {
-  "ad": "n3",
-  "text": "Üç."
+  "ad": "ezan_30",
+  "text": "Ezana otuz dakika kaldı."
  },
  {
-  "ad": "n4",
-  "text": "Dört."
+  "ad": "gunes_30",
+  "text": "Güneşin doğmasına otuz dakika kaldı."
  },
  {
-  "ad": "n5",
-  "text": "Beş."
+  "ad": "ezan_45",
+  "text": "Ezana kırk beş dakika kaldı."
  },
  {
-  "ad": "n6",
-  "text": "Altı."
+  "ad": "gunes_45",
+  "text": "Güneşin doğmasına kırk beş dakika kaldı."
+ },
+ {
+  "ad": "ezan_60",
+  "text": "Ezana bir saat kaldı."
+ },
+ {
+  "ad": "gunes_60",
+  "text": "Güneşin doğmasına bir saat kaldı."
+ },
+ {
+  "ad": "ezan_90",
+  "text": "Ezana bir buçuk saat kaldı."
+ },
+ {
+  "ad": "gunes_90",
+  "text": "Güneşin doğmasına bir buçuk saat kaldı."
+ },
+ {
+  "ad": "ezan_120",
+  "text": "Ezana iki saat kaldı."
+ },
+ {
+  "ad": "gunes_120",
+  "text": "Güneşin doğmasına iki saat kaldı."
  }
 ]
