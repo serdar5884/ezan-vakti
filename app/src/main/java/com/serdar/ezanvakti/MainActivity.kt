@@ -461,6 +461,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (hikayeKapat()) return
         if (oynaticiKapat()) return
         if (yatayKapat()) return
+        ezOrtuGeri?.let { it(); return }
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN, Sayfa.FIHRIST -> goster(geriSayfa)
@@ -1104,7 +1105,8 @@ class MainActivity : Activity(), SensorEventListener {
         if (karsilamaOrtu != null) handler.post { if (karsilamaAdim == 1) karsilamaCiz() }
         if (sayfa == Sayfa.KIBLE && s != Sayfa.KIBLE) sensorKapat()
         if (s != Sayfa.SURE) { medyaDurdur(); oynaticiKapat(); yatayKapat() }
-        if (s != Sayfa.EZBER_CALIS) { tanimaDurdur(); ezberOkumadan = false }
+        if (s != Sayfa.EZBER_CALIS) { tanimaDurdur(); ezberOkumadan = false; ezTekrarNolar = null }
+        ezOrtu = null; ezOrtuGeri = null; ezOrtuNo++
         if (s != Sayfa.DUA_EZBER) duaDinleDur()
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
@@ -6996,6 +6998,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var duaSegBas = 0                                    // bu dinlemenin başladığı bölüm
     private var duaDegerlendi = HashSet<Int>()                   // bu oturumda değerlendirilen bölümler
     private var duaOturumSonuc = ArrayList<Pair<Int, Boolean>>() // (bölüm, hatasız mı)
+    private var duaDilimOkunan = HashMap<Int, List<String?>>()   // bölümün son okunuşunda kelime kelime duyulan
+    private var duaBasMs = 0L
     private var duaDilim = HashMap<Int, IntArray>()              // bölümün son okunuşundaki kelime durumları
 
     private fun duaDinleBaslat() {
@@ -7008,7 +7012,7 @@ class MainActivity : Activity(), SensorEventListener {
         val d = DuaEzber.bul(duaId) ?: return
         if (d.parcalar.getOrNull(duaParca) == null) return
         medyaDurdur(); tts?.stop(); hazirOynatici?.let { runCatching { it.stop() } }
-        duaDegerlendi = HashSet(); duaOturumSonuc = ArrayList(); duaDilim = HashMap()
+        duaDegerlendi = HashSet(); duaOturumSonuc = ArrayList(); duaDilim = HashMap(); duaDilimOkunan = HashMap(); duaBasMs = System.currentTimeMillis()
         duaDinliyor = true; duaHataDenemesi = 0
         duaMik?.text = "■"
         duaSegmentAc()
@@ -7031,9 +7035,9 @@ class MainActivity : Activity(), SensorEventListener {
         val s = IntArray(l.size + 1); for (i in l.indices) s[i + 1] = s[i] + l[i]; return s
     }
 
-    private fun duaDegerlendir(d: DuaEzber.Dua, parca: Int, dilim: IntArray) {
+    private fun duaDegerlendir(d: DuaEzber.Dua, parca: Int, dilim: IntArray, okunan: List<String?>) {
         if (!duaDegerlendi.add(parca)) return
-        duaDilim[parca] = dilim
+        duaDilim[parca] = dilim; duaDilimOkunan[parca] = okunan
         val ok = dilim.isNotEmpty() && dilim.all { it == 1 }
         if (ok) DuaEzber.dogruOkundu(this, d.id, parca) else DuaEzber.hataliOkundu(this, d.id, parca)
         duaOturumSonuc.add(parca to ok)
@@ -7049,7 +7053,7 @@ class MainActivity : Activity(), SensorEventListener {
         val s = duaSinirlar(d)
         var pi = 0; while (pi < s.size - 2 && son >= s[pi + 1]) pi++
         // Önceki bölümler okuma kesinleşince (son sonuçta) değerlendirilir; canlı sonuç sonradan düzelebilir
-        if (bitti) for (r in 0 until pi) duaDegerlendir(d, duaSegBas + r, g.copyOfRange(s[r], s[r + 1]))
+        if (bitti) for (r in 0 until pi) duaDegerlendir(d, duaSegBas + r, g.copyOfRange(s[r], s[r + 1]), (s[r] until s[r + 1]).map { k.eslesen.getOrNull(it) })
         val yeni = duaSegBas + pi
         if (yeni != duaParca) { duaParca = yeni; goster(Sayfa.DUA_EZBER); duaMik?.text = "■" }
         duaDurum = g.copyOfRange(s[pi], s[pi + 1]).let { if (!bitti) it.also { a -> for (i in a.indices) if (s[pi] + i >= k.son) a[i] = 0 } else it }
@@ -7128,7 +7132,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (okundu) {
             duaIsle(k!!, true)
             val s = duaSinirlar(d); val pi = duaParca - duaSegBas
-            duaDegerlendir(d, duaParca, k.durumlar.copyOfRange(s[pi], s[pi + 1]))
+            duaDegerlendir(d, duaParca, k.durumlar.copyOfRange(s[pi], s[pi + 1]), (s[pi] until s[pi + 1]).map { k.eslesen.getOrNull(it) })
             val ok = duaOturumSonuc.isNotEmpty() && duaOturumSonuc.all { it.second }
             // Bölüm hatasız bitti, sırada bölüm var: sonraki bölüme geç ve dinlemeyi sürdür
             if (ok && duaDinliyor && duaParca < d.parcalar.size - 1) {
@@ -7149,14 +7153,13 @@ class MainActivity : Activity(), SensorEventListener {
             duaSonucTv?.setTextColor(HATA)
             duaSonucTv?.text = (if (sonuc.size > 1) "${sonuc.size - hatali.size} bölüm hatasız. " else "") +
                 "Bölüm ${ilk + 1}: $hata kelimede hata var.\nKırmızı: yanlış · Turuncu: atlanan. Tekrar deneyin."
-            return
+            duaSonucAc(d); return
         }
         val tamam = DuaEzber.ezberlenenSayi(this, d) == d.parcalar.size
         val sonP = sonuc.last().first
         val n = DuaEzber.dogruSayisi(this, d.id, sonP); val h = Ezber.tekrarHedefi(this)
         // Son okunan bölüm ekranda değilse (sıradakine geçilip okunmadıysa) sıradaki bölüm hazır bekler
         val sira = if (sonP != duaParca) " Sıradaki bölüm hazır." else ""
-        if (tamam) kutla()
         duaSonucTv?.setTextColor(VURGU)
         duaSonucTv?.text = when {
             tamam -> "🎉 Maşallah! ${d.ad} duasının tamamı ezberlendi."
@@ -7164,6 +7167,7 @@ class MainActivity : Activity(), SensorEventListener {
             DuaEzber.ezberlendi(this, d.id, sonP) -> "✓ Bölüm ${sonP + 1} ezberlendi." + sira
             else -> "✓ Bölüm ${sonP + 1} hatasız okundu ($n / $h)." + sira
         }
+        duaSonucAc(d)
     }
 
     private fun duaDinleDur() {
@@ -7188,6 +7192,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezOkunan = arrayOfNulls<String>(0)
     private var ezFazla = arrayOfNulls<String>(0)              // kelimeden sonra fazladan okunan (metinde olmayan)
     private var ezKarisma = arrayOfNulls<Pair<Int, Int>>(0)    // ayetin karıştırıldığı benzer ayet
+    private var ezSayilan = arrayOfNulls<List<OkumaNotu>>(0)   // kelime doğru, ama söyleyişi/tecvidi seçilen seviyede hata sayıldı
     private var ezSonModel = false                             // son sonuç Kur'an modelinden mi (duyulan fonetik)
     private var ezSes = arrayOfNulls<SesParca>(0)              // kelimenin kendi sesindeki yeri (telefonda saklanan)
     private var ezFazlaSes = arrayOfNulls<SesParca>(0)
@@ -7259,7 +7264,8 @@ class MainActivity : Activity(), SensorEventListener {
                 // Bir sayfaya sığan sûre hep tümüyle gösterilir (1–4 gibi aralığa bölünmez)
                 if (kisa) Ezber.setAralik(this, no, null)
                 val r = Ezber.aralik(this, no).let { if (basla > 0 && it != null && basla !in it) { Ezber.setAralik(this, no, null); null } else it }
-                val secili = if (r != null) l.filter { it.no in r }.ifEmpty { l } else l
+                val tekrar = ezTekrarNolar
+                val secili = if (tekrar != null) l.filter { it.no in tekrar }.ifEmpty { l } else if (r != null) l.filter { it.no in r }.ifEmpty { l } else l
                 val degisti = ezberAyetler.size != secili.size || ezberAyetler.firstOrNull()?.no != secili.firstOrNull()?.no
                 ezberAyetler = secili
                 ezSayfa = sh
@@ -7275,6 +7281,11 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 // Ayet aralığı artık başlığın altındaki bu satırdan değiştirilir (sayfadaki ayrı satır kaldırıldı)
                 ((bas as? LinearLayout)?.getChildAt(1) as? TextView)?.apply {
+                    if (tekrar != null) {
+                        text = "Hatalı ${secili.size} âyetin tekrarı  ·  Tamamına dön"
+                        setOnClickListener { ezTekrarNolar = null; ezBastanAc() }
+                        return@apply
+                    }
                     text = "${Ezber.ezberlenenSayi(this@MainActivity, no, l.size)} / ${l.size} ayet ezberlendi" +
                         if (kisa) "" else if (r != null) "  ·  Aralık ${secili.first().no}–${secili.last().no} ✎" else "  ·  ✎ Aralık"
                     if (!kisa) setOnClickListener { aralikSec(l.size) }
@@ -7355,7 +7366,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezDegerlendi = BooleanArray(ezberAyetler.size)
         ezOnceki = arrayOfNulls(ezberAyetler.size); ezHataKayitli = BooleanArray(ezberAyetler.size); ezHataliSayildi = BooleanArray(ezberAyetler.size)
         ezImlec = 0; ezSonGosterilen = -1; ezSureDurumu = ezberSure; ezOturumMs = 0
-        ezTecvidNot = arrayOfNulls(k.size); ezTempo.clear(); ezModelSira++; ezArtik = FloatArray(0)
+        ezTecvidNot = arrayOfNulls(k.size); ezSayilan = arrayOfNulls(k.size); ezKayitliDeger = 0; ezTempo.clear(); ezModelSira++; ezArtik = FloatArray(0)
     }
 
     private fun ezberCiz(alan: LinearLayout) {
@@ -7456,6 +7467,8 @@ class MainActivity : Activity(), SensorEventListener {
             setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) ezSonDokunma = SystemClock.uptimeMillis(); false }
         }
         alan.addView(ezScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        ezBitirBtn = ezDugme(R.drawable.ez_tamam, "Bitir ve sonucu gör", ana = true) { ezSonucAc() }.apply { visibility = View.GONE }
+        alan.addView(ezBitirBtn, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(6), dp(16), dp(8)) })
 
         // --- Alt çubuk
         val bar = LinearLayout(this).apply {
@@ -7626,96 +7639,454 @@ class MainActivity : Activity(), SensorEventListener {
         l
     }
 
-    private fun hataSayisiGuncelle() { val n = ezHatalar().size; ezHataTv?.text = if (n > 0) "✗$n" else "✗"; ezHataTv?.setTextColor(if (n > 0) Color.parseColor("#E5484D") else YAZI) }
+    private fun hataSayisiGuncelle() { val n = ezHatalar().size; ezHataTv?.text = if (n > 0) "✗$n" else "✗"; ezHataTv?.setTextColor(if (n > 0) Color.parseColor("#E5484D") else YAZI); ezBitirGuncelle() }
 
-    private fun hatalarGoster() {
-        val l = ezHatalar()
-        val notlu = ezKelime.indices.filter { ezTecvidNot.getOrNull(it)?.isNotEmpty() == true && ezDurum[it] != 0 }
-        if (l.isEmpty() && notlu.isEmpty()) { toast("Henüz hata yok"); return }
-        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
-        k.addView(LinearLayout(this).apply {
-            addView(yazi("Ayet", 12.5f, Color.GRAY, true), LinearLayout.LayoutParams(dp(56), -2))
-            addView(yazi("Beklenen  ←  Okunan", 12.5f, Color.GRAY, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        })
-        var dlg: AlertDialog? = null
-        ezKelime.indices.filter { ezDurum[it] == 2 || ezDurum[it] == 3 }.forEach {
-            val a = ezberAyetler[ezAyetIdx[it]]
-            val w = it
-            k.addView(LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
-                setOnClickListener { dlg?.dismiss(); ezDogruOkudumSor(w) }
-                if (kelimeSesi(w) != null) addView(calDugmesi { kelimeSesi(w) })
-                addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
-                addView(TextView(this@MainActivity).apply {
-                    val ok = if (ezDurum[it] == 3) "atlandı" else ezOkunan[it] ?: "?"
-                    text = SpannableStringBuilder().apply {
-                        append(ezKelime[it]); append("  ←  ")
-                        val b = length; append(ok)
-                        setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
-                    }
-                    typeface = ezYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
+    // ---- Kontrol, sonuç ve hatalar ekranları (bakarak / ezberden okuma ve namaz duaları bitince)
+
+    /** Sonuç ekranlarının okuma türüne (Kur'an, namaz duası) göre değişen yanları */
+    private class SonucKaynak(val ad: String, val alt: String, val birim: String, val butun: String, val sn: Int, val ezberden: Boolean, val tekrarMi: Boolean,
+                              val hesapla: () -> EzberSonuc, val dogruDinle: (EzberHata) -> Unit, val kendiSes: (EzberHata) -> SesParca?,
+                              val dogruOkudum: ((EzberHata) -> Unit)?, val karisan: (Int) -> Pair<String, () -> Unit>?,
+                              val tekrarla: (List<Int>) -> Unit, val bastan: () -> Unit)
+
+    private var ezOrtu: View? = null                    // çalışma ekranının üstünde açık olan kontrol / sonuç / hatalar ekranı
+    private var ezOrtuGeri: (() -> Unit)? = null
+    private var ezOrtuNo = 0
+    private var ezBitirBtn: View? = null
+    private var ezKayitliDeger = 0                      // oturum geçmişine en son yazılan kelime sayısı
+    private var ezTekrarNolar: Set<Int>? = null         // "Hataları tekrarla": yalnız bu ayetler çalışılır
+    private val EZ_YANLIS = Color.parseColor("#E5484D"); private val EZ_ATLANAN = Color.parseColor("#E8912D"); private val EZ_NOT = Color.parseColor("#9B6BDF")
+    private val EZ_DOGRU get() = if (tema.koyu) Color.parseColor("#7BD88F") else Color.parseColor("#1E8E3E")
+    private fun ezTurRenk(t: EzberHata.Tur) = when (t) { EzberHata.Tur.YANLIS -> EZ_YANLIS; EzberHata.Tur.ATLANAN -> EZ_ATLANAN; EzberHata.Tur.NOT -> EZ_NOT }
+    private fun saydam(renk: Int, alfa: Int) = (renk and 0x00FFFFFF) or (alfa shl 24)
+
+    private fun ezOrtuAc(v: View, geri: () -> Unit) {
+        ezOrtu?.let { icerik.removeView(it) }
+        for (i in 0 until icerik.childCount) icerik.getChildAt(i).visibility = View.GONE
+        ezOrtu = v; ezOrtuGeri = geri; ezOrtuNo++
+        icerik.addView(v, FrameLayout.LayoutParams(-1, -1))
+        altMenu.visibility = View.GONE
+        if (Build.VERSION.SDK_INT >= 35) boslukUygula()
+        if (Ceviri.acik(this)) Ceviri.uygula(this, v)
+    }
+
+    private fun ezOrtuKapat() {
+        val v = ezOrtu ?: return
+        EzberKayit.durdur()
+        ezOrtu = null; ezOrtuGeri = null; ezOrtuNo++
+        icerik.removeView(v)
+        for (i in 0 until icerik.childCount) icerik.getChildAt(i).visibility = View.VISIBLE
+        altMenu.visibility = View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 35) boslukUygula()
+    }
+
+    private fun ezIkon(res: Int, renk: Int) = ImageView(this).apply { setImageResource(res); setColorFilter(renk) }
+
+    /** Simgeli düğme: ana = dolu, bos = zeminsiz */
+    private fun ezDugme(res: Int, metin: String, ana: Boolean = false, bos: Boolean = false, tikla: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER; setPadding(dp(8), dp(if (bos) 8 else 14), dp(8), dp(if (bos) 8 else 14))
+        if (!bos) background = if (ana) yuvarlak(VURGU, dpf(16)) else yuvarlak(KART, dpf(16), dp(1), CIZGI)
+        val r = if (ana) VURGU_YAZI else VURGU
+        addView(ezIkon(res, r), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
+        addView(yazi(metin, if (ana) 15.5f else 14.5f, r, true).apply { gravity = Gravity.CENTER })
+        contentDescription = metin
+        setOnClickListener { tikla() }
+    }
+
+    private fun ezCift(a: View, b: View) = LinearLayout(this).apply {
+        addView(a, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(5) }); addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(5) })
+    }
+
+    /** "Okumanız kontrol ediliyor": okuma zaten okurken denetlendi, burada sonuç adım adım toplanır (yaklaşık 2,5 sn) */
+    private fun ezKontrolGoster(k: SonucKaynak, modelli: Boolean, bitince: () -> Unit) {
+        val kolon = kolon().apply { gravity = Gravity.CENTER_HORIZONTAL }
+        kolon.addView(baslik(k.ad, k.alt, geri = true))
+        val halka = EzberHalka(this, VURGU, CIZGI, dpf(9), zemin = if (tema.koyu) saydam(Color.WHITE, 0x14) else Color.WHITE)
+        kolon.addView(FrameLayout(this).apply {
+            addView(halka, FrameLayout.LayoutParams(-1, -1))
+            addView(ezIkon(R.drawable.ez_kitap, VURGU), FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(180), dp(180)).apply { topMargin = dp(30); bottomMargin = dp(20) })
+        kolon.addView(yazi("Okumanız kontrol ediliyor", 26f, YAZI, true).apply { gravity = Gravity.CENTER })
+        kolon.addView(yazi("Sonucunuz hazırlanıyor…", 14.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6, alt = 18))
+        val dalga = EzberDalga(this, VURGU, CIZGI)
+        kolon.addView(dalga, LinearLayout.LayoutParams(dp(210), dp(42)).apply { bottomMargin = dp(20) })
+        val adimlar = if (modelli) listOf("Kelimeler" to "Yanlış, atlanan ve fazladan okunanlar", "Harf ve harekeler" to "Üstün, esre, ötre ve şedde", "Tecvid" to "Medler, gunne ve kalkale")
+            else listOf("Kelimeler" to "Yanlış okunanlar", "Atlanan yerler" to "Okunmadan geçilen kelimeler", "Sonuç" to "${buyukHarf(k.birim)} ${k.birim} özet")
+        val c = kart(16)
+        val isaretler = adimlar.mapIndexed { i, (ad, alt) ->
+            if (i > 0) c.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)))
+            val kutu = FrameLayout(this)
+            c.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(9), 0, dp(9))
+                addView(kutu, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(14) })
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(yazi(ad, 15f, YAZI, true)); addView(yazi(alt, 12.5f, YAZI2), lp(ust = 2))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             })
+            kutu
         }
-        val fazlalar = ezKelime.indices.filter { ezFazla.getOrNull(it) != null }
-        if (fazlalar.isNotEmpty()) {
-            k.addView(yazi("Fazladan okunanlar", 14f, Color.parseColor("#E5484D"), true), lp(ust = 14))
-            fazlalar.forEach { w ->
-                val a = ezberAyetler[ezAyetIdx[w]]
-                k.addView(LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8))
-                    setOnClickListener {
-                        dlg?.dismiss()
-                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("Fazladan okunan")
-                            .setMessage("\"${ezKelime[w]}\" kelimesinden sonra metinde olmayan bir şey duyuldu. Fazladan okumadıysanız hata sayılmasın.")
-                            .setPositiveButton("Fazladan okumadım") { _, _ -> ezFazla[w] = null; hataSayisiGuncelle() }
-                            .setNegativeButton("Vazgeç", null).show()
-                    }
-                    ezFazlaSes.getOrNull(w)?.let { p -> addView(calDugmesi { p }) }
-                    addView(yazi("${ezberSure}:${a.no}", 14f, if (tema.koyu) Color.LTGRAY else Color.DKGRAY, true), LinearLayout.LayoutParams(dp(56), -2))
-                    addView(TextView(this@MainActivity).apply {
-                        text = SpannableStringBuilder().apply {
-                            append(ezKelime[w]); append("  +  ")
-                            val b = length; append(ezFazla[w] ?: "")
-                            setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#E5484D")), b, length, 0)
-                        }
-                        typeface = ezYazi; textSize = 22f; setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK); gravity = Gravity.END
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                })
+        kolon.addView(c)
+        ezOrtuAc(kaydirma(kolon)) { ezOrtuKapat() }
+        val no = ezOrtuNo
+        fun adimCiz(suan: Int) = isaretler.forEachIndexed { i, kutu ->
+            kutu.removeAllViews()
+            if (i < suan) {
+                kutu.background = yuvarlak(VURGU, dpf(15))
+                kutu.addView(ezIkon(R.drawable.ez_tik, VURGU_YAZI), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+            } else {
+                kutu.background = null
+                kutu.addView(EzberHalka(this, VURGU, CIZGI, dpf(3)).apply { oran = if (i == suan) 0.3f else 0f; if (i == suan) animate().rotationBy(720f).setDuration(1600).start() },
+                    FrameLayout.LayoutParams(-1, -1))
             }
         }
-        val karisan = ezKarisma.indices.filter { ezKarisma[it] != null }
-        if (karisan.isNotEmpty()) {
-            k.addView(yazi("Benzer ayetle karıştırma", 14f, Color.parseColor("#E5484D"), true), lp(ust = 14))
-            karisan.forEach { a ->
-                val b = ezKarisma[a]!!; val no = ezberAyetler[a].no
-                k.addView(yazi("${Kuran.sureler[ezberSure - 1].ad} $no. ayeti ${Kuran.sureler[b.first - 1].ad} ${b.second}. ayetle karıştırmış olabilirsiniz ›", 14f, YAZI).apply {
-                    setPadding(0, dp(8), 0, dp(8)); setOnClickListener { dlg?.dismiss(); benzerGoster(ezberSure, no, b.first, b.second) }
-                })
+        adimCiz(0)
+        val bas = SystemClock.uptimeMillis(); val toplam = 2500f
+        handler.post(object : Runnable {
+            var son = 0
+            override fun run() {
+                if (no != ezOrtuNo) return
+                val o = ((SystemClock.uptimeMillis() - bas) / toplam).coerceAtMost(1f)
+                halka.oran = o; dalga.oran = o
+                val a = (o * adimlar.size).toInt()
+                if (a != son) { son = a; adimCiz(a) }
+                if (o < 1f) handler.postDelayed(this, 33)
+                else handler.postDelayed({ if (no == ezOrtuNo) bitince() }, 250)
+            }
+        })
+    }
+
+    private fun buyukHarf(s: String) = s.replaceFirstChar { it.titlecase(java.util.Locale("tr")) }
+
+    private fun ezSonucGoster(k: SonucKaynak, ilk: Boolean = false) {
+        val s = k.hesapla()
+        val hata = s.gercekHatalar; val notlar = s.notlar
+        val kolon = kolon()
+        kolon.addView(baslik(k.ad, k.alt, geri = true))
+        // --- Özet: halka, cesaret veren cümle, dört sayı
+        val o = kart(0).apply { setPadding(0, 0, 0, 0) }
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
+        val halka = EzberHalka(this, if (hata.isEmpty()) EZ_DOGRU else VURGU, CIZGI, dpf(10), "%${s.dogruluk}", YAZI, yaziCokKalin)
+        halka.contentDescription = "Doğruluk yüzde ${s.dogruluk}"
+        ust.addView(halka, LinearLayout.LayoutParams(dp(104), dp(104)).apply { marginEnd = dp(16) })
+        val (soz, alt) = when {
+            hata.isEmpty() && s.tamam -> "Maşallah, hatasız!" to (if (k.tekrarMi) "Takıldığınız yerleri düzelttiniz." else "${buyukHarf(k.butun)} baştan sona hatasız okudunuz.")
+            hata.isEmpty() -> "Maşallah, hatasız!" to "Okuduğunuz yerde hata yok."
+            s.dogruluk >= 75 -> "Maşallah, az kaldı!" to (if (s.tamam) "${hata.size} yeri düzeltince ${if (k.tekrarMi) "bu yerleri" else k.butun} hatasız okuyacaksınız." else "Okuduğunuz kısımda düzeltilecek ${hata.size} yer var.")
+            s.dogruluk >= 50 -> "İyi gidiyorsunuz!" to "Düzeltilecek ${hata.size} yer var, tekrar ettikçe oturur."
+            else -> "Okumaya devam!" to "Her okuyuş ezberinizi güçlendirir."
+        }
+        ust.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(yazi(soz, 26f, YAZI, true)); addView(yazi(alt, 14f, YAZI2), lp(ust = 6))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        o.addView(ust)
+        o.addView(View(this).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(-1, dp(1)))
+        o.addView(LinearLayout(this).apply {
+            fun kutu(res: Int, renk: Int, sayi: String, ad: String) {
+                if (childCount > 0) addView(View(this@MainActivity).apply { setBackgroundColor(CIZGI) }, LinearLayout.LayoutParams(dp(1), -1))
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(2), dp(10), dp(2), dp(11))
+                    addView(ezIkon(res, renk), LinearLayout.LayoutParams(dp(22), dp(22)))
+                    addView(yazi(sayi, 17f, YAZI, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 4))
+                    addView(yazi(ad, 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 2))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            kutu(R.drawable.ez_kitap, VURGU, "${s.hatasizGrup} / ${s.grupNo.size}", "Hatasız ${k.birim}")
+            kutu(R.drawable.ez_tamam, EZ_DOGRU, "${s.dogru}", "Doğru kelime")
+            kutu(R.drawable.ez_yanlis, EZ_YANLIS, "${s.hatali}", "Hatalı kelime")
+            kutu(R.drawable.ez_saat, tema.vurgu2 ?: YAZI2, "%02d:%02d".format(k.sn / 60, k.sn % 60), "Süre")
+        })
+        kolon.addView(o)
+        // --- Okuma kontrolü: yalnız gerçekten ölçülenler
+        val c = kart(16)
+        c.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ezIkon(R.drawable.ez_mik, VURGU), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(7) }); addView(yazi("Okuma kontrolü", 15.5f, YAZI, true))
+        })
+        fun cubuk(ad: String, aciklama: String, y: Int, renk: Int) {
+            if (y < 0) return
+            c.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL; addView(yazi(ad, 14f, YAZI, true)); addView(yazi(aciklama, 11f, YAZI2), lp(ust = 1))
+                }, LinearLayout.LayoutParams(0, -2, 1.15f))
+                addView(LinearLayout(this@MainActivity).apply {
+                    background = yuvarlak(if (tema.koyu) saydam(Color.WHITE, 0x22) else CIZGI, dpf(5))
+                    if (y > 0) addView(View(this@MainActivity).apply { background = yuvarlak(renk, dpf(5)) }, LinearLayout.LayoutParams(0, -1, y.toFloat()))
+                    if (y < 100) addView(View(this@MainActivity), LinearLayout.LayoutParams(0, -1, (100 - y).toFloat()))
+                }, LinearLayout.LayoutParams(0, dp(9), 1.6f))
+                addView(yazi("%$y", 14f, YAZI, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(50), -2))
+            }, lp(ust = 11))
+        }
+        cubuk(if (k.ezberden) "Ezber" else "Kelimeler", "Kelimeler doğru mu", s.ezber, VURGU)
+        cubuk("Harf ve hareke", "Söyleyiş doğru mu", s.harf, VURGU)
+        cubuk("Tecvid", "Med, gunne, kalkale", s.tecvid, EZ_NOT)
+        c.addView(LinearLayout(this).apply {
+            addView(ezIkon(R.drawable.ez_bilgi, YAZI2), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(7) })
+            addView(yazi((if (s.duyulmayan > 0) "${s.duyulmayan} kelime duyulamadı, hata sayılmadı. " else "") + "Yapay zekâ bazen yanılabilir." +
+                (if (k.dogruOkudum != null && hata.isNotEmpty()) " Doğru okuduğunuz yeri hatalardan çıkarabilirsiniz." else ""), 11.5f, YAZI2), LinearLayout.LayoutParams(0, -2, 1f))
+        }, lp(ust = 12))
+        kolon.addView(c)
+        // --- Hangi ayette takıldınız
+        if (s.hatalar.isNotEmpty() && s.grupNo.size > 1) {
+            val h = kart(14)
+            h.addView(yazi("Hangi ${if (k.birim == "âyet") "âyette" else "bölümde"} takıldınız?", 15.5f, YAZI, true), lp(alt = 10))
+            val az = s.grupNo.size <= 7
+            val gorunen = s.grupNo.indices.filter { g -> az || s.hatalar.any { it.grup == g } }
+            val sira = LinearLayout(this)
+            gorunen.take(60).forEach { g ->
+                val l = s.hatalar.filter { it.grup == g }
+                val yn = l.count { it.tur == EzberHata.Tur.YANLIS }; val at = l.count { it.tur == EzberHata.Tur.ATLANAN }; val nt = l.count { it.tur == EzberHata.Tur.NOT }
+                val r = s.grupKelimeleri(g); val okundu = r.first >= 0 && r.none { s.durum[it] == 0 || s.durum[it] == 4 }
+                val (renk, yaz) = when {
+                    yn > 0 -> EZ_YANLIS to "${yn + at} hata"
+                    at > 0 -> EZ_ATLANAN to "$at atlama"
+                    !okundu -> YAZI2 to "Okunmadı"
+                    nt > 0 -> EZ_NOT to "$nt not"
+                    else -> EZ_DOGRU to "Hatasız"
+                }
+                sira.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    contentDescription = "${s.grupNo[g]}. ${k.birim}: $yaz"
+                    addView(yazi("${s.grupNo[g]}", 15f, renk, true).apply { gravity = Gravity.CENTER; background = yuvarlak(saydam(renk, 0x1C), dpf(19), dp(2), renk) },
+                        LinearLayout.LayoutParams(dp(38), dp(38)))
+                    addView(yazi(yaz, 10.5f, renk, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 4))
+                    if (l.isNotEmpty()) setOnClickListener { ezHatalarEkrani(k, 0, g) { ezSonucGoster(k) } }
+                }, if (az) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(dp(58), -2))
+            }
+            if (az) h.addView(sira) else h.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sira) })
+            kolon.addView(h)
+        }
+        // --- Düğmeler
+        val nolar = hata.map { it.grup }.distinct()
+        if (hata.isNotEmpty() || notlar.isNotEmpty())
+            kolon.addView(ezDugme(R.drawable.ez_liste, if (hata.isNotEmpty()) "Hataları gör (${hata.size})" else "Tecvid notlarını gör (${notlar.size})", ana = true) {
+                ezHatalarEkrani(k, 0, -1) { ezSonucGoster(k) } }, lp(ust = 2, alt = 10))
+        val bastan = ezDugme(R.drawable.ez_mik, if (k.tekrarMi) "Tamamını oku" else "Baştan oku", ana = hata.isEmpty() && notlar.isEmpty()) { ezOrtuKapat(); k.bastan() }
+        if (hata.isNotEmpty()) kolon.addView(ezCift(ezDugme(R.drawable.ez_tekrar, "Hataları tekrarla") { ezOrtuKapat(); k.tekrarla(nolar) }, bastan), lp(alt = 6))
+        else kolon.addView(bastan, lp(alt = 6))
+        kolon.addView(ezCift(ezDugme(R.drawable.ez_ev, "Ana sayfa", bos = true) { ezOrtuKapat(); geriSayfa = Sayfa.VAKIT; seciliGun = LocalDate.now(); goster(Sayfa.VAKIT) },
+            ezDugme(R.drawable.ez_paylas, "Paylaş", bos = true) {
+                val m = "📖 ${k.ad}\n${k.alt}\n\nDoğruluk: %${s.dogruluk}\nDoğru kelime: ${s.dogru} · Hatalı: ${s.hatali}\nHatasız ${k.birim}: ${s.hatasizGrup} / ${s.grupNo.size}"
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(m)) }, "Sonucu paylaş"))
+            }))
+        ezOrtuAc(kaydirma(kolon)) { ezOrtuKapat() }
+        if (ilk) {
+            android.animation.ValueAnimator.ofFloat(0f, s.dogruluk / 100f).apply { duration = 900; addUpdateListener { halka.oran = it.animatedValue as Float }; start() }
+            titret(60)
+            if (hata.isEmpty() && s.tamam) kutla()
+        } else halka.oran = s.dogruluk / 100f
+    }
+
+    /** Hatalar: her hata kendi kartında, ayetin içinde işaretli, sade açıklama ve "Doğrusu / Okuduğunuz" ile. filtre: 0 hepsi, 1 yanlış, 2 atlanan, 3 not */
+    private fun ezHatalarEkrani(k: SonucKaynak, filtre: Int, hedefGrup: Int, kaydirY: Int = 0, geri: () -> Unit) {
+        val s = k.hesapla()
+        val turler = listOf(null, EzberHata.Tur.YANLIS, EzberHata.Tur.ATLANAN, EzberHata.Tur.NOT)
+        val hata = s.gercekHatalar; val notlar = s.notlar
+        val liste = s.hatalar.filter { turler[filtre] == null || it.tur == turler[filtre] }
+        val dis = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        dis.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), 0)
+            addView(baslik("Hatalarınız", "${k.ad} · " + listOfNotNull(if (hata.isEmpty()) "hata yok" else "${hata.size} hata", if (notlar.isEmpty()) null else "${notlar.size} tecvid notu").joinToString(", "), geri = true))
+        })
+        val cipler = LinearLayout(this).apply { setPadding(dp(16), 0, dp(10), dp(10)) }
+        listOf("Hepsi", "Yanlış", "Atlanan", "Tecvid notu").forEachIndexed { i, ad ->
+            val n = if (i == 0) s.hatalar.size else s.hatalar.count { it.tur == turler[i] }
+            if (i > 0 && n == 0) return@forEachIndexed
+            val secili = i == filtre
+            cipler.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(7), dp(12), dp(7))
+                background = if (secili) yuvarlak(VURGU, dpf(15)) else yuvarlak(KART, dpf(15), dp(1), CIZGI)
+                turler[i]?.let { t -> addView(View(this@MainActivity).apply { background = yuvarlak(ezTurRenk(t), dpf(4)) }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) }) }
+                addView(yazi("$ad $n", 13f, if (secili) VURGU_YAZI else YAZI, true))
+                setOnClickListener { if (i != filtre) ezHatalarEkrani(k, i, -1, 0, geri) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        dis.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) })
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(14)) }
+        val sv = kaydirma(kap)
+        if (liste.isEmpty()) kap.addView(yazi("Burada hata kalmadı.", 15f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 30))
+        var hedefKart: View? = null
+        val karisanGosterildi = HashSet<Int>()
+        fun ekle(bas: Int) {
+            val son = minOf(liste.size, maxOf(bas + 40, if (hedefGrup >= 0) liste.indexOfLast { it.grup == hedefGrup } + 1 else 0))
+            for (i in bas until son) {
+                val e = liste[i]
+                val v = ezHataKarti(k, s, e, if (e.tur != EzberHata.Tur.NOT && karisanGosterildi.add(e.grup)) k.karisan(e.grup) else null) {
+                    // "Doğru okudum": liste aynı yerde yenilenir
+                    k.dogruOkudum?.invoke(e); toast("Hatalardan çıkarıldı"); ezHatalarEkrani(k, filtre.let { f -> if (f > 0 && k.hesapla().hatalar.none { it.tur == turler[f] }) 0 else f }, -1, sv.scrollY, geri)
+                }
+                if (e.grup == hedefGrup && hedefKart == null) hedefKart = v
+                kap.addView(v)
+            }
+            if (son < liste.size) {
+                lateinit var d: View
+                d = ezDugme(R.drawable.ez_liste, "Daha fazla göster (${liste.size - son})") { kap.removeView(d); ekle(son) }
+                kap.addView(d)
             }
         }
-        if (l.isEmpty()) k.addView(yazi("Kelime hatası yok.", 14f, YAZI2), lp(ust = 4))
-        if (notlu.isNotEmpty()) {
-            k.addView(yazi("Tecvid notları", 14f, Color.parseColor("#9B6BDF"), true), lp(ust = 14))
-            notlu.take(80).forEach { w ->
-                val a = ezberAyetler[ezAyetIdx[w]]
-                k.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6))
-                    setOnClickListener { dlg?.dismiss(); ezNotGoster(w) }
-                    addView(TextView(this@MainActivity).apply {
-                        text = ezKelime[w]; typeface = ezYazi; textSize = 20f; gravity = Gravity.END
-                        setTextColor(if (tema.koyu) Color.WHITE else Color.BLACK)
-                    })
-                    addView(yazi("${ezberSure}:${a.no}  ·  " + ezTecvidNot[w]!!.joinToString("  ·  ") { it.mesaj.replace("\n", ", ") }, 12.5f, YAZI2))
-                })
-            }
+        ekle(0)
+        dis.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
+        val nolar = hata.map { it.grup }.distinct()
+        if (nolar.isNotEmpty()) dis.addView(LinearLayout(this).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(14)); elevation = dpf(8)
+            background = GradientDrawable().apply { setColor(if (tema.koyu) tema.menu else Color.WHITE); cornerRadii = floatArrayOf(dpf(20), dpf(20), dpf(20), dpf(20), 0f, 0f, 0f, 0f); if (!tema.koyu) setStroke(dp(1), CIZGI) }
+            addView(ezDugme(R.drawable.ez_tekrar, if (k.birim != "âyet") "Bu bölümü tekrarla" else if (nolar.size == 1) "Bu âyeti tekrarla" else "Bu ${nolar.size} âyeti tekrarla", ana = true) {
+                ezOrtuKapat(); k.tekrarla(nolar) }, LinearLayout.LayoutParams(-1, -2))
+        })
+        ezOrtuAc(dis) { EzberKayit.durdur(); medyaDurdur(); geri() }
+        sv.post { hedefKart?.let { sv.scrollTo(0, (it.top - dp(4)).coerceAtLeast(0)) } ?: sv.scrollTo(0, kaydirY) }
+    }
+
+    private fun ezHataKarti(k: SonucKaynak, s: EzberSonuc, e: EzberHata, karisan: Pair<String, () -> Unit>?, dogruSay: () -> Unit): View {
+        val renk = ezTurRenk(e.tur)
+        val c = kart(14)
+        c.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(yazi("${s.grupNo[e.grup]}. ${k.birim}", 12f, Color.WHITE, true).apply { background = yuvarlak(renk, dpf(11)); setPadding(dp(10), dp(4), dp(10), dp(4)) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(9) })
+            addView(yazi(e.baslik, 15.5f, renk, true).apply { typeface = yaziKalin }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        // Uzun ayette yalnız hatanın çevresi gösterilir
+        val r = s.grupKelimeleri(e.grup)
+        val uzun = r.last - r.first + 1 > 16
+        val a = if (uzun) maxOf(r.first, e.kelime - 5) else r.first
+        val b = if (uzun) minOf(r.last, maxOf(e.kelime, minOf(e.kelimeSon, e.kelime + 6)) + 5) else r.last
+        val sb = SpannableStringBuilder()
+        if (a > r.first) sb.append("… ")
+        for (w in a..b) {
+            val x = sb.length; sb.append(s.kelimeler[w])
+            if (w in e.kelime..e.kelimeSon) sb.setSpan(EzberIsaret(renk, dpf(7)), x, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.append(" ")
         }
-        k.addView(yazi("Ses tanıma yanlış işaretlediyse kelimeye dokunup \"Doğru okudum\" diyebilirsiniz." +
-            (if (ezSes.any { it != null }) " ▶ ile o yeri kendi sesinizden dinleyebilirsiniz." else ""), 12f, Color.GRAY), lp(ust = 8))
-        val b = AlertDialog.Builder(this, diyalogTema()).setTitle(if (l.isEmpty()) "Tecvid notları (${notlu.size})" else "Hatalar (${l.size})").setView(ScrollView(this).apply { addView(k) })
-            .setPositiveButton("Tamam") { _, _ -> EzberKayit.durdur() }
-        ezKayitDir?.let { d -> b.setNeutralButton("Okumamı dinle") { _, _ -> sesCal(EzberKayit.hepsi(d)) } }
-        dlg = b.show()
+        if (b < r.last) sb.append("…")
+        c.addView(TextView(this).apply {
+            text = sb; typeface = ezYazi; textSize = 23f; setTextColor(YAZI); gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(dpf(6), 1f)
+        }, lp(ust = 8, alt = 6))
+        c.addView(yazi(e.aciklama, 13.5f, YAZI).apply { typeface = yaziNormal })
+        if (e.dogru.isNotEmpty() && e.okunan.isNotEmpty()) {
+            fun kutu(ad: String, m: String, kr: Int, yaziRengi: Int) = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(6), dp(7), dp(6), dp(8))
+                background = yuvarlak(saydam(kr, 0x14), dpf(13), dp(1), saydam(kr, 0x55))
+                addView(yazi(ad, 11.5f, kr, true).apply { gravity = Gravity.CENTER })
+                val arapca = m.any { it in '\u0621'..'\u06FF' }
+                addView(TextView(this@MainActivity).apply {
+                    text = m; gravity = Gravity.CENTER; setTextColor(yaziRengi); includeFontPadding = arapca
+                    if (arapca) { typeface = ezYazi; textSize = 21f; textDirection = View.TEXT_DIRECTION_RTL } else { typeface = yaziKalin; textSize = 14.5f }
+                }, lp(ust = if (arapca) 0 else 6))
+            }
+            c.addView(ezCift(kutu("Doğrusu", e.dogru, EZ_DOGRU, YAZI), kutu("Okuduğunuz", e.okunan, renk, renk)), lp(ust = 9))
+        }
+        karisan?.let { (m, ac) ->
+            c.addView(yazi("$m ›", 13f, VURGU, true).apply { setPadding(dp(10), dp(8), dp(10), dp(8)); background = yuvarlak(saydam(VURGU, 0x14), dpf(10)); setOnClickListener { ac() } }, lp(ust = 9))
+        }
+        val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun eylem(res: Int, m: String, tikla: () -> Unit) {
+            alt.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4))
+                addView(ezIkon(res, VURGU), LinearLayout.LayoutParams(dp(17), dp(17)).apply { marginEnd = dp(4) })
+                addView(yazi(m, 12.5f, VURGU, true)); contentDescription = m
+                setOnClickListener { tikla() }
+            }, LinearLayout.LayoutParams(-2, -2))
+            alt.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        }
+        eylem(R.drawable.ez_ses, "Doğrusunu dinle") { EzberKayit.durdur(); k.dogruDinle(e) }
+        k.kendiSes(e)?.let { p -> eylem(R.drawable.ez_cal, "Kendi sesiniz") { medyaDurdur(); sesCal(listOf(p)) } }
+        if (k.dogruOkudum != null && e.tur != EzberHata.Tur.NOT) eylem(R.drawable.ez_tik, if (e.fazla) "Fazla okumadım" else "Doğru okudum") { dogruSay() }
+        if (alt.childCount > 2) alt.removeViewAt(alt.childCount - 1)
+        c.addView(alt, lp(ust = 6))
+        return c
+    }
+
+    /** Kur'an ezberinin sonuç kaynağı */
+    private fun ezKaynak(): SonucKaynak {
+        val sure = ezberSure
+        return SonucKaynak(Kuran.sureler[sure - 1].ad + " Sûresi",
+            (if (ezGizli) "Ezberden okuma" else "Bakarak okuma") + if (ezSonModel) " · " + listOf("Tecvidsiz", "Tecvidli kolay", "Tecvidli zor")[ayar.ezberSeviye.coerceIn(0, 2)] else "",
+            "âyet", "sûreyi", (ezOturumMs / 1000).toInt(), ezGizli, ezTekrarNolar != null,
+            hesapla = { ezSonucHesapla() },
+            dogruDinle = { e -> kelimeDinle(sure, ezberAyetler[e.grup].no, e.kelime - ezAyetBas[e.grup] + 1, e.kelimeSon - ezAyetBas[e.grup] + 1, Kuran.diyanetVar(this, sure, ezberAyetler[e.grup].no)) },
+            kendiSes = { e -> if (e.fazla) ezFazlaSes.getOrNull(e.kelime) else kelimeSesi(e.kelime) },
+            dogruOkudum = { e ->
+                if (e.fazla) { ezFazla[e.kelime] = null; hataSayisiGuncelle() }
+                else for (w in e.kelime..e.kelimeSon) { ezTecvidNot.getOrNull(w)?.let { l -> ezTecvidNot[w] = l.filter { n -> ezSayilan.getOrNull(w)?.contains(n) != true }.ifEmpty { null } }; ezSayilan[w] = null; ezDogruSay(w) }
+            },
+            karisan = { g -> ezKarisma.getOrNull(g)?.let { b -> "${Kuran.sureler[b.first - 1].ad} ${b.second}. âyetle karıştırmış olabilirsiniz" to { benzerGoster(sure, ezberAyetler[g].no, b.first, b.second) } } },
+            tekrarla = { l -> ezTekrarNolar = l.map { ezberAyetler[it].no }.toSet(); ezBastanAc() },
+            bastan = { ezTekrarNolar = null; ezBastanAc() })
+    }
+
+    private fun ezBastanAc() { tanimaDurdur(); ezSureDurumu = -1; ezberAyet = 0; ezberBaslaAyet = 0; goster(Sayfa.EZBER_CALIS) }
+
+    private fun ezSonucHesapla() = EzberSonuc.hesapla(ezKelime, ezAyetIdx, ezberAyetler.map { it.no }, ezDurum, ezSonModel,
+        notlar = { ezTecvidNot.getOrNull(it).orEmpty() }, sayilan = { ezSayilan.getOrNull(it) },
+        fazla = { ezFazla.getOrNull(it)?.let { f -> if (ezSonModel) KuranHakem.ar(f) else f } }, okunan = { ezOkunanYazi(it) })
+
+    /** Hatalı kelimede duyulan: Kur'an modelinin duyduğu sesler yakındaki bir kelimeyle birebir uyuyorsa o kelime, yoksa duyulan harfler */
+    private fun ezOkunanYazi(w: Int): String? {
+        val o = ezOkunan.getOrNull(w) ?: return null
+        if (!ezSonModel) return o
+        val h = KuranHakem.iskelet(o)
+        if (h.length >= 2) for (u in 1..30) for (x in intArrayOf(w - u, w + u)) {
+            if (x !in ezKelime.indices || Ezber.normal(ezKelime[x]) == Ezber.normal(ezKelime[w])) continue
+            if (ezSesDizisi(x)?.let { KuranHakem.iskelet(it) == h } == true) return EzberSonuc.sade(ezKelime[x])
+        }
+        return KuranHakem.ar(o)
+    }
+
+    /** Kelimenin beklenen okunuşu (model yazısıyla) */
+    private fun ezSesDizisi(w: Int): String? = runCatching {
+        if (ezModelRefSure != ezberSure) return null
+        val a = ezAyetIdx[w]; val ref = ezModelRef?.get(ezberAyetler[a].no) ?: return null
+        val es = ezEsle.getOrPut(ref.ayet) { KuranHakem.kelimeEsle((ezAyetBas[a]..ezAyetSon[a]).map { ezKelime[it] }, ref.kelimeler) }
+        val r = es[w - ezAyetBas[a]]
+        ref.ph.substring(ref.aralik[r[0]][0], ref.aralik[r[1]][1])
+    }.getOrNull()
+
+    /** Okuma bitti (sûre sonuna gelindi ya da "Bitir" denildi): kaydı tutar, kontrol ekranını ve ardından sonucu gösterir */
+    private fun ezSonucAc() {
+        if (dinliyor) tanimaDurdur()
+        val s = ezSonucHesapla()
+        if (s.degerlendirilen == 0) { toast("Henüz okunan kelime yok"); return }
+        if (s.degerlendirilen != ezKayitliDeger) {
+            ezKayitliDeger = s.degerlendirilen
+            Ezber.oturumKaydet(this, Ezber.Oturum(ezberSure, LocalDate.now().toString(), (ezOturumMs / 1000).toInt(), s.dogruluk, s.degerlendirilen))
+        }
+        val k = ezKaynak()
+        ezKontrolGoster(k, ezSonModel) { ezSonucGoster(k, true) }
+    }
+
+    /** Mikrofon durdurulunca, okunmuş kelime varsa "Bitir ve sonucu gör" çıkar */
+    private fun ezBitirGuncelle() { ezBitirBtn?.visibility = if (!dinliyor && ezDurum.any { it in 1..3 }) View.VISIBLE else View.GONE }
+
+    /** ✗ düğmesi: okuma sürerken de o ana kadarki hatalar */
+    private fun hatalarGoster() {
+        if (dinliyor) tanimaDurdur()
+        if (ezSonucHesapla().hatalar.isEmpty()) { toast("Henüz hata yok"); return }
+        ezHatalarEkrani(ezKaynak(), 0, -1) { ezOrtuKapat() }
+    }
+
+    private fun sureBitti() = ezSonucAc()
+
+    /** Namaz duası okuması bitti: okunan bölümlerin sonucu */
+    private fun duaSonucAc(d: DuaEzber.Dua) {
+        val bolumler = duaDilim.keys.sorted()
+        if (bolumler.isEmpty()) return
+        val kel = ArrayList<String>(); val grup = ArrayList<Int>(); val dur = ArrayList<Int>(); val ok = ArrayList<String?>()
+        d.parcalar.forEachIndexed { p, x ->
+            Ezber.kelimeler(x.arapca).forEachIndexed { i, w -> kel.add(w); grup.add(p); dur.add(duaDilim[p]?.getOrNull(i) ?: 0); ok.add(duaDilimOkunan[p]?.getOrNull(i)) }
+        }
+        val s = EzberSonuc.hesapla(kel, grup.toIntArray(), d.parcalar.indices.map { it + 1 }, dur.toIntArray(), false, { emptyList() }, { null }, { null }, { ok[it] })
+        if (s.degerlendirilen == 0) return
+        val k = SonucKaynak(d.ad, if (duaGizli) "Ezberden okuma" else "Bakarak okuma", "bölüm", "duayı", ((System.currentTimeMillis() - duaBasMs) / 1000).toInt(), duaGizli, false,
+            hesapla = { s },
+            dogruDinle = { e -> seslendirArapca(kel.subList(e.kelime, e.kelimeSon + 1).joinToString(" "), null) },
+            kendiSes = { null }, dogruOkudum = null, karisan = { null },
+            tekrarla = { l -> duaParca = l.first(); duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) },
+            bastan = { duaParca = 0; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) })
+        ezKontrolGoster(k, false) { ezSonucGoster(k, true) }
     }
 
     // ---- Ses tanıma (sürekli dinleme)
@@ -7733,7 +8104,7 @@ class MainActivity : Activity(), SensorEventListener {
         dinliyor = true
         ezHataDenemesi = 0
         ezBaslangic = System.currentTimeMillis(); ezDinlemeBas = ezBaslangic
-        ezSayacTv?.visibility = View.VISIBLE
+        ezSayacTv?.visibility = View.VISIBLE; ezBitirGuncelle()
         handler.post(ezSayac)
         mikDugme?.text = "■"
         if (modelle) modelAc() else tanimaAc()
@@ -7936,6 +8307,7 @@ class MainActivity : Activity(), SensorEventListener {
         for (x in 0 until k.son) {
             val i = ezImlec + x
             ezDurum[i] = dur[x]; ezOkunan[i] = k.eslesen.getOrNull(x)
+            if (!ezSonModel && i < ezSayilan.size) { ezSayilan[i] = null; if (i < ezTecvidNot.size) ezTecvidNot[i] = null }
             if (ezDurum[i] == 2 || ezDurum[i] == 3 || ezFazla.getOrNull(i) != null) hata = true
         }
         ezImlec += k.son
@@ -8051,23 +8423,6 @@ class MainActivity : Activity(), SensorEventListener {
         }.start()
     }
 
-    private fun sureBitti() {
-        tanimaDurdur()
-        val n = ezHatalar().size
-        val degerlendirilen = ezDurum.count { it == 1 || it == 2 || it == 3 }
-        val dogruluk = if (degerlendirilen > 0) ezDurum.count { it == 1 } * 100 / degerlendirilen else 0
-        val sn = (ezOturumMs / 1000).toInt()
-        if (degerlendirilen > 0) Ezber.oturumKaydet(this, Ezber.Oturum(ezberSure, LocalDate.now().toString(), sn, dogruluk, degerlendirilen))
-        val ozet = "\n\nSüre: %d:%02d  ·  Doğruluk: %%%d  ·  %d kelime".format(sn / 60, sn % 60, dogruluk, degerlendirilen)
-        titret(80)
-        if (n == 0) kutla()
-        AlertDialog.Builder(this, diyalogTema()).setTitle("Sure tamamlandı")
-            .setMessage((if (n == 0) "🎉 Tebrikler! Maşallah, sureyi hiç hata yapmadan okudunuz." else "$n kelimede hata var. Hatalar listesinden bakabilirsiniz.") + ozet)
-            .setPositiveButton(if (n > 0) "Hataları gör" else "Tamam") { _, _ -> if (n > 0) hatalarGoster() }
-            .setNegativeButton("Baştan oku") { _, _ -> ezSifirla(); (ezScroll?.parent as? LinearLayout)?.let { ezberCiz(it) } }
-            .show()
-    }
-
     private fun kutla() {
         val kok = window.decorView as? FrameLayout ?: return
         var kv: KonfetiView? = null
@@ -8085,7 +8440,7 @@ class MainActivity : Activity(), SensorEventListener {
         tanima?.let { runCatching { it.cancel(); it.destroy() } }
         tanima = null
         ezKayit?.durdur(); ezKayit = null
-        ezSayacTv?.visibility = View.INVISIBLE
+        ezSayacTv?.visibility = View.INVISIBLE; ezBitirGuncelle()
         ezberCanliTv?.text = ""
         mikDugme?.let { if (ezberMod != 2) it.text = "🎙︎"; it.animate().scaleX(1f).scaleY(1f).setDuration(200).start() }
         if (ezberMod != 2 && ezDurum.size == ezKelime.size && ezKelime.isNotEmpty() && ezberMetinTv != null) ezBoya(emptyMap())
@@ -8200,8 +8555,11 @@ class MainActivity : Activity(), SensorEventListener {
         // (hiç yapılmayan gunne, çok kısa med…), tecvidli zorda her tecvid notu olan kelime hata sayılır
         val seviye = ayar.ezberSeviye
         fun sayilir(n: OkumaNotu) = seviye >= 2 || (seviye == 1 && n.kolay)
-        if (seviye > 0) for (x in 0 until u.son)
-            if (u.durum[x] == 1 && u.notlar[x].any { sayilir(it) }) u.durum[x] = 2
+        for (x in 0 until u.son) {
+            val l = if (u.durum[x] == 1) u.notlar[x].filter { sayilir(it) } else emptyList()
+            if (ezImlec + x < ezSayilan.size) ezSayilan[ezImlec + x] = l.ifEmpty { null }
+            if (l.isNotEmpty()) u.durum[x] = 2
+        }
         val notSayisi = u.notlar.sumOf { it.size }
         val sayilan = u.notlar.sumOf { l -> l.count { sayilir(it) } }
         for ((x, g) in u.fazla) if (ezImlec + x < ezFazla.size) ezFazla[ezImlec + x] = g
