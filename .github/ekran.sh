@@ -69,20 +69,22 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 adb shell cmd alarm set-timezone Europe/Istanbul
 saat() { adb shell "date $1" >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
 
-bolumler() { # önek
-  ac; sleep 6; dokun "Ramazan &"; sleep 4; snap $1_ramazan; adb shell input swipe 540 1700 540 1100 300; sleep 1; snap $1_ramazan_alt; adb shell input keyevent 4; sleep 1
-  git_ kuran; snap $1_kuran; kapat; }
-kurulum; gec; sleep 1; snap 00_eski_ana; saat 122616302026.00; kapat
-bolumler 01_once
+kurulum; gec; sleep 1; saat 122616302026.00; kapat
 adb install -r EzanVakti.apk >> ekranlar/kurulum.txt 2>&1
-bolumler 03_sonra
-ayar "s|tema|Sade Krem" "b|temaSecildi|true"; bolumler 03_krem
-ayar "s|tema|Gece Siyahı"; bolumler 03_gece
-adb shell wm size 720x1280; adb shell wm density 320; bolumler 04_kucuk; adb shell wm size reset; adb shell wm density reset
-ayar "s|tema|Zeytin Bahçesi" "s|anaGorunum|hilal"
-saat 122617482026.30; ac; sleep 6; snap 22_vakit_once; for i in 1 2 3; do sleep 18; snap 22_vakit_$i; done; kapat
-adb shell pm clear $P >/dev/null; saat 122616302026.00; kurulum; snap 60_tur; gec; for i in 1 2 3 4; do snap 61_tur_sonrasi_$i; sleep 1; done
-yaz "önce: $(adb shell cat $SP/tanitim.xml | grep -c hava)"; adb shell input tap 60 1290; sleep 2; snap 62_kapandi; yaz "sonra: $(adb shell cat $SP/tanitim.xml | grep -c hava)"
+ac; for i in 1 2 3 4 5 6 7 8 9; do sleep 1; snap b01_guncel_$i; done
+adb shell input tap 60 1290; sleep 1; dump b02
+Y=800
+for a in zamanlar minareler hilal; do sola $Y; snap b03_$a; yaz "$a: $(gorunum)"; kapat; ac; sleep 6; snap b03_${a}_acilis; done
+saga $Y; yaz "geri: $(gorunum)"
+dokun "Ana ekran sayacı ekle"; sleep 4; snap b04_widget_sayfasi; adb shell input keyevent 4; sleep 3; snap b04_geri; yaz "widget sayfasından dönüş: $(gorunum)"
+dokun "Ayarlar"; sleep 4; snap b05_ayarlar
+for i in 1 2 3 4 5; do dump b05; grep -q 'text="ANA EKRAN SAYACI"' ekranlar/b05.xml && break; adb shell input swipe 540 1700 540 900 400; sleep 1; done
+adb shell input swipe 540 1700 540 1100 400; sleep 2; snap b06_sayac_bolumu; dokun "Tüm widget"; sleep 3; snap b06_acik
+dokun "Dil / Language" ; sleep 1
+dokun "Hilal ve cami"; sleep 4; snap b07_ekle; dokun "Add to home"; sleep 4; adb shell input keyevent 3; sleep 4; snap b07_anaekran
+kapat; ac; sleep 6; dokun "Ramazan &"; sleep 4; snap b08_ramazan; adb shell input keyevent 4; sleep 1; git_ kuran; snap b08_kuran
+ayar "s|tema|Gece Siyahı" "b|temaSecildi|true" "s|anaGorunum|hilal"; ac; sleep 6; snap b09_koyu; dokun "Ayarlar"; sleep 4; snap b09_koyu_ayar
+kapat; adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"dil\">en</string></map>' > $SP/ceviri.xml"; ac; sleep 7; snap b10_ingilizce
 adb logcat -d > /tmp/l.txt; grep -E "FotoVakit|HavaTest|FATAL" /tmp/l.txt | tail -40 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
