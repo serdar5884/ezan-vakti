@@ -250,6 +250,19 @@ class MainActivity : Activity(), SensorEventListener {
             duaBitir(Ezber.karsilastir(tum, k.joinToString(" "), true)); return
         }
         ayar.ezberBilgiGor = true; ayar.ezberSeviye = 1
+        if (ad == "uzun") {
+            ezberSure = 36; ezberAyet = 0; ezberMod = 0; ezGizli = true; ezSureDurumu = -1; ezTekrarNolar = null; Ezber.setAralik(this, 36, 1..50); goster(Sayfa.EZBER_CALIS)
+            handler.postDelayed({
+                val ref = Fonetik.sure(this, 36) ?: return@postDelayed
+                ezModelRef = ref; ezModelRefSure = 36; ezEsle.clear(); dinliyor = true; ezBaslangic = System.currentTimeMillis() - 422000; ezDinlemeBas = ezBaslangic; ezYeniOturum = false
+                for (a in 1..50) {
+                    val rf = ref[a]!!; var h = rf.ph
+                    if (a % 6 == 0) { val x = rf.aralik[rf.aralik.size / 2]; h = h.removeRange(x[0], x[1]) }
+                    if (a % 11 == 0) h = h.replaceFirst("اااا", "")
+                    modelIsle(Duyulan(h, FloatArray(h.length) { 0.97f }, FloatArray(h.length + 1) { it * 0.12f }), ezModelSira, FloatArray(16000))
+                }
+            }, 4000); return
+        }
         ezberSure = 109; ezberAyet = 0; ezberMod = 0; ezGizli = ad != "bakarak"; ezSureDurumu = -1; ezTekrarNolar = null; goster(Sayfa.EZBER_CALIS)
         handler.postDelayed({
             val ref = Fonetik.sure(this, 109)

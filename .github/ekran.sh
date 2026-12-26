@@ -44,26 +44,16 @@ ez() { adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; }
 geri() { adb shell input keyevent 4; sleep 2; }
 adb logcat -c
 ez hazirla; for i in $(seq 1 40); do adb logcat -d -s EZTEST | grep -q "model" && break; sleep 3; done
-ez "gizli:Üç_Aylar"; sleep 4.2; snap 01_kontrol; sleep 5; snap 02_sonuc; dump 02_sonuc
-adb shell input swipe 540 1900 540 700 400; sleep 1; snap 03_sonuc_alt
-dokun "Hataları gör"; sleep 2; snap 04_hatalar; dump 04_hatalar
-adb shell input swipe 540 1800 540 700 600; sleep 1; snap 05_hatalar2
-adb shell input swipe 540 1800 540 500 600; sleep 1; snap 06_hatalar3
-adb shell input swipe 540 700 540 2000 200; adb shell input swipe 540 700 540 2000 200; sleep 1
-dokun "Doğru okudum"; sleep 2; snap 07_dogru_okudum
-dokun "Atlanan"; sleep 2; snap 08_filtre
-geri; snap 09_geri_sonuc
-adb shell input swipe 540 1900 540 700 400; sleep 1
-dokun "Hataları tekrarla"; sleep 4; snap 10_tekrar
-ez "yarim:Üç_Aylar"; sleep 9; snap 11_yarim; dokun "Bitir ve sonucu"; sleep 5; snap 12_yarim_sonuc
-geri; snap 13_kapat
-ez "hatasiz:Zeytin_Bahçesi"; sleep 9; snap 14_hatasiz
-ez "gizli:Zümrüt_Gece"; sleep 4; snap 15_koyu_kontrol; sleep 5; snap 16_koyu_sonuc
+ez "gizli:Üç_Aylar"; sleep 4.2; snap 01_kontrol; sleep 5; snap 02_sonuc
+dokun "Okumamı dinle"; sleep 1; dokun "Hataları gör"; sleep 2; snap 04_hatalar
+dokun "Kendi sesiniz"; sleep 1; dokun "Doğrusunu dinle"; sleep 5; snap 05_dinle
+adb shell input swipe 540 1800 540 700 600; sleep 1; snap 06_hatalar2
+ez "gizli:Zümrüt_Gece"; sleep 9; snap 16_koyu_sonuc
 dokun "Hataları gör"; sleep 2; snap 17_koyu_hatalar
-ez "bakarak:Sütlü_Kahve"; sleep 9; snap 18_bakarak
-ez "dua:Üç_Aylar"; sleep 2; snap 19_dua_kontrol; sleep 4; snap 20_dua_sonuc; dokun "Hataları gör"; sleep 2; snap 21_dua_hatalar
-dokun "Bu bölümü tekrarla"; sleep 2; snap 22_dua_tekrar
-ez "duatam:Üç_Aylar"; sleep 5.5; snap 23_dua_hatasiz
+geri; geri; snap 18_koyu_geri; dokun "Hatalar"; sleep 2; snap 19_x_dugmesi
+ez "uzun:Üç_Aylar"; sleep 11; snap 20_uzun; dokun "Hataları gör"; sleep 2; snap 21_uzun_hatalar
+adb shell wm density 540; sleep 3
+ez "gizli:Üç_Aylar"; sleep 10; snap 30_dar_sonuc; dokun "Hataları gör"; sleep 2; snap 31_dar_hatalar
 adb logcat -d -s EZTEST > ekranlar/eztest.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
