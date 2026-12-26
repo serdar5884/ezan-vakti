@@ -1,0 +1,5 @@
+güncelleyen: []
+temiz: [name="anaGorunum">minareler]
+kaydırınca: [name="anaGorunum">zamanlar]
+yeniden: [name="anaGorunum">zamanlar]
+ev düğmesi sonrası ramazan açık mı: hayir
