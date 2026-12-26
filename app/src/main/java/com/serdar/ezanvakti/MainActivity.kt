@@ -1717,7 +1717,7 @@ class MainActivity : Activity(), SensorEventListener {
         val h = Takvim.hicri(seciliGun, ayar.hicriFark)
 
         ust.addView(sol, LinearLayout.LayoutParams(0, -2, 1f))
-        // Paylaş / Bildirim / Dil / Menü (arama menünün içinde): hazır simgeler temanın renklerine boyanır (UstIkon)
+        // Paylaş / Bildirim / Widget / Menü (arama menünün içinde): hazır simgeler temanın renklerine boyanır (UstIkon)
         fun ustIkon(res: Int) = ImageView(this).apply { setImageBitmap(UstIkon.al(this@MainActivity, res, tema)); scaleType = ImageView.ScaleType.FIT_CENTER }
         // Paylaş: uygulamanın Play Store bağlantısını paylaşır
         ust.addView(ustIkon(R.drawable.ust_ikon_paylas).apply { contentDescription = "Uygulamayı paylaş"; setOnClickListener { uygulamayiPaylas() } },
@@ -1741,15 +1741,9 @@ class MainActivity : Activity(), SensorEventListener {
             }, FrameLayout.LayoutParams(-2, dp(18), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6); marginStart = dp(6) })
         ust.clipChildren = false; ust.clipToPadding = false
-        // Dil (bayrak) butonu: diğer üst butonlarla aynı çerçeve, bayrak emojisi olduğu gibi ortada
-        ust.addView(FrameLayout(this).apply {
-            addView(ustIkon(R.drawable.ust_ikon_cerceve), FrameLayout.LayoutParams(-1, -1))
-            addView(yazi(Ceviri.bayrak(this@MainActivity), 18f, YAZI, true).apply {
-                gravity = Gravity.CENTER; includeFontPadding = false
-            }, FrameLayout.LayoutParams(-1, -1))
-            contentDescription = "Dil"
-            setOnClickListener { dilSec() }
-        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
+        // Ana ekran sayacı (widget) ekle; dil seçimi Ayarlar'ın en üstünde
+        ust.addView(ustIkon(R.drawable.ust_ikon_widget).apply { contentDescription = "Ana ekran sayacı ekle"; setOnClickListener { altSayfa(Sayfa.WIDGET_EKLE) } },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(6) })
         ust.addView(ustIkon(R.drawable.ust_ikon_menu).apply {
             contentDescription = "Menü"
             setOnClickListener { anaMenu() }
@@ -11160,6 +11154,12 @@ class MainActivity : Activity(), SensorEventListener {
         return if (p[0].equals("Merkez", true) && p.size > 1) p[1] else p[0]
     }
 
+    /** Bu görünümdeki yazılar uygulama diline çevrilmez (bkz. Ceviri.uygula) */
+    private fun cevrilmesin(v: View) {
+        if (v is TextView) v.setTag(R.id.ceviri_son, v.text.toString())
+        if (v is ViewGroup) for (i in 0 until v.childCount) cevrilmesin(v.getChildAt(i))
+    }
+
     /** Uygulama dili: Google çeviri motoru (telefonda) ile */
     private fun dilSec() {
         val adlar = Ceviri.DILLER.map { "${Ceviri.BAYRAK[it.first] ?: ""}   ${it.second}" }.toTypedArray()
@@ -11663,17 +11663,22 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Ana ekrana widget ekle
-    private fun widgetEkleSayfasi(): View {
-        val k = kolon()
-        k.addView(baslik("Ana Ekran Widget'ları", "Vakitleri ana ekranınızda görün", geri = true))
-        class W(val ad: String, val acik: String, val boyut: String, val sinif: Class<*>, val resim: Int)
-        val liste = listOf(
-            W("Geniş widget", "Tüm vakitler, sıradaki vakte kalan süre ve tarih", "4×2", WidgetBuyuk::class.java, R.drawable.widget_onizleme_buyuk),
-            W("Halka sayaç", "Sıradaki vakte kalan süreyi halka üzerinde gösterir", "4×2", WidgetHalka::class.java, R.drawable.widget_onizleme_halka),
-            W("Zaman çizgisi", "Günün vakitlerini bir zaman çizgisinde gösterir", "4×2", WidgetCizgi::class.java, R.drawable.widget_onizleme_cizgi),
-            W("Vakit şeridi", "Vakitler yan yana, tek satırlık şerit", "4×1", WidgetSerit::class.java, R.drawable.widget_onizleme_serit),
-            W("Küçük widget", "Sıradaki vakit ve kalan süre, kompakt görünüm", "4×1", WidgetKucuk::class.java, R.drawable.widget_onizleme_kucuk)) +
-            YeniWidgetlar.LISTE.map { W(it.tasarim.ad, it.aciklama, it.boyut, it.sinif, it.onizleme) }
+    private class WidgetOge(val ad: String, val acik: String, val boyut: String, val sinif: Class<*>, val resim: Int)
+
+    private fun widgetListesi(): List<WidgetOge> = listOf(
+        WidgetOge("Geniş widget", "Tüm vakitler, sıradaki vakte kalan süre ve tarih", "4×2", WidgetBuyuk::class.java, R.drawable.widget_onizleme_buyuk),
+        WidgetOge("Halka sayaç", "Sıradaki vakte kalan süreyi halka üzerinde gösterir", "4×2", WidgetHalka::class.java, R.drawable.widget_onizleme_halka),
+        WidgetOge("Zaman çizgisi", "Günün vakitlerini bir zaman çizgisinde gösterir", "4×2", WidgetCizgi::class.java, R.drawable.widget_onizleme_cizgi),
+        WidgetOge("Vakit şeridi", "Vakitler yan yana, tek satırlık şerit", "4×1", WidgetSerit::class.java, R.drawable.widget_onizleme_serit),
+        WidgetOge("Küçük widget", "Sıradaki vakit ve kalan süre, kompakt görünüm", "4×1", WidgetKucuk::class.java, R.drawable.widget_onizleme_kucuk)) +
+        YeniWidgetlar.LISTE.map { WidgetOge(it.tasarim.ad, it.aciklama, it.boyut, it.sinif, it.onizleme) }
+
+    private fun widgetAdedi(w: WidgetOge) = runCatching {
+        android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetIds(android.content.ComponentName(this, w.sinif)).size
+    }.getOrDefault(0)
+
+    /** Telefonun "ana ekrana ekle" penceresini açar; telefon desteklemiyorsa elle ekleme yolunu anlatır */
+    private fun widgetiEkle(w: WidgetOge) {
         val awm = android.appwidget.AppWidgetManager.getInstance(this)
         fun elle() {
             AlertDialog.Builder(this, if (tema.koyu) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
@@ -11681,7 +11686,73 @@ class MainActivity : Activity(), SensorEventListener {
                 .setMessage("Ana ekranda boş bir yere uzun basın → Widget'lar → Ezan Vaktim'i seçin ve istediğiniz widget'ı ekrana sürükleyin.")
                 .setPositiveButton("Tamam", null).show()
         }
-        // Bölüm başlıkları: temaya uyan widget'lar, çizimliler, cami fotoğraflılar
+        if (Build.VERSION.SDK_INT >= 26 && awm.isRequestPinAppWidgetSupported) {
+            if (!awm.requestPinAppWidget(android.content.ComponentName(this, w.sinif), null, null)) elle()
+        } else elle()
+    }
+
+    /** Ayarlar'da temaların altındaki "Ana Ekran Sayacı" bölümü: en yeni birkaç widget, düğmeyle hepsi açılır.
+     *  Önizlemeye dokununca widget ana ekrana eklenir. */
+    private fun anaEkranSayaciKarti(): View {
+        val hepsi = widgetListesi().associateBy { it.sinif }
+        // Görünüş sırası: en yeniler başta; dar olanlar ikişer yan yana
+        val sira = listOf(
+            listOf(WidgetHilalCami::class.java), listOf(WidgetMinareler::class.java), listOf(WidgetInce::class.java),
+            listOf(WidgetYarim::class.java), listOf(WidgetKemerliHilal::class.java, WidgetKartpostal::class.java), listOf(WidgetAksamGece::class.java, WidgetKadran::class.java),
+            listOf(WidgetGokyuzu::class.java), listOf(WidgetKandiller::class.java), listOf(WidgetCini::class.java),
+            listOf(WidgetTakvim::class.java, WidgetKemer::class.java), listOf(WidgetSaydam::class.java, WidgetMini::class.java)
+        ).map { satir -> satir.mapNotNull { hepsi[it] } }.let { s ->
+            val konan = s.flatten().map { it.sinif }.toSet()
+            s + hepsi.values.filter { it.sinif !in konan }.map { listOf(it) }
+        }
+        val c = kart()
+        c.addView(etiket("Ana Ekran Sayacı"))
+        c.addView(yazi("${hepsi.size} widget • beğendiğine dokun, ana ekranına ekle", 12.5f, YAZI2), lp(ust = 4, alt = 10))
+        fun onizleme(w: WidgetOge) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(3), dp(4), dp(3), dp(6))
+            contentDescription = "${w.ad}, ana ekrana ekle"
+            setOnClickListener { widgetiEkle(w) }
+            addView(ImageView(context).apply { setImageResource(w.resim); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, -2))
+            addView(yazi(w.ad + " · " + w.boyut + if (widgetAdedi(w) > 0) " · ekli" else "", 11.5f, YAZI, widgetAdedi(w) > 0).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 4))
+        }
+        fun satirlar(l: List<List<WidgetOge>>) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            for (s in l) addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                for (w in s) addView(onizleme(w), LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        val ILK = 3
+        val ilk = satirlar(sira.take(ILK)); c.addView(ilk, LinearLayout.LayoutParams(-1, -2))
+        // Kalanlar ancak istenince hazırlanır: Ayarlar sayfası hızlı açılsın
+        var kalan: View? = null; var acik = false
+        val dugme = yazi("", 13.5f, VURGU, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4)) }
+        fun duzenle() {
+            ilk.getChildAt(ILK - 1).alpha = if (acik) 1f else 0.38f
+            kalan?.visibility = if (acik) View.VISIBLE else View.GONE
+            dugme.text = if (acik) "Daralt ⌃" else "Tüm widget'ları göster ⌄"
+        }
+        dugme.setOnClickListener {
+            acik = !acik
+            if (acik && kalan == null) kalan = satirlar(sira.drop(ILK)).also { c.addView(it, c.indexOfChild(dugme), LinearLayout.LayoutParams(-1, -2)) }
+            duzenle()
+            // Uzun liste kapanınca sayfa bölümün başına döner (yoksa Ayarlar'ın dibinde kalınırdı)
+            if (!acik) c.post {
+                var u: android.view.ViewParent? = c.parent
+                while (u != null && u !is ScrollView) u = u.parent
+                (u as? ScrollView)?.let { sv -> val r = android.graphics.Rect(); c.getDrawingRect(r); sv.offsetDescendantRectToMyCoords(c, r); sv.scrollTo(0, (r.top - dp(8)).coerceAtLeast(0)) }
+            }
+        }
+        c.addView(dugme, LinearLayout.LayoutParams(-1, -2)); duzenle()
+        return c
+    }
+
+    private fun widgetEkleSayfasi(): View {
+        val k = kolon()
+        k.addView(baslik("Ana Ekran Sayacı", "Vakitleri ana ekranınızda görün", geri = true))
+        // En yeniler başta: cami fotoğraflılar, çizimliler, temaya uyanlar
+        val yeni = YeniWidgetlar.LISTE.associate { it.sinif to it.fotolu }
+        val liste = widgetListesi().sortedBy { when (yeni[it.sinif]) { true -> 0; false -> 1; else -> 2 } }
         val ilkCizim = YeniWidgetlar.LISTE.first().sinif; val ilkFoto = YeniWidgetlar.LISTE.first { it.fotolu }.sinif
         for (w in liste) {
             when (w.sinif) {
@@ -11690,7 +11761,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ilkFoto -> "Cami fotoğraflılar"
                 else -> null
             }?.let { k.addView(yazi(it, 18f, YAZI, true), lp(ust = 10, alt = 8)) }
-            val adet = runCatching { awm.getAppWidgetIds(android.content.ComponentName(this, w.sinif)).size }.getOrDefault(0)
+            val adet = widgetAdedi(w)
             val c = kart()
             val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             ust.addView(yazi(w.ad, 17f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -11702,14 +11773,10 @@ class MainActivity : Activity(), SensorEventListener {
             c.addView(ImageView(this).apply {
                 setImageResource(w.resim); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER; maxHeight = dp(170)
             }, lp(ust = 10))
-            c.addView(anaButon("＋ Ana Ekrana Ekle") {
-                if (Build.VERSION.SDK_INT >= 26 && awm.isRequestPinAppWidgetSupported) {
-                    if (!awm.requestPinAppWidget(android.content.ComponentName(this, w.sinif), null, null)) elle()
-                } else elle()
-            }, lp(ust = 10))
+            c.addView(anaButon("＋ Ana Ekrana Ekle") { widgetiEkle(w) }, lp(ust = 10))
             k.addView(c)
         }
-        k.addView(yazi("Elle eklemek için: ana ekranda boş bir yere basılı tutun → Widget'lar → Ezan Vaktim. Boyutu, widget'ı basılı tutup kenar tutamaçlarını çekerek değiştirebilirsiniz; tek satıra küçülünce ince görünüme geçer. İlk beş widget'ın renkleri seçtiğiniz temaya uyar, diğerlerinin renkleri sabittir. Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+        k.addView(yazi("Elle eklemek için: ana ekranda boş bir yere basılı tutun → Widget'lar → Ezan Vaktim. Boyutu, widget'ı basılı tutup kenar tutamaçlarını çekerek değiştirebilirsiniz; tek satıra küçülünce ince görünüme geçer. \"Temanıza uyanlar\" bölümündeki widget'ların renkleri seçtiğiniz temaya uyar, diğerlerinin renkleri sabittir. Widget'a dokunursanız uygulama açılır.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
         return kaydirma(k)
     }
 
@@ -14497,6 +14564,9 @@ class MainActivity : Activity(), SensorEventListener {
         val k = kolon()
         k.addView(baslik("Ayarlar"))
 
+        // Dil: en üstte ve çevrilmeden durur ki şu anki dili okuyamayan da bulabilsin
+        k.addView(menuSatiri("🌐", "Dil / Language", "${Ceviri.bayrak(this)}  ${Ceviri.dilAdi(this)}") { dilSec() }.also { cevrilmesin(it) })
+
         // Konum
         val kk = kart()
         kk.addView(etiket("Konum"))
@@ -14562,6 +14632,9 @@ class MainActivity : Activity(), SensorEventListener {
         if (satirlar.size > 2) tk.addView(dugme, LinearLayout.LayoutParams(-1, -2))
         duzenle()
         k.addView(tk)
+
+        // Ana ekran widget'ları
+        k.addView(anaEkranSayaciKarti())
 
         // Yazı boyutu
         val yb = kart()
@@ -14650,7 +14723,6 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(menuSatiri("🛡\uFE0E", "Gizlilik", "Hangi veriler kullanılıyor") { gizlilikGoster() })
         k.addView(menuSatiri("☪", "Dini gün ve geceler", "Kandiller, bayramlar, önemli günler") { altSayfa(Sayfa.DINI) })
         k.addView(menuSatiri("➤", "Kıble pusulası", "Kalibrasyon ve ince ayar") { altSayfa(Sayfa.KIBLE) })
-        k.addView(menuSatiri("▣", "Widget nasıl eklenir?", "5 widget: önizle ve ana ekrana ekle") { altSayfa(Sayfa.WIDGET_EKLE) })
 
         // Gelişmiş ayarlar: hicri gün ve vakit dakika düzeltmeleri (varsayılan kapalı)
         val gk = kart()
