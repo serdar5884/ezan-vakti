@@ -4,6 +4,7 @@ P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
+adb shell cmd appops set $P SCHEDULE_EXACT_ALARM allow
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 12
@@ -35,44 +36,101 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Devam"; sleep 2
-dokun "Bismillah"; sleep 6
-gec; sleep 2
-snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
-done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+adb shell settings put global hide_error_dialogs 1
+var() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1; grep -q "$1" /tmp/u.xml; }
+for i in $(seq 1 30); do var "isn't responding" && { dokun "Wait"; sleep 2; }; var 'text="Başlayalım"' && break; sleep 3; done
+dokun "Başlayalım"; sleep 3
+for i in 1 2 3 4 5 6; do var "Bismillah" && break; dokun "Devam"; sleep 3; done
+dokun "Bismillah"; sleep 8
+export TZ=Europe/Istanbul
+KAYIT=ekranlar/sonuc.txt
+yaz() { echo "$@" >> $KAYIT; }
+SP=/data/data/$P/shared_prefs
+gorunum() { adb shell cat $SP/ezan.xml | grep -o 'name="anaGorunum">[^<]*'; }
+ac() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+kapat() { adb shell am force-stop $P; sleep 1; }
+sola() { adb shell input swipe 900 $1 250 $1 200; sleep 2; }
+saga() { adb shell input swipe 200 $1 850 $1 200; sleep 2; }
+ayar() { # sed ifadesi ile ezan.xml
+  kapat; adb shell cat $SP/ezan.xml > /tmp/e.xml; python3 - "$@" <<'PY'
+import sys,re
+s=open('/tmp/e.xml',encoding='utf-8').read()
+for a in sys.argv[1:]:
+    tur,ad,deg=a.split('|')
+    s=re.sub(r'\s*<(string|float|int|boolean|long) name="%s"[^>]*?(/>|>[^<]*</string>)'%re.escape(ad),'',s)
+    yeni='<string name="%s">%s</string>'%(ad,deg) if tur=='s' else '<%s name="%s" value="%s" />'%({'f':'float','b':'boolean','i':'int'}[tur],ad,deg)
+    s=s.replace('</map>',yeni+'\n</map>')
+open('/tmp/e.xml','w',encoding='utf-8').write(s)
+PY
+  adb push /tmp/e.xml /data/local/tmp/e.xml >/dev/null; adb shell "cat /data/local/tmp/e.xml > $SP/ezan.xml"; }
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
+adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+adb shell cmd alarm set-timezone Europe/Istanbul
+saat() { adb shell "date $1" >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; }
+
+# 1) İlk kurulum: tur sürerken hava ipucu çıkmamalı
+snap 01_tur; sleep 3; snap 01_tur_b
+gec; sleep 1; snap 02_tur_bitti
+for i in 1 2 3 4 5 6; do sleep 1; adb shell cat $SP/tanitim.xml 2>/dev/null | grep -c hava >> $KAYIT; done
+adb shell input swipe 540 600 540 1800 300; sleep 4; snap 03_hava_ipucu; dump 03
+yaz "ipucu metni: $(grep -c 'Yarının ve diğer günlerin' ekranlar/03.xml)"
+# Havaya dokun: ipucu kapanır, hava sayfası açılır
+dokun "°"; sleep 3; snap 04_hava_sayfasi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
+adb shell input keyevent 4; sleep 2; kapat
+saat 122616302026.00
+ac; sleep 9; snap 05_ikinci_acilis; dump 05; yaz "ikinci açılışta ipucu: $(grep -c 'Yarının ve diğer' ekranlar/05.xml)"
+sleep 6; dump 05
+# Kaydırıcının ortası
+Y=$(python3 - <<'PY'
+import re
+x=open('ekranlar/05.xml',encoding='utf-8').read()
+m=re.search(r'class="android.widget.HorizontalScrollView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+print((int(m.group(2))+int(m.group(4)))//2 if m else 900)
+PY
+); yaz "Y=$Y"
+snap 10_sayac
+sola $Y; snap 11_zamanlar; yaz "1: $(gorunum)"; kapat; ac; sleep 6; snap 11_zamanlar_acilis
+sola $Y; snap 12_minareler; yaz "2: $(gorunum)"; kapat; ac; sleep 6; snap 12_minareler_acilis; dump 12
+sola $Y; snap 13_hilal; yaz "3: $(gorunum)"; kapat; ac; sleep 6; snap 13_hilal_acilis; dump 13
+sola $Y; yaz "son sayfada sola: $(gorunum)"; snap 13_hilal_son
+# Fotoğrafın üstünden dikey kaydırma sayfayı kaydırmalı, görünüm değişmemeli
+adb shell input swipe 540 $((Y+150)) 540 $((Y-500)) 300; sleep 1; snap 14_dikey; yaz "dikey: $(gorunum)"
+adb shell input swipe 540 700 540 1900 300; sleep 1
+saga $Y; yaz "geri 2: $(gorunum)"; saga $Y; yaz "geri 1: $(gorunum)"; saga $Y; yaz "geri 0: $(gorunum)"; snap 15_sayac_geri; kapat; ac; sleep 6; snap 15_sayac_acilis
+# Sekmelerle geçiş ve sürüklerken ara kare
+dokun "Hilal ve cami"; sleep 2; snap 16_sekme_hilal; yaz "sekme: $(gorunum)"
+dokun "Işıklı minareler"; sleep 2; snap 16_sekme_minare; yaz "sekme: $(gorunum)"
+adb shell input swipe 900 $Y 300 $Y 2500 & sleep 1.6; snap 17_ara_kare; wait $!; sleep 1
+dokun "Işıklı minareler"; sleep 2
+# Başka gün
+dokun "Pzt"; sleep 2; snap 18_baska_gun; yaz "başka gün: $(gorunum)"
+# 1 saatten az, son 15 dk, gece
+kapat; saat 122617162026.00; ac; sleep 6; snap 20_az_minare; sleep 2; snap 20_az_minare_b; dokun "Hilal ve cami"; sleep 2; snap 20_az_hilal
+kapat; saat 122617402026.00; ac; sleep 6; snap 21_son15_hilal
+# Vakit ekrandayken değişsin
+kapat; saat 122617462026.30; ac; sleep 5; snap 22_vakit_once; for i in 1 2 3 4 5; do sleep 25; snap 22_vakit_$i; done
+kapat; saat 122620102026.00; ac; sleep 6; snap 23_gece_hilal; dokun "Işıklı minareler"; sleep 2; snap 23_gece_minare
+# Temalar
+saat 122616302026.00
+for t in "Sade Krem" "Kabul Kapısı" "Zümrüt Gece" "Gece Siyahı" "Papatya" "Fenerli Akşam"; do
+  ayar "s|tema|$t" "b|temaSecildi|true"; ac; sleep 6; snap "30_tema_$(echo $t | tr -c 'A-Za-z\n' _)"; done
+ayar "s|anaGorunum|sayac" "s|tema|Sade Krem"; ac; sleep 6; snap 31_sayac_krem
+# Büyük yazı + küçük ekran
+adb shell settings put system font_scale 1.3; ayar "f|yaziOlcek|1.3" "s|anaGorunum|hilal"; ac; sleep 7; snap 40_buyuk_yazi
+adb shell wm size 720x1280; adb shell wm density 320; kapat; ac; sleep 8; snap 41_kucuk_buyuk
+adb shell settings put system font_scale 1.0; ayar "f|yaziOlcek|1.0" "s|anaGorunum|minareler"; ac; sleep 8; snap 42_kucuk_normal
+adb shell wm size reset; adb shell wm density reset
+# Yatay ekran
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; snap 43_yatay; adb shell settings put system user_rotation 0; sleep 3
+# İngilizce
+kapat; adb shell cat $SP/ceviri.xml 2>/dev/null | head -5 >> $KAYIT
+adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"dil\">en</string></map>' > $SP/ceviri.xml"; ac; sleep 7; snap 44_ingilizce
+adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"dil\">tr</string></map>' > $SP/ceviri.xml"
+# 5 dakika sonra dönüş: başka sayfadan ana sayfaya, kalınan görünümle
+kapat; ac; sleep 6; dokun "Hilal ve cami"; sleep 2; adb shell am start -n $P/.MainActivity --es sayfa kuran >/dev/null; sleep 3; adb shell input keyevent 3; sleep 312; ac; sleep 1; snap 50_donus_1sn; sleep 4; snap 50_donus; yaz "dönüş: $(gorunum)"
+# Güncelleyen kullanıcı: ipucu bir kez, boş yere dokununca kapanır
+kapat; adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><boolean name=\"ana\" value=\"true\" /></map>' > $SP/tanitim.xml"
+ac; sleep 10; snap 60_guncelleyen_ipucu; dokun "Işıklı minareler"; sleep 2; snap 61_kapandi; yaz "tanitim: $(adb shell cat $SP/tanitim.xml | tr -d '\n')"
+adb logcat -d > /tmp/l.txt; grep -E "FotoVakit|HavaTest|FATAL" /tmp/l.txt | tail -40 > ekranlar/gunluk.txt
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt

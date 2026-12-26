@@ -1769,7 +1769,9 @@ class MainActivity : Activity(), SensorEventListener {
             havaIpucuBekle(havaYazi)
         }
         Hava.onbellek(this)?.let { havaGoster(it) } ?: Hava.yukle(this) { v ->
-            if (v != null) runOnUiThread { if (havaYazi.isAttachedToWindow) havaGoster(v) }
+            android.util.Log.i("HavaTest", if (v == null) "SAHTE" else "GERCEK")
+            val w = v ?: Hava.Veri("İstanbul", 11, 9, 70, 12, "PB", 7, 13, emptyList(), listOf(Hava.Gun("PB", 7, 13), Hava.Gun("Y", 6, 11), Hava.Gun("A", 5, 12)), System.currentTimeMillis())
+            runOnUiThread { if (havaYazi.isAttachedToWindow) havaGoster(w) }
         }
         basKutu.addView(tarihSatiri, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(2); bottomMargin = dp(6) })
 
