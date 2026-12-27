@@ -40,6 +40,9 @@ input:focus{border-color:var(--yesil)}
 .sayi{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}.sayi span{padding:6px 13px;border-radius:20px;font-size:13.5px;background:#d6e9df}.sayi span+span{background:#efe9d8}
 .sure{font-size:13.5px;margin-top:6px;color:var(--yazi2)}.sure.yakin{color:#b03a2e;font-weight:700}
 .bc a.oku{color:var(--yesil);font-weight:700;font-size:14px;text-decoration:none;padding:10px 6px}
+.kisi{display:flex;align-items:baseline;gap:12px;padding:9px 2px;border-bottom:1px solid var(--cizgi);font-size:14.5px}.kisi b{flex:1;min-width:0;overflow-wrap:anywhere}
+.kisi span{flex:none;max-width:60%;text-align:right;color:var(--yazi2);font-size:13.5px}.kisi small{display:block;font-size:12px;color:var(--altin);font-weight:700}
+.iki{display:flex;gap:10px}.iki .btn{padding:13px 8px;font-size:15px}
 .lej{display:flex;gap:14px;justify-content:center;font-size:12.5px;color:var(--yazi2);margin-top:10px}
 .lej i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .btn{display:block;width:100%;margin-top:14px;padding:16px;border:0;border-radius:16px;background:var(--yesil);color:#fff;font-size:17px;font-weight:700;cursor:pointer;
@@ -106,6 +109,14 @@ input:focus{border-color:var(--yesil)}
     <div class="lej"><span><i style="background:#efe9d8"></i>Boş</span><span><i style="background:#d6e9df"></i>Alındı</span><span><i style="background:#efd9ad"></i>Okundu</span></div>
   </div>
 
+  <div class="kart" id="listeKart" style="display:none">
+    <h2>Cüz alanlar</h2>
+    <div class="alt" style="font-size:13px;margin-bottom:6px">Yönetici ve yardımcılar için</div>
+    <div id="liste"></div>
+    <div class="alt" id="listeBos" style="font-size:13.5px;margin-top:10px"></div>
+    <div class="iki"><button class="btn" id="listeKopya">Kopyala</button><button class="btn ikinci" id="listePaylas">Paylaş</button></div>
+  </div>
+
   <div class="kart">
     <div class="uyg">
       <img src="logo.png" alt="">
@@ -147,6 +158,10 @@ function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('go
 const bellek = {}; // depolama kapalıysa (gizli sekme) sayfa açık kaldıkça kimlik burada durur
 const ls = { al: k => { try { return localStorage.getItem(k) || bellek[k] || ''; } catch (e) { return bellek[k] || ''; } }, koy: (k, v) => { bellek[k] = v; try { localStorage.setItem(k, v); } catch (e) {} } };
 if (q.get('tani')) ls.koy('ev_yeni_uyg', '1');
+// Yönetici uygulamadan açınca (&yon=1) cüz alanlar listesi görünür ve bu tarayıcıda o halka için hatırlanır. Bağlantı adres
+// çubuğundan kopyalanınca başkasında açılmasın diye işaret adresten silinir. Liste, herkesin gördüğü tablodan çıkar.
+if (q.get('yon') && kod) { ls.koy('ev_yon_' + kod, '1'); try { const u = new URL(location.href); u.searchParams.delete('yon'); history.replaceState(null, '', u); } catch (e) {} }
+const yetkili = () => !!ls.al('ev_yon_' + kod) || !!uid && (h.yonetici === uid || !!(h.yardimcilar || {})[uid]);
 const esleme = () => ESLEME || !!ls.al('ev_yeni_uyg');
 // Uygulamayı açan bağlantı. Bu tarayıcıda cüz varsa uygulama da aynı kişiyi tanısın diye tarayıcının (anonim) kimliği
 // yalnız dokunma anında eklenir; bağlantı kopyalanıp paylaşılırsa içinde kimlik olmaz.
@@ -255,6 +270,48 @@ function ciz() {
   taniCiz(c);
   islemCiz(c, tur);
   izgaraCiz(c, tur);
+  listeCiz(c);
+}
+// Cüz alanlar: kişi kişi, ilk cüzüne göre sıralı
+function cuzAlanlar(c) {
+  const m = new Map(), bos = [];
+  for (let n = 1; n <= 30; n++) {
+    const v = c[n]; if (!v) { bos.push(n); continue; }
+    const isim = v.isim || 'İsimsiz', a = (v.uye || v.cihaz || '') + '|' + isim;
+    if (!m.has(a)) m.set(a, { isim, cuz: [], okunan: 0 });
+    const k = m.get(a); k.cuz.push(n); if (v.durum === 1) k.okunan++;
+  }
+  return { kisiler: [...m.values()], bos };
+}
+const okuYazi = k => !k.okunan ? '' : k.okunan === k.cuz.length ? 'okundu' : k.okunan + '/' + k.cuz.length + ' okundu';
+function listeMetni(l) {
+  const al = 30 - l.bos.length;
+  return (h.ad || 'Hatim halkası') + '\nAlınan: ' + al + ' cüz, alınmayan: ' + l.bos.length + ' cüz\n\n'
+    + l.kisiler.map((k, i) => (i + 1) + '. ' + k.isim + ': ' + k.cuz.join(', ') + '. cüz' + (okuYazi(k) ? ' (' + okuYazi(k) + ')' : '')).join('\n')
+    + (l.bos.length ? '\n\nBoş cüzler: ' + l.bos.join(', ') + '\nCüz almak için: ' + location.origin + location.pathname + '?kod=' + kod : '');
+}
+function listeCiz(c) {
+  $('listeKart').style.display = yetkili() ? 'block' : 'none';
+  if (!yetkili()) return;
+  const l = cuzAlanlar(c), k = $('liste'); k.innerHTML = '';
+  l.kisiler.forEach(x => {
+    const d = document.createElement('div'); d.className = 'kisi'; d.innerHTML = '<b></b><span></span>';
+    d.querySelector('b').textContent = x.isim; d.querySelector('span').textContent = x.cuz.join(', ') + '. cüz';
+    if (okuYazi(x)) { const s = document.createElement('small'); s.textContent = '✓ ' + okuYazi(x); d.querySelector('span').append(s); }
+    k.appendChild(d);
+  });
+  if (!l.kisiler.length) { const a = document.createElement('div'); a.className = 'alt'; a.textContent = 'Henüz cüz alan yok.'; k.appendChild(a); }
+  $('listeBos').textContent = l.bos.length ? 'Boş cüzler: ' + l.bos.join(', ') : 'Boş cüz kalmadı.';
+  $('listeKopya').onclick = async () => {
+    const m = listeMetni(cuzAlanlar(cuzler())); let ok = false;
+    try { await navigator.clipboard.writeText(m); ok = true; } catch (e) {
+      const t = document.createElement('textarea'); t.value = m; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select();
+      try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    }
+    mesaj(ok ? 'Liste kopyalandı' : 'Kopyalanamadı');
+  };
+  $('listePaylas').style.display = navigator.share ? 'block' : 'none';
+  $('listePaylas').onclick = () => navigator.share({ text: listeMetni(cuzAlanlar(cuzler())) }).catch(() => {});
 }
 function sureCiz(c) {
   const e = $('sure'); const b = +h.bitis || 0;

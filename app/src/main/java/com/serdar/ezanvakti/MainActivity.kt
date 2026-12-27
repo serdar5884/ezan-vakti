@@ -14167,6 +14167,8 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(sr, lp(alt = 6))
         }
 
+        if (yetkili) cuzAlanlarKarti(k, h, ben)
+
         // Grup yönetimi (yönetici ve yardımcılar)
         if (yetkili) grupYonetimi(k, h, yonetici)
 
@@ -14464,6 +14466,49 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun ayrac() = View(this).apply { setBackgroundColor(CIZGI); layoutParams = lp(-1, dp(1), ust = 2, alt = 2) }
+
+    private class CuzAlan(val isim: String, val cuzler: List<Int>, val okunan: Int, val benim: Boolean) {
+        val oku get() = when (okunan) { 0 -> ""; cuzler.size -> "okundu"; else -> "$okunan/${cuzler.size} okundu" }
+    }
+
+    /** Yönetici ve yardımcılar: cüz alanlar kişi kişi, ilk cüzüne göre sıralı; kopyala / paylaş. Metin davet sayfasındakiyle aynı */
+    private fun cuzAlanlarKarti(k: LinearLayout, h: Halka, ben: Collection<String>) {
+        val kisiler = (1..30).filter { h.cuzler[it] != null }
+            .groupBy { n -> val c = h.cuzler[n]!!; c.uye.ifEmpty { c.cihaz } to c.isim.ifBlank { "İsimsiz" } }
+            .map { (a, l) -> CuzAlan(a.second, l, l.count { h.cuzler[it]!!.durum == 1 }, l.any { h.cuzler[it]!!.cihaz in ben }) }
+        val bos = (1..30).filter { h.cuzler[it] == null }
+        val metin = h.ad + "\nAlınan: ${30 - bos.size} cüz, alınmayan: ${bos.size} cüz\n\n" +
+            kisiler.withIndex().joinToString("\n") { (i, u) -> "${i + 1}. ${u.isim}: ${u.cuzler.joinToString(", ")}. cüz" + if (u.oku.isEmpty()) "" else " (${u.oku})" } +
+            if (bos.isEmpty()) "" else "\n\nBoş cüzler: ${bos.joinToString(", ")}\nCüz almak için: ${OrtakHatim.SITE}?kod=${h.kod}"
+        val c = kart(14)
+        c.addView(etiket("Cüz alanlar"), lp(alt = 4))
+        if (kisiler.isEmpty()) c.addView(yazi("Henüz cüz alan yok.", 13.5f, YAZI2), lp(ust = 4))
+        kisiler.forEachIndexed { i, u ->
+            if (i > 0) c.addView(ayrac())
+            val sr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7)) }
+            sr.addView(yazi(u.isim + if (u.benim) " (siz)" else "", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+            sag.addView(yazi("${u.cuzler.joinToString(", ")}. cüz", 13.5f, YAZI2).apply { gravity = Gravity.END })
+            if (u.oku.isNotEmpty()) sag.addView(yazi("✓ ${u.oku}", 12f, Color.parseColor("#2E9E5B"), true).apply { gravity = Gravity.END })
+            sr.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(sr)
+        }
+        c.addView(yazi(if (bos.isEmpty()) "Boş cüz kalmadı." else "Boş cüzler: ${bos.joinToString(", ")}", 13f, YAZI2), lp(ust = 8))
+        val d = LinearLayout(this)
+        d.addView(ikinciButon("Kopyala") {
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Cüz alanlar", metin))
+            toast("Liste kopyalandı")
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        d.addView(anaButon("Paylaş") {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, metin) }, "Listeyi paylaş"))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(d, lp(ust = 10))
+        c.addView(yazi("Listeyi davet sayfasında da göster ›", 13f, VURGU, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(2))
+            setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${OrtakHatim.SITE}?kod=${h.kod}&tani=1&yon=1"))) }.onFailure { toast("Tarayıcı açılamadı") } }
+        })
+        k.addView(c, lp(ust = 14))
+    }
 
     /** Kilit, hatırlatma, süre, gizleme, yardımcılar */
     private fun grupYonetimi(k: LinearLayout, h: Halka, yonetici: Boolean) {
