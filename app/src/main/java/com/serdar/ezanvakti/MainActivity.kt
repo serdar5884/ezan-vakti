@@ -376,6 +376,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         onPlanda = true; acikPencere = java.lang.ref.WeakReference(this)
+        if (sayfa == Sayfa.ORTAK && ortakCanliYazi?.isAttachedToWindow == true) canliKur(800)
         // Uygulama açıkken duyuru gelirse rozet hemen güncellensin
         Duyurular.dinleyici = { if (onPlanda && !isFinishing && (sayfa == Sayfa.VAKIT)) goster(Sayfa.VAKIT); panelCiz?.invoke() }
         Duyurular.topla(this)
@@ -448,7 +449,7 @@ class MainActivity : Activity(), SensorEventListener {
         runCatching { tts?.stop(); trTts?.stop() }
         tanimaDurdur()
         acilisKaldir(); havaIpucuKapat()
-        handler.removeCallbacks(tik)
+        handler.removeCallbacks(tik); handler.removeCallbacks(ortakCanli)
         sensorKapat()
         durakZaman = SystemClock.uptimeMillis()
         ayar.sonGorulme = System.currentTimeMillis()
@@ -13242,6 +13243,7 @@ class MainActivity : Activity(), SensorEventListener {
         Thread {
             val h = runCatching { is_() }.exceptionOrNull()
             runOnUiThread {
+                ortakSira++
                 if (h != null) toast(if (h is java.io.IOException) "İnternet bağlantısı gerekli" else (h.message ?: "Hata"))
                 else if (mesaj != null) toast(mesaj)
                 if (yenile && sayfa == Sayfa.ORTAK) ortakYukle()
@@ -13260,7 +13262,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
                     if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null; acikListe = null }
-                    else { ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); OrtakHatim.yeniHatirlatma(this, it); HatimHatirlatici.planla(applicationContext) }
+                    else { ortakSira++; ortakAlinan = System.currentTimeMillis(); ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); OrtakHatim.yeniHatirlatma(this, it); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }
             }
@@ -14471,17 +14473,59 @@ class MainActivity : Activity(), SensorEventListener {
         val oku get() = when (okunan) { 0 -> ""; cuzler.size -> "okundu"; else -> "$okunan/${cuzler.size} okundu" }
     }
 
-    /** Yönetici ve yardımcılar: cüz alanlar kişi kişi, ilk cüzüne göre sıralı; kopyala / paylaş. Metin davet sayfasındakiyle aynı */
-    private fun cuzAlanlarKarti(k: LinearLayout, h: Halka, ben: Collection<String>) {
-        val kisiler = (1..30).filter { h.cuzler[it] != null }
-            .groupBy { n -> val c = h.cuzler[n]!!; c.uye.ifEmpty { c.cihaz } to c.isim.ifBlank { "İsimsiz" } }
-            .map { (a, l) -> CuzAlan(a.second, l, l.count { h.cuzler[it]!!.durum == 1 }, l.any { h.cuzler[it]!!.cihaz in ben }) }
+    private fun cuzAlanlar(h: Halka, ben: Collection<String> = emptyList()) = (1..30).filter { h.cuzler[it] != null }
+        .groupBy { n -> val c = h.cuzler[n]!!; c.uye.ifEmpty { c.cihaz } to c.isim.ifBlank { "İsimsiz" } }
+        .map { (a, l) -> CuzAlan(a.second, l, l.count { h.cuzler[it]!!.durum == 1 }, l.any { h.cuzler[it]!!.cihaz in ben }) }
+
+    /** Kopyalanan / paylaşılan metin; davet sayfasındakiyle aynı */
+    private fun cuzAlanlarMetni(h: Halka): String {
         val bos = (1..30).filter { h.cuzler[it] == null }
-        val metin = h.ad + "\nAlınan: ${30 - bos.size} cüz, alınmayan: ${bos.size} cüz\n\n" +
-            kisiler.withIndex().joinToString("\n") { (i, u) -> "${i + 1}. ${u.isim}: ${u.cuzler.joinToString(", ")}. cüz" + if (u.oku.isEmpty()) "" else " (${u.oku})" } +
+        val an = java.time.Instant.ofEpochMilli(ortakAlinan).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM HH:mm", java.util.Locale("tr")))
+        return h.ad + "\n$an itibarıyla\nAlınan: ${30 - bos.size} cüz, alınmayan: ${bos.size} cüz\n\n" +
+            cuzAlanlar(h).withIndex().joinToString("\n") { (i, u) -> "${i + 1}. ${u.isim}: ${u.cuzler.joinToString(", ")}. cüz" + if (u.oku.isEmpty()) "" else " (${u.oku})" } +
             if (bos.isEmpty()) "" else "\n\nBoş cüzler: ${bos.joinToString(", ")}\nCüz almak için: ${OrtakHatim.SITE}?kod=${h.kod}"
+    }
+
+    // Yönetici listesi canlı: ekran açıkken kısa aralıkla yoklanır, yalnız değişiklik varsa yeniden çizilir (kaydırma yeri korunur).
+    private val ORTAK_CANLI_MS = 15_000L
+    private var ortakAlinan = 0L
+    private var ortakSira = 0
+    private var ortakCanliYazi: TextView? = null
+    private fun canliYazi() = "Kendiliğinden yenilenir  ·  son bakış " + java.time.Instant.ofEpochMilli(ortakAlinan).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+    private val ortakCanli: Runnable = Runnable {
+        if (sayfa != Sayfa.ORTAK || !onPlanda || isFinishing) return@Runnable
+        // Açık pencere varken (cüz verme, ayarlar) ekran altta değişmesin
+        if (hasWindowFocus() && ortakVeri != null && !ortakYukleniyor) ortakTazele { _, _ -> }
+        canliKur()
+    }
+    private fun canliKur(ms: Long = ORTAK_CANLI_MS) { handler.removeCallbacks(ortakCanli); handler.postDelayed(ortakCanli, ms) }
+
+    /** Halkayı sessizce yeniden okur. [bitti]: en son hâl (okunamadıysa ekrandaki) ve yeni okunup okunmadığı */
+    private fun ortakTazele(bitti: (Halka, Boolean) -> Unit) {
+        val kod = ortakKod ?: return; val sira = ortakSira
+        Thread {
+            val y = runCatching { OrtakHatim.getir(kod) }.getOrNull()
+            runOnUiThread {
+                if (sayfa != Sayfa.ORTAK || ortakKod != kod || isFinishing) return@runOnUiThread
+                // Bu arada başka bir işlem ekranı yenilediyse eldeki daha yenidir
+                val taze = y != null && sira == ortakSira
+                if (taze) {
+                    ortakAlinan = System.currentTimeMillis()
+                    if (y != ortakVeri) { ortakVeri = y; goster(Sayfa.ORTAK) } else ortakCanliYazi?.text = canliYazi()
+                }
+                ortakVeri?.let { bitti(it, taze || sira != ortakSira) }
+            }
+        }.start()
+    }
+
+    /** Yönetici ve yardımcılar: cüz alanlar kişi kişi, ilk cüzüne göre sıralı; kopyala / paylaş */
+    private fun cuzAlanlarKarti(k: LinearLayout, h: Halka, ben: Collection<String>) {
+        val kisiler = cuzAlanlar(h, ben)
+        val bos = (1..30).filter { h.cuzler[it] == null }
         val c = kart(14)
-        c.addView(etiket("Cüz alanlar"), lp(alt = 4))
+        c.addView(etiket("Cüz alanlar"))
+        c.addView(yazi(canliYazi(), 12f, YAZI2).also { ortakCanliYazi = it }, lp(ust = 2, alt = 4))
+        canliKur()
         if (kisiler.isEmpty()) c.addView(yazi("Henüz cüz alan yok.", 13.5f, YAZI2), lp(ust = 4))
         kisiler.forEachIndexed { i, u ->
             if (i > 0) c.addView(ayrac())
@@ -14496,11 +14540,16 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(yazi(if (bos.isEmpty()) "Boş cüz kalmadı." else "Boş cüzler: ${bos.joinToString(", ")}", 13f, YAZI2), lp(ust = 8))
         val d = LinearLayout(this)
         d.addView(ikinciButon("Kopyala") {
-            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Cüz alanlar", metin))
-            toast("Liste kopyalandı")
+            ortakTazele { son, taze ->
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Cüz alanlar", cuzAlanlarMetni(son)))
+                toast(if (taze) "Listenin son hâli kopyalandı" else "İnternet yok, ekrandaki liste kopyalandı")
+            }
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         d.addView(anaButon("Paylaş") {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, metin) }, "Listeyi paylaş"))
+            ortakTazele { son, taze ->
+                if (!taze) toast("İnternet yok, ekrandaki liste paylaşılıyor")
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, cuzAlanlarMetni(son)) }, "Listeyi paylaş"))
+            }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         c.addView(d, lp(ust = 10))
         c.addView(yazi("Listeyi davet sayfasında da göster ›", 13f, VURGU, true).apply {
