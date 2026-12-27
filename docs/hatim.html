@@ -323,11 +323,11 @@ function ayrilanCiz(c, tur) {
   const l = uyeler().map(u => ({ ...u, cuzler: Object.keys(c).map(Number).filter(n => c[n].uye === u.id && !c[n].cihaz) })).filter(u => !u.uid && u.cuzler.length);
   if (!l.length) return;
   k.style.display = 'block';
-  k.innerHTML = '<h2>Adına cüz ayrıldı mı?</h2><div class="alt">Adını görüyorsan dokun ve kabul et.</div>';
+  k.innerHTML = '<h2>Sana cüz verildi mi?</h2><div class="alt">Adını görüyorsan dokun, cüzün bu telefondan da takip edilsin.</div>';
   l.forEach(u => {
     const d = document.createElement('div'); d.className = 'ad'; d.innerHTML = '<i></i><div><b></b><small></small></div>';
     d.querySelector('b').textContent = u.isim; d.querySelector('small').textContent = u.cuzler.join(', ') + '. cüz';
-    d.onclick = () => { if (confirm(u.isim + ' olarak ' + u.cuzler.join(', ') + '. cüzü kabul ediyor musun?')) sahiplen(u); };
+    d.onclick = () => { if (confirm(u.isim + ' olarak ' + u.cuzler.join(', ') + '. cüz sende. Bu sen misin?')) sahiplen(u); };
     k.appendChild(d);
   });
 }

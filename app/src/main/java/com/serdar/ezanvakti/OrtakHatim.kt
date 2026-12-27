@@ -534,6 +534,17 @@ object OrtakHatim {
         acikGuncelleSessiz(kod)
     }
 
+    /** Yönetici / yardımcı: başka bir kişinin cüzlerini onun adına okundu (1) / okunmadı (0) yapar.
+     *  Cüz o kişide kalır; bağlantıyı hiç açmamış olsa da çalışır. Dönen: değişen cüzler. */
+    fun adinaIsaretle(kod: String, cuzler: List<Int>, durum: Int, isim: String): List<Int> {
+        val h = getir(kod) ?: throw RuntimeException("Halka bulunamadı")
+        val l = cuzler.filter { n -> h.cuzler[n]?.let { it.isim == isim && it.durum != durum } == true }
+        if (l.isEmpty()) throw RuntimeException("Cüzün durumu az önce değişmiş, sayfa yenilendi")
+        for (n in l) h.cuzler[n]!!.let { c -> istek("PUT", "halkalar/$kod/cuzler/$n", cuzJson(c.isim, durum, c.cihaz, c.uye).toString()) }
+        acikGuncelleSessiz(kod)
+        return l
+    }
+
     // ---------- İstatistik ----------
     /** Bu kişinin bugüne kadar okuduğu cüz sayısı (telefonda tutulur, Google hesabıyla eşitlenir). Hiç sayılmadıysa -1. */
     fun okunanToplam(ctx: Context): Int = sp(ctx).getInt("okunan_toplam", -1)
