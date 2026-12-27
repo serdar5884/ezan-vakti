@@ -67,6 +67,8 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.android.play:app-update:2.1.0")
+    // Hatim davet sayfasından Play'e gidip kuran kişinin grubunu tanımak için (KurulumBaglantisi.kt)
+    implementation("com.android.installreferrer:installreferrer:2.2")
     // Google ile giriş (Credential Manager)
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
