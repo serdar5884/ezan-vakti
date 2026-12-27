@@ -14526,18 +14526,6 @@ class MainActivity : Activity(), SensorEventListener {
         c.addView(etiket("Cüz alanlar"))
         c.addView(yazi(canliYazi(), 12f, YAZI2).also { ortakCanliYazi = it }, lp(ust = 2, alt = 4))
         canliKur()
-        if (kisiler.isEmpty()) c.addView(yazi("Henüz cüz alan yok.", 13.5f, YAZI2), lp(ust = 4))
-        kisiler.forEachIndexed { i, u ->
-            if (i > 0) c.addView(ayrac())
-            val sr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7)) }
-            sr.addView(yazi(u.isim + if (u.benim) " (siz)" else "", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-            val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            sag.addView(yazi("${u.cuzler.joinToString(", ")}. cüz", 13.5f, YAZI2).apply { gravity = Gravity.END })
-            if (u.oku.isNotEmpty()) sag.addView(yazi("✓ ${u.oku}", 12f, Color.parseColor("#2E9E5B"), true).apply { gravity = Gravity.END })
-            sr.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
-            c.addView(sr)
-        }
-        c.addView(yazi(if (bos.isEmpty()) "Boş cüz kalmadı." else "Boş cüzler: ${bos.joinToString(", ")}", 13f, YAZI2), lp(ust = 8))
         val d = LinearLayout(this)
         d.addView(ikinciButon("Kopyala") {
             ortakTazele { son, taze ->
@@ -14551,7 +14539,19 @@ class MainActivity : Activity(), SensorEventListener {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, cuzAlanlarMetni(son)) }, "Listeyi paylaş"))
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        c.addView(d, lp(ust = 10))
+        c.addView(d, lp(ust = 6, alt = 6))
+        if (kisiler.isEmpty()) c.addView(yazi("Henüz cüz alan yok.", 13.5f, YAZI2), lp(ust = 4))
+        kisiler.forEachIndexed { i, u ->
+            if (i > 0) c.addView(ayrac())
+            val sr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7)) }
+            sr.addView(yazi(u.isim + if (u.benim) " (siz)" else "", 15f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            val sag = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+            sag.addView(yazi("${u.cuzler.joinToString(", ")}. cüz", 13.5f, YAZI2).apply { gravity = Gravity.END })
+            if (u.oku.isNotEmpty()) sag.addView(yazi("✓ ${u.oku}", 12f, Color.parseColor("#2E9E5B"), true).apply { gravity = Gravity.END })
+            sr.addView(sag, LinearLayout.LayoutParams(0, -2, 1f))
+            c.addView(sr)
+        }
+        c.addView(yazi(if (bos.isEmpty()) "Boş cüz kalmadı." else "Boş cüzler: ${bos.joinToString(", ")}", 13f, YAZI2), lp(ust = 8))
         c.addView(yazi("Listeyi davet sayfasında da göster ›", 13f, VURGU, true).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(2))
             setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${OrtakHatim.SITE}?kod=${h.kod}&tani=1&yon=1"))) }.onFailure { toast("Tarayıcı açılamadı") } }
