@@ -111,7 +111,7 @@ input:focus{border-color:var(--yesil)}
 
   <div class="kart" id="listeKart" style="display:none">
     <h2>Cüz alanlar</h2>
-    <div class="alt" style="font-size:13px;margin-bottom:6px">Yönetici ve yardımcılar için</div>
+    <div class="alt" id="listeNot" style="font-size:13px;margin-bottom:6px"></div>
     <div id="liste"></div>
     <div class="alt" id="listeBos" style="font-size:13.5px;margin-top:10px"></div>
     <div class="iki"><button class="btn" id="listeKopya">Kopyala</button><button class="btn ikinci" id="listePaylas">Paylaş</button></div>
@@ -230,10 +230,11 @@ function hata(e) {
 }
 
 // ---- Yükle ve çiz ----
+let alinma = new Date();
 async function yukle() {
   const x = await fetch(DB + '/halkalar/' + kod + '.json'); h = await x.json();
   if (!h) { $('durum').textContent = 'Bu halka bulunamadı.'; return; }
-  ciz();
+  alinma = new Date(); ciz();
 }
 // Grup resmi (varsa logonun yerine): uygulamadan eklenir, resimler/KOD altında base64 JPEG durur
 let resimT = 0;
@@ -284,15 +285,17 @@ function cuzAlanlar(c) {
   return { kisiler: [...m.values()], bos };
 }
 const okuYazi = k => !k.okunan ? '' : k.okunan === k.cuz.length ? 'okundu' : k.okunan + '/' + k.cuz.length + ' okundu';
+const saat = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 function listeMetni(l) {
   const al = 30 - l.bos.length;
-  return (h.ad || 'Hatim halkası') + '\nAlınan: ' + al + ' cüz, alınmayan: ' + l.bos.length + ' cüz\n\n'
+  return (h.ad || 'Hatim halkası') + '\n' + alinma.getDate() + ' ' + AYLAR[alinma.getMonth()] + ' ' + saat(alinma) + ' itibarıyla\nAlınan: ' + al + ' cüz, alınmayan: ' + l.bos.length + ' cüz\n\n'
     + l.kisiler.map((k, i) => (i + 1) + '. ' + k.isim + ': ' + k.cuz.join(', ') + '. cüz' + (okuYazi(k) ? ' (' + okuYazi(k) + ')' : '')).join('\n')
     + (l.bos.length ? '\n\nBoş cüzler: ' + l.bos.join(', ') + '\nCüz almak için: ' + location.origin + location.pathname + '?kod=' + kod : '');
 }
 function listeCiz(c) {
   $('listeKart').style.display = yetkili() ? 'block' : 'none';
   if (!yetkili()) return;
+  $('listeNot').textContent = 'Yönetici ve yardımcılar için · kendiliğinden yenilenir · ' + saat(alinma);
   const l = cuzAlanlar(c), k = $('liste'); k.innerHTML = '';
   l.kisiler.forEach(x => {
     const d = document.createElement('div'); d.className = 'kisi'; d.innerHTML = '<b></b><span></span>';
@@ -545,6 +548,8 @@ else {
   giris().then(() => h && ciz()).catch(() => {});
   // Uygulamadan ya da başka sekmeden dönünce (seçim yapılmıyorsa) güncel durumu göster
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && h && !secim.size) yukle().catch(() => {}); });
+  // Yönetici listesi canlı: sayfa açıkken, bir şey seçilmiyor ya da yazılmıyorken yenilenir
+  setInterval(() => { if (h && document.visibilityState === 'visible' && yetkili() && !secim.size && !seciliUye && document.activeElement !== $('isim')) yukle().catch(() => {}); }, 15000);
 }
 </script>
 </body>
