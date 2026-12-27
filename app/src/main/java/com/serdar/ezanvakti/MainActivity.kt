@@ -474,7 +474,8 @@ class MainActivity : Activity(), SensorEventListener {
         when (sayfa) {
             Sayfa.VAKIT -> super.onBackPressed()
             Sayfa.BILDIRIM, Sayfa.DINI, Sayfa.IZIN, Sayfa.FIHRIST -> goster(geriSayfa)
-            Sayfa.SURE, Sayfa.EZBER -> goster(Sayfa.KURAN)
+            Sayfa.SURE -> okuyucudanCik()
+            Sayfa.EZBER -> goster(Sayfa.KURAN)
             Sayfa.DUA_EZBER -> goster(Sayfa.EZBER)
             Sayfa.HUTBE_OKU -> goster(Sayfa.HUTBE)
             Sayfa.ESER -> goster(Sayfa.KUTUPHANE)
@@ -3923,6 +3924,11 @@ class MainActivity : Activity(), SensorEventListener {
     /** Ortak hatimden açılan cüz (halka kodu, cüz no): okuyucuda sayfa çevrildikçe bu cüzde kalınan yer saklanır */
     private var ortakOku: Pair<String, Int>? = null
 
+    /** Halka cüzü okunuyorsa gruba, değilse Kur'an sayfasına döner */
+    private fun okuyucudanCik() {
+        if (ortakOku != null && ortakOku?.first == ortakKod) { goster(Sayfa.ORTAK); ortakYukle() } else goster(Sayfa.KURAN)
+    }
+
     /** Halkadaki cüzü kalınan sayfadan açar ([bastan]: cüzün başından) */
     private fun cuzOku(kod: String, n: Int, bastan: Boolean = false) {
         val sayfa = if (bastan) Mushaf.CUZ_SAYFA[n - 1] else OrtakHatim.yer(this, kod, n, ortakVeri?.takeIf { it.kod == kod })
@@ -5787,7 +5793,7 @@ class MainActivity : Activity(), SensorEventListener {
         otoDugmeRef = otoDugme
         ustSira.addView(otoDugme, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(6) })
         ustSira.addView(ustDugme("⌕", "Sûre ara", 20f) { sayfayaGit(true) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(6) })
-        ustSira.addView(ustDugme("✕", "Kapat") { otoKaydirAcik = false; goster(Sayfa.KURAN) }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(6) })
+        ustSira.addView(ustDugme("✕", "Kapat") { otoKaydirAcik = false; okuyucudanCik() }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(6) })
         ustCubuk.addView(ustSira, FrameLayout.LayoutParams(-1, -2))
         barAlt = baslikAlt
         baslikYaz(Mushaf.sureOf(okunanSayfa))
