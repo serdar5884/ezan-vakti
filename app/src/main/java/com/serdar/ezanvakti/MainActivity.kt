@@ -251,7 +251,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (ac != "okuma" && ac != "ramazan") return
         i.removeExtra("ac")
-        if (ac == "ramazan") ramazanKosesi() else okuAc(Hatim.ilkOkunmamis(this))
+        if (ac == "ramazan") ramazanKosesi() else { ortakOku = null; okuAc(Hatim.ilkOkunmamis(this)) }
     }
 
     /** ezanvakti://hatim?kod=XXXXXX[&cuz=N][&uye=ID][&oku=N][&kimlik=J] — davet sayfasındaki düğmeler */
@@ -268,8 +268,8 @@ class MainActivity : Activity(), SensorEventListener {
         altSayfa(Sayfa.ORTAK)
         val kimlik = u.getQueryParameter("kimlik") ?: ""
         val tani = u.getQueryParameter("tani") == "1"
-        if (kimlik.isNotEmpty()) { tarayiciTani(kod, kimlik) { if (oku in 1..30) okuAc(Mushaf.CUZ_SAYFA[oku - 1]) else if (!tani) davetAc(kod, istenen, uyeId) }; return }
-        if (oku in 1..30) { okuAc(Mushaf.CUZ_SAYFA[oku - 1]); return }
+        if (kimlik.isNotEmpty()) { tarayiciTani(kod, kimlik) { if (oku in 1..30) cuzOku(kod, oku) else if (!tani) davetAc(kod, istenen, uyeId) }; return }
+        if (oku in 1..30) { cuzOku(kod, oku); return }
         if (!tani) davetAc(kod, istenen, uyeId)
     }
 
@@ -1114,6 +1114,7 @@ class MainActivity : Activity(), SensorEventListener {
         ezOrtu = null; ezOrtuGeri = null; ezOrtuNo++
         if (s != Sayfa.DUA_EZBER) duaDinleDur()
         if (s != Sayfa.HUTBE_OKU) hutbeSesDurdur()
+        if (s != Sayfa.SURE) ortakOku = null
         // Aynı sayfa yenileniyorsa (ör. namaz işaretleme) kaydırma yeri korunur
         val ayniSayfa = s == sayfa && s != Sayfa.SURE && s != Sayfa.EZBER_CALIS
         val eskiKaydirma = if (ayniSayfa) ilkKaydirma(icerik)?.scrollY ?: 0 else 0
@@ -3911,7 +3912,19 @@ class MainActivity : Activity(), SensorEventListener {
     )
     private fun kt(i: Int) = Color.parseColor(KURAN_TEMALAR[ayar.kuranTema.coerceIn(0, 3)][i])
 
+    /** Ortak hatimden açılan cüz (halka kodu, cüz no): okuyucuda sayfa çevrildikçe bu cüzde kalınan yer saklanır */
+    private var ortakOku: Pair<String, Int>? = null
+
+    /** Halkadaki cüzü kalınan sayfadan açar ([bastan]: cüzün başından) */
+    private fun cuzOku(kod: String, n: Int, bastan: Boolean = false) {
+        val sayfa = if (bastan) Mushaf.CUZ_SAYFA[n - 1] else OrtakHatim.yer(this, kod, n, ortakVeri?.takeIf { it.kod == kod })
+        ortakOku = kod to n
+        okuAc(sayfa)
+    }
+
     private fun okuAc(sayfa: Int, sure: Int = 0, ayet: Int = 0) {
+        // Ana sayfadaki "Devam" ile aynı yerden sürdürülen halka cüzü de ilerlemeye devam eder
+        if (this.sayfa != Sayfa.SURE && ortakOku == null) ortakOku = OrtakHatim.yerSon(this, sayfa)
         okunanSayfa = sayfa.coerceIn(1, Mushaf.SAYFA_SAYISI); hedefSure = sure; hedefAyet = ayet
         goster(Sayfa.SURE)
     }
@@ -5716,6 +5729,7 @@ class MainActivity : Activity(), SensorEventListener {
         val zemin = kt(1); val yaziR = kt(2); val yazi2R = kt(3); val sus = kt(4)
         window.decorView.keepScreenOn = ayar.ekranAcik
         ayar.kaldigiSayfa = okunanSayfa
+        ortakOku?.let { (kod, n) -> OrtakHatim.yerYaz(this, kod, n, okunanSayfa, ortakVeri?.takeIf { it.kod == kod }) }
         // Hatim: sayfada 15 sn kalınınca okunmuş sayılır
         handler.removeCallbacks(hatimSayac)
         hatimSayfa = okunanSayfa
@@ -13262,7 +13276,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (sayfa != Sayfa.ORTAK || ortakKod != kod) return@runOnUiThread
                 r.onSuccess {
                     if (it == null) { toast("Bu halka silinmiş, listenizden kaldırıldı"); OrtakHatim.cik(this, kod); ortakKod = null; acikListe = null }
-                    else { ortakSira++; ortakAlinan = System.currentTimeMillis(); ortakVeri = it; OrtakHatim.ekle(this, kod, it.ad); OrtakHatim.yeniHatirlatma(this, it); HatimHatirlatici.planla(applicationContext) }
+                    else { ortakSira++; ortakAlinan = System.currentTimeMillis(); ortakVeri = it; OrtakHatim.yerTemizle(this, it); OrtakHatim.ekle(this, kod, it.ad); OrtakHatim.yeniHatirlatma(this, it); HatimHatirlatici.planla(applicationContext) }
                     goster(Sayfa.ORTAK)
                 }.onFailure { toast("İnternet bağlantısı gerekli") }
             }
@@ -14112,8 +14126,12 @@ class MainActivity : Activity(), SensorEventListener {
             for (n in benim) {
                 val cz = h.cuzler[n]!!
                 val sr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                sr.addView(yazi("$n. Cüz" + when { cz.durum == 1 -> "  ✓"; cz.sayfa > 0 -> "  ·  ${cz.sayfa}/${OrtakHatim.cuzSayfa(n)} sayfa"; else -> "" }, 16f, YAZI, true), LinearLayout.LayoutParams(0, -2, 1f))
-                sr.addView(yazi("Oku ›", 14f, VURGU, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { okuAc(Mushaf.CUZ_SAYFA[n - 1]) } })
+                val yer = OrtakHatim.yer(this, kod, n, h); val devam = yer > Mushaf.CUZ_SAYFA[n - 1]
+                val sl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                sl.addView(yazi("$n. Cüz" + when { cz.durum == 1 -> "  ✓"; cz.sayfa > 0 -> "  ·  ${cz.sayfa}/${OrtakHatim.cuzSayfa(n)} sayfa"; else -> "" }, 16f, YAZI, true))
+                if (devam) sl.addView(yazi("Kaldığın yer: ${Mushaf.sayfaYazi(yer)}", 12f, YAZI2), lp(ust = 1))
+                sr.addView(sl, LinearLayout.LayoutParams(0, -2, 1f))
+                sr.addView(yazi(if (devam) "Devam et ›" else "Oku ›", 14f, VURGU, true).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { cuzOku(kod, n) } })
                 if (cz.durum == 0) sr.addView(yazi("Okudum", 13.5f, VURGU_YAZI, true).apply {
                     background = yuvarlak(VURGU, dpf(12)); setPadding(dp(12), dp(6), dp(12), dp(6))
                     setOnClickListener { ortakIs("Allah kabul etsin") { OrtakHatim.yaz(applicationContext, kod, n, 1, uye = cz.uye) } }
@@ -14362,10 +14380,13 @@ class MainActivity : Activity(), SensorEventListener {
                 isimSor { cuzUstlen(h, n) }
             }
             benimMi -> {
-                val sec = if (cz!!.durum == 1) arrayOf("Oku", "Okunmadı olarak işaretle", "Cüzü bırak", "Okuduğum sayfa sayısı") else arrayOf("Oku", "Okudum (burada ya da başka yerden)", "Cüzü bırak", "Okuduğum sayfa sayısı")
-                AlertDialog.Builder(this, diyalogTema()).setTitle("$n. Cüz").setItems(sec) { _, i ->
+                val yer = OrtakHatim.yer(this, kod, n, h); val devam = yer > Mushaf.CUZ_SAYFA[n - 1]
+                val sec = arrayListOf(if (devam) "Kaldığın yerden oku (${Mushaf.sayfaYazi(yer)})" else "Oku", if (cz!!.durum == 1) "Okunmadı olarak işaretle" else "Okudum (burada ya da başka yerden)", "Cüzü bırak", "Okuduğum sayfa sayısı")
+                if (devam) sec.add("Cüzün başından oku")
+                AlertDialog.Builder(this, diyalogTema()).setTitle("$n. Cüz").setItems(sec.toTypedArray()) { _, i ->
                     when (i) {
-                        0 -> okuAc(Mushaf.CUZ_SAYFA[n - 1])
+                        0 -> cuzOku(kod, n)
+                        4 -> cuzOku(kod, n, bastan = true)
                         1 -> ortakIs(null) { OrtakHatim.yaz(applicationContext, kod, n, 1 - cz.durum, uye = cz.uye) }
                         2 -> ortakIs("Cüz bırakıldı") { OrtakHatim.birak(kod, n, if (h.tur == OrtakHatim.DAVET) cz.uye else "", cz.cihaz) }
                         3 -> cuzSayfaSor(kod, n, if (cz.durum == 1) OrtakHatim.cuzSayfa(n) else cz.sayfa)

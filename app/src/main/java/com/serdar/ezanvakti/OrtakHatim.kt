@@ -521,6 +521,45 @@ object OrtakHatim {
         return 1
     }
 
+    // ---------- Cüzde kalınan yer: "yer_KOD_N" = sayfa|o andaki kayıtlı sayfa sayısı|hatim no ----------
+    /** Halkadaki cüzü okurken açılan Mushaf sayfasını hatırlar; cüzün dışındaki sayfalar yeri değiştirmez. [h] bilinmiyorsa null */
+    fun yerYaz(ctx: Context, kod: String, no: Int, sayfa: Int, h: Halka?) {
+        val bas = Mushaf.CUZ_SAYFA[no - 1]
+        if (sayfa !in bas until bas + cuzSayfa(no)) return
+        val e = sp(ctx).getString("yer_${kod}_$no", null)?.split('|')
+        val s = h?.cuzler?.get(no)?.sayfa ?: e?.getOrNull(1)?.toIntOrNull() ?: 0
+        val hatim = h?.hatim ?: e?.getOrNull(2)?.toIntOrNull() ?: -1
+        sp(ctx).edit().putString("yer_${kod}_$no", "$sayfa|$s|$hatim").putString("yer_son", "$kod|$no").apply()
+    }
+
+    /** Cüzün açılacağı sayfa: kalınan yer. Kişi sonradan "şu kadar sayfa okudum" yazdıysa onun devamı, hiçbiri yoksa cüzün başı */
+    fun yer(ctx: Context, kod: String, no: Int, h: Halka?): Int {
+        val bas = Mushaf.CUZ_SAYFA[no - 1]; val son = bas + cuzSayfa(no) - 1
+        val cz = h?.cuzler?.get(no)
+        if (cz?.durum == 1) return bas
+        val e = sp(ctx).getString("yer_${kod}_$no", null)?.split('|')?.map { it.toIntOrNull() ?: 0 }?.takeIf { it.size == 3 && (h == null || it[2] < 0 || it[2] == h.hatim) }
+        val s = cz?.sayfa ?: 0
+        return (if (e == null || (cz != null && s != e[1])) bas + s else e[0]).coerceIn(bas, son)
+    }
+
+    /** En son bir halkadan okunan cüz ("KOD" to N), hâlâ [sayfa] sayfasında kalınmışsa */
+    fun yerSon(ctx: Context, sayfa: Int): Pair<String, Int>? {
+        val (kod, n) = sp(ctx).getString("yer_son", null)?.split('|')?.takeIf { it.size == 2 } ?: return null
+        val no = n.toIntOrNull()?.takeIf { it in 1..30 } ?: return null
+        return (kod to no).takeIf { sp(ctx).getString("yer_${kod}_$no", null)?.substringBefore('|') == "$sayfa" }
+    }
+
+    /** Okunmuş, bırakılmış ya da önceki hatimden kalan yerler silinir */
+    fun yerTemizle(ctx: Context, h: Halka) {
+        val ben = benler(ctx); val d = sp(ctx).edit(); var var_ = false
+        for (n in 1..30) {
+            val e = sp(ctx).getString("yer_${h.kod}_$n", null)?.split('|') ?: continue
+            val cz = h.cuzler[n]; val hatim = e.getOrNull(2)?.toIntOrNull() ?: -1
+            if (cz == null || cz.durum == 1 || cz.cihaz !in ben || (hatim >= 0 && hatim != h.hatim)) { d.remove("yer_${h.kod}_$n"); var_ = true }
+        }
+        if (var_) d.apply()
+    }
+
     /** Kendi cüzünü güncelle (okundu / sayfa); üye bağlantısı korunur */
     fun yaz(ctx: Context, kod: String, no: Int, durum: Int, sayfa: Int = 0, uye: String = "") {
         val once = runCatching { JSONObject(istek("GET", "halkalar/$kod/cuzler/$no")) }.getOrNull()
