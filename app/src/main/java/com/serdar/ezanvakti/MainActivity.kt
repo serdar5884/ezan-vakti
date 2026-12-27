@@ -13271,10 +13271,10 @@ class MainActivity : Activity(), SensorEventListener {
             .setNegativeButton("Vazgeç", null).show()
     }
 
-    private fun ortakPaylas(h: Halka, cuz: Int = 0) {
+    private fun ortakPaylas(h: Halka, cuz: Int = 0, not: String = "") {
         val bag = "https://serdar5884.github.io/ezan-vakti/hatim.html?kod=${h.kod}" + if (cuz > 0) "&cuz=$cuz" else ""
         val m = "\"${h.ad}\" hatim halkasına katıl! 30 cüzü paylaşıp birlikte hatim ediyoruz." +
-            (if (cuz > 0) "\n\nSenin için $cuz. cüzü ayırdım." else if (h.tur == OrtakHatim.ATAMA) "\n\nBağlantıyı açıp adını seç, sana ayrılan cüzleri kabul et." else "") +
+            (if (not.isNotEmpty()) "\n\n$not" else if (cuz > 0) "\n\nSenin için $cuz. cüzü ayırdım." else if (h.tur == OrtakHatim.ATAMA) "\n\nBağlantıyı açıp adını seç, sana ayrılan cüzleri kabul et." else "") +
             "\n\nCüzünü almak için dokun (uygulama gerekmez):\n$bag\n\n(Halka kodu: ${h.kod})"
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(m)) }, "Halkayı paylaş"))
     }
@@ -13522,7 +13522,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun uyeSecPenceresi(h: Halka, serbestAl: (() -> Unit)?) {
-        val bos = h.uyeler.filter { it.uid.isEmpty() }
+        val bos = h.uyeler.filter { it.uid.isEmpty() && (h.tur == OrtakHatim.ATAMA || it.cuzler.isNotEmpty()) }
         val adlar = bos.map { "${it.isim}  ·  ${it.cuzler.joinToString(", ")}. cüz" } + (if (serbestAl != null) listOf("Listede adım yok, boş cüz seçeceğim") else emptyList())
         if (adlar.isEmpty()) { toast("Kabul bekleyen isim yok"); return }
         AlertDialog.Builder(this, diyalogTema()).setTitle("Adınızı seçin").setItems(adlar.toTypedArray()) { _, i ->
@@ -14088,6 +14088,8 @@ class MainActivity : Activity(), SensorEventListener {
             k.addView(ikinciButon("＋ Cüz ekle (en çok ${OrtakHatim.EN_FAZLA})") { davetKatil(h) }, lp(alt = 10))
         if (h.tur == OrtakHatim.ATAMA && uyem == null && benimSayisi == 0 && h.uyeler.any { it.uid.isEmpty() })
             k.addView(anaButon("Listeden adımı seç") { uyeSecPenceresi(h, null) }, lp(alt = 10))
+        else if (h.tur != OrtakHatim.ATAMA && !yetkili && uyem == null && benimSayisi == 0 && h.uyeler.any { it.uid.isEmpty() && it.cuzler.isNotEmpty() })
+            k.addView(ikinciButon("Adıma ayrılan cüzü kabul et") { uyeSecPenceresi(h, null) }, lp(alt = 10))
 
         val benim = (1..30).filter { h.cuzler[it]?.cihaz in ben }
         if (benim.isNotEmpty()) {
@@ -14170,9 +14172,10 @@ class MainActivity : Activity(), SensorEventListener {
                 else -> ""
             } + (if (h.sure > 0) "  ·  Süre ${h.sure} gün" else "  ·  Süresiz"), 13f, YAZI2))
             val yb = LinearLayout(this)
-            if (yonetici) yb.addView(ikinciButon("⚙ Ayarlar") { halkaAyarPenceresi(h) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            yb.addView(ikinciButon("⚙ Ayarlar") { halkaAyarPenceresi(h) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             if (h.tur == OrtakHatim.ATAMA) yb.addView(anaButon("＋ Kişi ekle") { uyePenceresi(h, null) }, LinearLayout.LayoutParams(0, -2, 1f))
-            if (yb.childCount > 0) yk.addView(yb, lp(ust = 10))
+            yk.addView(yb, lp(ust = 10))
+            if (alinan < 30) yk.addView(ikinciButon("Boş cüzleri bir kişiye ver") { bosCuzDagit(h) }, lp(ust = 8))
             if (h.uyeler.isNotEmpty()) {
                 yk.addView(yazi("Kişiler", 14f, YAZI, true), lp(ust = 14, alt = 4))
                 for (u in h.uyeler) {
@@ -14246,6 +14249,70 @@ class MainActivity : Activity(), SensorEventListener {
         return kaydirma(k)
     }
 
+    // ---------- Yönetici / yardımcı: boş cüzü kişiye verme ----------
+    /** Halkadaki kişilerden seçtirir; null = yeni kişi */
+    private fun kisiSec(h: Halka, sec: (OrtakHatim.Kisi?) -> Unit) {
+        val l = OrtakHatim.kisiler(h, OrtakHatim.benler(this))
+        val adlar = listOf("＋ Yeni kişi (adını yaz)") + l.map { k ->
+            k.isim + (if (k.cuzler.isEmpty()) "  ·  cüzü yok" else "  ·  ${k.cuzler.joinToString(", ")}. cüz") + if (k.uid.isEmpty()) " ⏳" else ""
+        }
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Kime verilsin?")
+            .setItems(adlar.toTypedArray()) { _, i -> sec(if (i == 0) null else l[i - 1]) }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun cuzleriVer(h: Halka, cuzler: List<Int>, k: OrtakHatim.Kisi) {
+        fun ver() = ortakIs(null) {
+            val v = OrtakHatim.cuzVer(h.kod, cuzler, k)
+            runOnUiThread { toast("${v.joinToString(", ")}. cüz ${k.isim} kişisine verildi" + if (v.size < cuzler.size) " (diğerlerini başkası aldı)" else "") }
+        }
+        val toplam = k.cuzler.size + cuzler.size
+        if (toplam > OrtakHatim.EN_FAZLA) AlertDialog.Builder(this, diyalogTema())
+            .setMessage("${k.isim} kişisinin $toplam cüzü olacak. Yine de verilsin mi?")
+            .setPositiveButton("Ver") { _, _ -> ver() }.setNegativeButton("Vazgeç", null).show()
+        else ver()
+    }
+
+    /** Halkada olmayan birinin adına ayırır; kişi bağlantıyı açıp adını seçerek kabul eder */
+    private fun yeniKisiyeVer(h: Halka, cuzler: List<Int>) {
+        val g = girdiKutusu("Adı (örn. Ahmet)", false)
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle("${cuzler.joinToString(", ")}. cüz kimin adına?")
+            .setMessage("Cüz bu isme ayrılır. Kişi davet bağlantısını açıp adını seçince cüz telefonuna bağlanır.")
+            .setView(FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(g) })
+            .setPositiveButton("Ayır", null).setNegativeButton("Vazgeç", null).show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val ad = g.text.toString().trim().take(40)
+            if (ad.isEmpty()) { toast("Bir ad yazın"); return@setOnClickListener }
+            d.dismiss()
+            ortakIs(null) {
+                val v = OrtakHatim.cuzVer(h.kod, cuzler, null, ad)
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    AlertDialog.Builder(this, diyalogTema()).setTitle("Cüz ayrıldı")
+                        .setMessage("${v.joinToString(", ")}. cüz $ad adına ayrıldı. Kabul edebilmesi için bağlantıyı gönderin.")
+                        .setPositiveButton("Bağlantıyı gönder") { _, _ -> ortakPaylas(h, 0, "$ad, senin adına ${v.joinToString(", ")}. cüzü ayırdım. Bağlantıyı açıp adını seç ve kabul et.") }
+                        .setNegativeButton("Sonra", null).show()
+                }
+            }
+        }
+    }
+
+    /** Boş cüzlerden birden çoğunu seçtirip bir kişiye verir */
+    private fun bosCuzDagit(h: Halka) {
+        val bos = (1..30).filter { h.cuzler[it] == null }
+        if (bos.isEmpty()) { toast("Boş cüz kalmadı"); return }
+        val secili = BooleanArray(bos.size)
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle("Verilecek boş cüzler")
+            .setMultiChoiceItems(bos.map { "$it. cüz" }.toTypedArray(), secili) { _, i, v -> secili[i] = v }
+            .setPositiveButton("Kişi seç", null).setNegativeButton("Vazgeç", null).show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val l = bos.filterIndexed { i, _ -> secili[i] }
+            if (l.isEmpty()) { toast("En az bir cüz seçin"); return@setOnClickListener }
+            d.dismiss()
+            kisiSec(h) { k -> if (k != null) cuzleriVer(h, l, k) else yeniKisiyeVer(h, l) }
+        }
+    }
+
     /** Cüz tablosunda bir cüze dokunma */
     private fun cuzDokun(h: Halka, n: Int, ben: Set<String>, yonetici: Boolean, uyem: HalkaUye?) {
         val kod = h.kod
@@ -14254,20 +14321,14 @@ class MainActivity : Activity(), SensorEventListener {
         when {
             cz == null -> {
                 val serbestAlinir = h.tur == OrtakHatim.ACIK || (h.tur == OrtakHatim.ATAMA && h.serbest) || (h.tur == OrtakHatim.DAVET && uyem != null)
-                if (yonetici && h.tur == OrtakHatim.ATAMA) {
-                    val sec = arrayListOf("Bir kişiye ata")
-                    if (serbestAlinir) sec.add("Ben okuyacağım")
-                    sec.add("Birine gönder")
+                if (yonetici) {
+                    val sec = arrayListOf("Bir kişiye ver")
+                    if (serbestAlinir || h.tur == OrtakHatim.DAVET) sec.add("Ben okuyacağım")
+                    sec.add("Davet bağlantısı gönder")
                     AlertDialog.Builder(this, diyalogTema()).setTitle("$n. Cüz").setItems(sec.toTypedArray()) { _, i ->
                         when (sec[i]) {
-                            "Bir kişiye ata" -> {
-                                val adlar = h.uyeler.map { it.isim } + "Yeni kişi…"
-                                AlertDialog.Builder(this, diyalogTema()).setTitle("Kime?").setItems(adlar.toTypedArray()) { _, j ->
-                                    if (j >= h.uyeler.size) uyePenceresi(h, null)
-                                    else { val u = h.uyeler[j]; ortakIs("$n. cüz ${u.isim} kişisine ayrıldı") { OrtakHatim.uyeKaydet(h, u.id, u.isim, (u.cuzler + n).sorted()) } }
-                                }.show()
-                            }
-                            "Ben okuyacağım" -> cuzUstlen(h, n)
+                            "Bir kişiye ver" -> kisiSec(h) { k -> if (k != null) cuzleriVer(h, listOf(n), k) else yeniKisiyeVer(h, listOf(n)) }
+                            "Ben okuyacağım" -> if (h.tur == OrtakHatim.DAVET) davetKatil(h, listOf(n)) else isimSor { cuzUstlen(h, n) }
                             else -> ortakPaylas(h, n)
                         }
                     }.show()
@@ -14389,7 +14450,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Kilit, hatırlatma, süre, gizleme, yardımcılar */
     private fun grupYonetimi(k: LinearLayout, h: Halka, yonetici: Boolean) {
-        if (yonetici) {
+        run {
             val kk = kart(14)
             kk.addView(grupAnahtari("🔒", "Grubu kilitle",
                 if (h.kilit) "Kilitli: yeni kimse katılamaz, boş cüzleri yönetici ve yardımcılar dağıtır."
@@ -14405,7 +14466,7 @@ class MainActivity : Activity(), SensorEventListener {
         val sureYazi = if (h.bitis > 0) "Şu an ${h.sure} gün · bitiş " + OrtakHatim.bitisGunu(h).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale("tr")))
             else "Şu an süresiz"
         g.addView(grupSatiri("📅", "Hatim süresini değiştir", sureYazi) { surePenceresi(h) })
-        if (yonetici && h.tur == OrtakHatim.ACIK) {
+        if (h.tur == OrtakHatim.ACIK) {
             g.addView(ayrac())
             g.addView(grupAnahtari("👁", "Grubu gizle",
                 if (h.gizli) "Gizli: \"Hatme Katıl\" listesinde görünmez, yalnız bağlantıyla katılınır."
@@ -14518,7 +14579,7 @@ class MainActivity : Activity(), SensorEventListener {
                 } else {
                     if (mevcut.size >= OrtakHatim.YARDIMCI_EN_FAZLA) { toast("En çok ${OrtakHatim.YARDIMCI_EN_FAZLA} yardımcı seçilebilir"); return@setItems }
                     val a = adaylar[i - mevcut.size]
-                    AlertDialog.Builder(this, diyalogTema()).setMessage("${a.second} yardımcı olsun mu? Yardımcılar hatırlatma gönderir, süreyi değiştirir, cüz ve kişileri düzenler. Halkayı silemez, ayarları ve yardımcıları değiştiremez.")
+                    AlertDialog.Builder(this, diyalogTema()).setMessage("${a.second} yardımcı olsun mu? Yardımcılar yönetici gibi cüz verir, kişileri düzenler, grubu kilitler ve ayarları değiştirir. Halkayı silemez, yöneticiliği devredemez ve yardımcı seçemez.")
                         .setPositiveButton("Yardımcı yap") { _, _ -> ortakIs("${a.second} artık yardımcı") { OrtakHatim.yardimciEkle(h, a.first, a.second) } }
                         .setNegativeButton("Vazgeç", null).show()
                 }

@@ -309,7 +309,9 @@ object OrtakHatim {
         }
         val tur = o.optString("tur", ACIK).ifEmpty { ACIK }
         // Davetlide kişinin cüzleri, cüz tablosunda onun adına kayıtlı olanlardır (kendi seçip bıraktıkça değişir)
-        val uyelerSon = if (tur == DAVET) uyeler.map { u -> u.copy(cuzler = (1..30).filter { cz[it]?.uye == u.id }) } else uyeler
+        // Açıkta kişi kaydı yalnız yöneticinin ad vererek ayırdığı cüzler içindir; cüzü kalmayan kayıt gösterilmez
+        val uyelerSon = if (tur == ATAMA) uyeler else uyeler.map { u -> u.copy(cuzler = (1..30).filter { cz[it]?.uye == u.id }) }
+            .filter { tur == DAVET || it.cuzler.isNotEmpty() }
         return Halka(kod, o.optString("ad", "Hatim halkası"), o.optInt("hatim"), cz,
             tur, o.optString("yonetici"), o.optInt("kisiBasi", KISI_BASI_EN_FAZLA).coerceIn(1, KISI_BASI_EN_FAZLA),
             o.optBoolean("serbest", true), uyelerSon.sortedBy { it.cuzler.firstOrNull() ?: 99 },
@@ -511,7 +513,7 @@ object OrtakHatim {
         val mevcut = h.cuzler[no]
         if (mevcut != null) return if (mevcut.cihaz in ben) 1 else 0
         if (h.kilit && uye.isEmpty() && !yetkili(ctx, h)) return 3
-        if ((uye.isEmpty() || h.tur == DAVET) && h.cuzler.values.count { it.cihaz in ben } >= EN_FAZLA) return 2
+        if ((uye.isEmpty() || h.tur != ATAMA) && h.cuzler.values.count { it.cihaz in ben } >= EN_FAZLA) return 2
         val kim = h.uyeler.firstOrNull { it.id == uye }?.uid?.takeIf { it in ben } ?: cuzKimligi(ctx)
         istek("PUT", "halkalar/$kod/cuzler/$no", cuzJson(isim(ctx), 0, kim, uye).toString(), if (yetkili(ctx, h)) "" else kim)
         if (h.tur == DAVET && uye.isNotEmpty()) runCatching { uyeListeYaz(kod, uye) }
@@ -639,6 +641,41 @@ object OrtakHatim {
         acikGuncelleSessiz(h.kod)
     }
 
+    /** Boş cüz verilebilecek kişi: [uye] kişi kaydı (yoksa boş), [uid] bağlı telefon (kabul etmediyse boş) */
+    data class Kisi(val isim: String, val uid: String, val uye: String, val cuzler: List<Int>)
+
+    /** Halkadaki herkes: kişi kayıtları + cüz almış olanlar. [haric]: listede gösterilmeyecek kimlikler (kendisi) */
+    fun kisiler(h: Halka, haric: Collection<String>): List<Kisi> {
+        val l = ArrayList<Kisi>()
+        for (u in h.uyeler) l.add(Kisi(u.isim.ifBlank { "İsimsiz" }, u.uid, u.id, (1..30).filter { h.cuzler[it]?.uye == u.id || (u.uid.isNotEmpty() && h.cuzler[it]?.cihaz == u.uid) }))
+        for (n in 1..30) {
+            val c = h.cuzler[n] ?: continue
+            if (c.cihaz.isEmpty() || l.any { it.uid == c.cihaz }) continue
+            l.add(Kisi(c.isim.ifBlank { "İsimsiz" }, c.cihaz, "", (1..30).filter { h.cuzler[it]?.cihaz == c.cihaz }))
+        }
+        for ((u, a) in h.yardimcilar) if (l.none { it.uid == u }) l.add(Kisi(a.ifBlank { "İsimsiz" }, u, "", emptyList()))
+        return l.filter { it.uid.isEmpty() || it.uid !in haric }.sortedBy { it.isim.lowercase(java.util.Locale("tr")) }
+    }
+
+    /** Yönetici / yardımcı: boş cüzleri bir kişiye verir. [k] null ise [isim] adına ayrılır, kişi bağlantıdan adını seçip kabul eder.
+     *  Dönen: verilen cüzler (o sırada başkasının aldıkları atlanır). */
+    fun cuzVer(kod: String, istenen: List<Int>, k: Kisi?, isim: String = ""): List<Int> {
+        val h = getir(kod) ?: throw RuntimeException("Halka bulunamadı")
+        val bos = istenen.distinct().filter { it in 1..30 && h.cuzler[it] == null }.sorted()
+        if (bos.isEmpty()) throw RuntimeException("Bu cüzü az önce başkası aldı")
+        val u = if (k != null && k.uye.isNotEmpty()) h.uyeler.firstOrNull { it.id == k.uye } else null
+        when {
+            k == null -> uyeKaydet(h, null, isim, bos)
+            u != null && (h.tur != ACIK || u.uid.isEmpty()) -> uyeKaydet(h, u.id, u.isim, (u.cuzler + bos).distinct().sorted())
+            k.uid.isNotEmpty() -> {
+                for (n in bos) istek("PUT", "halkalar/$kod/cuzler/$n", cuzJson(k.isim, 0, k.uid, "").toString())
+                acikGuncelleSessiz(kod)
+            }
+            else -> throw RuntimeException("Kişi artık halkada değil")
+        }
+        return bos
+    }
+
     fun uyeCikar(h: Halka, u: HalkaUye) {
         u.cuzler.forEach { n -> if (h.cuzler[n]?.uye == u.id) istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
         istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}")
@@ -708,6 +745,8 @@ object OrtakHatim {
         if (h.sure > 0) runCatching { sureYaz(h.kod, h.sure, System.currentTimeMillis()) }
         else runCatching { istek("PUT", "halkalar/${h.kod}/baslangic", System.currentTimeMillis().toString()) }
         for (n in 1..30) if (h.cuzler[n] != null) runCatching { istek("DELETE", "halkalar/${h.kod}/cuzler/$n") }
+        // Açıkta adına cüz ayrılanların kaydı bu hatimle biter
+        if (h.tur == ACIK) for (u in h.uyeler) runCatching { istek("DELETE", "halkalar/${h.kod}/uyeler/${u.id}") }
         if (h.tur != ACIK) for (u in h.uyeler) {
             val yeni = if (h.tur == DAVET) davetYeni[u.id] ?: continue else u.cuzler.map { ((it - 1 + kaydir) % 30) + 1 }.sorted()
             runCatching { istek("PATCH", "halkalar/${h.kod}/uyeler/${u.id}", JSONObject().put("cuzler", yeni.joinToString(",")).toString()) }

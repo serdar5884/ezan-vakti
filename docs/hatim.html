@@ -93,6 +93,7 @@ input:focus{border-color:var(--yesil)}
 
   <div class="kart" id="taniKart" style="display:none"></div>
 
+  <div class="kart" id="ayrilanKart" style="display:none"></div>
   <div class="kart" id="islemKart" style="display:none"></div>
 
   <div class="kart" id="izgaraKart" style="display:none">
@@ -273,7 +274,7 @@ function benimCiz(c) {
     const ok = document.createElement('a'); ok.className = 'oku'; ok.textContent = 'Oku'; uygBagla(ok, '&oku=' + n); ok.title = 'Ezan Vaktim uygulamasında aç'; d.appendChild(ok);
     if (v.durum !== 1) {
       const b = document.createElement('button'); b.textContent = 'Okudum'; b.onclick = () => okudum(n, v); d.appendChild(b);
-      if (!v.uye || h.tur === 'davet') { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
+      if (!v.uye || h.tur !== 'atama') { const b2 = document.createElement('button'); b2.className = 'bos'; b2.textContent = 'Bırak'; b2.onclick = () => birak(n, v.uye); d.appendChild(b2); }
     } else {
       const b = document.createElement('button'); b.className = 'bos'; b.textContent = 'Geri al'; b.onclick = () => geriAl(n, v); d.appendChild(b);
     }
@@ -315,8 +316,24 @@ async function talep(n) {
     mesaj(n ? 'Yöneticiye iletildi' : 'Vazgeçildi'); yukle();
   } catch (e) { if (n && e.message === 'yetki') mesaj('Gönderilemedi. Yöneticiden bu cüzü boşaltmasını iste.'); else hata(e); }
 }
+/* Açık / davetli halkada yöneticinin ad vererek ayırdığı cüzler: kişi adını seçip kabul eder */
+function ayrilanCiz(c, tur) {
+  const k = $('ayrilanKart'); k.innerHTML = ''; k.style.display = 'none';
+  if (tur === 'atama' || uyem() || cuzum(c).length) return;
+  const l = uyeler().map(u => ({ ...u, cuzler: Object.keys(c).map(Number).filter(n => c[n].uye === u.id && !c[n].cihaz) })).filter(u => !u.uid && u.cuzler.length);
+  if (!l.length) return;
+  k.style.display = 'block';
+  k.innerHTML = '<h2>Adına cüz ayrıldı mı?</h2><div class="alt">Adını görüyorsan dokun ve kabul et.</div>';
+  l.forEach(u => {
+    const d = document.createElement('div'); d.className = 'ad'; d.innerHTML = '<i></i><div><b></b><small></small></div>';
+    d.querySelector('b').textContent = u.isim; d.querySelector('small').textContent = u.cuzler.join(', ') + '. cüz';
+    d.onclick = () => { if (confirm(u.isim + ' olarak ' + u.cuzler.join(', ') + '. cüzü kabul ediyor musun?')) sahiplen(u); };
+    k.appendChild(d);
+  });
+}
 function islemCiz(c, tur) {
   const k = $('islemKart'); k.innerHTML = ''; k.style.display = 'none';
+  ayrilanCiz(c, tur);
   if (tur === 'davet') {
     const benim = Object.values(c).filter(v => uid && v.cihaz === uid).length;
     const hak = EN_FAZLA - benim;
