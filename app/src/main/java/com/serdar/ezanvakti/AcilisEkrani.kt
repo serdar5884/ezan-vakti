@@ -15,21 +15,27 @@ import kotlin.math.sin
 
 /**
  * Uygulama açılınca kısa süre görünen "Hayırla Geldiniz" ekranı (Gece mavisi):
- * lacivert gök, logonun hilali, altın ışık huzmeleri ve cami silüeti.
+ * lacivert gök, logonun hilali, altın ışık huzmeleri, kısa dua ve cami silüeti.
  * Ölçüler 1080 birim genişliğe göre; kısa ekranlarda cami küçülür, yazıların altında kalır.
  */
 @SuppressLint("ViewConstructor")
-class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewGroup(ctx) {
+class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface, arapcaYazi: Typeface, metinYazi: Typeface) : ViewGroup(ctx) {
     companion object {
         val UST = Color.parseColor("#061A3A")
         val ALT = Color.parseColor("#03142C")
         private val ALTIN = Color.parseColor("#F2CC6B")
         private val KREM = Color.parseColor("#FFF8E6")
+        const val DUA = "اِلٰهِى أَنْتَ مَقْصُود\u0656ى وَرِضَاكَ مَطْلُوب\u0656ى"
+        const val DUA_HITAP = "Allâh'ım!"
+        const val DUA_MEAL = "Maksadım Sen'sin, gâyem Sen'in rızânı kazanmaktır."
     }
 
     private val logo = ImageView(ctx).apply { setImageResource(R.drawable.acilis_logo); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     val baslik = yazi("Hayırla Geldiniz", baslikYazi, KREM).apply { setShadowLayer(14f, 0f, 4f, 0xB3000A1E.toInt()) }
     val ad = yazi("EZAN VAKTİM", adYazi, ALTIN).apply { letterSpacing = 0.28f }
+    private val dua = yazi(DUA, arapcaYazi, ALTIN).apply { maxLines = 1 }
+    val hitap = yazi(DUA_HITAP, adYazi, KREM)
+    val meal = yazi(DUA_MEAL, metinYazi, KREM).apply { maxLines = 3; setLineSpacing(0f, 1.2f) }
 
     private var u = 1f          // birim: 1080'lik tasarımın bir noktası kaç piksel
     private var merkezY = 0f    // hilalin ortası
@@ -45,7 +51,7 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
     init {
         setWillNotDraw(false)
         isClickable = true
-        addView(logo); addView(baslik); addView(ad)
+        addView(logo); addView(baslik); addView(ad); addView(dua); addView(hitap); addView(meal)
     }
 
     private fun yazi(m: String, t: Typeface, renk: Int) = TextView(context).apply {
@@ -56,7 +62,7 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
     fun canlandir() {
         logo.alpha = 0f; logo.scaleX = 0.9f; logo.scaleY = 0.9f
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).start()
-        for ((v, bekle) in listOf(baslik to 60L, ad to 130L)) {
+        for ((v, bekle) in listOf(baslik to 60L, ad to 130L, dua to 200L, hitap to 260L, meal to 260L)) {
             v.alpha = 0f; v.translationY = 26 * u
             v.animate().alpha(1f).translationY(0f).setStartDelay(bekle).setDuration(300).start()
         }
@@ -67,20 +73,31 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
         setMeasuredDimension(w, h)
         u = min(w / 1080f, h / 1900f)
         baslik.setTextSize(TypedValue.COMPLEX_UNIT_PX, 124 * u); ad.setTextSize(TypedValue.COMPLEX_UNIT_PX, 38 * u)
-        val l = (760 * u).toInt()
+        val l = (660 * u).toInt()
         logo.measure(MeasureSpec.makeMeasureSpec(l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(l, MeasureSpec.EXACTLY))
         val yw = MeasureSpec.makeMeasureSpec((w - 80 * u).toInt(), MeasureSpec.EXACTLY)
         val yh = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         baslik.measure(yw, yh); ad.measure(yw, yh)
+        // Dua tek satırda kalsın: sığmazsa küçülür
+        dua.setTextSize(TypedValue.COMPLEX_UNIT_PX, 74 * u)
+        val en = dua.paint.measureText(DUA); val sinir = w - 90 * u
+        if (en > sinir) dua.setTextSize(TypedValue.COMPLEX_UNIT_PX, 74 * u * sinir / en)
+        dua.measure(yw, yh)
+        hitap.setTextSize(TypedValue.COMPLEX_UNIT_PX, 42 * u); hitap.measure(yw, yh)
+        meal.setTextSize(TypedValue.COMPLEX_UNIT_PX, 42 * u)
+        meal.measure(MeasureSpec.makeMeasureSpec(min(w - 80 * u, 720 * u).toInt(), MeasureSpec.EXACTLY), yh)
     }
 
     override fun onLayout(degisti: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val w = r - l; val h = b - t
-        merkezY = h * 0.36f
+        merkezY = h * 0.25f
         fun koy(v: View, ust: Float) { val x = (w - v.measuredWidth) / 2; v.layout(x, ust.toInt(), x + v.measuredWidth, ust.toInt() + v.measuredHeight) }
         koy(logo, merkezY - logo.measuredHeight / 2f)
-        koy(baslik, merkezY + 425 * u)
+        koy(baslik, merkezY + 370 * u)
         koy(ad, baslik.bottom + 92 * u)
+        koy(dua, ad.bottom + 30 * u)
+        koy(hitap, dua.bottom + 8 * u)
+        koy(meal, hitap.bottom + 10 * u)
         hazirla(w.toFloat(), h.toFloat())
     }
 
@@ -100,8 +117,8 @@ class AcilisEkrani(ctx: Context, baslikYazi: Typeface, adYazi: Typeface) : ViewG
                 yol.close()
             }
         }
-        // Cami: yüksek minareler başlığın altından başlasın (kısa ekranda küçülür)
-        val o = min(u, (h - baslik.bottom - 20 * u) / 820f)
+        // Cami: yüksek minareler yazıların altından başlasın (kısa ekranda küçülür)
+        val o = min(u, (h - meal.bottom - 20 * u) / 820f).coerceAtLeast(0.2f * u)
         cami.reset()
         fun kut(x0: Float, x1: Float, yuk: Float) = cami.addRect(cx + x0 * o, h - yuk * o, cx + x1 * o, h, Path.Direction.CW)
         fun kubbe(x: Float, r: Float, taban: Float, basik: Float) {

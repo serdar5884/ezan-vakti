@@ -164,6 +164,7 @@ class MainActivity : Activity(), SensorEventListener {
             // Yeni kurulumda ana sayfa Işıklı minareler görünümüyle açılır; eskiden beri kullananın görünümü değişmez
             if (ayar.anaGorunum.isEmpty()) ayar.anaGorunum = "minareler"
             karsilamaGoster()
+            if (savedInstanceState == null) acilisGoster()  // ilk açılış: önce kısa karşılama, altından kurulum adımları
         } else if (savedInstanceState == null && ayar.karsilamaSurum < surumKodu()) {
             // Güncellemeden sonraki ilk açılış: kurulum adımları olmadan yalnız "Hayırla Geldiniz" ekranı
             karsilamaGoster(guncelleme = true)
@@ -706,11 +707,11 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ açılış ekranı
 
-    /** Kısa "Hayırla Geldiniz" ekranı: yaklaşık 1 saniye görünür, dokununca hemen geçer */
+    /** Kısa "Hayırla Geldiniz" ekranı: 2 saniye görünür, dokununca hemen geçer */
     private fun acilisGoster() {
         acilisKaldir()
-        val ortu = AcilisEkrani(this, yaziBaslik, yaziKalin)
-        Ceviri.uygula(this, ortu.baslik)
+        val ortu = AcilisEkrani(this, yaziBaslik, yaziKalin, trHat, yaziNormal)
+        for (v in listOf(ortu.baslik, ortu.hitap, ortu.meal)) Ceviri.uygula(this, v)
         kok.addView(ortu, FrameLayout.LayoutParams(-1, -1))
         acilisOrtu = ortu
         cubukRenkleri(AcilisEkrani.UST, AcilisEkrani.ALT, true)
@@ -724,7 +725,7 @@ class MainActivity : Activity(), SensorEventListener {
         ortu.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 kok.viewTreeObserver.removeOnPreDrawListener(this)
-                handler.postDelayed({ kapat(250) }, 950)
+                handler.postDelayed({ kapat(250) }, 2000)
                 return true
             }
         })
@@ -867,6 +868,9 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(yazi("بِسْمِ اللّٰهِ", 36f, altin, true).apply { typeface = trHat; gravity = Gravity.CENTER })
                 icerik.addView(yazi("Hayırla Geldiniz", 30f, beyaz, true).apply { typeface = yaziBaslik; gravity = Gravity.CENTER }, lp(ust = 14))
                 icerik.addView(yazi(if (ayar.cinsiyet == 2) "Rabbim vakitlerinizi bereketli, ibadetlerinizi makbul, gönlünüzü huzurlu eylesin." else "Rabbim vakitlerinizi bereketli, namazlarınızı makbul, gönlünüzü huzurlu eylesin.", 16f, soluk).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }, lp(ust = 12))
+                icerik.addView(yazi(AcilisEkrani.DUA, 25f, altin).apply { gravity = Gravity.CENTER }, lp(ust = 20))
+                icerik.addView(yazi(AcilisEkrani.DUA_HITAP, 16f, beyaz, true).apply { gravity = Gravity.CENTER }, lp(ust = 10))
+                icerik.addView(yazi(AcilisEkrani.DUA_MEAL, 15.5f, beyaz).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.15f) }, lp(ust = 4))
                 val alinti = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16))
                     background = yuvarlak(Color.parseColor("#1FFFFFFF"), dpf(20), dp(1), Color.parseColor("#44FFFFFF"))
