@@ -1,0 +1,21 @@
+  sistem penceresi kapatıldı
+ad: Serdar
+--- A
+✓ uygulama: cüz alındı
+✓ uygulama: aynı bağlantıyla dönünce Oku ve Okudum var, cüz seçme penceresi açılmaz
+--- O
+✓ ilk açılışta Oku yazar
+  ilk 82 Nisâ • Cüz 5 • Sayfa 81 | Sayfa 81 / Cüz 5
+✓ 5. cüz baştan açılır
+  5 çevirme 87 Nisâ • Cüz 5 • Sayfa 86 | Sayfa 86 / Cüz 5
+✓ 5 sayfa ilerledi
+✓ kapatıp açınca kalınan yer yazar
+  devam 87 Nisâ • Cüz 5 • Sayfa 86 | Sayfa 86 / Cüz 5
+✓ Devam et kaldığı sayfayı açar
+✓ geri dönünce gruba döner, yer güncel
+✓ 30. cüz ayrı kalır
+✓ 30. cüz kendi başından
+✓ davet sayfasındaki Oku da kaldığı yerden
+✓ Okudum yerleri temizler
+✓ uygulama ayakta
+geçti 13, kaldı 0
