@@ -37,7 +37,7 @@ object Hesap {
     private fun sp(c: Context) = c.getSharedPreferences("hesap", Context.MODE_PRIVATE)
 
     /** Senkrona girmeyen, cihaza özgü dosyalar */
-    private val HARIC_DOSYA = setOf("hesap", "guncelleme", "alarm_durum", "kuran_model", "durum_simge", "duyurular", "bildirim_ses", "tanitim", "adet_takvimi", "zekat")
+    private val HARIC_DOSYA = setOf("hesap", "guncelleme", "alarm_durum", "kuran_model", "durum_simge", "duyurular", "bildirim_ses", "tanitim", "adet_takvimi", "zekat", "kurulum")
     /** Senkrona girmeyen anahtarlar (dosya/anahtar) */
     private val HARIC_ANAHTAR = setOf("ortak_hatim/jeton", "ortak_hatim/yenile", "ortak_hatim/uid", "ortak_hatim/jeton_son", "ezan/ozelGun", "ezan/sonGorulme", "ezan/anaGorunum")
 

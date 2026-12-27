@@ -149,10 +149,12 @@ let h = null, uid = '', jeton = '', seciliUye = null;
 const secim = new Set();
 const AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const android = /Android/i.test(navigator.userAgent);
-const uygLink = ek => 'intent://hatim?kod=' + kod + (ek || '') + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(PLAY || APK) + ';end';
+// Play bağlantısı halkanın kodunu kurulum bilgisi olarak taşır: uygulama ilk açılışta bu grubu açar (KurulumBaglantisi.kt).
+const playLink = y => PLAY ? PLAY + (kod.length === 6 ? '&referrer=' + encodeURIComponent('kod=' + kod + (y ? '&kimlik=' + encodeURIComponent(y) : '')) : '') : APK;
+const uygLink = (ek, y) => 'intent://hatim?kod=' + kod + (ek || '') + (y ? '&kimlik=' + encodeURIComponent(y) : '') + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(playLink(y)) + ';end';
 const cuzSayfa = n => { const b = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]; return b[n] - b[n - 1]; };
 
-$('indir').href = PLAY || APK;
+$('indir').href = playLink();
 
 function mesaj(m) { const e = $('mesaj'); e.textContent = m; e.classList.add('goster'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('goster'), 2600); }
 const bellek = {}; // depolama kapalıysa (gizli sekme) sayfa açık kaldıkça kimlik burada durur
@@ -168,8 +170,7 @@ const esleme = () => ESLEME || !!ls.al('ev_yeni_uyg');
 function uygBagla(a, ek, hep) {
   a.href = uygLink(ek);
   a.onclick = () => {
-    const y = esleme() && (hep || cuzum().length) ? ls.al('ev_yenile') : '';
-    a.href = uygLink(ek + (y ? '&kimlik=' + encodeURIComponent(y) : '') + (hep ? '&tani=1' : ''));
+    a.href = uygLink(ek + (hep ? '&tani=1' : ''), hep || cuzum().length ? ls.al('ev_yenile') : '');
     setTimeout(() => { a.href = uygLink(ek); }, 1500);
   };
 }
@@ -540,6 +541,8 @@ async function sahiplen(u) {
   } catch (e) { hata(e); }
 }
 
+// Uygulama yokken cüz alan kişi: kurulum bağlantısı da kimliği yalnız dokununca taşır, uygulama onu ilk açılışta tanır
+$('indir').onclick = () => { if (android && cuzum().length) { $('indir').href = playLink(ls.al('ev_yenile')); setTimeout(() => { $('indir').href = playLink(); }, 1500); } };
 uygBagla($('uygAc'), ''); uygBagla($('uygTani'), '', true);
 if (kod.length !== 6) { $('durum').textContent = 'Davet bağlantısı geçersiz.'; }
 else {

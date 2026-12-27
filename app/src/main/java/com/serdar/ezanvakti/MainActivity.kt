@@ -171,6 +171,10 @@ class MainActivity : Activity(), SensorEventListener {
         } else if (karsila) acilisGoster()
         Duyurular.kanal(this); Duyurular.abone(this)
         if (savedInstanceState == null) handler.postDelayed({ davetIsle(intent); duyuruIsle(intent); okumaIsle(intent) }, 500)
+        // Davet sayfasından gelip uygulamayı yeni kuran kişinin grubu
+        if (savedInstanceState == null) KurulumBaglantisi.oku(this) { u ->
+            if (!isFinishing && !isDestroyed) { davetIsle(Intent(Intent.ACTION_VIEW, u), kurulum = true) }
+        }
     }
 
     override fun onNewIntent(yeni: Intent) {
@@ -255,9 +259,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** ezanvakti://hatim?kod=XXXXXX[&cuz=N][&uye=ID][&oku=N][&kimlik=J] — davet sayfasındaki düğmeler */
-    private fun davetIsle(i: Intent?) {
+    private fun davetIsle(i: Intent?, kurulum: Boolean = false) {
         val u = i?.data ?: return
         if (u.scheme != "ezanvakti" || u.host != "hatim") return
+        // İlk kurulum adımları sürerken bekler; yoksa adımlar bitince ana sayfa açılır, grup kaybolmuş gibi görünürdü
+        if (karsilamaOrtu != null) { if (!kurulum || KurulumBaglantisi.bekleyen == null) KurulumBaglantisi.bekleyen = Intent(i) to kurulum; i.data = null; return }
+        if (kurulum) KurulumBaglantisi.islendi(this)
         i.data = null
         val kod = OrtakHatim.normalKod(u.getQueryParameter("kod") ?: "")
         if (kod.length != 6) { toast("Davet bağlantısı geçersiz"); return }
@@ -926,6 +933,7 @@ class MainActivity : Activity(), SensorEventListener {
         ayar.karsilamaSurum = surumKodu()
         degisti(); goster(Sayfa.VAKIT)
         o.animate().alpha(0f).setDuration(450).withEndAction { kok.removeView(o) }.start()
+        KurulumBaglantisi.bekleyen?.let { (d, kurulum) -> KurulumBaglantisi.bekleyen = null; handler.post { davetIsle(d, kurulum) } }
     }
 
     // ------------------------------------------------------------------ ilk açılış tanıtım balonları
@@ -13903,6 +13911,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val c = kart(16)
                 c.addView(yazi("Henüz bir gruba katılmadınız", 16f, YAZI, true))
                 c.addView(yazi("\"Gruba katıl\" sekmesinden açık bir hatimden cüz alın ya da sağ alttaki düğmeyle kendi grubunuzu kurun.", 13.5f, YAZI2), lp(ust = 6))
+                c.addView(yazi("Uygulamayı kurmadan önce tarayıcıdan cüz aldıysanız, davet bağlantısını yeniden açıp \"uygulamada aç\" yazısına dokunun. Grubunuz ve cüzünüz buraya gelir.", 13.5f, YAZI2), lp(ust = 8))
                 k.addView(c)
             } else {
                 val d = halkalarimDetay
