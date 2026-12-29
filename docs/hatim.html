@@ -152,7 +152,7 @@ const android = /Android/i.test(navigator.userAgent);
 // Play bağlantısı halkanın kodunu kurulum bilgisi olarak taşır: uygulama ilk açılışta bu grubu açar (KurulumBaglantisi.kt).
 const playLink = y => PLAY ? PLAY + (kod.length === 6 ? '&referrer=' + encodeURIComponent('kod=' + kod + (y ? '&kimlik=' + encodeURIComponent(y) : '')) : '') : APK;
 const uygLink = (ek, y) => 'intent://hatim?kod=' + kod + (ek || '') + (y ? '&kimlik=' + encodeURIComponent(y) : '') + '#Intent;scheme=ezanvakti;package=com.serdar.ezanvakti;S.browser_fallback_url=' + encodeURIComponent(playLink(y)) + ';end';
-const cuzSayfa = n => { const b = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]; return b[n] - b[n - 1]; };
+const cuzSayfa = n => { const b = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,606]; return b[n] - b[n - 1]; };
 
 $('indir').href = playLink();
 

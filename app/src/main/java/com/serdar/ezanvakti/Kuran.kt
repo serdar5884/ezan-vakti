@@ -100,9 +100,9 @@ data class SayfaAyet(
 
 data class YerImi(val sayfa: Int, val sure: Int, val ayet: Int, val zaman: Long)
 
-/** Mushaf (604 sayfa, Medine tertibi) sayfa sayfa okuma, meal kaynakları ve yer imleri. */
+/** Mushaf sayfa sayfa okuma, meal kaynakları ve yer imleri. Sayfalar Diyanet mushafıyla aynıdır: Fâtiha + 604 sayfa (içeride 1..605). */
 object Mushaf {
-    const val SAYFA_SAYISI = 604
+    const val SAYFA_SAYISI = 605
     /** Ekranda görünen sayfa numarası: Fâtiha sayılmaz, Bakara 1. sayfadan başlar (içeride 2. sayfa) */
     fun etiket(p: Int) = if (p <= 1) "Fâtiha" else (p - 1).toString()
     fun sayfaYazi(p: Int) = if (p <= 1) "Fâtiha" else "Sayfa ${p - 1}"
@@ -111,13 +111,77 @@ object Mushaf {
         322, 332, 342, 350, 359, 367, 377, 385, 396, 404, 411, 415, 418, 428, 434, 440, 446, 453, 458, 467,
         477, 483, 489, 496, 499, 502, 507, 511, 515, 518, 520, 523, 526, 528, 531, 534, 537, 542, 545, 549,
         551, 553, 554, 556, 558, 560, 562, 564, 566, 568, 570, 572, 574, 575, 577, 578, 580, 582, 583, 585,
-        586, 587, 587, 589, 590, 591, 591, 592, 593, 594, 595, 595, 596, 596, 597, 597, 598, 598, 599, 599,
-        600, 600, 601, 601, 601, 602, 602, 602, 603, 603, 603, 604, 604, 604
+        586, 587, 588, 589, 590, 591, 592, 592, 593, 594, 595, 596, 596, 597, 597, 598, 599, 599, 600, 600,
+        601, 601, 602, 602, 602, 603, 603, 603, 604, 604, 604, 605, 605, 605
     )
     val CUZ_SAYFA = intArrayOf(
         1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
         402, 422, 442, 462, 482, 502, 522, 542, 562, 582
     )
+    /**
+     * İnternet servisinin (alquran.cloud) Medine dizilimi 582. sayfaya kadar Diyanet ile aynıdır; son cüz orada 23, Diyanet'te 24 sayfadır.
+     * Medine'nin 582..604. sayfalarının ilk ayetleri (sûre * 1000 + ayet).
+     */
+    private const val AYRILMA = 582
+    private val MEDINE_BAS = intArrayOf(
+        78001, 78031, 79016, 80001, 81001, 82001, 83007, 83035, 85001, 86001, 87016, 89001,
+        89024, 91001, 92015, 95001, 97001, 98008, 100010, 103001, 106001, 109001, 112001
+    )
+    private fun medineSayfasi(anahtar: Int): Int = AYRILMA + MEDINE_BAS.indexOfLast { it <= anahtar }.coerceAtLeast(0)
+
+    /** Servisten bir Diyanet sayfasının ayetleri; son cüzde ilgili Medine sayfalarından derlenir */
+    private fun sayfaVerisi(ctx: Context, sayfa: Int, on: String, baski: String): org.json.JSONArray {
+        fun medine(p: Int) = JSONObject(onbellekli(ctx, "${on}_$p.json", "https://api.alquran.cloud/v1/page/$p/$baski"))
+            .getJSONObject("data").getJSONArray("ayahs")
+        if (sayfa <= AYRILMA) return medine(sayfa)
+        val l = harita(ctx)[sayfa.coerceAtMost(SAYFA_SAYISI)].map { it[0] * 1000 + it[1] }
+        val sonuc = org.json.JSONArray()
+        for (p in medineSayfasi(l.first())..medineSayfasi(l.last())) {
+            val a = medine(p)
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                if (o.getJSONObject("surah").getInt("number") * 1000 + o.getInt("numberInSurah") in l) sonuc.put(o)
+            }
+        }
+        if (sonuc.length() != l.size) throw RuntimeException("Sayfa $sayfa eksik geldi")
+        return sonuc
+    }
+
+    // ---- Eski (Medine, 604 sayfa) kayıtların yeni sayfalara taşınması
+    /** Eski sayfa numarası → o sayfanın ilk ayetinin yeni sayfası */
+    private fun yeniSayfa(ctx: Context, eski: Int): Int =
+        if (eski <= AYRILMA || eski > 604) eski else MEDINE_BAS[eski - AYRILMA].let { ayetSayfasi(ctx, it / 1000, it % 1000) }
+
+    /** Eski hatim dizisi (604 hane) → yeni dizi. Yeni sayfa, ayetlerinin bulunduğu eski sayfaların hepsi okunduysa okunmuş sayılır. */
+    fun hatimDizisi(ctx: Context, d: String): String {
+        if (d.length != 604) return d
+        val s = StringBuilder(d.substring(0, AYRILMA)); val h = harita(ctx)
+        for (p in AYRILMA + 1..SAYFA_SAYISI) {
+            val l = h[p]
+            val tamam = l.isNotEmpty() && (medineSayfasi(l.first()[0] * 1000 + l.first()[1])..medineSayfasi(l.last()[0] * 1000 + l.last()[1])).all { d[it - 1] == '1' }
+            s.append(if (tamam) '1' else '0')
+        }
+        return s.toString()
+    }
+
+    /** Son cüzdeki yer imi, kaldığın yer ve halka cüzü kayıtlarını bir kez yeni sayfa düzenine çevirir */
+    fun sayfaDuzeniTasi(ctx: Context) {
+        if (sp(ctx).getInt("sayfa_duzeni", 0) >= 2) return
+        val l = yerImleri(ctx)
+        if (l.any { it.sayfa > AYRILMA }) kaydet(ctx, l.map { y ->
+            if (y.sayfa <= AYRILMA) y else y.copy(sayfa = if (y.ayet > 0) ayetSayfasi(ctx, y.sure, y.ayet) else yeniSayfa(ctx, y.sayfa))
+        })
+        val ayar = Ayarlar(ctx)
+        if (ayar.kaldigiSayfa > AYRILMA) ayar.kaldigiSayfa = yeniSayfa(ctx, ayar.kaldigiSayfa)
+        val hp = ctx.getSharedPreferences("ortak_hatim", Context.MODE_PRIVATE); val e = hp.edit()
+        for ((k, v) in hp.all) if (k.startsWith("yer_") && k.endsWith("_30") && v is String) {
+            val p = v.substringBefore('|').toIntOrNull() ?: continue
+            e.putString(k, "${yeniSayfa(ctx, p)}|${v.substringAfter('|')}")
+        }
+        e.apply()
+        sp(ctx).edit().putInt("sayfa_duzeni", 2).apply()
+    }
+
     /** Meal kaynakları: (görünen ad, servis kimliği) */
     val MEALLER = listOf(
         "Diyanet İşleri" to "tr.diyanet",
@@ -223,33 +287,25 @@ object Mushaf {
             if (!okunuslu && meal != "tr.transliteration") return g
             // okunuş (Latin harfleri) yalnızca internetten gelir; yoksa boş kalır
             val ok = runCatching {
-                JSONObject(onbellekli(ctx, "okunus_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/tr.transliteration"))
-                    .getJSONObject("data").getJSONArray("ayahs")
+                sayfaVerisi(ctx, sayfa, "okunus", "tr.transliteration")
             }.getOrNull()
             return g.mapIndexed { i, a ->
                 val t = ok?.optJSONObject(i)?.optString("text") ?: ""
                 a.copy(okunus = t, meal = if (meal == "tr.transliteration") t else a.meal)
             }
         }
-        val arJson = runCatching {
-            if (sade) onbellekli(ctx, "sade_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-simple")
-            else onbellekli(ctx, "ar_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-uthmani")
+        val arSonuc = runCatching {
+            if (sade) sayfaVerisi(ctx, sayfa, "sade", "quran-simple") else sayfaVerisi(ctx, sayfa, "ar", "quran-uthmani")
         }
-        if (arJson.isFailure) return gomuluSayfa(ctx, sayfa, meal) ?: throw arJson.exceptionOrNull()!!
-        val ar = JSONObject(
-            arJson.getOrThrow()
-        ).getJSONObject("data").getJSONArray("ayahs")
+        val ar = arSonuc.getOrNull() ?: return gomuluSayfa(ctx, sayfa, meal) ?: throw arSonuc.exceptionOrNull()!!
         val tr = runCatching {
-            JSONObject(onbellekli(ctx, "${meal}_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/$meal"))
-                .getJSONObject("data").getJSONArray("ayahs")
+            sayfaVerisi(ctx, sayfa, meal, meal)
         }.getOrNull()
         val tj = if (!tecvidli || sade) null else runCatching {
-            JSONObject(onbellekli(ctx, "tj_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/quran-tajweed"))
-                .getJSONObject("data").getJSONArray("ayahs")
+            sayfaVerisi(ctx, sayfa, "tj", "quran-tajweed")
         }.getOrNull()
         val ok = if (!okunuslu) null else runCatching {
-            JSONObject(onbellekli(ctx, "okunus_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/tr.transliteration"))
-                .getJSONObject("data").getJSONArray("ayahs")
+            sayfaVerisi(ctx, sayfa, "okunus", "tr.transliteration")
         }.getOrNull()
         return (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
@@ -262,8 +318,7 @@ object Mushaf {
     }
 
     fun sesler(ctx: Context, sayfa: Int): List<String> {
-        val a = JSONObject(onbellekli(ctx, "ses_$sayfa.json", "https://api.alquran.cloud/v1/page/$sayfa/ar.alafasy"))
-            .getJSONObject("data").getJSONArray("ayahs")
+        val a = sayfaVerisi(ctx, sayfa, "ses", "ar.alafasy")
         return (0 until a.length()).map { a.getJSONObject(it).optString("audio") }
     }
 
@@ -466,7 +521,7 @@ object SesOnbellek {
 /** Hatim takibi: okunan sayfalar, günlük okuma hedefi, tamamlanan hatimler. */
 object Hatim {
     private fun sp(ctx: Context) = ctx.getSharedPreferences("hatim", Context.MODE_PRIVATE)
-    private fun dizi(ctx: Context) = sp(ctx).getString("sayfalar", "")!!.padEnd(Mushaf.SAYFA_SAYISI, '0')
+    private fun dizi(ctx: Context) = Mushaf.hatimDizisi(ctx, sp(ctx).getString("sayfalar", "")!!).padEnd(Mushaf.SAYFA_SAYISI, '0')
 
     fun okunanSayi(ctx: Context) = dizi(ctx).count { it == '1' }
     fun okunduMu(ctx: Context, sayfa: Int) = dizi(ctx).getOrNull(sayfa - 1) == '1'

@@ -379,7 +379,7 @@ class VakitAlarmReceiver : BroadcastReceiver() {
             "KERAHAT" -> if (p.kerahatBildirim && zamanindaMi(intent, 15 * 60_000L)) Alarmlar.bildir(ctx, 21, "Kerahat vakti", intent.getStringExtra("metin") ?: "")
             "OKUMA" -> if (OkumaPlani.aktif(ctx) && OkumaPlani.bildirim(ctx) && !OkumaPlani.bugunTamam(ctx)) {
                 val k = OkumaPlani.kalan(ctx)
-                val m = if (OkumaPlani.bugun(ctx) == 0) "Bugün ${OkumaPlani.basSayfa(ctx)}. sayfadan ${OkumaPlani.bitisSayfa(ctx)}. sayfaya okuyacaktın. Birkaç dakikan var mı?"
+                val m = if (OkumaPlani.bugun(ctx) == 0) "Bugün ${(OkumaPlani.basSayfa(ctx) - 1).coerceAtLeast(1)}. sayfadan ${(OkumaPlani.bitisSayfa(ctx) - 1).coerceAtLeast(1)}. sayfaya okuyacaktın. Birkaç dakikan var mı?"
                         else "Bugünkü okumandan $k sayfa kaldı. Hedefi tamamla, serin bozulmasın."
                 Alarmlar.bildir(ctx, 42, "Bugünkü Kur'an okuman bekliyor 📖", m, uzun = m + "\n\nTamamlayınca +25 puan · Hayır Kapısı", acilis = "okuma")
             }

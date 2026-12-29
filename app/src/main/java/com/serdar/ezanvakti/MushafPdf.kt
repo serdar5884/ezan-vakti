@@ -9,8 +9,7 @@ import java.io.File
 
 /**
  * Mushaf görünümü: kullanıcının kendi telefonundan eklediği mushaf PDF'i (uygulamayla dağıtılmaz).
- * Sayfa eşlemesi Diyanet "Kur'an-ı Kerim (Rahle Boy)" PDF'ine göre: kapak + Fâtiha'dan başlar,
- * son cüzde Diyanet dizilimi Medine sayfalarından bir sayfa kayar.
+ * Sayfa eşlemesi Diyanet "Kur'an-ı Kerim (Rahle Boy)" PDF'ine göre: kapak + Fâtiha'dan başlar, sayfalar uygulamayla aynıdır.
  */
 object MushafPdf {
     private var renderer: PdfRenderer? = null
@@ -19,8 +18,8 @@ object MushafPdf {
     fun dosya(c: Context) = File(c.filesDir, "mushaf.pdf")
     fun varMi(c: Context) = dosya(c).length() > 100_000
 
-    /** Uygulamanın (Medine) sayfa numarasından PDF sayfasına (1 tabanlı) */
-    fun pdfSayfasi(medine: Int): Int = if (medine <= 588) medine + 1 else medine + 2
+    /** Uygulamanın sayfa numarasından PDF sayfasına (1 tabanlı; ilk sayfa kapak) */
+    fun pdfSayfasi(sayfa: Int): Int = sayfa + 1
 
     @Synchronized
     private fun ac(c: Context): PdfRenderer? {

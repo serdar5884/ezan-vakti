@@ -125,6 +125,7 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ayar = Ayarlar(this)
+        runCatching { Mushaf.sayfaDuzeniTasi(applicationContext) }
         // Büyük metin dosyaları arka planda önceden hazırlansın (sayfalar açılırken takılmasın)
         val uc = applicationContext
         Thread {
@@ -2094,7 +2095,7 @@ class MainActivity : Activity(), SensorEventListener {
                 OkumaPlani.aktif(this) -> "Okuma planı · ${OkumaPlani.bugun(this)}/${OkumaPlani.hedef(this)} sayfa"
                 ks > 0 -> "Kaldığın yerden devam et"
                 else -> "Kur'ân okumaya başla" }
-            val sure = "${Kuran.sureler[Mushaf.sureOf(sf) - 1].ad} Sûresi · Cüz ${Mushaf.cuzOf(sf)} · s. $sf"
+            val sure = "${Kuran.sureler[Mushaf.sureOf(sf) - 1].ad} Sûresi · Cüz ${Mushaf.cuzOf(sf)}" + if (sf > 1) " · s. ${Mushaf.etiket(sf)}" else ""
             k.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(KART, dpf(20), dp(1), CIZGI)
                 if (!tema.koyu) elevation = dpf(2)
@@ -3944,7 +3945,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     @Volatile private var indiriliyor = false
-    /** 604 sayfanın metnini ve seçili meali indirir (internetsiz okuma için) */
+    /** Bütün sayfaların metnini ve seçili meali indirir (internetsiz okuma için) */
     private fun tumunuIndir() {
         if (indiriliyor) { toast("İndirme zaten sürüyor"); return }
         indiriliyor = true
@@ -3955,7 +3956,7 @@ class MainActivity : Activity(), SensorEventListener {
             for (p in 1..Mushaf.SAYFA_SAYISI) {
                 if (runCatching { Mushaf.yukle(uc, p, meal, tj, sade) }.isFailure) { hata++; Thread.sleep(1500) }
                 if (p % 20 == 0 || p == Mushaf.SAYFA_SAYISI)
-                    Alarmlar.bildir(uc, 60, "Kur'an indiriliyor", "$p / ${Mushaf.SAYFA_SAYISI} sayfa", sessiz = true)
+                    Alarmlar.bildir(uc, 60, "Kur'an indiriliyor", "${p - 1} / ${Mushaf.SAYFA_SAYISI - 1} sayfa", sessiz = true)
                 if (hata > 40) break
             }
             indiriliyor = false
@@ -13318,7 +13319,7 @@ class MainActivity : Activity(), SensorEventListener {
         val top = OrtakHatim.cuzSayfa(n)
         val g = girdiKutusu("0 – $top", true).apply { if (simdiki > 0) setText("$simdiki") }
         AlertDialog.Builder(this, diyalogTema()).setTitle("$n. cüzden kaç sayfa okudunuz?")
-            .setMessage("Bu cüz $top sayfa (Mushaf sayfa ${Mushaf.CUZ_SAYFA[n - 1]}–${Mushaf.CUZ_SAYFA[n - 1] + top - 1}).")
+            .setMessage("Bu cüz $top sayfa (Mushafta ${Mushaf.etiket(Mushaf.CUZ_SAYFA[n - 1])}–${Mushaf.etiket(Mushaf.CUZ_SAYFA[n - 1] + top - 1)}).")
             .setView(FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(g) })
             .setPositiveButton("Kaydet") { _, _ ->
                 val v = g.text.toString().toIntOrNull()?.coerceIn(0, top) ?: return@setPositiveButton
@@ -13349,13 +13350,13 @@ class MainActivity : Activity(), SensorEventListener {
                         val a = girdiKutusu("İlk sayfa", true); val b = girdiKutusu("Son sayfa", true)
                         val kap = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0) }
                         kap.addView(a, LinearLayout.LayoutParams(0, -2, 1f)); kap.addView(yazi("–", 22f, YAZI).apply { setPadding(dp(8), 0, dp(8), 0) }); kap.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
-                        AlertDialog.Builder(this, diyalogTema()).setTitle("Okuduğun sayfalar").setMessage("Mushaf sayfa numaralarını girin (1–${Mushaf.SAYFA_SAYISI}).").setView(kap)
+                        AlertDialog.Builder(this, diyalogTema()).setTitle("Okuduğun sayfalar").setMessage("Mushaf sayfa numaralarını girin (1–${Mushaf.SAYFA_SAYISI - 1}).").setView(kap)
                             .setPositiveButton("Kaydet") { _, _ ->
                                 val x = a.text.toString().toIntOrNull(); val y = b.text.toString().toIntOrNull() ?: x
-                                if (x == null || y == null || x < 1 || y > Mushaf.SAYFA_SAYISI || x > y) { toast("Sayfa aralığı geçersiz"); return@setPositiveButton }
+                                if (x == null || y == null || x < 1 || y > Mushaf.SAYFA_SAYISI - 1 || x > y) { toast("Sayfa aralığı geçersiz"); return@setPositiveButton }
                                 val uc = applicationContext
                                 Thread {
-                                    val r = runCatching { OrtakHatim.aralikOkudum(uc, h.kod, x, y, h) }
+                                    val r = runCatching { OrtakHatim.aralikOkudum(uc, h.kod, if (x == 1) 1 else x + 1, y + 1, h) }
                                     runOnUiThread {
                                         r.onSuccess { at -> toast(if (at.isEmpty()) "Sayfa $x–$y işaretlendi. Allah kabul etsin" else "İşaretlendi. Senin üstlenmediğin cüzler atlandı: ${at.joinToString()}") }
                                             .onFailure { toast("İnternet bağlantısı gerekli") }
