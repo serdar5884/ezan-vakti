@@ -41,38 +41,36 @@ dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
 snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
-done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
-git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+
+# Eski (604 sayfalık) kayıtlarla açılış: kaldığı yer, yer imi, hatim
+kur() {
+  adb shell am force-stop $P; sleep 2
+  for f in ezan kuran hatim; do adb exec-out run-as $P cat shared_prefs/$f.xml > /tmp/$f.xml 2>/dev/null; done
+  python3 - "$1" <<'PY'
+import sys,re
+def yaz(ad,kv):
+    try: x=open(f'/tmp/{ad}.xml',encoding='utf-8').read()
+    except Exception: x=''
+    if '<map' not in x: x="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n"
+    x=x.replace('<map />','<map>\n</map>')
+    for k in list(kv)+['sayfa_duzeni']:
+        x=re.sub(r'\s*<int name="%s"[^>]*/>'%k,'',x); x=re.sub(r'\s*<string name="%s">.*?</string>'%k,'',x,flags=re.S)
+    e=''.join(f'    <int name="{k}" value="{v}" />\n' if isinstance(v,int) else f'    <string name="{k}">{v}</string>\n' for k,v in kv.items())
+    open(f'/tmp/{ad}.xml','w',encoding='utf-8').write(x.replace('</map>',e+'</map>'))
+yaz('ezan',{'kaldigiSayfa':int(sys.argv[1])})
+yaz('kuran',{'yerimleri':'591|86|3|1767000000000\n604|112|0|1767000000000'})
+yaz('hatim',{'sayfalar':'1'*590+'0'*14})
+PY
+  for f in ezan kuran hatim; do adb push /tmp/$f.xml /data/local/tmp/$f.xml >/dev/null; adb shell chmod 644 /data/local/tmp/$f.xml; adb shell "run-as $P sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/$f.xml shared_prefs/$f.xml'"; done
+  adb shell am start -n $P/.MainActivity >/dev/null; sleep 8; gec
+}
+kur 591; snap 02_ana_591; dump 02_ana_591
+git_ kuran; gec; snap 03_kuran; dump 03_kuran
+dokun "devam et"; sleep 9; gec; sleep 2; snap 04_sayfa590; dump 04_sayfa590
+adb shell input swipe 540 1700 540 700 500; sleep 2; snap 05_sayfa590_asagi; dump 05_sayfa590_asagi
+kur 604; snap 06_ana_604; dump 06_ana_604
+dokun "s. 604"; sleep 9; gec; sleep 2; snap 07_sayfa604; dump 07_sayfa604
+for f in ezan kuran hatim; do adb exec-out run-as $P cat shared_prefs/$f.xml | grep -E "kaldigiSayfa|yerimleri|^604|^605|sayfa_duzeni|sayfalar" > ekranlar/kayit_$f.txt; done
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
+true
