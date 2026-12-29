@@ -1,0 +1,2 @@
+    <int name="sayfa_duzeni" value="2" />
+    <string name="yerimleri">591|86|3|1767000000000&#10;605|112|0|1767000000000</string>
