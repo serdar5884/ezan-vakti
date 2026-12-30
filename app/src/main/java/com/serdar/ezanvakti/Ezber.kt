@@ -67,6 +67,14 @@ object Ezber {
         return k.joinToString(" ")
     }
 
+    /** Tanınan kelimeler henüz bitmemiş Eûzü ya da besmele mi (sûre metnine geçilmemiş) */
+    fun girisSuruyor(k: List<String>, sure: Int): Boolean {
+        if (k.isEmpty()) return false
+        val h = k.joinToString("") { normal(it) }
+        fun bas(l: List<String>) = (1..l.size).any { benzer(h, l.take(it).joinToString("")) }
+        return bas(ISTIAZE) || (sure != 1 && sure != 9 && bas(BESMELE))
+    }
+
     fun kelimeler(s: String) = s.split(Regex("\\s+")).filter { it.isNotBlank() && normal(it).isNotEmpty() }
 
     /** Ses tanımanın sık karıştırdığı harf grupları: aralarındaki değişim yarım hata sayılır. */

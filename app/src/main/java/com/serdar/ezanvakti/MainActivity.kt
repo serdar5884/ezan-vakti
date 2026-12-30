@@ -8953,7 +8953,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun modelSonuc(d0: Duyulan, tempo: ArrayList<Float>?, imlec: Int = ezImlec): KuranHakem.UygulamaSonucu? {
         if (ezDurum.size != ezKelime.size || imlec !in ezKelime.indices || ezModelRefSure != ezberSure) return null
         val ref = ezModelRef ?: return null
-        val d = if (imlec == 0) KuranHakem.girisAyikla(d0, ezberSure) else d0
+        val d = if (imlec == 0 || (ezYeniOturum && ezDuzeltAcik())) KuranHakem.girisAyikla(d0, ezberSure) else d0
         if (d.yazi.isEmpty()) return null
         val a0 = ezAyetIdx[imlec]
         val refler = ArrayList<AyetRef>(); val esle = ArrayList<List<IntArray>>()
@@ -8974,10 +8974,17 @@ class MainActivity : Activity(), SensorEventListener {
         if (sira != ezModelSira || ezImlec >= ezKelime.size) { ezArtik = FloatArray(0); return }
         val duzelt = dinliyor && ezDuzeltAcik()
         var u: KuranHakem.UygulamaSonucu?
+        // Eûzü ya da besmele bitmeden susuldu: hata aranmaz, ses sonraki parçaya eklenir
+        if (duzelt && girisSuruyor(d)) { ezArtik = if (ses.size > Mel.SR * 12) FloatArray(0) else ses; ezBoya(emptyMap()); return }
         if (duzelt && ezDuzeltSonrasi) {
             // Hafızdan sonraki ilk okuma: nereden devam edildiği bulunur
             val b = duzeltBaslangic(d)
             if (b != null && b.kayma < 0 && b.sonuc.son <= -b.kayma) { ezArtik = FloatArray(0); ezBoya(emptyMap()); return }   // henüz geriden geliyor
+            // Hafızdan sonra okunan, bu yere hiç uymuyor: bir kez daha dinlenir, yine uymazsa hafız tekrar okur
+            if (b != null && b.sonuc.son > 0 && KelimeDuzelt.uymuyor(b.sonuc) && ++ezAnlasilmadi < 2) {
+                ezArtik = FloatArray(0); ezBoya(emptyMap())
+                ezberCanliTv?.text = "Hafızın okuduğu kelimeden devam edin"; return
+            }
             if (b != null && b.kayma > 0) duzeltildiSay(b.kayma)
             u = b?.sonuc?.let { if (b.kayma < 0) KelimeDuzelt.dilim(it, -b.kayma, it.son) else it }
             if (u != null && u.son > 0) ezDuzeltSonrasi = false
@@ -8988,7 +8995,7 @@ class MainActivity : Activity(), SensorEventListener {
             ezBoya(emptyMap())
             // Art arda iki okuma hiçbir yere uymadıysa okuyan başka bir yere geçmiştir
             if (duzelt) {
-                val g = if (ezImlec == 0) KuranHakem.girisAyikla(d, ezberSure) else d
+                val g = if (ezImlec == 0 || ezYeniOturum) KuranHakem.girisAyikla(d, ezberSure) else d
                 if (kalanHata(g, -1f) || (g.yazi.length > 6 && ++ezAnlasilmadi >= 2)) ezDuzelt(ezImlec)
             }
             return
@@ -9092,14 +9099,18 @@ class MainActivity : Activity(), SensorEventListener {
     private fun modelAra(d: Duyulan, sira: Int, ses: FloatArray) {
         if (!dinliyor || ezKayit == null) return
         if (ezDuzeltAcik()) {
+            if (girisSuruyor(d)) return
             val b = if (ezDuzeltSonrasi) duzeltBaslangic(d) else modelSonuc(d, null)?.let { KelimeDuzelt.Baslangic(0, it) }
             val u = b?.sonuc?.let { if (b.kayma < 0) KelimeDuzelt.dilim(it, -b.kayma, it.son) else it } ?: return
             if (u.son == 0) return
             val dur = duzeltDurum(u.durum, u.son, u.fazla)
             val x = KelimeDuzelt.ilkHata(dur, u.son, u.fazla)
             // Kesinleşen kelime hatasında okuyanın susması beklenmez
-            if (x >= 0 && KelimeDuzelt.kesin(dur, u.son, x)) { modelIsle(d, sira, ses); return }
             val bas = ezImlec + maxOf(0, b.kayma)
+            if (!(ezDuzeltSonrasi && KelimeDuzelt.uymuyor(b.sonuc)) && x >= 0) {
+                val once = ezAraSuphe; ezAraSuphe = if (KelimeDuzelt.olasi(dur, u.son, x)) bas + x else -1
+                if (KelimeDuzelt.kesin(dur, u.son, x) || (ezAraSuphe >= 0 && ezAraSuphe == once)) { modelIsle(d, sira, ses); return }
+            } else ezAraSuphe = -1
             val g = HashMap<Int, Int>()
             for (k in ezImlec until bas) g[k] = KelimeDuzelt.DUZELTILDI
             for (k in 0 until (if (x >= 0) x else u.son)) g[bas + k] = dur[k]
@@ -9119,6 +9130,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezDuzeltNo = 0
     private var ezDuzeltSonrasi = false     // hafızdan sonraki ilk okuma bekleniyor
     private var ezAnlasilmadi = 0           // art arda hiçbir yere uymayan okuma
+    private var ezAraSuphe = -1             // ara sonuçta hatalı görünen kelime (model)
     private var ezGoogleSuphe = -1          // canlı Google sonucunda hatalı görünen kelime
 
     private fun ezDuzeltAcik() = ezGizli && ezberMod == 0 && KelimeDuzelt.acik(this)
@@ -9154,7 +9166,16 @@ class MainActivity : Activity(), SensorEventListener {
         for (x in 0 until son) if (d[x] == 5 && hafizOkudu(ezImlec + x)) d[x] = KelimeDuzelt.DUZELTILDI
         // Arkasından fazladan kelime okunan kelimenin kendisi doğrudur, hata sonrakinin yerindedir
         for (x in fazla.keys) if (x < son && d[x] == 2) d[x] = 1
+        KelimeDuzelt.kisaAtlama(d, son) { ezSesDizisi(ezImlec + it) }
         return d
+    }
+
+    /** Yeni açılan dinlemede ya da sûre başında Eûzü / besmele hâlâ okunuyor mu */
+    private fun girisSuruyor(d: Duyulan): Boolean {
+        if (ezImlec != 0 && !ezYeniOturum) return false
+        val g = KuranHakem.girisAyikla(d, ezberSure).yazi
+        val bek = (ezImlec until minOf(ezKelime.size, ezImlec + 12)).joinToString("") { ezSesDizisi(it).orEmpty() }
+        return KuranHakem.girisSuruyor(g, ezberSure, bek)
     }
 
     /** Eşleşen son kelimeden (imleç + son) sonra duyulan sesler başka bir kelime mi */
@@ -9185,6 +9206,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun googleIsle(k: Karsilastirma) {
         ezGoogleSuphe = -1
         if (!dinliyor || !ezDuzeltAcik()) { ezIslendi(k); return }
+        if (ezImlec == 0 && Ezber.girisSuruyor(k.okunanKelimeler, ezberSure)) { ezBoya(emptyMap()); return }
         val d = duzeltDurum(k.durumlar, k.son)
         val x = KelimeDuzelt.ilkHata(d, k.son)
         val son = if (x >= 0) x else k.son
@@ -9195,9 +9217,10 @@ class MainActivity : Activity(), SensorEventListener {
     /** Canlı Google sonucu: aynı kelime art arda iki sonuçta hatalı görünürse beklenmeden durulur */
     private fun googleAra(k: Karsilastirma) {
         if (!dinliyor || !ezDuzeltAcik()) return
+        if (ezImlec == 0 && Ezber.girisSuruyor(k.okunanKelimeler, ezberSure)) { ezKismi = null; return }
         val d = duzeltDurum(k.durumlar, k.son)
         val x = KelimeDuzelt.ilkHata(d, k.son)
-        if (x < 0 || !KelimeDuzelt.kesin(d, k.son, x)) { ezGoogleSuphe = -1; return }
+        if (x < 0 || !KelimeDuzelt.olasi(d, k.son, x)) { ezGoogleSuphe = -1; return }
         if (ezGoogleSuphe != ezImlec + x) { ezGoogleSuphe = ezImlec + x; return }
         ezKismi = null; ezSonModel = false; googleIsle(k)
     }
@@ -9206,7 +9229,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ezDuzelt(w: Int) {
         if (!dinliyor || w !in ezKelime.indices) return
         val no = ++ezDuzeltNo
-        ezDuzeltiyor = true; ezAnlasilmadi = 0; ezGoogleSuphe = -1; ezDuzeltSay[w]++
+        ezDuzeltiyor = true; ezAnlasilmadi = 0; ezAraSuphe = -1; ezGoogleSuphe = -1; ezDuzeltSay[w]++
         ezKayit?.birak(); ezKayit = null; ezModelSira++; ezArtik = FloatArray(0)
         tanima?.let { runCatching { it.cancel(); it.destroy() } }; tanima = null; ezKismi = null
         if (Ezber.hataTitresim(this)) runCatching {

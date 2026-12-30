@@ -21,8 +21,23 @@ object KelimeDuzelt {
     fun ilkHata(durum: IntArray, son: Int, fazla: Map<Int, String> = emptyMap(), durakHata: List<Boolean> = emptyList()): Int =
         (0 until son).firstOrNull { durum[it] == 2 || durum[it] == 3 || durakHata.getOrElse(it) { false } || (it > 0 && fazla.containsKey(it - 1)) } ?: -1
 
-    /** Okuma sürerken gelen ara sonuçta hata kesin mi: sonraki kelime doğru duyuldu ya da arkasından en az iki kelime daha okundu */
-    fun kesin(durum: IntArray, son: Int, x: Int): Boolean = x in 0 until son && ((x + 1 < son && durum[x + 1] == 1) || x + 2 < son)
+    /**
+     * Tek başına "atlandı" görünen çok kısa kelime (min, lem, hüve) çoğu zaman komşusuna katılarak okunmuş ve duyulmamıştır:
+     * hata değil "duyulmadı" (5) sayılır. sesler(x): kelimenin beklenen okunuşu.
+     */
+    fun kisaAtlama(durum: IntArray, son: Int, sesler: (Int) -> String?) {
+        for (x in 0 until son) if (durum[x] == 3 && (x == 0 || durum[x - 1] == 1) && (x + 1 >= son || durum[x + 1] == 1) && (sesler(x)?.length ?: 99) <= 4) durum[x] = 5
+    }
+
+    /** Sonuç okunan yerle ilgisiz: kelimelerin yarısı bile tutmuyor */
+    fun uymuyor(u: KuranHakem.UygulamaSonucu): Boolean =
+        (0 until u.son).count { u.durum[it] == 1 && !u.durakHata.getOrElse(it) { false } } * 2 < u.son
+
+    /** Okuma sürerken gelen ara sonuçta hata kesin mi: arkasından en az iki kelime daha okundu ve ilki doğru duyuldu */
+    fun kesin(durum: IntArray, son: Int, x: Int): Boolean = x in 0 until son && x + 2 < son && durum[x + 1] == 1
+
+    /** Ara sonuçta hata olası: art arda iki ara sonuçta aynı kelime çıkarsa durulur */
+    fun olasi(durum: IntArray, son: Int, x: Int): Boolean = x in 0 until son && ((x + 1 < son && durum[x + 1] == 1) || x + 2 < son)
 
     /** Sonucun [bas, son) kelimeleri */
     fun dilim(u: KuranHakem.UygulamaSonucu, bas: Int, son: Int): KuranHakem.UygulamaSonucu {
@@ -73,7 +88,7 @@ object KelimeDuzelt {
         }
         val sifir = coz(0)
         var en = sifir?.let { Baslangic(0, it) }
-        var enPuan = maxOf(0, sifir?.let { puan(it) } ?: 0)
+        var enPuan = maxOf(0, sifir?.let { puan(it) } ?: 0)   // hiçbiri uymuyorsa 0 kalır
         for (k in kaymalar) {
             if (k == 0) continue
             val u = coz(k) ?: continue

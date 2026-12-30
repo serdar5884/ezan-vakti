@@ -605,6 +605,29 @@ object KuranHakem {
     private const val ISTIAZE = "ءَعُۥۥذُبِللَااهِمِنَششَيطَاانِررَجِۦۦم"
     private const val BESMELE = "بِسمِللَااهِررَحمَاانِررَحِۦۦم"
 
+    /** h, g'nin bir baş parçasına en çok ne kadar benziyor (en az işlem sayısı) */
+    private fun basMesafe(g: String, h: String): Int {
+        var en = h.length
+        var o = IntArray(h.length + 1) { it }
+        for (c in g) {
+            val s = IntArray(h.length + 1); s[0] = o[0] + 1
+            for (j in 1..h.length) s[j] = min(min(o[j] + 1, s[j - 1] + 1), o[j - 1] + if (c == h[j - 1]) 0 else 1)
+            o = s
+            if (o[h.length] < en) en = o[h.length]
+        }
+        return en
+    }
+
+    /**
+     * Girişi ayıklanmış duyulan, henüz bitmemiş Eûzü ya da besmele mi ("eûzü billâhi mine…")? Okuyan daha sûreye gelmemiştir.
+     * beklenen: okunacak yerin fonetik yazısı; duyulan ona daha çok benziyorsa giriş sayılmaz.
+     */
+    fun girisSuruyor(h: String, sure: Int, beklenen: String): Boolean {
+        if (h.isEmpty()) return true
+        val m = min(basMesafe(ISTIAZE, h), if (sure != 1 && sure != 9) basMesafe(BESMELE, h) else h.length)
+        return m <= h.length * 0.35 && m < basMesafe(beklenen.take(h.length + 20), h)
+    }
+
     /** Sure başında okunan Eûzü ve (Fâtiha ile Tevbe dışında) besmeleyi duyulandan çıkarır. */
     fun girisAyikla(d: Duyulan, sure: Int): Duyulan {
         var x = d
