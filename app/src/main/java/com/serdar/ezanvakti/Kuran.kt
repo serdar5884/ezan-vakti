@@ -495,10 +495,17 @@ object SesOnbellek {
 
     /** Arka planda indirip saklar */
     fun indir(ctx: Context, hafiz: String, sure: Int, ayet: Int): Boolean {
-        val f = dosya(ctx, hafiz, sure, ayet)
+        return indir(Mushaf.sesAdresi(hafiz, sure, ayet), dosya(ctx, hafiz, sure, ayet))
+    }
+
+    /** Hafızın başka kaynaktaki kaydı (kelime zamanları o dosyaya göredir): indirir, dosyayı döner; olmazsa null */
+    fun indirAdres(ctx: Context, klasor: String, adres: String, sure: Int, ayet: Int): File? =
+        dosya(ctx, klasor, sure, ayet).takeIf { indir(adres, it) }
+
+    private fun indir(adres: String, f: File): Boolean {
         if (f.exists() && f.length() > 1000) return true
         return runCatching {
-            val c = java.net.URL(Mushaf.sesAdresi(hafiz, sure, ayet)).openConnection() as java.net.HttpURLConnection
+            val c = java.net.URL(adres).openConnection() as java.net.HttpURLConnection
             c.connectTimeout = 10000; c.readTimeout = 30000
             try {
                 if (c.responseCode != 200) return false

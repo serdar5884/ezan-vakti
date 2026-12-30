@@ -116,8 +116,12 @@ class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviy
 
     fun durdur() { calisiyor = false; is_ = null }
 
+    /** Kaydı bırakır: yarım kalan konuşma işlenmez */
+    @Volatile private var birakildi = false
+    fun birak() { birakildi = true; durdur() }
+
     private fun dongu(k: AudioRecord) {
-        val b = KonusmaBolucu(parcaHazir, ara)
+        val b = KonusmaBolucu({ if (!birakildi) parcaHazir(it) }, { if (!birakildi) ara(it) })
         val kare = ShortArray(KonusmaBolucu.KARE)
         try {
             while (calisiyor) {
@@ -127,7 +131,7 @@ class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviy
                 val f = FloatArray(kare.size) { kare[it] / 32768f }
                 seviye(b.kare(f))
             }
-            b.bitir()
+            if (!birakildi) b.bitir()
         } finally {
             runCatching { k.stop() }; k.release()
         }

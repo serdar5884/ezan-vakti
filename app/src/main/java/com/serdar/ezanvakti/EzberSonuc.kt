@@ -19,7 +19,8 @@ class EzberHata(val grup: Int, val kelime: Int, val kelimeSon: Int, val tur: Tur
 /** Biten okumanın özeti: sayılar, çubuklar ve anlaşılır dille hatalar. Kur'an ezberi ve namaz duaları ortak kullanır. */
 class EzberSonuc(val kelimeler: List<String>, val grup: IntArray, val grupNo: List<Int>, val durum: IntArray,
                  val hatalar: List<EzberHata>, val degerlendirilen: Int, val dogru: Int, val duyulmayan: Int, val hatasizGrup: Int,
-                 val ezber: Int, val harf: Int, val tecvid: Int) {   // yüzdeler; -1 = ölçülmedi
+                 val ezber: Int, val harf: Int, val tecvid: Int,
+                 val yardim: Int = 0, val yardimGrup: Set<Int> = emptySet()) {   // hafızın okuyup düzelttiği kelime sayısı; ezber, harf, tecvid yüzdedir (-1 = ölçülmedi)
     val hatali get() = degerlendirilen - dogru
     val dogruluk get() = if (degerlendirilen > 0) dogru * 100 / degerlendirilen else 0
     val gercekHatalar get() = hatalar.filter { it.tur != EzberHata.Tur.NOT }
@@ -33,12 +34,14 @@ class EzberSonuc(val kelimeler: List<String>, val grup: IntArray, val grupNo: Li
         private val SOYLEYIS = setOf("letter", "vowel", "dropped", "added", "shadda")
 
         /**
-         * durum: 1 doğru, 2 hatalı, 3 atlandı, 5 duyulmadı, 0 ve 4 okunmadı.
+         * durum: 1 doğru, 2 hatalı, 3 atlandı, 5 duyulmadı, 6 hafız düzeltti (hata olarak gösterilmez), 0 ve 4 okunmadı.
+         * yardimli: okurken hafızın düzelttiği kelime (sonradan doğru okunmuş olabilir)
          * sayilan: kelime doğru hatırlandığı hâlde seçilen seviyede hata sayılan notları (yoksa null)
          * okunan: hatalı kelimede duyulanın ekrana yazılacak hâli
          */
         fun hesapla(kelimeler: List<String>, grup: IntArray, grupNo: List<Int>, durum: IntArray, modelli: Boolean,
-                    notlar: (Int) -> List<OkumaNotu>, sayilan: (Int) -> List<OkumaNotu>?, fazla: (Int) -> String?, okunan: (Int) -> String?): EzberSonuc {
+                    notlar: (Int) -> List<OkumaNotu>, sayilan: (Int) -> List<OkumaNotu>?, fazla: (Int) -> String?, okunan: (Int) -> String?,
+                    yardimli: (Int) -> Boolean = { false }): EzberSonuc {
             val h = ArrayList<EzberHata>(); val nt = ArrayList<EzberHata>()
             var deg = 0; var dogru = 0; var duyulmayan = 0; var hatirlanan = 0; var harfTemiz = 0; var tecvidTemiz = 0
             var w = 0
@@ -87,11 +90,12 @@ class EzberSonuc(val kelimeler: List<String>, val grup: IntArray, val grupNo: Li
             var temizGrup = 0
             for (g in grupNo.indices) {
                 val l = kelimeler.indices.filter { grup[it] == g }
-                if (l.isNotEmpty() && l.all { durum[it] == 1 && fazla(it) == null }) temizGrup++
+                if (l.isNotEmpty() && l.all { durum[it] == 1 && fazla(it) == null && !yardimli(it) }) temizGrup++
             }
             fun oran(a: Int, b: Int) = if (b > 0) a * 100 / b else -1
             return EzberSonuc(kelimeler, grup, grupNo, durum, h + nt, deg, dogru, duyulmayan, temizGrup,
-                oran(hatirlanan, deg), if (modelli) oran(harfTemiz, okunanSoz) else -1, if (modelli) oran(tecvidTemiz, okunanSoz) else -1)
+                oran(hatirlanan, deg), if (modelli) oran(harfTemiz, okunanSoz) else -1, if (modelli) oran(tecvidTemiz, okunanSoz) else -1,
+                kelimeler.indices.count { yardimli(it) }, kelimeler.indices.filter { yardimli(it) }.map { grup[it] }.toSet())
         }
 
         /** Vakıf işaretleri tek kelime gösterilirken yazılmaz */
