@@ -17,7 +17,7 @@ import kotlin.math.sqrt
 object Mel {
     const val SR = 16000
     private const val N_FFT = 400
-    private const val HOP = 160
+    const val HOP = 160
     const val N_MEL = 80
     private const val N_BIN = N_FFT / 2 + 1
 
@@ -48,8 +48,8 @@ object Mel {
         }
     }
 
-    /** ses: 16 kHz tek kanal [-1, 1]. Dönen: [80 * T] satır düzeninde (mel-bant, zaman), T = len / 160 */
-    fun hesapla(ses: FloatArray): Pair<FloatArray, Int> {
+    /** ses: 16 kHz tek kanal [-1, 1]. Dönen: [80 * T] satır düzeninde (mel-bant, zaman), T = len / adim. Adım küçültülürse ses, perdesi değişmeden yavaşlatılmış gibi olur. */
+    fun hesapla(ses: FloatArray, adim: Int = HOP): Pair<FloatArray, Int> {
         val pad = N_FFT / 2
         val n = ses.size
         val x = FloatArray(n + 2 * pad) { i ->
@@ -61,14 +61,14 @@ object Mel {
                 else -> ses[j]
             }
         }
-        val t = n / HOP
+        val t = n / adim
         val cikti = FloatArray(N_MEL * t)
         val guc = FloatArray(N_BIN)
         val kare = FloatArray(N_FFT)
         val sz = suzgec; val ct = cosT; val st = sinT; val w = pencere
         var enBuyuk = -100f
         for (f in 0 until t) {
-            val bas = f * HOP
+            val bas = f * adim
             for (i in 0 until N_FFT) kare[i] = x[bas + i] * w[i]
             for (k in 0 until N_BIN) {
                 var re = 0f; var im = 0f; val o = k * N_FFT

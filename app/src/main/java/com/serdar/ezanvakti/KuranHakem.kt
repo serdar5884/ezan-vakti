@@ -17,6 +17,9 @@ class KuranCozucu private constructor(private val env: ai.onnxruntime.OrtEnviron
         val SEMBOLLER = listOf("ء", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف",
             "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ا", "ۦ", "ۥ", "َ", "ُ", "ِ", "۪", "ـ", "ٲ", "ڇ", "ں", "۾", "ۜ", "ؙ")
         private const val ON = 0.4f   // eğitim kayıtları baştan ve sondan sessizlikle başlar
+        private const val HIZLI_HIZ = 9f      // saniyede bu kadar sesten sonrası hızlı okumadır
+        private const val AGIR_HIZ = 7.5f     // bunun altına inince olağan çözmeye dönülür
+        private const val HIZLI_ADIM = 100    // hızlı okumada mel adımı (olağanı 160): ses 1,6 kat yavaşlar
 
         fun ac(ctx: Context): KuranCozucu? = runCatching {
             if (!KuranModel.hazir(ctx)) return null
@@ -32,10 +35,34 @@ class KuranCozucu private constructor(private val env: ai.onnxruntime.OrtEnviron
 
     fun kapat() { runCatching { oturum.close() } }
 
+    @Volatile private var hizli = false   // son okuma hızlıydı: ses baştan yavaşlatılarak çözülür
+
+    /**
+     * Sesi çözer. Model ağır okuyuşla eğitildiğinden hızlı okumada (hadr) sesleri yutar ve doğru okunan kelimeler
+     * yanlış ya da atlanmış görünür: saniyedeki ses sayısı yüksekse ses, perdesi değişmeden yavaşlatılarak yeniden çözülür.
+     */
     fun coz(ses: FloatArray): Duyulan {
-        val lead = (Mel.SR * ON).toInt()
+        val d = coz(ses, if (hizli) HIZLI_ADIM else Mel.HOP)
+        val h = hiz(d)
+        if (hizli) { if (h in 0.1f..AGIR_HIZ) hizli = false; return d }
+        if (h < HIZLI_HIZ) return d
+        hizli = true
+        return coz(ses, HIZLI_ADIM)
+    }
+
+    /** Saniyede duyulan ses sayısı; çok kısa parçada ölçülmez (0) */
+    private fun hiz(d: Duyulan): Float {
+        if (d.yazi.length < 12) return 0f
+        val sure = d.zaman[d.yazi.length] - d.zaman[0]
+        return if (sure > 0.5f) d.yazi.length / sure else 0f
+    }
+
+    private fun coz(ses: FloatArray, istenen: Int): Duyulan {
+        // model en çok 3000 kare (olağan adımla 30 sn) alır: uzun parça sığacak kadar yavaşlatılır
+        val melAdim = min(Mel.HOP, max(istenen, ses.size / 2900 + 1))
+        val lead = (Mel.SR * ON).toInt() * melAdim / Mel.HOP; val on = lead / Mel.SR.toFloat()
         val x = FloatArray(ses.size + 2 * lead); System.arraycopy(ses, 0, x, lead, ses.size)
-        val (mel, tTum) = Mel.hesapla(x)
+        val (mel, tTum) = Mel.hesapla(x, melAdim)
         val t = min(3000, tTum / 2 * 2)
         val girdi = FloatArray(Mel.N_MEL * t)
         for (m in 0 until Mel.N_MEL) System.arraycopy(mel, m * tTum, girdi, m * t, t)
@@ -53,11 +80,11 @@ class KuranCozucu private constructor(private val env: ai.onnxruntime.OrtEnviron
                     for (i in 1 until satir.size) if (satir[i] > satir[en]) en = i
                     if (en != 0) son = f
                     if (en != onceki && en != 0) {
-                        sb.append(semboller[en - 1]); ol.add(exp(satir[en])); zm.add((f + 0.5f) * adim - ON)
+                        sb.append(semboller[en - 1]); ol.add(exp(satir[en])); zm.add((f + 0.5f) * adim - on)
                     }
                     onceki = en
                 }
-                zm.add(if (son >= 0) (son + 1) * adim - ON else 0f)
+                zm.add(if (son >= 0) (son + 1) * adim - on else 0f)
                 return Duyulan(sb.toString(), ol.toFloatArray(), zm.toFloatArray())
             }
         } finally { melT.close(); rT.close() }
@@ -218,7 +245,7 @@ object KuranHakem {
             when {
                 l.any { it.kural == "word" } -> 3
                 // ezberde kelime doğru hatırlanmışsa söyleyiş farkı hata değil nottur (mor gösterilir)
-                l.any { it.agir } && !iskeletYakin(p.ph.substring(p.aralik[w][0], p.aralik[w][1]), parca[w]) -> 2
+                l.any { it.agir } && !iskeletYakin(p.ph.substring(p.aralik[w][0], p.aralik[w][1]), parca[w]) && !tekrarli(p, w, parca[w]) -> 2
                 else -> 1
             }
         }
@@ -307,6 +334,14 @@ object KuranHakem {
         if (a.isEmpty()) return true
         val izin = if (a.length >= IZIN_ALTI) 2 else if (a.length >= IZIN_UC) 1 else 0
         return mesafe(a, b) <= izin
+    }
+
+    /** Kelime doğru okunmuş, arkasından kendisi ya da sonraki kelime iki kez okunmuş (tekrar hata değildir) */
+    private fun tekrarli(p: Pencere, w: Int, duy: String): Boolean {
+        val a = iskelet(p.ph.substring(p.aralik[w][0], p.aralik[w][1])); val b = iskelet(duy)
+        if (a.length < 2 || b.length < a.length + 2 || mesafe(a, b.substring(0, a.length)) > (if (a.length >= IZIN_ALTI) 1 else 0)) return false
+        val ek = b.substring(a.length)
+        return (w..w + 1).any { it < p.aralik.size && iskelet(p.ph.substring(p.aralik[it][0], p.aralik[it][1])).let { k -> k.length >= 2 && mesafe(k, ek) <= if (k.length >= IZIN_ALTI) 1 else 0 } }
     }
 
     /** Duyulan, beklenen kelimenin vakıf ya da yarım okunuşu olamayacak kadar başka mı (ünsüzlerin çoğu tutmuyor) */
