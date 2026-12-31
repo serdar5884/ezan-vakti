@@ -7476,6 +7476,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezGorunen = IntArray(0)
     private var ezSpan = arrayOfNulls<Array<Any>>(0)
     private var ezScroll: ScrollView? = null
+    private var ezHarf: HarfAcilis? = null          // okunan kelimeyi harf harf açar
     private var ezSayacTv: TextView? = null
     private var ezHataTv: TextView? = null
     private var ezAyetTv: TextView? = null          // alt çubukta çalışılan ayet
@@ -7648,7 +7649,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun ezberCiz(alan: LinearLayout) {
         // Önceki surenin metin görünümü yeni surenin kelimeleriyle boyanmasın (çökme sebebi)
-        ezberMetinTv = null; ezBoyutTvler = emptyList(); dinleYenile = null
+        ezberMetinTv = null; ezHarf = null; ezBoyutTvler = emptyList(); dinleYenile = null
         alan.removeAllViews()
         tanimaDurdur()
         // Üst bölüm (sekmeler, seçenekler, yazı boyutu) metinle birlikte kayar
@@ -7719,6 +7720,7 @@ class MainActivity : Activity(), SensorEventListener {
                 ezKirli = 0; ezBoya(emptyMap()); true
             }
         }
+        ezHarf = HarfAcilis(tv)
         ezberMetinTv = tv; ezBoyutTvler = ezBoyutTvler + (tv to 0)
         ezGorunen = IntArray(ezKelime.size) { -1 }; ezSpan = arrayOfNulls(ezKelime.size); ezKirli = 0
         val c = kart(16)
@@ -7830,6 +7832,7 @@ class MainActivity : Activity(), SensorEventListener {
             yenile()
             // Sayfa yeniden kurulmaz: ses ve mikrofon kesilmeden yalnız yazı büyür. Düğmeler metinle kaydığı için sayfa yerinde kalır
             ezSonDokunma = SystemClock.uptimeMillis()
+            ezHarf?.bitir()   // harflerin yeri değişiyor
             for ((tv, fark) in ezBoyutTvler) tv.textSize = (ayar.ezberYaziBoy + fark).toFloat()
         }
         kucult.setOnClickListener { degistir(-2) }; buyut.setOnClickListener { degistir(2) }
@@ -8038,7 +8041,8 @@ class MainActivity : Activity(), SensorEventListener {
                 ezGizli && !gozAt -> 0
                 else -> 6
             }
-            if (ezGorunen[i] == g) continue
+            val onceki = ezGorunen[i]
+            if (onceki == g) continue
             ezGorunen[i] = g
             ezSpan[i]?.forEach { sp.removeSpan(it) }
             val l: Array<Any> = when (g) {
@@ -8057,6 +8061,14 @@ class MainActivity : Activity(), SensorEventListener {
             }
             l.forEach { sp.setSpan(it, ezBas[i], ezBit[i], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             ezSpan[i] = l
+            // Gizli kelime okununca harf harf, soluktan nete açılır; elle atlanan (4) ve göz atılan kelimeler hemen görünür
+            fun renk(k: Int) = when (k) { 2 -> kirmizi; 5 -> VURGU; 9 -> Color.parseColor("#E0A21B"); 20 -> Color.parseColor("#9B6BDF"); else -> YAZI }
+            val acik = g == 1 || g == 2 || g == 5 || g == 9 || g == 20
+            when {
+                !acik -> ezHarf?.gizle(i)
+                onceki == 0 && d != 4 -> ezHarf?.ac(i, ezBas[i], ezBit[i], renk(g))
+                onceki > 0 -> ezHarf?.renk(i, ezBas[i], ezBit[i], renk(onceki), renk(g), yumusak = onceki == 5 && g == 1)
+            }
         }
         ezKirli = maxOf(0, ezImlec - 2); ezBoyaUst = maxOf(sonAcik, ezImlec)
     }
