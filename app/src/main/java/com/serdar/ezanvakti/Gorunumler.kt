@@ -546,13 +546,10 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     var izin: (Int) -> Boolean = { true }
     /** true: sayfa kaymaz, hafifçe yana giderek solar (yumuşak geçiş) */
     var yumusak = false
-    /** true: sayfa, kenarındaki sırt etrafında kitap yaprağı gibi döner */
-    var yaprak = false
-    private fun yaprakAyarla(h: View, dx: Float) {
-        if (h.cameraDistance < 8000 * d) h.cameraDistance = 9000 * d
-        h.pivotY = h.height / 2f
-        h.pivotX = if (dx > 0) h.width.toFloat() else 0f
-    }
+    /** Doluysa sayfa gerçek yaprak gibi kıvrılarak döner (yaprak geçişi) */
+    var kivrim: SayfaKivrim? = null
+    private var kivrimYon = 0
+    private var yut = false     // sayfa dönerken gelen dokunuş alınmaz
     private var hiz = android.view.VelocityTracker.obtain()
 
     /** İki parmakla büyütme/küçültme: bırakınca toplam oranla çağrılır (ör. yazı boyutunu ayarlamak için). Null ise kapalı. */
@@ -574,12 +571,14 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
 
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
         val h = hedef
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) yut = kivrim?.aktif == true
+        if (yut) return true
         val yk = yakinlastir
         if (yk != null && h != null) {
             if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN && !olcekModu) {
                 // İkinci parmak geldi: kaydırma ve dokunmalar iptal, yakınlaştırma başlar
                 olcekModu = true; olcek = 1f; surukle = false; karar = true
-                h.animate().cancel(); h.translationX = 0f; h.rotationY = 0f; h.alpha = 1f
+                kivrim?.iptal(); h.animate().cancel(); h.translationX = 0f; h.alpha = 1f
                 val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
                 super.dispatchTouchEvent(iptal); iptal.recycle()
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -612,16 +611,15 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                         val iptal = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
                         super.dispatchTouchEvent(iptal); iptal.recycle()
                         parent?.requestDisallowInterceptTouchEvent(true)
+                        kivrimYon = if (dx > 0) 1 else -1
+                        kivrim?.basla(kivrimYon, e.y, izin(kivrimYon))
                     }
                 }
                 if (surukle && h != null) {
                     val yon = if (dx > 0) 1 else -1
-                    if (yaprak) {
-                        yaprakAyarla(h, dx)
-                        val o = (dx / width.coerceAtLeast(1)).coerceIn(-1f, 1f)
-                        h.rotationY = o * (if (izin(yon)) 90f else 12f)
-                        h.alpha = 1f - kotlin.math.abs(o) * 0.25f
-                    } else if (yumusak) {
+                    val kv = kivrim
+                    if (kv != null) kv.surukle(dx)
+                    else if (yumusak) {
                         h.translationX = dx * (if (izin(yon)) 0.3f else 0.1f)
                         h.alpha = (1f - kotlin.math.abs(dx) / width.coerceAtLeast(1) * 1.8f).coerceIn(0.25f, 1f)
                     } else h.translationX = if (izin(yon)) dx else dx * 0.25f
@@ -637,14 +635,11 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
                     val yon = if (dx > 0) 1 else -1
                     val gec = e.actionMasked == android.view.MotionEvent.ACTION_UP && izin(yon) &&
                         (kotlin.math.abs(dx) > w * 0.22f || (kotlin.math.abs(vx) > 700 * d && vx * dx > 0))
-                    if (gec && yaprak) {
-                        yaprakAyarla(h, dx)
-                        h.animate().rotationY(yon * 90f).alpha(0.7f).setDuration(170)
-                            .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f))
-                            .withEndAction { h.rotationY = 0f; h.alpha = 1f; kaydir(yon) }.start()
-                    } else if (yaprak) {
-                        h.animate().rotationY(0f).alpha(1f).setDuration(220)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+                    val kv = kivrim
+                    if (kv != null) {
+                        // Yön ilk harekette belirlenir; parmak geri dönerse yaprak yerine yatar
+                        val y = kivrimYon
+                        kv.birak(gec && yon == y && vx * y > -300 * d, vx) { kaydir(y) }
                     } else if (gec && yumusak) {
                         h.animate().alpha(0f).translationX(yon * 40 * d).setDuration(150)
                             .setInterpolator(android.view.animation.AccelerateInterpolator())
