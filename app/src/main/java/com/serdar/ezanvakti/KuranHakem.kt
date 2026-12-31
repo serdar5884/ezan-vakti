@@ -73,19 +73,19 @@ class KuranCozucu private constructor(private val env: ai.onnxruntime.OrtEnviron
                 @Suppress("UNCHECKED_CAST")
                 val lp = (r[0].value as Array<Array<FloatArray>>)[0]
                 val adim = x.size.toFloat() / Mel.SR / lp.size
-                val sb = StringBuilder(); val ol = ArrayList<Float>(); val zm = ArrayList<Float>()
+                val sb = StringBuilder(); val ol = ArrayList<Float>(); val zm = ArrayList<Float>(); val kr = ArrayList<Int>()
                 var onceki = 0; var son = -1
                 for (f in lp.indices) {
                     val satir = lp[f]; var en = 0
                     for (i in 1 until satir.size) if (satir[i] > satir[en]) en = i
                     if (en != 0) son = f
                     if (en != onceki && en != 0) {
-                        sb.append(semboller[en - 1]); ol.add(exp(satir[en])); zm.add((f + 0.5f) * adim - on)
+                        sb.append(semboller[en - 1]); ol.add(exp(satir[en])); kr.add(f); zm.add((f + 0.5f) * adim - on)
                     }
                     onceki = en
                 }
                 zm.add(if (son >= 0) (son + 1) * adim - on else 0f)
-                return Duyulan(sb.toString(), ol.toFloatArray(), zm.toFloatArray())
+                return Duyulan(sb.toString(), ol.toFloatArray(), zm.toFloatArray(), SesKaniti(lp, kr.toIntArray()))
             }
         } finally { melT.close(); rT.close() }
     }
@@ -101,7 +101,8 @@ class Birim(val s: Int, val e: Int, val tur: Int, val kelime: Int, val hedef: In
  * kolay = ezberin "Tecvidli kolay" seviyesinde de hata sayılır (yanlış harf, hareke, şedde, yapılmayan med, çok kısa med…);
  * false ise yalnız "Tecvidli zor"da sayılır (gunne, kalkale, biraz kısa med, fazladan ses gibi).
  */
-class OkumaNotu(val kelime: Int, val kural: String, val agir: Boolean, val mesaj: String, val kolay: Boolean = true)
+class OkumaNotu(val kelime: Int, val kural: String, val agir: Boolean, val mesaj: String, val kolay: Boolean = true,
+                val fark: Float = Float.MAX_VALUE)   // duyulan okunuş sese beklenenden ne kadar daha çok uyuyor (log); küçükse model kararsızdır
 
 object Fonetik {
     const val DOSYA = "kuran_fonetik.tsv.gz"
@@ -142,6 +143,7 @@ object KuranHakem {
     private const val HAREKE = "َُِ"
     private const val ONSET = 3
     private const val DURAK = 0.7f    // bu kadar sessizlik vakıf sayılır (sn)
+    private const val KANIT = 8f     // harf notu için duyulanın beklenenden en az bu kadar daha olası olması gerekir (log)
     var ATLAMA = 3; var UZATMA = 1   // hizalama maliyetleri (değiştirme 4 üzerinden)
     val TURLER = listOf("madd", "qalqalah", "ikhfa", "iqlab", "ghunnah", "idgham_ghunnah", "shadda", "idgham")
     // kural kodu (1'den) → (kabul edilen hareke sayıları, Türkçe adı)
@@ -221,8 +223,7 @@ object KuranHakem {
         var bitis = 1
         for (i in 1..n) if (sonSutun[i] <= sonSutun[bitis]) bitis = i
         val j0 = if (bitis == 0) m0 else sonBas[bitis]
-        val d = if (j0 <= 0) d0 else Duyulan(h0.substring(j0), d0.olasilik.copyOfRange(min(j0, d0.olasilik.size), d0.olasilik.size),
-            d0.zaman.copyOfRange(min(j0, d0.zaman.size), d0.zaman.size))
+        val d = if (j0 <= 0) d0 else d0.sondan(j0)
         val h = d.yazi; val m = h.length
         if (m == 0) return Sonuc(0, IntArray(0), emptyList(), emptyList())
         // bitiş bir kelimenin ortasındaysa: yarısından çoğu okunduysa kelime okunmuş sayılır
@@ -237,7 +238,7 @@ object KuranHakem {
         val ref = p.ph.substring(0, kesP)
         val ara = p.aralik.subList(0, k)
         val bir = p.birimler.filter { it.e <= kesP && it.kelime < k }
-        val notlar = dinle(ref, ara, bir, h, d.olasilik, d.zaman, tempo)
+        val notlar = dinle(ref, ara, bir, h, d.olasilik, d.zaman, tempo, kanit = d.kanit)
         val sinir = sinirlar(ref, h)
         val parca = (0 until k).map { w -> h.substring(sinir[p.aralik[w][0]].coerceIn(0, m), sinir[p.aralik[w][1]].coerceIn(0, m)) }
         val durum = IntArray(k) { w ->
@@ -259,7 +260,8 @@ object KuranHakem {
                 j in 1 until m && j < d.zaman.size && d.zaman[j] - d.zaman[j - 1] >= DURAK
             }
         }
-        val ayiklanmis = notlar.mapIndexed { w, l -> if (durak[w]) l.filter { it.kural == "word" } else l }
+        // kelime doğruysa modelin kararsız kaldığı harf, hareke ve şedde farkı yazılmaz (doğru okuyana haksız uyarı olmasın)
+        val ayiklanmis = notlar.mapIndexed { w, l -> if (durak[w]) l.filter { it.kural == "word" } else if (durum[w] == 1) l.filter { it.fark >= KANIT } else l }
         val durakHata = BooleanArray(k) { w -> durak[w] && durum[w] == 2 && baskaKelime(p.ph.substring(p.aralik[w][0], p.aralik[w][1]), parca[w]) }
         for (w in 0 until k) if (durak[w] && durum[w] == 2) durum[w] = 1
         val bit = FloatArray(k) { w -> val j = sinir[p.aralik[w][1]].coerceIn(0, d.zaman.size - 1); d.zaman[j] }
@@ -448,7 +450,7 @@ object KuranHakem {
      * Emin olunmayan seslerdeki (olasılık < 0,3; açık hatada < 0,7) notlar verilmez.
      */
     fun dinle(ref: String, ara: List<IntArray>, bir: List<Birim>, h: String, ol: FloatArray, z: FloatArray,
-              tempo: ArrayList<Float>?, enAz: Float = 0.3f, enAzCeli: Float = 0.7f): List<List<OkumaNotu>> {
+              tempo: ArrayList<Float>?, enAz: Float = 0.3f, enAzCeli: Float = 0.7f, kanit: SesKaniti? = null): List<List<OkumaNotu>> {
         val b = sinirlar(ref, h)
         val notlar = List(ara.size) { ArrayList<OkumaNotu>() }
         val kapsandi = BooleanArray(ref.length)
@@ -459,9 +461,19 @@ object KuranHakem {
             for (i in a until e) if (ol[i] < esik) return false
             return true
         }
-        fun ekle(w: Int, kural: String, agir: Boolean, hs: Int, he: Int, mesaj: String, kolay: Boolean = true) {
+        /** Duyulanın [a, b) sesleri, onların yerine bek okunmuş olmasından ne kadar daha olası (çevredeki 3'er sesle birlikte ölçülür) */
+        fun fark(a: Int, b: Int, bek: String): Float {
+            val k = kanit ?: return Float.MAX_VALUE
+            val s = max(0, a - 3); val e = min(h.length, b + 3)
+            if (s >= e || e > k.kare.size) return Float.MAX_VALUE
+            val ilk = if (s > 0) k.kare[s - 1] + 1 else 0
+            val son = if (e < k.kare.size) k.kare[e] else min(k.lp.size, k.kare[e - 1] + 6)
+            fun dizi(x: String) = IntArray(x.length) { KuranCozucu.SEMBOLLER.indexOf(x[it].toString()) + 1 }
+            return k.puan(dizi(h.substring(s, e)), ilk, son) - k.puan(dizi(h.substring(s, a) + bek + h.substring(b, e)), ilk, son)
+        }
+        fun ekle(w: Int, kural: String, agir: Boolean, hs: Int, he: Int, mesaj: String, kolay: Boolean = true, fark: Float = Float.MAX_VALUE) {
             if (!emin(hs, he)) return
-            notlar[w].add(OkumaNotu(w, kural, agir, mesaj, kolay))
+            notlar[w].add(OkumaNotu(w, kural, agir, mesaj, kolay, fark))
         }
         fun kelimeAt(i: Int): Int { for ((k, r) in ara.withIndex()) if (i >= r[0] && i < r[1]) return k; return ara.size - 1 }
         fun fazlaNun(u: Birim, hs: Int, he: Int) =
@@ -499,7 +511,8 @@ object KuranHakem {
                     val (izin, ad) = MEDLER[u.kural - 1]
                     val yakin = izin.minByOrNull { abs(it - n) } ?: 2
                     medGorulen.getOrPut(u.kural) { ArrayList() }.add(u.kelime to sembol)
-                    if (n == 0 && u.kural != LIN && u.kural != LIN_H) ekle(u.kelime, "madd", true, hs, he, "$ad yapılmadı: ses uzatılmalı")
+                    if (n == 0 && u.kural != LIN && u.kural != LIN_H) ekle(u.kelime, "madd", true, hs, he, "$ad yapılmadı: ses uzatılmalı",
+                        fark = if (he >= hs) fark(hs, he, u.harf.toString().repeat(2)) else Float.MAX_VALUE)
                     else if (abs(n - yakin) > 1 && emin(hs, he)) {
                         val ist = if (u.hedef in izin) u.hedef else yakin
                         // kolayda 3 harekeye kadar sapma hoş görülür (ör. 6 yerine 2 hata, 4 ya da 5 yerine 2 kabul)
@@ -526,9 +539,9 @@ object KuranHakem {
                     else if (n < u.hedef) ekle(u.kelime, TURLER[u.tur], false, hs, he, if (u.tur == 4) "Gunne kısa: genizden 2 hareke tutulmalı" else "Gunneli idğam: gunne eksik", false)
                 }
                 "shadda", "idgham" -> {
-                    val (n, _, _) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
+                    val (n, rs, re) = dizi(h, max(0, hs - 1), min(h.length, he + 1), u.harf)
                     if (u.tur == 7 && fazlaNun(u, hs, he)) ekle(u.kelime, "idgham", false, hs, he, "İdğam: nun okundu, ${u.harf} harfine katılmalı")
-                    else if (n == 1) ekle(u.kelime, "shadda", true, hs, he, "${u.harf} üzerindeki şedde okunmadı")
+                    else if (n == 1) ekle(u.kelime, "shadda", true, hs, he, "${u.harf} üzerindeki şedde okunmadı", fark = fark(rs, re, u.harf.toString().repeat(2)))
                 }
             }
         }
@@ -547,10 +560,10 @@ object KuranHakem {
             if (!emin(o.j1, o.j2, enAzCeli)) continue
             when {
                 o.tur == 'r' && ec.length == 1 && gc.length == 1 && ec[0] in HAREKE && gc[0] in HAREKE ->
-                    notlar[w].add(OkumaNotu(w, "vowel", true, "Hareke yanlış\nOlması gereken: ${HAREKE_ADI[ec[0]]}\nSenin okuduğun: ${HAREKE_ADI[gc[0]]}"))
-                o.tur == 'r' -> notlar[w].add(OkumaNotu(w, "letter", true, "Yanlış okundu\nOlması gereken: ${ar(bek)}\nSenin okuduğun: ${ar(got)}"))
+                    notlar[w].add(OkumaNotu(w, "vowel", true, "Hareke yanlış\nOlması gereken: ${HAREKE_ADI[ec[0]]}\nSenin okuduğun: ${HAREKE_ADI[gc[0]]}", fark = fark(o.j1, o.j2, bek)))
+                o.tur == 'r' -> notlar[w].add(OkumaNotu(w, "letter", true, "Yanlış okundu\nOlması gereken: ${ar(bek)}\nSenin okuduğun: ${ar(got)}", fark = fark(o.j1, o.j2, bek)))
                 o.tur == 'd' -> { if (bek.length == 1 && (bek[0] in UZUN || bek[0] in HAREKE)) continue
-                    notlar[w].add(OkumaNotu(w, "dropped", true, "Okunmayan ses: ${ar(bek)}")) }
+                    notlar[w].add(OkumaNotu(w, "dropped", true, "Okunmayan ses: ${ar(bek)}", fark = fark(o.j1, o.j2, bek))) }
                 o.tur == 'i' -> {
                     if (o.i1 == 0 || o.i1 == ref.length) continue
                     if (got.all { it in UZUN }) { if (got.length >= 2) notlar[w].add(OkumaNotu(w, "madd_added", false, "Med olmayan yerde ses uzatıldı", false)); continue }
@@ -682,8 +695,7 @@ object KuranHakem {
             var en = 0
             for (j in 0..m) if (onceki[j] < onceki[en]) en = j
             if (en == 0 || onceki[en] > g.length * 0.3) continue
-            x = Duyulan(h.substring(en), x.olasilik.copyOfRange(min(en, x.olasilik.size), x.olasilik.size),
-                x.zaman.copyOfRange(min(en, x.zaman.size), x.zaman.size))
+            x = x.sondan(en)
         }
         return x
     }

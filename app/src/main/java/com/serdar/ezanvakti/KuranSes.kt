@@ -90,7 +90,41 @@ object Mel {
 }
 
 /** Modelin duyduğu: Kur'an fonetik yazısı, her sembolün olasılığı ve zamanı (sn; sonda son sesin bitişi). */
-class Duyulan(val yazi: String, val olasilik: FloatArray, val zaman: FloatArray)
+class Duyulan(val yazi: String, val olasilik: FloatArray, val zaman: FloatArray, val kanit: SesKaniti? = null) {
+    /** Baştaki n ses atılmış hâli */
+    fun sondan(n: Int) = Duyulan(yazi.substring(n), olasilik.copyOfRange(min(n, olasilik.size), olasilik.size),
+        zaman.copyOfRange(min(n, zaman.size), zaman.size), kanit?.let { SesKaniti(it.lp, it.kare.copyOfRange(min(n, it.kare.size), it.kare.size)) })
+}
+
+/**
+ * Modelin her karedeki bütün ses olasılıkları (log; 0 = CTC boşluğu) ve duyulan her sesin karesi.
+ * Bir yer için iki okunuştan hangisinin sese ne kadar daha çok uyduğu buradan ölçülür.
+ */
+class SesKaniti(val lp: Array<FloatArray>, val kare: IntArray) {
+    /** lp'nin [a, b) karelerinde bu ses dizisinin okunmuş olmasının log olasılığı (CTC ileri yönlü toplam) */
+    fun puan(dizi: IntArray, a: Int, b: Int): Float {
+        val s = IntArray(dizi.size * 2 + 1) { if (it % 2 == 0) 0 else dizi[it / 2] }
+        var o = FloatArray(s.size) { Float.NEGATIVE_INFINITY }
+        o[0] = lp[a][0]; if (s.size > 1) o[1] = lp[a][s[1]]
+        for (t in a + 1 until b) {
+            val y = FloatArray(s.size)
+            for (i in s.indices) {
+                var v = o[i]
+                if (i > 0) v = topla(v, o[i - 1])
+                if (i > 1 && s[i] != 0 && s[i] != s[i - 2]) v = topla(v, o[i - 2])
+                y[i] = v + lp[t][s[i]]
+            }
+            o = y
+        }
+        return if (s.size > 1) topla(o[s.size - 1], o[s.size - 2]) else o[0]
+    }
+
+    private fun topla(a: Float, b: Float): Float {
+        if (a == Float.NEGATIVE_INFINITY) return b
+        if (b == Float.NEGATIVE_INFINITY) return a
+        return max(a, b) + kotlin.math.ln(1f + kotlin.math.exp(-kotlin.math.abs(a - b)))
+    }
+}
 
 /** Mikrofonu kendisi dinler; sessizlikte (ya da 20 sn'de) konuşma parçasını verir. */
 class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviye: (Float) -> Unit = {},
