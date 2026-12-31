@@ -96,6 +96,8 @@ class Duyulan(val yazi: String, val olasilik: FloatArray, val zaman: FloatArray)
 class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviye: (Float) -> Unit = {},
                  private val ara: (FloatArray) -> Unit = {}) {   // konuşma sürerken ~2 sn'de bir o ana kadarki ses
     @Volatile private var calisiyor = false
+    /** Şu an konuşma duyuluyor mu */
+    @Volatile var konusuyor = false; private set
     private var is_: Thread? = null
 
     @SuppressLint("MissingPermission")
@@ -129,7 +131,8 @@ class KuranKayit(private val parcaHazir: (FloatArray) -> Unit, private val seviy
                 while (okunan < kare.size && calisiyor) { val r = k.read(kare, okunan, kare.size - okunan); if (r <= 0) break; okunan += r }
                 if (okunan < kare.size) break
                 val f = FloatArray(kare.size) { kare[it] / 32768f }
-                seviye(b.kare(f))
+                val r = b.kare(f); konusuyor = b.konusma
+                seviye(r)
             }
             if (!birakildi) b.bitir()
         } finally {
@@ -154,7 +157,8 @@ class KonusmaBolucu(private val parcaHazir: (FloatArray) -> Unit, private val ar
     private val enerji = ArrayList<Float>()
     private val onceki = ArrayDeque<FloatArray>()  // konuşmadan önceki 300 ms
     private var taban = -1f; private var tepe = 0f
-    private var konusma = false; private var sessiz = 0; private var sesli = 0; private var sonAra = 0
+    var konusma = false; private set
+    private var sessiz = 0; private var sesli = 0; private var sonAra = 0
 
     /** Bir kare işler; ses seviyesini (RMS) döner. */
     fun kare(f: FloatArray): Float {

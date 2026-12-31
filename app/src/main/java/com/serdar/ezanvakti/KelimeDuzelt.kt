@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * "Hafız düzeltsin": ezberden okurken yanlış, atlanan ya da fazladan okunan kelimede takip durur, seçili hafız
- * o kelimeyi ve sonrakini okur, sonra takip sürer. Harf, hareke ve tecvid farkları okumayı durdurmaz, sonuçta gösterilir.
+ * önceki, hatalı ve sonraki kelimeyi okur, sonra takip sürer. Birkaç saniye devam edilmezse ardından gelen 2 kelime de okunur. Harf, hareke ve tecvid farkları okumayı durdurmaz, sonuçta gösterilir.
  * Karar kuralları burada, ekran ve ses akışı MainActivity'dedir.
  */
 object KelimeDuzelt {
@@ -12,6 +12,15 @@ object KelimeDuzelt {
     const val DUZELTILDI = 6
     /** Aynı kelimede en çok bu kadar durulur: tanıma hatası okuyanı bir kelimede tutmasın */
     const val EN_COK = 2
+    /** Hafız okuduktan sonra bu kadar ses çıkmazsa sonraki kelimeler de okunur (ms) */
+    const val BEKLEME = 4000L
+    /** Devam edilemeyince okunan kelime sayısı */
+    const val EK = 2
+
+    /** Çalınacak kayıt parçaları: art arda kelimeler ayet ayet ayrılır → [ayet sırası, ayetteki ilk ve son kelime (1'den)] */
+    fun parcalar(ilk: Int, son: Int, ayetIdx: IntArray, ayetBas: IntArray): List<IntArray> =
+        (ilk..son).filter { it in ayetIdx.indices }.groupBy { ayetIdx[it] }.toSortedMap()
+            .map { (a, l) -> intArrayOf(a, l.first() - ayetBas[a] + 1, l.last() - ayetBas[a] + 1) }
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences("ezber", Context.MODE_PRIVATE)
     fun acik(ctx: Context) = sp(ctx).getBoolean("hafizDuzelt", false)
@@ -79,13 +88,15 @@ object KelimeDuzelt {
     /**
      * Hafız okuduktan sonra okuyan aynı kelimeden, sonrakinden, hafızın bıraktığı yerden ya da biraz geriden (âyet başından)
      * başlayabilir. Verilen kaymalar içinden duyulana en iyi uyan seçilir; hiçbiri uymuyorsa imlecin yeri kalır.
-     * coz(kayma): imleç + kayma kelimesinden başlayarak değerlendirme.
+     * coz(kayma): imleç + kayma kelimesinden başlayarak değerlendirme. beklenen(kayma, n): oradaki n kelimenin okunuşu.
      */
-    fun baslangic(kaymalar: List<Int>, d: Duyulan, coz: (Int) -> KuranHakem.UygulamaSonucu?): Baslangic? {
+    fun baslangic(kaymalar: List<Int>, d: Duyulan, beklenen: (Int, Int) -> String, coz: (Int) -> KuranHakem.UygulamaSonucu?): Baslangic? {
         fun puan(u: KuranHakem.UygulamaSonucu): Int {
             val dogru = (0 until u.son).count { u.durum[it] == 1 && !u.durakHata.getOrElse(it) { false } }
             return dogru - 2 * (u.son - dogru) - 2 * u.fazla.size
         }
+        // Benzer kelimelerde (lem yelid / ve lem yûled) puan eşitse beklenen okunuşu duyulana en yakın yer seçilir
+        fun fark(b: Baslangic) = KuranHakem.sesMesafe(beklenen(b.kayma, b.sonuc.son), d.yazi)
         val sifir = coz(0)
         var en = sifir?.let { Baslangic(0, it) }
         var enPuan = maxOf(0, sifir?.let { puan(it) } ?: 0)   // hiçbiri uymuyorsa 0 kalır
@@ -99,7 +110,8 @@ object KelimeDuzelt {
                 if (KuranHakem.iskelet(sonrasi(d, -1f, t)).length >= 2) continue
             }
             val p = puan(u)
-            if (p > enPuan) { enPuan = p; en = Baslangic(k, u) }
+            val e = en
+            if (p > enPuan || (p == enPuan && p > 0 && e != null && fark(Baslangic(k, u)) < fark(e))) { enPuan = p; en = Baslangic(k, u) }
         }
         return en
     }

@@ -8579,7 +8579,7 @@ class MainActivity : Activity(), SensorEventListener {
         val bolumlu = Build.VERSION.SDK_INT >= 33
         t.setRecognitionListener(object : android.speech.RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() { ezSonSes = SystemClock.uptimeMillis() }
             override fun onRmsChanged(r: Float) { mikDugme?.let { val o = 1.04f + (r.coerceIn(0f, 10f) / 70f); it.scaleX = o; it.scaleY = o } }
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() {}
@@ -8587,7 +8587,7 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onPartialResults(p: Bundle?) {
                 if (tanima !== t || !dinliyor) return
                 val m = p?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
-                ezHataDenemesi = 0
+                ezHataDenemesi = 0; ezSonSes = SystemClock.uptimeMillis()
                 ezberCanliTv?.text = m
                 val mt = ezTemiz(m)
                 val yeni = Ezber.karsilastir(pencere(Ezber.kelimeler(mt).size), mt, false)
@@ -9129,6 +9129,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var ezDuzeltiyor = false        // hafız okuyor, mikrofon kapalı
     private var ezDuzeltNo = 0
     private var ezDuzeltSonrasi = false     // hafızdan sonraki ilk okuma bekleniyor
+    private var ezHafizBas = -1; private var ezHafizSon = -1   // hafızın son okuduğu kelimeler
+    private var ezEkOkundu = false          // bu duruşta sonraki 2 kelime de okundu
+    private var ezSonSes = 0L               // hafızdan sonra okuyanın son duyulduğu an
     private var ezAnlasilmadi = 0           // art arda hiçbir yere uymayan okuma
     private var ezAraSuphe = -1             // ara sonuçta hatalı görünen kelime (model)
     private var ezGoogleSuphe = -1          // canlı Google sonucunda hatalı görünen kelime
@@ -9146,7 +9149,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (acik) {
             k.addView(ezCip("Hafız: ${hafizAdi()}  ›") { hafizSec { ezberCiz(alan) } }.apply { contentDescription = "Düzeltecek hafızı seç: ${hafizAdi()}" },
                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
-            k.addView(yazi("Yanlış kelimede takip durur, telefon titrer, hafız o kelimeyi ve sonrakini okur, sonra siz devam edersiniz. Harf ve tecvid hataları okumayı durdurmaz, sonuçta gösterilir." +
+            k.addView(yazi("Yanlış kelimede takip durur, telefon titrer, hafız önceki, hatalı ve sonraki kelimeyi okur, sonra siz devam edersiniz. Birkaç saniye devam edemezseniz ardından gelen 2 kelimeyi de okur. Harf ve tecvid hataları okumayı durdurmaz, sonuçta gösterilir." +
                 if (KelimeSes.zamaniVar(ayar.hafiz)) "" else "\nBu hafızın kaydı kelime kelime ayrılmamış, düzeltmeyi Saad el-Gâmidî okur.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 6))
         }
         return k
@@ -9163,6 +9166,9 @@ class MainActivity : Activity(), SensorEventListener {
     /** Yeni açılan dinlemede baştaki duyulmayan kelimeler hata değildir; hafızın az önce okuduğu kelimeyse düzeltilmiş sayılır */
     private fun duzeltDurum(durum: IntArray, son: Int, fazla: Map<Int, String> = emptyMap()): IntArray {
         val d = if (ezYeniOturum) Ezber.basKayipAyikla(durum, son).copyOf() else durum.copyOf()
+        // Hafızın okuduğu kelimelerin ardından devam edildi: baştaki atlananlar hata değildir
+        val b = (0 until son).firstOrNull { d[it] != 3 } ?: 0
+        if (b > 0 && d[b] == 1 && (0 until b).all { hafizOkudu(ezImlec + it) }) for (x in 0 until b) d[x] = KelimeDuzelt.DUZELTILDI
         for (x in 0 until son) if (d[x] == 5 && hafizOkudu(ezImlec + x)) d[x] = KelimeDuzelt.DUZELTILDI
         // Arkasından fazladan kelime okunan kelimenin kendisi doğrudur, hata sonrakinin yerindedir
         for (x in fazla.keys) if (x < son && d[x] == 2) d[x] = 1
@@ -9185,18 +9191,18 @@ class MainActivity : Activity(), SensorEventListener {
         val ek = if (sonParca != null) ezSesDizisi(w - 1)?.let { KelimeDuzelt.kuyruk(it, sonParca) }.orEmpty() else ""
         return KelimeDuzelt.kalanHata(ek + KelimeDuzelt.sonrasi(d, bas), sonraki, (w - 3 until w).filter { it >= 0 }.mapNotNull { ezSesDizisi(it) })
     }
-    private fun hafizOkudu(w: Int) = ezDuzeltSay.getOrElse(w) { 0 } > 0 || ezDuzeltSay.getOrElse(w - 1) { 0 } > 0
+    private fun hafizOkudu(w: Int) = ezDuzeltSay.getOrElse(w) { 0 } > 0 || (ezDuzeltSonrasi && w in ezHafizBas..ezHafizSon)
 
-    /** Hafızdan sonra okuyanın başladığı yer: kelimenin kendisi, sonraki ikisi, birkaç kelime gerisi ya da âyet başı */
+    /** Hafızdan sonra okuyanın başladığı yer: kelimenin kendisi, hafızın okuduğu sonraki kelimeler, birkaç kelime gerisi ya da âyet başı */
     private fun duzeltBaslangic(d: Duyulan): KelimeDuzelt.Baslangic? {
         if (ezImlec !in ezKelime.indices) return null
         val l = ArrayList<Int>()
         // İleriye yalnız hafızın okuduğu kelimeler kadar geçilir
-        for (k in 1..2) if (ezImlec + k < ezKelime.size && hafizOkudu(ezImlec + k - 1)) l.add(k) else break
+        for (k in 1..4) if (ezImlec + k < ezKelime.size && hafizOkudu(ezImlec + k - 1)) l.add(k) else break
         for (k in 1..4) if (ezImlec - k >= 0) l.add(-k)
         val ab = ezAyetBas[ezAyetIdx[ezImlec]] - ezImlec
         if (ab in -40..-5) l.add(ab)
-        return KelimeDuzelt.baslangic(l, d) { k -> modelSonuc(d, null, ezImlec + k) }
+        return KelimeDuzelt.baslangic(l, d, { k, n -> (0 until n).joinToString("") { ezSesDizisi(ezImlec + k + it).orEmpty() } }) { k -> modelSonuc(d, null, ezImlec + k) }
     }
 
     /** İmleçten n kelimeyi "hafız düzeltti" diye geçer */
@@ -9225,66 +9231,89 @@ class MainActivity : Activity(), SensorEventListener {
         ezKismi = null; ezSonModel = false; googleIsle(k)
     }
 
-    /** Takibi durdurur, uyarır, hafıza kelimeyi ve sonrakini okutur */
+    /** Takibi durdurur, uyarır, hafıza önceki, takılınan ve sonraki kelimeyi okutur */
     private fun ezDuzelt(w: Int) {
         if (!dinliyor || w !in ezKelime.indices) return
         val no = ++ezDuzeltNo
         ezDuzeltiyor = true; ezAnlasilmadi = 0; ezAraSuphe = -1; ezGoogleSuphe = -1; ezDuzeltSay[w]++
-        ezKayit?.birak(); ezKayit = null; ezModelSira++; ezArtik = FloatArray(0)
-        tanima?.let { runCatching { it.cancel(); it.destroy() } }; tanima = null; ezKismi = null
+        ezMikrofonBirak()
         if (Ezber.hataTitresim(this)) runCatching {
             val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else getSystemService(Vibrator::class.java)
             v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 160, 90, 160), -1))
         }
         ezUyar(titresim = false)
-        mikDugme?.let { it.scaleX = 1f; it.scaleY = 1f }
         ezberCanliTv?.text = "Kelime hatası, hafız düzeltiyor…"
-        val g = hashMapOf(w to 2); if (w + 1 < ezKelime.size) g[w + 1] = 4
-        ezBoya(g); hataSayisiGuncelle(); ezKaydir(w)
-        // Kelime ve sonraki: sonraki kelime yeni ayetteyse iki ayrı kayıt
+        hataSayisiGuncelle(); ezKaydir(w)
+        ezEkOkundu = false
+        hafizOkut(no, w, maxOf(0, w - 1), minOf(ezKelime.size - 1, w + 1), ek = false)
+    }
+
+    /** Hafıza [ilk, son] kelimelerini okutur (w: takılınan kelime), sonra takibi sürdürür */
+    private fun hafizOkut(no: Int, w: Int, ilk: Int, son: Int, ek: Boolean) {
+        ezHafizBas = if (ek) minOf(ezHafizBas, ilk) else ilk; ezHafizSon = son
+        val g = HashMap<Int, Int>(); for (x in ezHafizBas..son) g[x] = if (x == w && !ek) 2 else 4
+        ezBoya(g)
         val sure = ezberSure; val hafiz = ayar.hafiz; val uc = applicationContext
-        fun yer(x: Int) = ezberAyetler[ezAyetIdx[x]].no to x - ezAyetBas[ezAyetIdx[x]] + 1
-        val (a1, k1) = yer(w)
-        val istek = ArrayList<IntArray>()   // ayet, ilk, son
-        if (w + 1 < ezKelime.size && ezAyetIdx[w + 1] == ezAyetIdx[w]) istek.add(intArrayOf(a1, k1, k1 + 1))
-        else { istek.add(intArrayOf(a1, k1, k1)); if (w + 1 < ezKelime.size) yer(w + 1).let { istek.add(intArrayOf(it.first, it.second, it.second)) } }
+        val istek = KelimeDuzelt.parcalar(ilk, son, ezAyetIdx, ezAyetBas).map { intArrayOf(ezberAyetler[it[0]].no, it[1], it[2]) }
         val bas = SystemClock.uptimeMillis(); var basladi = false
-        fun sessiz() {   // ses yok: doğru kelime ekranda gösterilir
+        fun sessiz() {   // ses yok: doğru kelimeler ekranda gösterilir
             basladi = true
             ezberCanliTv?.text = "Ses açılamadı (internet gerekli). Doğrusu ekranda gösteriliyor."
-            handler.postDelayed({ ezDuzeltBitti(no, w) }, 2500)
+            handler.postDelayed({ ezDuzeltBitti(no, w, ek) }, 2500)
         }
         Thread {
             val l = istek.map { runCatching { KelimeSes.kirp(uc, hafiz, sure, it[0], it[1], it[2], Kuran.diyanetVar(uc, sure, it[0])) }.getOrNull() }
             runOnUiThread {
                 if (no != ezDuzeltNo || !ezDuzeltiyor || basladi || isFinishing) return@runOnUiThread
-                val ilk = l.firstOrNull() ?: run { sessiz(); return@runOnUiThread }
+                if (l.any { it == null }) { sessiz(); return@runOnUiThread }
                 basladi = true
+                fun cal(i: Int) {
+                    if (no != ezDuzeltNo || !ezDuzeltiyor) return
+                    val k = l.getOrNull(i) ?: run { ezDuzeltBitti(no, w, ek); return }
+                    aralikCal(k.yol, k.bas, k.bit) { cal(i + 1) }
+                }
                 // titreşim ve uyarı sesi okumanın üstüne binmesin
-                handler.postDelayed({
-                    if (no == ezDuzeltNo && ezDuzeltiyor) aralikCal(ilk.yol, ilk.bas, ilk.bit) {
-                        val iki = l.getOrNull(1)
-                        if (iki == null || no != ezDuzeltNo || !ezDuzeltiyor) ezDuzeltBitti(no, w)
-                        else aralikCal(iki.yol, iki.bas, iki.bit) { ezDuzeltBitti(no, w) }
-                    }
-                }, (550 - (SystemClock.uptimeMillis() - bas)).coerceAtLeast(0))
+                handler.postDelayed({ cal(0) }, if (ek) 0 else (550 - (SystemClock.uptimeMillis() - bas)).coerceAtLeast(0))
             }
         }.start()
         handler.postDelayed({ if (no == ezDuzeltNo && ezDuzeltiyor && !basladi) sessiz() }, 7000)
-        handler.postDelayed({ ezDuzeltBitti(no, w) }, 60_000)   // çalma yarıda kesilirse takip asılı kalmasın
+        handler.postDelayed({ ezDuzeltBitti(no, w, ek) }, 90_000)   // çalma yarıda kesilirse takip asılı kalmasın
     }
 
     /** Hafız okudu: takip aynı kelimeden sürer (ikinci kez durulduysa sonraki kelimeden) */
-    private fun ezDuzeltBitti(no: Int, w: Int) {
+    private fun ezDuzeltBitti(no: Int, w: Int, ek: Boolean) {
         if (no != ezDuzeltNo || !ezDuzeltiyor) return
         medyaDurdur()
         ezDuzeltiyor = false
         if (!dinliyor) return
         ezDuzeltSonrasi = true
-        if (ezImlec == w && ezDuzeltSay[w] >= KelimeDuzelt.EN_COK) duzeltildiSay(1) else ezBoya(emptyMap())
+        if (!ek && ezImlec == w && ezDuzeltSay[w] >= KelimeDuzelt.EN_COK) duzeltildiSay(1) else ezBoya(emptyMap())
         if (ezImlec >= ezKelime.size) { sureBitti(); return }
         ezberCanliTv?.text = "Devam edin"
+        ezSonSes = SystemClock.uptimeMillis()
         ezDinlemeSurdur()
+        if (!ezEkOkundu && ezHafizSon + 1 < ezKelime.size) handler.postDelayed({ ezDevamBekle(no) }, 500)
+    }
+
+    /** Hafızdan sonra okuyan birkaç saniye susarsa (ya da okuduğu tutmayıp susarsa) ardından gelen 2 kelime de okunur; her duruşta bir kez */
+    private fun ezDevamBekle(no: Int) {
+        if (no != ezDuzeltNo || !dinliyor || ezDuzeltiyor || !ezDuzeltSonrasi || ezEkOkundu) return
+        val simdi = SystemClock.uptimeMillis()
+        // Mikrofon daha açılmadıysa ya da ses geliyorsa süre baştan başlar
+        if ((ezKayit == null && tanima == null) || ezKayit?.konusuyor == true || ezAraMesgul.get()) ezSonSes = simdi
+        if (simdi - ezSonSes < KelimeDuzelt.BEKLEME) { handler.postDelayed({ ezDevamBekle(no) }, 250); return }
+        val yeni = ++ezDuzeltNo
+        ezEkOkundu = true; ezDuzeltiyor = true; ezAnlasilmadi = 0; ezAraSuphe = -1; ezGoogleSuphe = -1
+        ezMikrofonBirak()
+        ezberCanliTv?.text = "Hafız sonraki kelimeleri de okuyor…"
+        hafizOkut(yeni, ezImlec, ezHafizSon + 1, minOf(ezKelime.size - 1, ezHafizSon + KelimeDuzelt.EK), ek = true)
+    }
+
+    /** Hafız okurken mikrofon kapanır, yoldaki sesler bırakılır */
+    private fun ezMikrofonBirak() {
+        ezKayit?.birak(); ezKayit = null; ezModelSira++; ezArtik = FloatArray(0)
+        tanima?.let { runCatching { it.cancel(); it.destroy() } }; tanima = null; ezKismi = null
+        mikDugme?.let { it.scaleX = 1f; it.scaleY = 1f }
     }
 
     /** Hafız okurken durdurulursa sesi keser; okuyor muydu */

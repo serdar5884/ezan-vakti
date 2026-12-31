@@ -319,6 +319,9 @@ object KuranHakem {
     /** İki fonetik ya da sade Arapça metnin harf iskeletleri arasındaki fark */
     fun iskeletMesafe(a: String, b: String) = mesafe(iskelet(a), iskelet(b))
 
+    /** İki fonetik yazı arasındaki harf farkı sayısı */
+    fun sesMesafe(a: String, b: String) = mesafe(a, b)
+
     private fun mesafe(a: String, b: String): Int {
         var o = IntArray(b.length + 1) { it }
         for (i in 1..a.length) {
