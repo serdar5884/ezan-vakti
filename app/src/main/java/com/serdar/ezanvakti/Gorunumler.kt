@@ -549,6 +549,8 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     /** Doluysa sayfa gerçek yaprak gibi kıvrılarak döner (yaprak geçişi) */
     var kivrim: SayfaKivrim? = null
     private var kivrimYon = 0
+    /** Parmak ekranda mı */
+    var dokunuyor = false; private set
     private var yut = false     // sayfa dönerken gelen dokunuş alınmaz
     private var hiz = android.view.VelocityTracker.obtain()
 
@@ -572,6 +574,7 @@ class KaydirmaKap(ctx: Context, private val kaydir: (Int) -> Unit) : android.wid
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
         val h = hedef
         if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) yut = kivrim?.aktif == true
+        dokunuyor = e.actionMasked != android.view.MotionEvent.ACTION_UP && e.actionMasked != android.view.MotionEvent.ACTION_CANCEL
         if (yut) return true
         val yk = yakinlastir
         if (yk != null && h != null) {

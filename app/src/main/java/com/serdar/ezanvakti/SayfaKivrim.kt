@@ -137,7 +137,7 @@ class SayfaKivrim(private val etkinlik: Activity, private val zemin: Int) : View
                 override fun onAnimationEnd(a: Animator) {
                     if (no != jeton) return
                     anim = null; p = son
-                    if (gec) { sonGoruntu = if (yon > 0) alt else yaprak; bitti() }   // görüntü yeni sayfa kurulana kadar yerinde kalır
+                    if (gec) { sonGoruntu = if (yon > 0) alt ?: komsu(1) else yaprak ?: komsu(-1); bitti() }   // görüntü yeni sayfa kurulana kadar yerinde kalır
                     kapat()
                 }
             })
@@ -152,6 +152,9 @@ class SayfaKivrim(private val etkinlik: Activity, private val zemin: Int) : View
         basla(yon, height * 0.8f, true)
         birak(true, 0f, bitti)
     }
+
+    /** Yeni bir komşu sayfa görüntüsü hazırlandı */
+    fun komsuGeldi() { if (aktif) invalidate() }
 
     /** Çevirmeyi hemen bırakır, açık sayfa olduğu gibi kalır */
     fun iptal() { if (aktif) kapat() }
@@ -177,6 +180,8 @@ class SayfaKivrim(private val etkinlik: Activity, private val zemin: Int) : View
 
     override fun onDraw(c: Canvas) {
         if (!hazir) return
+        // Komşu sayfa çevirme başladıktan sonra hazırlandıysa boş kâğıdın yerine hemen konur
+        if (enCok == 1f) { if (yon > 0 && alt == null) alt = komsu(1) else if (yon < 0 && yaprak == null) yaprak = komsu(-1) }
         val w = width.toFloat(); val h = height.toFloat(); val cx = w / 2; val cy = h / 2
         if (yon > 0) { val a = alt; if (a != null) c.drawBitmap(a, null, RectF(0f, 0f, w, h), boya) else c.drawColor(zemin or 0xFF000000.toInt()) }
         if (p >= 0.9995f) return

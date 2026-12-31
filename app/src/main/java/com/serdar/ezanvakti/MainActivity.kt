@@ -3895,6 +3895,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var kuranSekme = 0
     private var kuranSira = 0   // 0 Kur'an sırası, 1 nüzul, 2 harf
     private var girisYonu = 0
+    /** Son çevirme yönü: önden hazırlanacak sayfalar bu yöne göre seçilir */
+    private var okumaYonu = 1
     /** Yaprak geçişi: kıvrılan sayfa, komşu sayfaların hazır görüntüleri ve çevirme sonunda üstte kalan görüntü */
     private var okumaKivrim: SayfaKivrim? = null
     private val sayfaGoruntu = HashMap<Int, android.graphics.Bitmap>()
@@ -3903,7 +3905,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** Sonraki (1) / önceki (-1) sayfayı açar */
     private fun sayfaGec(yon: Int) {
-        gecisGoruntu = okumaKivrim?.sonGoruntu
+        gecisGoruntu = okumaKivrim?.sonGoruntu; okumaYonu = yon
         if (yon > 0 && okunanSayfa < Mushaf.SAYFA_SAYISI) { girisYonu = -1; okuAc(okunanSayfa + 1) }
         else if (yon < 0 && okunanSayfa > 1) { girisYonu = 1; okuAc(okunanSayfa - 1) }
     }
@@ -6075,18 +6077,25 @@ class MainActivity : Activity(), SensorEventListener {
             return sureBasYerleri
         }
         // Yaprak geçişi: çevirirken alttan görünsün diye önceki ve sonraki sayfanın görüntüsü okurken sessizce hazırlanır
-        fun komsulariHazirla(deneme: Int = 0) {
+        // Hızlı çevirmede boş kâğıt görünmesin diye okuma yönünde birkaç sayfa önden gidilir
+        fun komsulariHazirla(deneme: Int = 0, bekle: Long = 60) {
             val kv = kivrim ?: return
             handler.postDelayed({
                 fun gecerli() = sayfa == Sayfa.SURE && okunanSayfa == no && okumaSv === sv && !isFinishing
-                if (!gecerli() || deneme > 40) return@postDelayed
-                if (kv.aktif || sv.width == 0 || !onPlanda) { komsulariHazirla(deneme + 1); return@postDelayed }
+                if (!gecerli() || deneme > 200) return@postDelayed
+                if (sv.width == 0 || !onPlanda) { komsulariHazirla(deneme + 1, 250); return@postDelayed }
                 val gen = sv.width; val yuk = sv.height
                 val imza = listOf(mod, ayar.arapcaPunto, ayar.mealPunto, ayar.okunusPunto, ayar.arapcaSatir, ayar.mushafYasla, tecvidAcik, ayar.kuranYazi,
                     ayar.mealKaynak, ayar.okunusGoster, ayar.kuranTema, ayar.okumaGorunum, gen, yuk).joinToString("|")
                 if (imza != sayfaGoruntuImza) { sayfaGoruntu.clear(); sayfaGoruntuImza = imza }
-                sayfaGoruntu.keys.retainAll(setOf(no - 1, no, no + 1))
-                val n2 = listOf(no + 1, no - 1).firstOrNull { it in 1..Mushaf.SAYFA_SAYISI && it !in sayfaGoruntu } ?: return@postDelayed
+                val y = okumaYonu
+                val azBellek = SayfaKivrim.bicim(this) == android.graphics.Bitmap.Config.RGB_565
+                val sira = if (azBellek) listOf(no + y, no + 2 * y, no - y) else listOf(no + y, no + 2 * y, no - y, no + 3 * y)
+                sayfaGoruntu.keys.retainAll((sira + no).toSet())
+                val n2 = sira.firstOrNull { it in 1..Mushaf.SAYFA_SAYISI && it !in sayfaGoruntu } ?: return@postDelayed
+                // Uzaktaki sayfalar parmak ekrandayken hazırlanmaz (kaydırma takılmasın); hemen yandaki beklemeden hazırlanır
+                val yakin = kotlin.math.abs(n2 - no) == 1
+                if (!yakin && (kok.dokunuyor || kv.aktif)) { komsulariHazirla(deneme + 1, 120); return@postDelayed }
                 val uc = applicationContext; val okunuslu = mod == 3 || ayar.okunusGoster
                 val pdf = ayar.okumaGorunum == 1 && MushafPdf.varMi(this)
                 val pdfGen = resources.displayMetrics.widthPixels
@@ -6095,7 +6104,7 @@ class MainActivity : Activity(), SensorEventListener {
                     val resim = if (pdf) MushafPdf.ciz(uc, MushafPdf.pdfSayfasi(n2), pdfGen) ?: return@Thread else null
                     runOnUiThread {
                         if (!gecerli()) return@runOnUiThread
-                        if (kv.aktif) { komsulariHazirla(deneme + 1); return@runOnUiThread }
+                        if (!yakin && (kok.dokunuyor || kv.aktif)) { komsulariHazirla(deneme + 1, 120); return@runOnUiThread }
                         val kutu = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL; clipToPadding = false; clipChildren = false
                             setPadding(icerik.paddingLeft, icerik.paddingTop, icerik.paddingRight, icerik.paddingBottom)
@@ -6125,11 +6134,15 @@ class MainActivity : Activity(), SensorEventListener {
                             val b = runCatching {
                                 android.graphics.Bitmap.createBitmap(gen, yuk, SayfaKivrim.bicim(uc)).also { android.graphics.Canvas(it).drawPicture(cizim) }
                             }.getOrNull() ?: return@Thread
-                            runOnUiThread { if (imza == sayfaGoruntuImza && gecerli()) { sayfaGoruntu[n2] = b; komsulariHazirla() } }
+                            runOnUiThread {
+                                // Bu arada sayfa çevrildiyse de görüntü işe yarar: yeni açık sayfanın yakınındaysa saklanır
+                                if (sayfa != Sayfa.SURE || imza != sayfaGoruntuImza || kotlin.math.abs(n2 - okunanSayfa) > 3) return@runOnUiThread
+                                sayfaGoruntu[n2] = b; okumaKivrim?.komsuGeldi(); komsulariHazirla()
+                            }
                         }.start()
                     }
                 }.start()
-            }, 250)
+            }, bekle)
         }
         /** Canlı sayfa çizilince, çevirmeden kalan görüntü üstünden kalkar */
         fun gecisKaldir() {
