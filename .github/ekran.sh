@@ -35,7 +35,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
-dokun "Başlayalım"; sleep 2
+dokun "Wait"; sleep 2; dokun "Başlayalım"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
@@ -61,7 +61,7 @@ git_ kutuphane; snap 10_kutuphane
 dokun "Serhendî Hatme Duası"; sleep 4; snap 11_eser; dump 11_eser
 dokun "Silsile"; sleep 3; snap 14_silsile; dump 14_silsile
 asagi; asagi; snap 15_silsile_asagi
-git_ ezber; sleep 2; snap 20_ezber; dump 20_ezber
+dokun "Wait"; sleep 1; git_ ezber; sleep 2; dokun "Wait"; sleep 1; snap 20_ezber; dump 20_ezber
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1000 1340 100 1340 300; sleep 1; done
 snap 21_serit
 dokun "Serhendî Hatme"; sleep 4; snap 22_hatme_ezber; dump 22_hatme_ezber
