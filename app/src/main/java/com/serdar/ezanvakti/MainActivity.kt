@@ -7093,9 +7093,10 @@ class MainActivity : Activity(), SensorEventListener {
 
         // Düğmeler: Dinle · Mikrofon · Baştan
         val r = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        r.addView(yazi("🔊", 22f, YAZI, true).apply {
+        // Hatme duasının güvenilir bir sesli okunuşu yok: düğme gösterilmez (Serdar, 01.01.2027)
+        if (d.id != "hatme") r.addView(yazi("🔊", 22f, YAZI, true).apply {
             gravity = Gravity.CENTER; background = yuvarlak(KART, dpf(28), dp(1), CIZGI); contentDescription = "Dinle"
-            setOnClickListener { duaDinleDur(); if (d.id == "hatme") hatmeSesCal(duaParca, p.okunus) else seslendirArapca(p.arapca, null) }
+            setOnClickListener { duaDinleDur(); seslendirArapca(p.arapca, null) }
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
         val mik = yazi("🎙︎", 28f, VURGU_YAZI, true).apply {
             gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(VURGU) }
@@ -10566,23 +10567,6 @@ class MainActivity : Activity(), SensorEventListener {
             mp.prepare(); mp.start(); hazirOynatici = mp
             true
         }.getOrDefault(false)
-    }
-
-    /** Hatme duası bölümünü Türk sesiyle okur: hazır kayıt varsa onu, yoksa telefonun Türkçe sesiyle okunuşu */
-    private fun hatmeSesCal(bolum: Int, okunus: String) {
-        tts?.stop(); trTts?.stop(); arapSonra = null
-        hazirOynatici?.let { runCatching { it.stop() }; it.release(); hazirOynatici = null }
-        val cal = runCatching {
-            val mp = android.media.MediaPlayer()
-            assets.openFd(HatmeDuasi.sesDosyasi(bolum)).use { fd -> mp.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
-            mp.setOnCompletionListener { m -> m.release(); if (hazirOynatici === m) hazirOynatici = null }
-            mp.prepare(); mp.start(); hazirOynatici = mp
-        }.isSuccess
-        if (cal) return
-        trHazirla()
-        if (trDurum == 2) trTts?.speak(okunus, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "hatme")
-        else if (trDurum == 1) trBekleyen = okunus
-        else Toast.makeText(this, "Telefonda Türkçe ses bulunamadı", Toast.LENGTH_SHORT).show()
     }
 
     private fun seslendirArapca(metin: String, tr: String?) {

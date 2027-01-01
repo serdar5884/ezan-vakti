@@ -300,9 +300,6 @@ object HatmeDuasi {
         KISIMLAR.map { k -> DuaEzber.Parca(k.parcalar.joinToString(" ") { it.arapca }, k.parcalar.joinToString(" ") { it.okunus }, k.parcalar.joinToString(" ") { it.anlam }) }
     }
 
-    /** Bölümün Türkçe okunuş kaydı (assets/hatme_ses/<sıra>.mp3, tools/hatme_ses/uret.py) */
-    fun sesDosyasi(bolum: Int) = "hatme_ses/${bolum + 1}.mp3"
-
     /** Kütüphane maddeleri: her kısım bir kart (okunuş açıklama alanında) */
     fun maddeler(): List<Kutuphane.Madde> = KISIMLAR.map { k ->
         Kutuphane.Madde(
