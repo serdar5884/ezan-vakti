@@ -1,0 +1,38 @@
+name: Hatme duası seslerini üret
+
+# Serhendî hatme duası ezberindeki her kısmın okunuşunu Türkçe Google sesiyle okutur (assets/hatme_ses).
+# Repo secret'ı: GOOGLE_TTS_API_KEY. Çalıştırıldığı dala kaydeder.
+on:
+  workflow_dispatch:
+    inputs:
+      ses:
+        description: "Google ses adı (boş: tr-TR-Wavenet-E)"
+        required: false
+      hiz:
+        description: "Okuma hızı (boş: 0.9)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: Sesleri üret
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          SES: ${{ github.event.inputs.ses }}
+          HIZ: ${{ github.event.inputs.hiz }}
+        run: python3 tools/hatme_ses/uret.py
+      - name: Sesleri kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app/src/main/assets/hatme_ses
+          if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
+          git commit -m "Hatme duası sesleri üretildi (Google Text-to-Speech, Türkçe)"
+          git push
