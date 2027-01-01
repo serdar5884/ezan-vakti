@@ -70,18 +70,12 @@ git_ kutuphane; snap 10_kutuphane
 dokun "Serhendî Hatme Duası"; sleep 4; snap 11_eser; dump 11_eser
 dokun "Silsile"; sleep 3; snap 14_silsile; dump 14_silsile
 asagi; asagi; snap 15_silsile_asagi
-dokun "Wait"; sleep 1; git_ ezber; sleep 2; dokun "Wait"; sleep 1; snap 20_ezber; dump 20_ezber
-for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1000 1340 100 1340 300; sleep 1; done
-snap 21_serit
-dokun "Serhendî Hatme"; sleep 4; snap 22_hatme_ezber
-dokun "Bölümler"; sleep 2; snap 23_bolum_liste
-dokun "Şâh-ı Nakşibend"; sleep 3; snap 24_sah
-dokun "Aa"; sleep 2; snap 25_gorunum_liste
-dokun "Sadece Türkçe"; sleep 3; snap 26_turkce
-dokun "Aa"; sleep 2; dokun "Hepsi"; sleep 2
-dokun "Bölümler"; sleep 2; dokun "Tamamı"; sleep 3; snap 29_tamami
-asagi; snap 23_hatme_ezber_asagi
-adb shell input swipe 540 700 540 1800 500; sleep 2
-dokun "Ezberden Oku"; sleep 3; snap 24_ezberden
+git_ ezber; sleep 2; snap 20_ezber_sureler
+dokun "Dualar"; sleep 2; snap 21_ezber_dualar
+dokun "Hatme"; sleep 2; snap 22_ezber_hatme
+dokun "Silsile"; sleep 3; snap 23_silsile
+dokun "Bölümler"; sleep 2; snap 24_bolum_liste
+dokun "Tamamını oku"; sleep 3; snap 25_tamami
+adb shell input keyevent 4; sleep 2; git_ ezber; sleep 2; dokun "Sûreler"; sleep 2; snap 26_sureler_geri
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
