@@ -35,6 +35,20 @@ jobs:
           gradle assembleDebug --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk EzanVakti.apk
 
+      - name: Seslendirme (Google TTS)
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+        run: |
+          mkdir -p ekranlar/ses
+          python3 - <<'PY2'
+          import base64, json, os, urllib.request
+          T = json.load(open(".github/tanitim-metin.json", encoding="utf-8"))
+          for k, v in T.items():
+              r = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", headers={"Content-Type": "application/json", "X-Goog-Api-Key": os.environ["GOOGLE_TTS_API_KEY"]},
+                  data=json.dumps({"input": {"text": v}, "voice": {"languageCode": "tr-TR", "name": "tr-TR-Wavenet-E"}, "audioConfig": {"audioEncoding": "LINEAR16", "speakingRate": 1.08, "sampleRateHertz": 24000}}).encode())
+              open(f"ekranlar/ses/{k}.wav", "wb").write(base64.b64decode(json.load(urllib.request.urlopen(r))["audioContent"]))
+          PY2
+
       - name: KVM aç
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -49,7 +63,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash .github/ekran.sh
+          script: bash .github/tanitim.sh
 
       - name: Görüntüleri ekranlar dalına yükle
         if: always()
@@ -58,4 +72,4 @@ jobs:
           git init -q -b ekranlar
           git config user.email ci@example.com; git config user.name ci
           git add -A; git commit -qm "ekranlar ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar:tanitim-2027-cikti
