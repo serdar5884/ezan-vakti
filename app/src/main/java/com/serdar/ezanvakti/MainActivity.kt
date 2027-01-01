@@ -7044,6 +7044,9 @@ class MainActivity : Activity(), SensorEventListener {
         return kap.apply { layoutParams = lp(alt = 14) }
     }
 
+    /** Hatme duasının tamamı tek sayfada (okuma) */
+    private var hatmeTamami = false
+
     /** Hatme duası ezberinde bölüm seçimi: Tamamı ve her kısım, bölüm adlarıyla (açılan liste) */
     private fun hatmeBolumSec() {
         val ks = HatmeDuasi.KISIMLAR
