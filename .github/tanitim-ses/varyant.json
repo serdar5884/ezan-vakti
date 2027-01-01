@@ -1,9 +1,5 @@
 {
- "p1": "<speak>Renkli <phoneme alphabet=\"ipa\" ph=\"tedʒvidli\">tecvidli</phoneme> Kuranıkerim ve Türkçe meali.</speak>",
- "p2": "<speak>Renkli <phoneme alphabet=\"x-sampa\" ph=\"tedZvidli\">tecvidli</phoneme> Kuranıkerim ve Türkçe meali.</speak>",
- "p3": "Renkli tedjvidli Kuranıkerim ve Türkçe meali.",
- "p4": "Renkli, tecvid kurallı Kuranıkerim ve Türkçe meali.",
- "r1": "Okuma kuralları renkli Kuranıkerim ve Türkçe meali.",
- "r2": "Renk renk tecvidiyle Kuranıkerim, Türkçe meali.",
- "r3": "Kuranıkerim, renkli tecvid ve Türkçe meali."
+ "b1": "Zikir matik.",
+ "c1": "Ailen ve arkadaşlarınla ortak hatim yap.",
+ "p3": "Renkli tedjvidli Kuranıkerim ve Türkçe meali."
 }
