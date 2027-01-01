@@ -14,6 +14,7 @@ jobs:
       - env:
           GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
         run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
           pip install -q faster-whisper
           mkdir -p cikti
           python3 - <<'PY'
