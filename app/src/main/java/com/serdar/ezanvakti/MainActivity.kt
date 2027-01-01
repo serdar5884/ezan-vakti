@@ -7044,38 +7044,17 @@ class MainActivity : Activity(), SensorEventListener {
         return kap.apply { layoutParams = lp(alt = 14) }
     }
 
-    /** Hatme duası ezberinde bölüm seçimi: üstte Giriş / Bağış / Silsile / Kapanış, altta o bölümdeki kısımlar (sâdâtın adları) */
-    /** Hatme duasının tamamı tek sayfada (okuma) */
-    private var hatmeTamami = false
-
-    private fun hatmeBolumSeridi(): View {
-        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    /** Hatme duası ezberinde bölüm seçimi: Tamamı ve her kısım, bölüm adlarıyla (açılan liste) */
+    private fun hatmeBolumSec() {
         val ks = HatmeDuasi.KISIMLAR
-        val secili = if (hatmeTamami) null else ks.getOrNull(duaParca)?.bolum
-        fun cip(ad: String, sec: Boolean, ez: Boolean, tik: () -> Unit) = yazi(if (ez) "✓ $ad" else ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
-            background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
-            setPadding(dp(14), dp(8), dp(14), dp(8)); maxLines = 1
-            setOnClickListener { tik() }
-        }
-        fun git(i: Int) { duaDinleDur(); hatmeTamami = false; duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
-        val ust = LinearLayout(this)
-        ust.addView(cip("Tamamı", hatmeTamami, false) { duaDinleDur(); hatmeTamami = true; goster(Sayfa.DUA_EZBER) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        ks.map { it.bolum }.distinct().forEach { b ->
-            ust.addView(cip(b, b == secili, false) { git(ks.indexOfFirst { it.bolum == b }) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
-        kap.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(ust) })
-        val alt = LinearLayout(this)
-        var seciliCip: View? = null
-        ks.forEachIndexed { i, kk ->
-            if (kk.bolum != secili) return@forEachIndexed
-            val v = cip(kk.baslik, i == duaParca, DuaEzber.ezberlendi(this, "hatme", i)) { git(i) }
-            if (i == duaParca) seciliCip = v
-            alt.addView(v, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        }
-        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(alt) }
-        if (alt.childCount > 1) kap.addView(hs, lp(ust = 8))
-        seciliCip?.let { sc -> hs.post { hs.scrollTo((sc.left - dp(24)).coerceAtLeast(0), 0) } }
-        return kap
+        val adlar = listOf("Tamamı (bütün dua tek sayfada)") + ks.mapIndexed { i, kk ->
+            (if (DuaEzber.ezberlendi(this, "hatme", i)) "✓ " else "") + "${kk.bolum} · ${kk.baslik}" }
+        val sec = if (hatmeTamami) 0 else duaParca + 1
+        AlertDialog.Builder(this, diyalogTema()).setTitle("Bölüm seç").setSingleChoiceItems(adlar.toTypedArray(), sec) { dlg, w ->
+            dlg.dismiss(); duaDinleDur()
+            if (w == 0) hatmeTamami = true else { hatmeTamami = false; duaParca = w - 1; duaDurum = IntArray(0) }
+            goster(Sayfa.DUA_EZBER)
+        }.show()
     }
 
     private fun duaEzberSayfasi(): View {
@@ -7089,21 +7068,24 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(secimSeridi(listOf("Bakarak Oku", "Ezberden Oku"), if (duaGizli) 1 else 0) {
             duaDinleDur(); duaGizli = it == 1; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
         }, lp(alt = 12))
-        if (d.id == "hatme") k.addView(hatmeBolumSeridi(), lp(alt = 12))
         // Görünüm: 0 hepsi, 1 sadece Arapça, 2 sadece Türkçe okunuş, 3 Arapça ve meal (yalnız bakarak okumada)
         val tamami = d.id == "hatme" && hatmeTamami
         val gorunum = if (duaGizli && !tamami) 0 else getSharedPreferences("dua_ezber", MODE_PRIVATE).getInt("gorunum", 0).coerceIn(0, 3)
-        if (!duaGizli || tamami) {
-            val gs = LinearLayout(this)
-            listOf("Hepsi", "Sadece Arapça", "Sadece Türkçe", "Arapça ve meal").forEachIndexed { i, ad ->
-                val sec = i == gorunum
-                gs.addView(yazi(ad, 12.5f, if (sec) VURGU_YAZI else YAZI2, true).apply {
-                    background = yuvarlak(if (sec) VURGU else KART, dpf(14), dp(1), if (sec) VURGU else CIZGI)
-                    setPadding(dp(12), dp(6), dp(12), dp(6)); maxLines = 1
-                    setOnClickListener { getSharedPreferences("dua_ezber", MODE_PRIVATE).edit().putInt("gorunum", i).apply(); goster(Sayfa.DUA_EZBER) }
-                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        // Sade üst satır: Bölümler (yalnız hatme) ve Görünüm; seçimler açılan listeden yapılır
+        val gorunumAd = listOf("Hepsi", "Sadece Arapça", "Sadece Türkçe", "Arapça ve meal")
+        if (d.id == "hatme" || !duaGizli) {
+            val sat = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            fun dugme(t: String, tik: () -> Unit) = yazi(t, 13.5f, YAZI, true).apply {
+                background = yuvarlak(KART, dpf(16), dp(1), CIZGI); setPadding(dp(14), dp(8), dp(14), dp(8)); maxLines = 1
+                setOnClickListener { tik() }
             }
-            k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(gs) }, lp(alt = 12))
+            if (d.id == "hatme") sat.addView(dugme("☰  " + (if (tamami) "Tamamı" else "Bölümler") + "  ▾") { hatmeBolumSec() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            if (!duaGizli || tamami) sat.addView(dugme("Aa  " + gorunumAd[gorunum] + "  ▾") {
+                AlertDialog.Builder(this, diyalogTema()).setTitle("Görünüm").setSingleChoiceItems(gorunumAd.toTypedArray(), gorunum) { dlg, w ->
+                    getSharedPreferences("dua_ezber", MODE_PRIVATE).edit().putInt("gorunum", w).apply(); dlg.dismiss(); goster(Sayfa.DUA_EZBER)
+                }.show()
+            }, LinearLayout.LayoutParams(if (d.id == "hatme") 0 else -2, -2, if (d.id == "hatme") 1f else 0f))
+            k.addView(sat, lp(alt = 12))
         }
         if (tamami) {
             var sonBolum: String? = null
