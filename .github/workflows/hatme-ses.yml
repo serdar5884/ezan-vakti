@@ -11,6 +11,12 @@ on:
       hiz:
         description: "Okuma hızı (boş: 0.9)"
         required: false
+  push:
+    branches: [ hatme-ezber-ses ]
+    paths: [ 'tools/hatme_ses/**', '.github/workflows/hatme-ses.yml', 'app/src/main/java/com/serdar/ezanvakti/HatmeDuasi.kt' ]
+
+concurrency:
+  group: hatme-ses-${{ github.ref }}
 
 permissions:
   contents: write
