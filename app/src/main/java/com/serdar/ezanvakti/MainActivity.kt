@@ -7045,17 +7045,21 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     /** Hatme duası ezberinde bölüm seçimi: üstte Giriş / Bağış / Silsile / Kapanış, altta o bölümdeki kısımlar (sâdâtın adları) */
+    /** Hatme duasının tamamı tek sayfada (okuma) */
+    private var hatmeTamami = false
+
     private fun hatmeBolumSeridi(): View {
         val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val ks = HatmeDuasi.KISIMLAR
-        val secili = ks.getOrNull(duaParca)?.bolum
+        val secili = if (hatmeTamami) null else ks.getOrNull(duaParca)?.bolum
         fun cip(ad: String, sec: Boolean, ez: Boolean, tik: () -> Unit) = yazi(if (ez) "✓ $ad" else ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
             background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
             setPadding(dp(14), dp(8), dp(14), dp(8)); maxLines = 1
             setOnClickListener { tik() }
         }
-        fun git(i: Int) { duaDinleDur(); duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
+        fun git(i: Int) { duaDinleDur(); hatmeTamami = false; duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
         val ust = LinearLayout(this)
+        ust.addView(cip("Tamamı", hatmeTamami, false) { duaDinleDur(); hatmeTamami = true; goster(Sayfa.DUA_EZBER) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         ks.map { it.bolum }.distinct().forEach { b ->
             ust.addView(cip(b, b == secili, false) { git(ks.indexOfFirst { it.bolum == b }) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
@@ -7087,8 +7091,9 @@ class MainActivity : Activity(), SensorEventListener {
         }, lp(alt = 12))
         if (d.id == "hatme") k.addView(hatmeBolumSeridi(), lp(alt = 12))
         // Görünüm: 0 hepsi, 1 sadece Arapça, 2 sadece Türkçe okunuş, 3 Arapça ve meal (yalnız bakarak okumada)
-        val gorunum = if (duaGizli) 0 else getSharedPreferences("dua_ezber", MODE_PRIVATE).getInt("gorunum", 0).coerceIn(0, 3)
-        if (!duaGizli) {
+        val tamami = d.id == "hatme" && hatmeTamami
+        val gorunum = if (duaGizli && !tamami) 0 else getSharedPreferences("dua_ezber", MODE_PRIVATE).getInt("gorunum", 0).coerceIn(0, 3)
+        if (!duaGizli || tamami) {
             val gs = LinearLayout(this)
             listOf("Hepsi", "Sadece Arapça", "Sadece Türkçe", "Arapça ve meal").forEachIndexed { i, ad ->
                 val sec = i == gorunum
@@ -7099,6 +7104,27 @@ class MainActivity : Activity(), SensorEventListener {
                 }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
             }
             k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(gs) }, lp(alt = 12))
+        }
+        if (tamami) {
+            var sonBolum: String? = null
+            HatmeDuasi.KISIMLAR.forEachIndexed { i, kk ->
+                if (kk.bolum != sonBolum) { k.addView(etiket(kk.bolum), lp(ust = 8, alt = 8)); sonBolum = kk.bolum }
+                val pp = d.parcalar[i]
+                val kc = kart(16)
+                kc.addView(yazi(kk.baslik, 13f, VURGU, true), lp(alt = 8))
+                if (gorunum != 2) kc.addView(TextView(this).apply {
+                    text = pp.arapca; typeface = ezYazi; textSize = 23f; gravity = Gravity.CENTER; setTextColor(YAZI)
+                    textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.3f); setTextIsSelectable(true)
+                })
+                if (gorunum == 0 || gorunum == 2) kc.addView(yazi(pp.okunus, if (gorunum == 2) 18f else 14.5f, if (gorunum == 2) YAZI else YAZI2).apply {
+                    gravity = Gravity.CENTER; setLineSpacing(dpf(4), 1f); setTextIsSelectable(true) }, lp(ust = 8))
+                if (gorunum == 0 || gorunum == 3) kc.addView(yazi(pp.anlam, 13.5f, YAZI2).apply {
+                    gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC); setTextIsSelectable(true) }, lp(ust = 8))
+                kc.setOnClickListener { hatmeTamami = false; duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
+                k.addView(kc)
+            }
+            k.addView(yazi("Ezberlemek için bir bölüme dokunun.", 12f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 8))
+            return kaydirma(k)
         }
 
         val c = kart(16)
