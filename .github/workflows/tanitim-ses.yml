@@ -1,0 +1,54 @@
+name: Tanıtım ses varyantları
+# Sadece tanitim-2027-ekran test dalında, .github/tanitim-ses değişince çalışır.
+on:
+  push:
+    branches: [ tanitim-2027-ekran ]
+    paths: [ '.github/tanitim-ses/varyant.json', '.github/workflows/tanitim-ses.yml' ]
+permissions:
+  contents: write
+jobs:
+  ses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+        run: |
+          pip install -q faster-whisper
+          mkdir -p cikti
+          python3 - <<'PY'
+          import base64, json, os, subprocess, urllib.request, numpy as np
+          from faster_whisper import WhisperModel
+          V = json.load(open(".github/tanitim-ses/varyant.json", encoding="utf-8"))
+          T = json.load(open(".github/tanitim-metin.json", encoding="utf-8"))
+          SES = {"W": ("tr-TR-Wavenet-E", 1.08), "K": ("tr-TR-Chirp3-HD-Kore", 1.05), "L": ("tr-TR-Chirp3-HD-Leda", 1.05)}
+          def uret(ad, metin, ses):
+              n, h = SES[ses]
+              ac = {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000}
+              if "Wavenet" in n: ac["speakingRate"] = h
+              r = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", headers={"Content-Type": "application/json", "X-Goog-Api-Key": os.environ["GOOGLE_TTS_API_KEY"]},
+                  data=json.dumps({"input": {"text": metin}, "voice": {"languageCode": "tr-TR", "name": n}, "audioConfig": ac}).encode())
+              try:
+                  open(f"cikti/{ad}.wav", "wb").write(base64.b64decode(json.load(urllib.request.urlopen(r))["audioContent"])); return True
+              except Exception as e:
+                  print("HATA", ad, n, e); return False
+          isler = {}
+          for k, m in V.items():
+              for s in SES: isler[f"{k}_{s}"] = m
+          for k, m in T.items():
+              for s in "KL": isler[f"t{k}_{s}"] = m
+          ok = [a for a, m in isler.items() if uret(a, m, a[-1])]
+          def oku(f): return np.frombuffer(subprocess.run(["ffmpeg","-loglevel","error","-i",f,"-f","f32le","-ac","1","-ar","16000","-"],capture_output=True,check=True).stdout,dtype=np.float32)
+          m = WhisperModel("medium", device="cpu", compute_type="int8")
+          out = {}
+          for a in ok:
+              s, _ = m.transcribe(oku(f"cikti/{a}.wav"), language="tr", temperature=0.0)
+              out[a] = {"metin": isler[a], "duyulan": " ".join(x.text for x in s).strip()}
+              print("SONUC", a, "|", isler[a], "|", out[a]["duyulan"])
+          json.dump(out, open("cikti/sonuc.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          PY
+      - run: |
+          cd cikti; git init -q -b tanitim-ses-cikti
+          git config user.email ci@example.com; git config user.name ci
+          git add -A; git commit -qm ses
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tanitim-ses-cikti
