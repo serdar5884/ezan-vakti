@@ -7,11 +7,19 @@ adb emu geo fix 28.9784 41.0082 2>/dev/null
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 12
-snap() { adb exec-out screencap -p > ekranlar/$1.png; }
+snap() { anr; adb exec-out screencap -p > ekranlar/$1.png; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
 # Metni içeren ilk öğeye dokun
-dokun() {
+anr() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  if grep -q "isn't responding" /tmp/u.xml; then
+    w=$(python3 -c "import re;x=open('/tmp/u.xml',encoding='utf-8').read();m=re.search(r'text=\"Wait\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',x);print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else None")
+    echo "ANR -> $w" >> ekranlar/dokunma.txt; [ -n "$w" ] && [ "$w" != "None" ] && adb shell input tap $w; sleep 2
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  fi
+}
+dokun() {
+  anr
   b=$(python3 - "$1" <<'PY'
 import sys,re
 t=sys.argv[1];x=open('/tmp/u.xml',encoding='utf-8').read()
