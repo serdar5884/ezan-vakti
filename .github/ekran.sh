@@ -41,38 +41,34 @@ dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
 snap 01_ana; dump 01_ana
-# Keşfet şeridinde Namaz Rehberi'ni bul
-for i in 1 2 3 4; do
-  adb shell input swipe 1000 1500 150 1500 500; sleep 1
-  dump x; grep -q 'text="Namaz Rehberi"' ekranlar/x.xml && break
-done
-dokun "Namaz Rehberi"; sleep 3; snap 03_namaz; dump 03_namaz
-dokun "Sabah"; sleep 3; snap 03b_sabah; dump 03b_sabah
-adb shell input swipe 540 1800 540 900 400; sleep 2; snap 03c_sabah_asagi
-git_ kuran; snap 04_kuran
-dokun "Bakara"; sleep 5; gec; sleep 2; snap 05_mushaf
-git_ kible; snap 06_kible
-git_ zikir; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; adb shell input tap 540 1650; sleep 1; snap 07_zikir
-git_ hatim; snap 08_hatim
-git_ dualar; snap 09_dualar
+# Metni içeren öğenin satırında sola kaydır
+kaydir() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  y=$(python3 - "$1" <<'PY'
+import sys,re
+t=sys.argv[1];x=open('/tmp/u.xml',encoding='utf-8').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); tx=re.search(r' text="([^"]*)"',n)
+    if tx and t in tx.group(1):
+        a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((b+d)//2);break
+PY
+)
+  echo "kaydir $1 -> $y" >> ekranlar/dokunma.txt
+  [ -n "$y" ] && adb shell input swipe 1000 $y 100 $y 400
+}
+asagi() { adb shell input swipe 540 1800 540 700 500; sleep 2; }
 git_ kutuphane; snap 10_kutuphane
-git_ takvim; snap 11_takvim
-# Tanıtım videosu: kısa gezinti kaydı
-adb shell screenrecord --bit-rate 10000000 --time-limit 75 /sdcard/tanitim.mp4 &
-REC=$!
-sleep 2
-git_ kuran; sleep 1; adb shell input keyevent 4; sleep 1
-adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
-adb shell input swipe 540 1700 540 1000 600; sleep 2; adb shell input swipe 540 1000 540 1700 600; sleep 2
-git_ kuran; sleep 2; dokun "Bakara"; sleep 4; adb shell input swipe 900 1200 150 1200 500; sleep 3
-git_ kible; sleep 4
-git_ zikir; for i in 1 2 3 4 5 6; do adb shell input tap 540 1650; sleep 0.6; done; sleep 1
-for i in 1 2 3; do adb shell input swipe 1000 1500 150 1500 500; sleep 0.5; done
-git_ hatim; sleep 3
-git_ takvim; sleep 3; adb shell input swipe 540 1800 540 900 600; sleep 3
-git_ kutuphane; sleep 3
-git_ dualar; sleep 4
-wait $REC
-adb pull /sdcard/tanitim.mp4 ekranlar/tanitim.mp4 >/dev/null 2>&1
+dokun "Serhendî Hatme Duası"; sleep 4; snap 11_eser; dump 11_eser
+dokun "Silsile"; sleep 3; snap 14_silsile; dump 14_silsile
+asagi; asagi; snap 15_silsile_asagi
+git_ ezber; sleep 2; snap 20_ezber; dump 20_ezber
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1000 1340 100 1340 300; sleep 1; done
+snap 21_serit
+dokun "Serhendî Hatme"; sleep 4; snap 22_hatme_ezber; dump 22_hatme_ezber
+adb logcat -c; dokun "Dinle"; sleep 3; adb logcat -d | grep -i -E "MediaPlayer|hatme|AudioTrack" | tail -20 > ekranlar/ses_log.txt
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do dokun "›"; sleep 1; done; sleep 2; snap 25_bolum13; dump 25_bolum13
+asagi; snap 23_hatme_ezber_asagi
+adb shell input swipe 540 700 540 1800 500; sleep 2
+dokun "Ezberden Oku"; sleep 3; snap 24_ezberden
 adb logcat -d -b crash > ekranlar/cokme.txt
 adb shell pidof $P > ekranlar/calisiyor.txt
