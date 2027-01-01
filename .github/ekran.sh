@@ -1,7 +1,7 @@
 #!/bin/bash
 mkdir -p ekranlar
 P=com.serdar.ezanvakti
-adb shell settings put global hide_error_dialogs 1
+sleep 20; adb wait-for-device
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
