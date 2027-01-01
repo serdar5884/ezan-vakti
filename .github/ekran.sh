@@ -59,12 +59,10 @@ PY
 asagi() { adb shell input swipe 540 1800 540 700 500; sleep 2; }
 git_ kutuphane; snap 10_kutuphane
 dokun "Serhendî Hatme Duası"; sleep 4; snap 11_eser; dump 11_eser
-asagi; snap 12_eser_asagi
-asagi; snap 13_eser_asagi2
 dokun "Silsile"; sleep 3; snap 14_silsile; dump 14_silsile
 asagi; asagi; snap 15_silsile_asagi
 git_ ezber; sleep 2; snap 20_ezber; dump 20_ezber
-for i in 1 2 3; do kaydir "Sübhâneke"; sleep 1; kaydir "Kunut"; sleep 1; done
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1000 1340 100 1340 300; sleep 1; done
 snap 21_serit
 dokun "Serhendî Hatme"; sleep 4; snap 22_hatme_ezber; dump 22_hatme_ezber
 asagi; snap 23_hatme_ezber_asagi
