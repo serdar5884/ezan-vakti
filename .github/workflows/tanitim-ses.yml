@@ -22,13 +22,13 @@ jobs:
           from faster_whisper import WhisperModel
           V = json.load(open(".github/tanitim-ses/varyant.json", encoding="utf-8"))
           T = json.load(open(".github/tanitim-metin.json", encoding="utf-8"))
-          SES = {"W": ("tr-TR-Wavenet-E", 1.08), "K": ("tr-TR-Chirp3-HD-Kore", 1.05), "L": ("tr-TR-Chirp3-HD-Leda", 1.05)}
+          SES = {"W": ("tr-TR-Wavenet-E", 1.08), "Y": ("tr-TR-Wavenet-E", 1.0)}
           def uret(ad, metin, ses):
               n, h = SES[ses]
               ac = {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000}
               if "Wavenet" in n: ac["speakingRate"] = h
               r = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize", headers={"Content-Type": "application/json", "X-Goog-Api-Key": os.environ["GOOGLE_TTS_API_KEY"]},
-                  data=json.dumps({"input": {"text": metin}, "voice": {"languageCode": "tr-TR", "name": n}, "audioConfig": ac}).encode())
+                  data=json.dumps({"input": ({"ssml": metin} if metin.startswith("<speak>") else {"text": metin}), "voice": {"languageCode": "tr-TR", "name": n}, "audioConfig": ac}).encode())
               try:
                   open(f"cikti/{ad}.wav", "wb").write(base64.b64decode(json.load(urllib.request.urlopen(r))["audioContent"])); return True
               except Exception as e:
@@ -36,8 +36,6 @@ jobs:
           isler = {}
           for k, m in V.items():
               for s in SES: isler[f"{k}_{s}"] = m
-          for k, m in T.items():
-              for s in "KL": isler[f"t{k}_{s}"] = m
           ok = [a for a, m in isler.items() if uret(a, m, a[-1])]
           def oku(f): return np.frombuffer(subprocess.run(["ffmpeg","-loglevel","error","-i",f,"-f","f32le","-ac","1","-ar","16000","-"],capture_output=True,check=True).stdout,dtype=np.float32)
           m = WhisperModel("medium", device="cpu", compute_type="int8")
