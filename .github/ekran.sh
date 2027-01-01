@@ -65,7 +65,7 @@ dokun "Wait"; sleep 1; git_ ezber; sleep 2; dokun "Wait"; sleep 1; snap 20_ezber
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1000 1340 100 1340 300; sleep 1; done
 snap 21_serit
 dokun "Serhendî Hatme"; sleep 4; snap 22_hatme_ezber; dump 22_hatme_ezber
-dokun "Silsile"; sleep 3; snap 25_silsile; dokun "Diyâüddin"; sleep 3; snap 26_diyauddin; dump 26_diyauddin
+dokun "Silsile"; sleep 3; snap 25_silsile; dokun "Sadece Türkçe"; sleep 3; snap 26_turkce; dokun "Sadece Arapça"; sleep 3; snap 27_arapca; dokun "Arapça ve meal"; sleep 3; snap 28_arapca_meal; dokun "Hepsi"; sleep 2
 asagi; snap 23_hatme_ezber_asagi
 adb shell input swipe 540 700 540 1800 500; sleep 2
 dokun "Ezberden Oku"; sleep 3; snap 24_ezberden

@@ -7086,6 +7086,20 @@ class MainActivity : Activity(), SensorEventListener {
             duaDinleDur(); duaGizli = it == 1; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
         }, lp(alt = 12))
         if (d.id == "hatme") k.addView(hatmeBolumSeridi(), lp(alt = 12))
+        // Görünüm: 0 hepsi, 1 sadece Arapça, 2 sadece Türkçe okunuş, 3 Arapça ve meal (yalnız bakarak okumada)
+        val gorunum = if (duaGizli) 0 else getSharedPreferences("dua_ezber", MODE_PRIVATE).getInt("gorunum", 0).coerceIn(0, 3)
+        if (!duaGizli) {
+            val gs = LinearLayout(this)
+            listOf("Hepsi", "Sadece Arapça", "Sadece Türkçe", "Arapça ve meal").forEachIndexed { i, ad ->
+                val sec = i == gorunum
+                gs.addView(yazi(ad, 12.5f, if (sec) VURGU_YAZI else YAZI2, true).apply {
+                    background = yuvarlak(if (sec) VURGU else KART, dpf(14), dp(1), if (sec) VURGU else CIZGI)
+                    setPadding(dp(12), dp(6), dp(12), dp(6)); maxLines = 1
+                    setOnClickListener { getSharedPreferences("dua_ezber", MODE_PRIVATE).edit().putInt("gorunum", i).apply(); goster(Sayfa.DUA_EZBER) }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            }
+            k.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(gs) }, lp(alt = 12))
+        }
 
         val c = kart(16)
         // Bölüm gezintisi
@@ -7109,12 +7123,14 @@ class MainActivity : Activity(), SensorEventListener {
         }
         duaMetinTv = tv
         c.addView(tv)
+        if (gorunum == 2) tv.visibility = View.GONE
         duaBoya()
 
-        val okTv = yazi(p.okunus, 15f, YAZI2).apply { gravity = Gravity.CENTER }
-        val okGoster = !duaGizli || duaOkunusAcik
+        val okTv = if (gorunum == 2) yazi(p.okunus, 20f, YAZI).apply { gravity = Gravity.CENTER; setLineSpacing(dpf(6), 1f) }
+            else yazi(p.okunus, 15f, YAZI2).apply { gravity = Gravity.CENTER }
+        val okGoster = (!duaGizli || duaOkunusAcik) && gorunum != 1 && gorunum != 3
         if (okGoster) c.addView(okTv, lp(ust = 10))
-        c.addView(yazi(p.anlam, 13f, YAZI2).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
+        if (gorunum == 0 || gorunum == 3) c.addView(yazi(p.anlam, if (gorunum == 3) 15f else 13f, YAZI2).apply { gravity = Gravity.CENTER; setTypeface(typeface, Typeface.ITALIC) }, lp(ust = 8))
         if (duaGizli) c.addView(yazi(if (duaOkunusAcik) "Okunuşu gizle" else "İpucu: okunuşu göster", 13f, VURGU, true).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
             setOnClickListener { duaOkunusAcik = !duaOkunusAcik; goster(Sayfa.DUA_EZBER) }
