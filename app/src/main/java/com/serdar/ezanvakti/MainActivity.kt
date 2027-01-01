@@ -7044,6 +7044,36 @@ class MainActivity : Activity(), SensorEventListener {
         return kap.apply { layoutParams = lp(alt = 14) }
     }
 
+    /** Hatme duası ezberinde bölüm seçimi: üstte Giriş / Bağış / Silsile / Kapanış, altta o bölümdeki kısımlar (sâdâtın adları) */
+    private fun hatmeBolumSeridi(): View {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val ks = HatmeDuasi.KISIMLAR
+        val secili = ks.getOrNull(duaParca)?.bolum
+        fun cip(ad: String, sec: Boolean, ez: Boolean, tik: () -> Unit) = yazi(if (ez) "✓ $ad" else ad, 13.5f, if (sec) VURGU_YAZI else YAZI, true).apply {
+            background = yuvarlak(if (sec) VURGU else KART, dpf(16), dp(1), if (sec) VURGU else CIZGI)
+            setPadding(dp(14), dp(8), dp(14), dp(8)); maxLines = 1
+            setOnClickListener { tik() }
+        }
+        fun git(i: Int) { duaDinleDur(); duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
+        val ust = LinearLayout(this)
+        ks.map { it.bolum }.distinct().forEach { b ->
+            ust.addView(cip(b, b == secili, false) { git(ks.indexOfFirst { it.bolum == b }) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        kap.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(ust) })
+        val alt = LinearLayout(this)
+        var seciliCip: View? = null
+        ks.forEachIndexed { i, kk ->
+            if (kk.bolum != secili) return@forEachIndexed
+            val v = cip(kk.baslik, i == duaParca, DuaEzber.ezberlendi(this, "hatme", i)) { git(i) }
+            if (i == duaParca) seciliCip = v
+            alt.addView(v, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        }
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(alt) }
+        if (alt.childCount > 1) kap.addView(hs, lp(ust = 8))
+        seciliCip?.let { sc -> hs.post { hs.scrollTo((sc.left - dp(24)).coerceAtLeast(0), 0) } }
+        return kap
+    }
+
     private fun duaEzberSayfasi(): View {
         val d = DuaEzber.bul(duaId) ?: DuaEzber.LISTE.first()
         duaParca = duaParca.coerceIn(0, d.parcalar.size - 1)
@@ -7055,14 +7085,20 @@ class MainActivity : Activity(), SensorEventListener {
         k.addView(secimSeridi(listOf("Bakarak Oku", "Ezberden Oku"), if (duaGizli) 1 else 0) {
             duaDinleDur(); duaGizli = it == 1; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
         }, lp(alt = 12))
+        if (d.id == "hatme") k.addView(hatmeBolumSeridi(), lp(alt = 12))
 
         val c = kart(16)
         // Bölüm gezintisi
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         fun git(i: Int) { duaDinleDur(); duaParca = i; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER) }
         nav.addView(yuvarlakIkon("‹") { if (duaParca > 0) git(duaParca - 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
-        nav.addView(yazi("Bölüm ${duaParca + 1} / ${d.parcalar.size}" + if (DuaEzber.ezberlendi(this, d.id, duaParca)) "  ✓" else "", 14f, YAZI, true).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(0, -2, 1f))
+        val hk = if (d.id == "hatme") HatmeDuasi.KISIMLAR.getOrNull(duaParca) else null
+        nav.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            if (hk != null) addView(yazi(hk.baslik, 15f, VURGU, true).apply { gravity = Gravity.CENTER })
+            addView(yazi("Bölüm ${duaParca + 1} / ${d.parcalar.size}" + if (DuaEzber.ezberlendi(this@MainActivity, d.id, duaParca)) "  ✓" else "",
+                if (hk != null) 12.5f else 14f, if (hk != null) YAZI2 else YAZI, true).apply { gravity = Gravity.CENTER })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         nav.addView(yuvarlakIkon("›") { if (duaParca < d.parcalar.size - 1) git(duaParca + 1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
         c.addView(nav, lp(alt = 10))
 

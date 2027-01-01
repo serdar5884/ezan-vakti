@@ -167,7 +167,7 @@ object HatmeDuasi {
             p("شَيْخِنَا الْكَامِلِ الْمُكَمِّلِ مَوْلَانَا حَضْرَةِ الشَّيْخِ فَتْحِ اللّٰهِ",
                 "şeyhinel kâmilil mükemmil, mevlânâ hazreti eş Şeyh Fethullâh,",
                 "olgun ve olgunlaştıran şeyhimiz Şeyh Fethullah hazretlerine,"))),
-        Kisim(SILSILE, "Muhammed Ziyâüddin", listOf(
+        Kisim(SILSILE, "Muhammed Diyâüddin", listOf(
             p("جَامِعِ كَمَالَاتِ الْأَوْلِيَاءِ الْأَوَّلِينَ وَمَجْمَعِ آدَابِ وَفُيُوضَاتِ الْآخِرِينَ",
                 "câmii kemâlâtil evliyâil evvelîn, ve mecmaı âdâbi ve füyûzâtil âhirîn,",
                 "Önceki velilerin olgunluklarını kendinde toplayan, sonrakilerin edep ve feyizlerinin buluştuğu,"),
@@ -182,7 +182,7 @@ object HatmeDuasi {
                 "imamların ve yolcuların kutbu, âşıkların sultanı,"),
             p("شَيْخِنَا الْكَامِلِ الْمُكَمِّلِ مَوْلَانَا حَضْرَةِ الشَّيْخِ مُحَمَّدٍ ضِيَاءِ الدِّينِ",
                 "şeyhinel kâmilil mükemmil, mevlânâ hazreti eş Şeyh Muhammed Diyâiddîn,",
-                "olgun ve olgunlaştıran şeyhimiz Şeyh Muhammed Ziyâüddin hazretlerine,"))),
+                "olgun ve olgunlaştıran şeyhimiz Şeyh Muhammed Diyâüddin hazretlerine,"))),
         Kisim(SILSILE, "Ahmed Haznevî", listOf(
             p("وَارِثِ مَقَامَاتِ الْأَوْلِيَاءِ وَالْمُرْسَلِينَ إِمَامِ الْمُؤْمِنِينَ عُمْدَةِ الْعَابِدِينَ وَالسَّالِكِينَ",
                 "vârisi makâmâtil evliyâi vel mürselîn, imâmil mü'minîn, umdetil âbidîne ves sâlikîn,",
