@@ -96,6 +96,19 @@ object Kutuphane {
                 "3. Cilt" to "https://dijital.diyanet.gov.tr/e-kitap/riyazus-salihin-metin-ve-ceviri-3/dib/hadis-ve-siyer/386",
             ),
         ),
+        Eser(
+            id = "hatme_serhendi",
+            ad = "Serhendî Hatme Duası",
+            yazar = "Nakşibendî hatmesinin duası",
+            kisa = "Arapça metin, okunuş ve Türkçe meal · tam silsile",
+            tanitim = "Nakşibendî hatmesinin (hatm-i hâcegân) sonunda okunan dua. Hatmenin sevabı Peygamber Efendimiz'e, ehl-i beyt ve ashaba, " +
+                "Şâh-ı Nakşibend'den İmam-ı Rabbânî Ahmed Serhendî'ye, Mevlânâ Hâlid'den Seyyid Muhammed Sâkî'ye kadar silsile büyüklerine bağışlanır. " +
+                "Dua adını silsileden alır; İmam-ı Rabbânî'nin kendi kaleme aldığı bir metin değildir. Silsiledeki isimler cemaatten cemaate değişebilir.",
+            maddeler = listOf("Arapça metin, okunuş ve Türkçe meal", "Giriş, bağış, silsile ve kapanış bölümleri", "Ezber bölümünde bölüm bölüm ezberlenebilir"),
+            kaynak = "Yaygın okunan Serhendî hatme duası metni. Arapça metin okunuştan yazılmıştır; okunuş ve meal Ezan Vaktim'e aittir.",
+            lisans = "Klasik dua metnidir. Meal uygulama için yazılmıştır; uygulamayla birlikte gelir.",
+            surum = "1", boyut = 0L, sha256 = "", acikBoyut = 0L, birim = "dua", gomulu = true,
+        ),
     )
 
     /** Kütüphanede görünen eserler */
@@ -212,8 +225,8 @@ object Kutuphane {
     fun maddeler(ctx: Context, e: Eser): List<Madde> {
         synchronized(onbellek) { onbellek[e.id]?.let { return it } }
         if (!indi(ctx, e)) return emptyList()
-        if (e.gomulu && e.id == "kuran_diyanet") {
-            val l = kuranMaddeleri(ctx)
+        if (e.gomulu && (e.id == "kuran_diyanet" || e.id == "hatme_serhendi")) {
+            val l = if (e.id == "hatme_serhendi") HatmeDuasi.maddeler() else kuranMaddeleri(ctx)
             synchronized(onbellek) { onbellek[e.id] = l }
             return l
         }

@@ -7022,7 +7022,7 @@ class MainActivity : Activity(), SensorEventListener {
     /** "Namaz duaları" kısayol şeridi (Ezber sayfası ve Sure ekle penceresi) */
     private fun namazDuaSeridi(sonra: (() -> Unit)? = null): View {
         val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        kap.addView(yazi("🤲 Namaz dualarını ezberle", 15.5f, YAZI, true), lp(alt = 8))
+        kap.addView(yazi("🤲 Namaz dualarını ve hatme duasını ezberle", 15.5f, YAZI, true), lp(alt = 8))
         val sira = LinearLayout(this)
         DuaEzber.LISTE.forEach { d ->
             val ez = DuaEzber.ezberlenenSayi(this, d); val top = DuaEzber.toplam(d)
@@ -7051,7 +7051,7 @@ class MainActivity : Activity(), SensorEventListener {
         val kel = Ezber.kelimeler(p.arapca)
         if (duaDurum.size != kel.size) duaDurum = IntArray(kel.size)
         val k = kolon()
-        k.addView(baslik(d.ad, "Namaz duası · ${DuaEzber.ezberlenenSayi(this, d)} / ${d.parcalar.size} bölüm ezberlendi", geri = true))
+        k.addView(baslik(d.ad, "${DuaEzber.tur(d)} · ${DuaEzber.ezberlenenSayi(this, d)} / ${d.parcalar.size} bölüm ezberlendi", geri = true))
         k.addView(secimSeridi(listOf("Bakarak Oku", "Ezberden Oku"), if (duaGizli) 1 else 0) {
             duaDinleDur(); duaGizli = it == 1; duaDurum = IntArray(0); goster(Sayfa.DUA_EZBER)
         }, lp(alt = 12))
@@ -12745,12 +12745,15 @@ class MainActivity : Activity(), SensorEventListener {
                     gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL
                     setLineSpacing(dpf(8), 1f); setTextIsSelectable(true)
                 }, lp(alt = 10))
+                if (e.birim == "dua" && m.aciklama.isNotEmpty()) c.addView(yazi(m.aciklama, 15f, YAZI2).apply {
+                    setTypeface(typeface, Typeface.ITALIC); setLineSpacing(dpf(3), 1f); setTextIsSelectable(true)
+                }, lp(alt = 10))
                 c.addView(TextView(this).apply {
                     text = if (e.id == "riyazussalihin") "“${m.metin}”" else m.metin
                     textSize = 17f; setTextColor(YAZI)
                     setTypeface(Typeface.SERIF, Typeface.NORMAL); setLineSpacing(dpf(4), 1f); setTextIsSelectable(true)
                 })
-                if (m.aciklama.isNotEmpty()) {
+                if (m.aciklama.isNotEmpty() && e.birim != "dua") {
                     val ac = yazi(m.aciklama, 14.5f, YAZI2).apply { setLineSpacing(dpf(3), 1f); visibility = View.GONE; setTextIsSelectable(true) }
                     c.addView(yazi("Açıklama ›", 13f, VURGU, true).apply {
                         setPadding(0, dp(10), 0, dp(4))

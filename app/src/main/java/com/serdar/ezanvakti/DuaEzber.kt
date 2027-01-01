@@ -3,7 +3,7 @@ package com.serdar.ezanvakti
 import android.content.Context
 
 /**
- * Namaz dualarını ezberleme: Sübhâneke, Ettehiyyâtü, Salli-Bârik, Kunut duaları.
+ * Namaz dualarını ezberleme: Sübhâneke, Ettehiyyâtü, Salli-Bârik, Kunut duaları; ayrıca Serhendî hatme duası (HatmeDuasi.kt).
  * Metinler Namaz Rehberi'ndekilerle aynıdır (Diyanet anlatımı), ezber için bölümlere ayrılmıştır.
  * Rabbenâ duaları Kur'an ayeti olduğundan Kur'an ezberiyle açılır (hafız sesi, tecvid, Kur'an'a özel kontrol).
  */
@@ -73,8 +73,12 @@ object DuaEzber {
                 "Sana koşar, sana yaklaşırız. Rahmetini umar, azabından korkarız."),
             Parca("إِنَّ عَذَابَكَ بِالْكُفَّارِ مُلْحِقٌ",
                 "İnne azâbeke bil-küffâri mülhık.",
-                "Şüphesiz azabın kâfirlere ulaşacaktır.")))
+                "Şüphesiz azabın kâfirlere ulaşacaktır."))),
+        Dua("hatme", "Serhendî Hatme Duası", "Hatmeden sonra", HatmeDuasi.PARCALAR)
     )
+
+    /** Namaz duası değilse başlıkta görünen tür */
+    fun tur(d: Dua) = if (d.id == "hatme") "Hatme duası" else "Namaz duası"
 
     fun bul(id: String) = LISTE.firstOrNull { it.id == id }
 
