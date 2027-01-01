@@ -6785,6 +6785,49 @@ class MainActivity : Activity(), SensorEventListener {
         return c
     }
 
+    /** Kur'an Ezber · Dualar sekmesi: namaz duaları alt alta */
+    private fun ezberDualarSekmesi(k: LinearLayout) {
+        DuaEzber.LISTE.filter { it.id != "hatme" }.forEach { d ->
+            val ez = DuaEzber.ezberlenenSayi(this, d); val top = DuaEzber.toplam(d)
+            k.addView(menuSatiri("🤲", d.ad, (if (ez >= top) "✓ Ezberlendi · " else if (ez > 0) "$ez / $top bölüm · " else "") + d.alt) {
+                val a = d.ayet
+                if (a != null) mesurAyetAc(a, true)
+                else { duaId = d.id; duaParca = d.parcalar.indices.firstOrNull { !DuaEzber.ezberlendi(this, d.id, it) } ?: 0; duaDurum = IntArray(0); altSayfa(Sayfa.DUA_EZBER) }
+            })
+        }
+        k.addView(yazi("Rabbenâ duaları ayet olduğundan Kur'an ezberiyle açılır.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+    }
+
+    /** Kur'an Ezber · Hatme sekmesi: Serhendî hatme duası kartı ve bölümleri */
+    private fun ezberHatmeSekmesi(k: LinearLayout) {
+        val d = DuaEzber.bul("hatme") ?: return
+        val ks = HatmeDuasi.KISIMLAR
+        val ez = DuaEzber.ezberlenenSayi(this, d)
+        fun ac(i: Int, tamami: Boolean = false) { duaId = "hatme"; hatmeTamami = tamami; duaParca = i; duaDurum = IntArray(0); altSayfa(Sayfa.DUA_EZBER) }
+        val hk = kart(18).apply { background = yuvarlak(VURGU, dpf(22)) }
+        hk.addView(yazi("Serhendî Hatme Duası", 20f, VURGU_YAZI, true))
+        hk.addView(yazi("${ks.size} bölüm · $ez ezberlendi", 13.5f, VURGU_YAZI), lp(ust = 4))
+        val bar = FrameLayout(this).apply { background = yuvarlak(0x33FFFFFF, dpf(3)) }
+        val dolu = View(this).apply { background = yuvarlak(VURGU_YAZI, dpf(3)) }
+        bar.addView(dolu, FrameLayout.LayoutParams(0, -1))
+        hk.addView(bar, lp(-1, dp(6), ust = 12))
+        bar.post { dolu.layoutParams.width = bar.width * ez / ks.size.coerceAtLeast(1); dolu.requestLayout() }
+        val dr = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        dr.addView(yazi("Ezberle ›", 15f, VURGU_YAZI, true).apply {
+            setPadding(0, dp(10), dp(10), dp(4)); setOnClickListener { ac(d.parcalar.indices.firstOrNull { !DuaEzber.ezberlendi(this@MainActivity, "hatme", it) } ?: 0) }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        dr.addView(yazi("Tamamını oku ›", 15f, VURGU_YAZI, true).apply { setPadding(dp(10), dp(10), 0, dp(4)); setOnClickListener { ac(0, true) } })
+        hk.addView(dr, lp(ust = 6))
+        k.addView(hk, lp(alt = 14))
+        ks.map { it.bolum }.distinct().forEach { b ->
+            val idx = ks.indices.filter { ks[it].bolum == b }
+            val n = idx.count { DuaEzber.ezberlendi(this, "hatme", it) }
+            val alt = if (b == "Silsile") "Şâh-ı Nakşibend'den Seyyid Muhammed Sâkî'ye · ${idx.size} isim" else if (idx.size == 1) ks[idx[0]].baslik else "${idx.size} kısım"
+            k.addView(menuSatiri("☾", b, (if (n > 0) "$n / ${idx.size} ezberlendi · " else "") + alt) { ac(idx.first()) })
+        }
+        k.addView(yazi("Kütüphane'de de Arapça, okunuş ve mealiyle okunabilir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
+    }
+
     private fun ezberSayfasi(): View {
         val k = kolon()
         k.addView(baslik("Kur'an Ezber", "Oku, hatalarını anında gör", geri = true))
@@ -6818,7 +6861,7 @@ class MainActivity : Activity(), SensorEventListener {
             }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { topMargin = dp(4) })
             hafta.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        sk.addView(hafta, lp(ust = 12))
+        // Sade görünüm: haftalık daireler kaldırıldı (seri bilgisi üstte duruyor)
         val prog = Ezber.program(this)
         val siradaki = prog.firstOrNull { Ezber.ezberlenenSayi(this, it, Kuran.sureler[it - 1].ayetSayisi) < Kuran.sureler[it - 1].ayetSayisi }
         val due = Ezber.bugunTekrar(this).toList()
@@ -6836,8 +6879,15 @@ class MainActivity : Activity(), SensorEventListener {
             else -> sk.addView(anaButon("＋  Ezberlemek için sure seç") { ezberSureEkle() }, lp(ust = 14))
         }
         k.addView(sk)
+
+        // Sekmeler: Sûreler · Dualar · Hatme
+        val sekme = getSharedPreferences("dua_ezber", MODE_PRIVATE).getInt("ana_sekme", 0).coerceIn(0, 2)
+        k.addView(secimSeridi(listOf("Sûreler", "Dualar", "Hatme"), sekme) {
+            getSharedPreferences("dua_ezber", MODE_PRIVATE).edit().putInt("ana_sekme", it).apply(); goster(Sayfa.EZBER)
+        }, lp(ust = 4, alt = 14))
+        if (sekme == 1) { ezberDualarSekmesi(k); return sv }
+        if (sekme == 2) { ezberHatmeSekmesi(k); return sv }
         k.addView(mesurAyetSeridi(true))
-        k.addView(namazDuaSeridi())
 
         // Bugün tekrarı gelen diğer sureler
         if (due.size > 1) {
@@ -7057,7 +7107,7 @@ class MainActivity : Activity(), SensorEventListener {
             dlg.dismiss(); duaDinleDur()
             if (w == 0) hatmeTamami = true else { hatmeTamami = false; duaParca = w - 1; duaDurum = IntArray(0) }
             goster(Sayfa.DUA_EZBER)
-        }.show()
+        }.setNeutralButton("Tamamını oku") { _, _ -> duaDinleDur(); hatmeTamami = true; goster(Sayfa.DUA_EZBER) }.show()
     }
 
     private fun duaEzberSayfasi(): View {
