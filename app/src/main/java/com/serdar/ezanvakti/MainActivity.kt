@@ -6822,7 +6822,7 @@ class MainActivity : Activity(), SensorEventListener {
         ks.map { it.bolum }.distinct().forEach { b ->
             val idx = ks.indices.filter { ks[it].bolum == b }
             val n = idx.count { DuaEzber.ezberlendi(this, "hatme", it) }
-            val alt = if (b == "Silsile") "Şâh-ı Nakşibend'den Seyyid Muhammed Sâkî'ye · ${idx.size} isim" else if (idx.size == 1) ks[idx[0]].baslik else "${idx.size} kısım"
+            val alt = if (b == "Silsile") "Şâh-ı Nakşibend'den Seyyid Muhammed Sâkî'ye · ${idx.size} kısım" else if (idx.size == 1) ks[idx[0]].baslik else "${idx.size} kısım"
             k.addView(menuSatiri("☾", b, (if (n > 0) "$n / ${idx.size} ezberlendi · " else "") + alt) { ac(idx.first()) })
         }
         k.addView(yazi("Kütüphane'de de Arapça, okunuş ve mealiyle okunabilir.", 11.5f, YAZI2).apply { gravity = Gravity.CENTER }, lp(ust = 4))
