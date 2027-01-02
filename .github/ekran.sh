@@ -36,18 +36,20 @@ gec() { for i in 1 2 3 4 5 6; do dokun "Geç" || break; sleep 1; grep -q "Geç -
 # Durum çubuğu: demo modu (12:00, dolu pil, bildirim yok)
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
-adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1610 >/dev/null
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1210 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
+kapat() { for j in 1 2 3; do dokun "Close app"; tail -1 ekranlar/dokunma.txt | grep -q "> $" && break; sleep 3; done; }
+kapat; sleep 3; kapat
 dokun "Başlayalım"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Bismillah"; sleep 6
 gec; sleep 2
-ez() { adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; sleep ${2:-5}; }
+ez() { [ "$(adb shell dumpsys window | grep -c "Application Not Responding")" -gt 0 ] && kapat; adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; sleep ${2:-5}; }
 kay() { adb shell input swipe 540 1700 540 ${1:-900} 500; sleep 2; }
-snap 01_ana; kay 700; snap 02_ana_alt; kay 700; snap 02_ana_alt2
+kapat; snap 01_ana; kay 700; snap 02_ana_alt; kay 700; snap 02_ana_alt2
 for t in 0 1 2 3 4 5 Fenerli Zümrüt Papatya Bugenvil; do ez tema:$t 4; snap t_$t; done
 ez tema:Zeytin 4
 git_ kuran; snap 03_kuran
