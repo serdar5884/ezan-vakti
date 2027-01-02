@@ -3,6 +3,9 @@ mkdir -p ekranlar
 P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
+adb shell settings put global auto_time_zone 0
+adb shell service call alarm 3 s16 Europe/Istanbul >/dev/null 2>&1
+adb shell cmd alarm set-timezone Europe/Istanbul >/dev/null 2>&1
 # Sivas merkez
 adb emu geo fix 37.0161 39.7500 2>/dev/null
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
@@ -37,9 +40,11 @@ gec; sleep 2
 snap 01_ana; dump 01_ana
 adb shell input keyevent 3; sleep 3
 adb shell cmd statusbar expand-notifications; sleep 3
-snap 02_bildirim_acik; dump 02_bildirim_acik
-dokun "Collapse"; sleep 2
-snap 03_bildirim_kapali; dump 03_bildirim_kapali
+dump 02_bildirim_kapali
+snap 02_bildirim_kapali
+# ilk daraltılmış sayaç bildiriminin okuna dokun (açık hâl)
+dokun "Expand"; grep -q "Expand -> $" ekranlar/dokunma.txt && adb shell input tap 964 1222; sleep 2
+snap 03_bildirim_acik; dump 03_bildirim_acik
 # Tabloyu gizleyen mod (yalnız sayaç) — küçük görünüm
 adb shell cmd statusbar collapse; sleep 1
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3
