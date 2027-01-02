@@ -435,6 +435,17 @@ object Mushaf {
         kaydet(ctx, l)
     }
     fun sayfaImli(ctx: Context, sayfa: Int) = yerImleri(ctx).any { it.sayfa == sayfa }
+
+    // Beğenilen ayetler ("sure:ayet") ve ayet notları (cihazda saklanır)
+    fun begenilenler(ctx: Context): Set<String> = sp(ctx).getStringSet("begenilen", emptySet())!!.toSet()
+    fun begenildi(ctx: Context, sure: Int, ayet: Int) = "$sure:$ayet" in begenilenler(ctx)
+    fun begeniAyarla(ctx: Context, sure: Int, ayet: Int, acik: Boolean) {
+        val s = begenilenler(ctx).toMutableSet(); if (acik) s.add("$sure:$ayet") else s.remove("$sure:$ayet")
+        sp(ctx).edit().putStringSet("begenilen", s).apply()
+    }
+    fun ayetNotu(ctx: Context, sure: Int, ayet: Int): String = sp(ctx).getString("not_${sure}_$ayet", "") ?: ""
+    fun ayetNotuYaz(ctx: Context, sure: Int, ayet: Int, not: String) =
+        sp(ctx).edit().apply { if (not.isBlank()) remove("not_${sure}_$ayet") else putString("not_${sure}_$ayet", not.trim()) }.apply()
 }
 
 /** Namaz takibi: her gün için 5 vakit (Sabah, Öğle, İkindi, Akşam, Yatsı). 0 boş, 1 kılındı, 2 kılınmadı (kaza). */
