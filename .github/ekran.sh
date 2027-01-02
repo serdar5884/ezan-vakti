@@ -44,7 +44,7 @@ snap 00_ana
 ez() { adb shell am start -n $P/.MainActivity --es ezt "$1" >/dev/null 2>&1; sleep 8; }
 geri() { adb shell input keyevent 4; sleep 2; }
 git_ ezber; sleep 2; snap 01_ezber_ana
-ez ezber:113; gec; sleep 2; snap 02_ezberden_oku; dump 02_ezberden_oku
+ez ezber:113; gec; dokun "Anladım"; sleep 3; adb shell input swipe 540 700 540 1700 300; sleep 2; snap 02_ezberden_oku; dump 02_ezberden_oku
 dokun "Ayarlar"; sleep 2; snap 03_ayarlar; geri
 dokun "Hafız düzeltsin"; dokun "Sonda göster"; sleep 2; snap 04_hata_secimi; geri
 dokun "Tecvidsiz"; sleep 2; snap 05_kontrol; geri
