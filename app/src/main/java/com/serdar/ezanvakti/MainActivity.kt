@@ -1018,8 +1018,8 @@ class MainActivity : Activity(), SensorEventListener {
                 hk.addView(h, FrameLayout.LayoutParams(dp(196), dp(196), Gravity.CENTER))
                 val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
                 val kalan = d?.let { ((it.sonrakiZaman - System.currentTimeMillis()) / 1000).coerceAtLeast(0) } ?: 0
-                ic.addView(yazi(d?.let { "${VakitHesap.ADLAR[it.sonrakiIndex]} vaktine" } ?: "", 13f, YAZI2).apply { gravity = Gravity.CENTER })
-                ic.addView(yazi(String.format(java.util.Locale.US, "%02d:%02d", kalan / 3600, kalan / 60 % 60), 36f, YAZI, true).apply { typeface = yaziCokKalin; gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }, lp(ust = 2))
+                ic.addView(yazi(d?.let { "${VakitHesap.ADLAR[it.sonrakiIndex]} vaktine" } ?: "", 13f, YAZI2).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                ic.addView(yazi(String.format(java.util.Locale.US, "%02d:%02d", kalan / 3600, kalan / 60 % 60), 36f, YAZI, true).apply { typeface = yaziCokKalin; gravity = Gravity.CENTER; fontFeatureSettings = "tnum"; maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2); gravity = Gravity.CENTER_HORIZONTAL })
                 ic.addView(yazi(d?.let { Alarmlar.saat(it.sonrakiZaman) } ?: "", 12f, VURGU, true).apply {
                     gravity = Gravity.CENTER; background = yuvarlak((VURGU and 0x00FFFFFF) or 0x22000000, dpf(12)); setPadding(dp(10), dp(3), dp(10), dp(3))
                 }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4) })
