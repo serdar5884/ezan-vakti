@@ -2,6 +2,7 @@
 mkdir -p ekranlar
 sleep 20; adb wait-for-device; adb shell getprop sys.boot_completed
 adb shell settings put global hide_error_dialogs 1
+sleep 30; adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
@@ -25,6 +26,7 @@ for m in re.finditer(r'<node [^>]*>',x):
         print((a+c)//2,(b+d)//2);break
 PY
 )
+  if grep -q "isn't responding" /tmp/u.xml 2>/dev/null; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; adb shell input keyevent 4; echo ANR >> ekranlar/dokunma.txt; fi
   echo "$1 -> $b" >> ekranlar/dokunma.txt
   [ -n "$b" ] && adb shell input tap $b
 }
