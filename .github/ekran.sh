@@ -8,10 +8,10 @@ adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 12
 snap() { adb exec-out screencap -p > ekranlar/$1.png; }
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
+dump() { timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
 # Metni içeren ilk öğeye dokun
 dokun() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
   b=$(python3 - "$1" <<'PY'
 import sys,re
 t=sys.argv[1];x=open('/tmp/u.xml',encoding='utf-8').read()
@@ -43,7 +43,7 @@ gec; sleep 2
 snap 01_ana
 # Arapça metin kutusunda belirli bir yüksekliğe dokun (oran: 0..1)
 metindokun() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+  timeout 25 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
   b=$(python3 - "$1" "$2" <<'PY'
 import sys,re
 o=float(sys.argv[1]); ox=float(sys.argv[2]); x=open('/tmp/u.xml',encoding='utf-8').read(); en=None
