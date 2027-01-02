@@ -68,17 +68,17 @@ git_ kuran; sleep 2; snap 02_kuran
 dokun "Okumaya başla"; sleep 8; dump 02b; gec; sleep 2
 for i in 1 2 3 4 5 6; do dokun "İleri"; sleep 1; done; dokun "Başla"; sleep 2
 snap 03_fatiha; dump 03_fatiha
-metindokun 0.59 0.83; sleep 3; snap 04_ayet_sayfasi; dump 04_ayet_sayfasi
-dokun "Seçmeye devam"; sleep 2; metindokun 0.72 0.83; sleep 2; snap 05_coklu_secim; dump 05_coklu_secim
+metindokun 0.59 0.71; sleep 3; snap 04_ayet_sayfasi; dump 04_ayet_sayfasi
+dokun "Seçmeye devam"; sleep 2; metindokun 0.72 0.66; sleep 2; snap 05_coklu_secim; dump 05_coklu_secim
 dokun "Tamam"; sleep 3; snap 06_coklu_sayfa; dump 06_coklu_sayfa
 adb shell input keyevent 4; sleep 2
-metindokun 0.59 0.83; sleep 3; dokun "Meal"; sleep 3; snap 07_meal
+metindokun 0.59 0.71; sleep 3; dokun "Meal"; sleep 3; snap 07_meal
 adb shell input keyevent 4; sleep 2
-metindokun 0.59 0.83; sleep 3; dokun "Okunuş"; sleep 6; snap 08_okunus
+metindokun 0.59 0.71; sleep 3; dokun "Okunuş"; sleep 6; snap 08_okunus
 adb shell input keyevent 4; sleep 2
-metindokun 0.59 0.83; sleep 3; dokun "Beğen"; sleep 3; snap 09_begen
+metindokun 0.59 0.71; sleep 3; dokun "Beğen"; sleep 3; snap 09_begen
 dokun "Not Ekle"; sleep 2; adb shell input text "Sabah%snamazinda%soku"; sleep 1; dokun "Kaydet"; sleep 2
-metindokun 0.59 0.83; sleep 3; snap 10_notlu; dump 10_notlu
+metindokun 0.59 0.71; sleep 3; snap 10_notlu; dump 10_notlu
 dokun "Vakf"; sleep 2; snap 11_vakf_aciklama
 adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
 metindokun 0.45 0.5; sleep 3; snap 12_baska_ayet
