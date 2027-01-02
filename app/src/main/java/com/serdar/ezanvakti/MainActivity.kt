@@ -164,9 +164,10 @@ class MainActivity : Activity(), SensorEventListener {
         if (ayar.ilkAcilis) {
             // Yeni kurulumda ana sayfa Işıklı minareler görünümüyle açılır; eskiden beri kullananın görünümü değişmez
             if (ayar.anaGorunum.isEmpty()) ayar.anaGorunum = "minareler"
-            karsilamaGoster()
             // Yazı boyu değişince (recreate) kurulum kaldığı adımdan sürer
-            if (savedInstanceState != null && karsilamaSonAdim in 1..4) { karsilamaAdim = karsilamaSonAdim; karsilamaCiz() }
+            val devam = if (savedInstanceState != null) karsilamaSonAdim else -1
+            karsilamaGoster()
+            if (devam in 1..4) { karsilamaAdim = devam; karsilamaCiz() }
             if (savedInstanceState == null) acilisGoster()  // ilk açılış: önce kısa karşılama, altından kurulum adımları
         } else if (savedInstanceState == null && ayar.karsilamaSurum < surumKodu()) {
             // Güncellemeden sonraki ilk açılış: kurulum adımları olmadan yalnız "Hayırla Geldiniz" ekranı
@@ -854,9 +855,15 @@ class MainActivity : Activity(), SensorEventListener {
     private var kurulumSaat: Runnable? = null
 
     private fun ksAnahtar(acik: Boolean, f: (Boolean) -> Unit) = Switch(this).apply {
+        val ray = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), GradientDrawable().apply { setColor(KS_SIYAH); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
+            addState(intArrayOf(), GradientDrawable().apply { setColor(Color.parseColor("#D9D9D9")); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
+        }
+        trackDrawable = ray
+        thumbDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(4), Color.TRANSPARENT); setSize(dp(32), dp(32)) }
+        trackTintList = null; thumbTintList = null
+        showText = false
         isChecked = acik
-        thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.WHITE, Color.WHITE))
-        trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(KS_SIYAH, Color.parseColor("#D6D6D6")))
         setOnCheckedChangeListener { _, b -> f(b) }
     }
 
@@ -895,17 +902,14 @@ class MainActivity : Activity(), SensorEventListener {
         val sonraki = d?.sonrakiIndex ?: 0
         val kart = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; clipToOutline = true
-            background = yuvarlak(t.alt, dpf(22), dp(1), (t.vurgu and 0x00FFFFFF) or 0x44000000)
+            background = yuvarlak(if (t.koyu) t.menu else Color.WHITE, dpf(22), dp(1), (t.vurgu and 0x00FFFFFF) or 0x44000000)
         }
         val ust = FrameLayout(this)
-        ust.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(t.vurgu, (t.vurgu and 0x00FFFFFF) or 0xB0000000.toInt())) }, FrameLayout.LayoutParams(-1, -1))
-        t.resim?.let { rid ->
-            ust.addView(ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setImageBitmap(android.graphics.BitmapFactory.decodeResource(resources, rid, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
-            }, FrameLayout.LayoutParams(-1, -1))
-            ust.addView(View(this).apply { setBackgroundColor(Color.parseColor("#66000000")) }, FrameLayout.LayoutParams(-1, -1))
-        }
+        // Açık temada vurgu renginde, koyu temada temanın koyu renklerinde başlık
+        ust.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                if (t.koyu) intArrayOf(t.orta, t.ust) else intArrayOf(t.vurgu, karisRenk(t.vurgu, Color.WHITE, 0.25f)))
+        }, FrameLayout.LayoutParams(-1, -1))
         val ustIc = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(16), dp(16), dp(16)) }
         val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sol.addView(yazi("Sonraki Vakit", 14f, Color.parseColor("#E6FFFFFF")))
@@ -937,7 +941,7 @@ class MainActivity : Activity(), SensorEventListener {
         konum.addView(yazi("canlı", 13.5f, vurguRenk, true))
         alt.addView(konum)
         // Fotoğraflı ve koyu temalarda alt bölüm de temanın zemininde
-        alt.background = if (t.resim != null && t.koyu) ksRenk(t.menu) else null
+        alt.background = ksRenk(if (t.koyu) t.menu else karisRenk(t.vurgu, Color.WHITE, 0.92f))
         kart.addView(alt)
         // Geri sayım: saniyede bir
         kurulumSaat?.let { handler.removeCallbacks(it) }
@@ -1148,7 +1152,12 @@ class MainActivity : Activity(), SensorEventListener {
                 }
                 seritKap.addView(serit)
                 icerik.addView(seritKap, LinearLayout.LayoutParams(-1, -2))
-                seritKap.post { seciliView?.let { seritKap.scrollTo((it.left - (seritKap.width - it.width) / 2).coerceAtLeast(0), 0) } }
+                serit.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                    override fun onLayoutChange(v: View?, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                        serit.removeOnLayoutChangeListener(this)
+                        seciliView?.let { sv -> seritKap.post { seritKap.scrollTo((sv.left - (seritKap.width - sv.width) / 2).coerceAtLeast(0), 0) } }
+                    }
+                })
                 // Yazı boyutu: uygulamadaki 4 boy
                 val secili = KURULUM_OLCEK.indexOfFirst { abs(it - ayar.yaziOlcek) < 0.01f }.let { if (it < 0) 1 else it }
                 fun olcekSec(i: Int) {
