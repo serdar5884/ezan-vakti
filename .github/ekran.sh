@@ -35,6 +35,26 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 120
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 >/dev/null
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
+snap 00_hosgeldin
+dokun "Başlayalım"; sleep 3; snap 01_konum
+adb shell input swipe 540 1700 540 700 400; sleep 2; snap 01b_konum_asagi
+dokun "Devam Et"; sleep 3; snap 02_bildirim
+adb shell input swipe 540 1700 540 700 400; sleep 2; snap 02b_bildirim_asagi
+dokun "Devam Et"; sleep 3; snap 03_tema
+adb shell input swipe 900 1250 200 1250 400; sleep 2; snap 03b_tema_kaydir
+adb shell input tap 540 1250; sleep 3; snap 03c_tema_secildi
+dokun "Büyüt"; sleep 6; snap 03d_yazi_buyuk
+dokun "Devam Et"; sleep 3; snap 04_gorunum
+adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04b_gorunum
+adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04c_gorunum
+adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04d_gorunum
+dokun "Devam Et"; sleep 3; snap 05_son
+dokun "Bismillah"; sleep 6
+gec; sleep 2
+snap 06_ana
+adb logcat -d -b crash > ekranlar/cokme.txt
+adb shell pidof $P > ekranlar/calisiyor.txt
+exit 0
 dokun "Başlayalım"; sleep 2
 dokun "Devam"; sleep 2
 dokun "Devam"; sleep 2
