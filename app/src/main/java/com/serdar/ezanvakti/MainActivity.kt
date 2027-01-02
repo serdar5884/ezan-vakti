@@ -4882,24 +4882,286 @@ class MainActivity : Activity(), SensorEventListener {
         dlg.show()
     }
 
-    // ---- Ayet menüsü
-    private fun ayetMenusu(i: Int) {
-        val a = sayfaAyetleri.getOrNull(i) ?: return
-        val su = Kuran.sureler[a.sure - 1]
-        val secenekler = listOf("▶  Bu âyeti dinle", "🔖  Yer imlerine ekle", "➦  Paylaş (kart olarak)", "✓  Kaldığım yer olarak işaretle",
-            "🔁  Buradan sayfa sonuna kadar oku", "⏩  Buradan sûre sonuna kadar oku", "↻  Bu ayetten ezberle")
-        secenekPenceresi("${su.ad} Sûresi, ${a.ayet}. ayet", a.meal.ifEmpty { null }, secenekler) { w ->
-            when (w) {
-                0 -> sayfaDinle(i, 1)
-                1 -> { Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Yer imlerine eklendi"); barGuncelle() }
-                2 -> hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
-                3 -> { ayar.kaldigiSayfa = okunanSayfa; ayar.kaldigiSure = a.sure; ayar.kaldigiAyet = a.ayet
-                    Mushaf.yerImiEkle(this, YerImi(okunanSayfa, a.sure, a.ayet, System.currentTimeMillis())); toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)") }
-                4 -> { toast("${a.ayet}. âyetten sayfa sonuna kadar okunacak"); sayfaDinle(i, 2) }
-                5 -> { toast("${a.ayet}. âyetten ${su.ad} Sûresi'nin sonuna kadar okunacak"); sayfaDinle(i, 3) }
-                6 -> { ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) }
-            }
+    // ---- Ayet sayfası (ayete dokununca alttan açılır)
+    /** Seçili ayetlerin sayfa içindeki sıraları (çoklu seçim) */
+    private val ayetSecim = sortedSetOf<Int>()
+    private var secimModu = false
+    private val secimSpanlari = mutableListOf<Pair<TextView, Any>>()
+    private var secimBari: View? = null
+    private var dinleSecili: List<Int> = emptyList()
+
+    private fun secimVurgula() {
+        secimSpanlari.forEach { (tv, s) -> (tv.text as? android.text.Spannable)?.removeSpan(s) }
+        secimSpanlari.clear()
+        val renk = (kt(4) and 0x00FFFFFF) or 0x40000000
+        for (i in ayetSecim) {
+            val yer = ayetYerleri[i] ?: continue
+            val sp = yer.first.text as? android.text.Spannable ?: continue
+            val span = android.text.style.BackgroundColorSpan(renk)
+            sp.setSpan(span, yer.second, yer.third, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            secimSpanlari.add(yer.first to span)
         }
+    }
+
+    private fun secimTemizle() {
+        secimModu = false; ayetSecim.clear(); secimVurgula()
+        secimBari?.let { kok.removeView(it) }; secimBari = null
+    }
+
+    private fun ayetMenusu(i: Int) {
+        if (sayfaAyetleri.getOrNull(i) == null) return
+        if (secimModu) {
+            if (i in ayetSecim) ayetSecim.remove(i) else ayetSecim.add(i)
+            secimVurgula(); secimBariGoster(); return
+        }
+        ayetSecim.clear(); ayetSecim.add(i); secimVurgula()
+        ayetSayfasi()
+    }
+
+    /** Çoklu seçim sürerken altta duran çubuk: kaç ayet seçildi, Tamam ve Vazgeç */
+    private fun secimBariGoster() {
+        secimBari?.let { kok.removeView(it) }
+        val bg = karisRenk(kt(1), kt(4), 0.16f); val yr = kt(2)
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; isClickable = true; elevation = dpf(8)
+            background = yuvarlak(bg, dpf(26), dp(1), (kt(4) and 0x00FFFFFF) or 0x55000000)
+            setPadding(dp(16), dp(6), dp(6), dp(6))
+        }
+        bar.addView(View(this).apply { background = AyetIkon("tik", kt(4)) }, LinearLayout.LayoutParams(dp(22), dp(22)))
+        bar.addView(yazi(if (ayetSecim.isEmpty()) "Ayetlere dokunarak seçin" else "${ayetSecim.size} ayet seçildi", 15f, yr, true).apply { maxLines = 1 },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+        bar.addView(yazi("Vazgeç", 14f, kt(3), true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { secimTemizle() } })
+        bar.addView(yazi("Tamam", 14.5f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(18), dp(10), dp(18), dp(10)); background = yuvarlak(kt(4), dpf(20))
+            setOnClickListener { if (ayetSecim.isEmpty()) toast("Önce bir ayete dokunun") else { secimModu = false; secimBari?.let { kok.removeView(it) }; secimBari = null; ayetSayfasi() } }
+        })
+        kok.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(14), 0, dp(14), dp(96)) })
+        secimBari = bar
+    }
+
+    /** Diyanet metnindeki vakf (durak) işaretleri: karakter → (işaret, ad, açıklama) */
+    private val VAKF_ISARETLERI = mapOf(
+        '\u0615' to Triple("ط", "Vakf-ı mutlak", "Burada durmak iyidir. Durulunca sonraki kelimeden okumaya başlanır."),
+        '\u06DA' to Triple("ج", "Vakf-ı câiz", "Durmak da geçmek de caizdir; durmak daha iyidir."),
+        '\u0617' to Triple("ز", "Vakf-ı mücevvez", "Durmak caizdir, ama geçmek (vasletmek) daha iyidir."),
+        '\u08D5' to Triple("ص", "Vakf-ı murahhas", "Nefes yetmezse durmaya izin vardır; geçmek daha iyidir."),
+        '\u06D8' to Triple("م", "Vakf-ı lâzım", "Mutlaka durulmalıdır; geçilirse anlam bozulabilir."),
+        '\u06D9' to Triple("لا", "Adem-i vakf (Lâ)", "Burada durulmaz; durulursa geri dönülüp okunur."),
+        '\u08D7' to Triple("ق", "Kîle aleyhi'l-vakf", "Bazı âlimlere göre durulur; geçmek daha iyidir."),
+        '\u08DE' to Triple("قف", "Kıf", "Durmak daha iyidir."),
+        '\u06DB' to Triple("∴", "Muânaka", "Üç noktalı iki işaretten yalnız birinde durulur; ikisinde birden durulmaz.")
+    )
+
+    /** Ayetteki vakf işaretleri: (işaretin bulunduğu kelime, işaret bilgisi) */
+    private fun vakfIsaretleri(sure: Int, ayet: Int): List<Pair<String, Triple<String, String, String>>> {
+        val metin = Kuran.diyanetMetin(applicationContext, sure, ayet) ?: return emptyList()
+        val l = ArrayList<Pair<String, Triple<String, String, String>>>()
+        for (k in metin.split(' ')) for (ch in k) VAKF_ISARETLERI[ch]?.let { l.add(k.trim() to it) }
+        return l
+    }
+
+    private fun ayetSayfasi() {
+        val secili = ayetSecim.mapNotNull { j -> sayfaAyetleri.getOrNull(j)?.let { j to it } }
+        if (secili.isEmpty()) return
+        val (ilkI, a) = secili.first(); val tek = secili.size == 1
+        val su = Kuran.sureler[a.sure - 1]
+        val zemin = karisRenk(kt(1), kt(4), if (tema.koyu || ayar.kuranTema == 2) 0.10f else 0.16f)
+        val kutuR = karisRenk(zemin, kt(2), 0.07f)
+        val yr = kt(2); val yr2 = kt(3); val vurgu = kt(4)
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        var devam = false
+        dlg.setOnDismissListener { if (!devam) { ayetSecim.clear(); secimVurgula() } }
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(zemin); val r = dpf(28); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            setPadding(0, dp(10), 0, dp(18))
+        }
+        k.addView(View(this).apply { background = yuvarlak((yr and 0x00FFFFFF) or 0x33000000, dpf(3)) },
+            LinearLayout.LayoutParams(dp(42), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
+        fun kare(ikon: String, ac: String, f: () -> Unit) = View(this).apply {
+            background = android.graphics.drawable.LayerDrawable(arrayOf(yuvarlak(kutuR, dpf(16)), AyetIkon(ikon, yr))).apply { setLayerInset(1, dp(12), dp(12), dp(12), dp(12)) }
+            contentDescription = ac; setOnClickListener { f() }
+        }
+        // başlık: sûre · ayet, indir ve paylaş
+        val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), 0, dp(16), dp(14)) }
+        val ayetYazi = if (tek) "${a.ayet}. Ayet" else {
+            val nolar = secili.map { it.second.ayet }
+            if (secili.all { it.second.sure == a.sure } && nolar.zipWithNext().all { (x, y) -> y == x + 1 }) "${nolar.first()}-${nolar.last()}. Ayetler" else "${secili.size} Ayet"
+        }
+        ust.addView(yazi("${su.ad} Suresi · $ayetYazi", 18.5f, yr, true).apply { maxLines = 2; typeface = yaziKalin; textSize = 18.5f },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        ust.addView(kare("indir", "Sesini indir") {
+            val uc = applicationContext; val hafiz = ayar.hafiz; val l = secili.map { it.second.sure to it.second.ayet }
+            toast(if (tek) "Ayetin sesi indiriliyor (${hafizAdi()})" else "${l.size} ayetin sesi indiriliyor (${hafizAdi()})")
+            Thread {
+                val tamam = l.count { (s, y) -> SesOnbellek.indir(uc, hafiz, s, y) }
+                runOnUiThread { toast(if (tamam == l.size) "Ses indirildi; internetsiz dinleyebilirsiniz" else "Ses indirilemedi (internet bağlantısını kontrol edin)") }
+            }.start()
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
+        ust.addView(kare("paylas", "Paylaş") {
+            dlg.dismiss()
+            if (tek) hikayeGoster("${su.ad.uppercase(java.util.Locale("tr"))} SÛRESİ", a.meal.ifEmpty { a.arapca }, a.arapca, null, "${su.ad}, ${a.ayet}")
+            else runCatching {
+                val metin = secili.joinToString("\n\n") { (_, x) -> "${x.arapca}\n${x.ayet}. ${x.meal}".trim() } + "\n(${su.ad} Sûresi, $ayetYazi)"
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, imzali(metin)) }, "Paylaş"))
+            }.onFailure { toast("Paylaşılamadı") }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        k.addView(ust)
+        k.addView(View(this).apply { setBackgroundColor((yr and 0x00FFFFFF) or 0x1A000000) }, LinearLayout.LayoutParams(-1, dp(1)))
+
+        val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), 0) }
+        // seçim satırı
+        val secSatir = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        secSatir.addView(View(this).apply { background = AyetIkon("tik", vurgu) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        secSatir.addView(yazi("${secili.size} ayet seçildi", 15.5f, yr).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+        secSatir.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(kutuR, dpf(18)); setPadding(dp(14), dp(11), dp(16), dp(11))
+            addView(View(context).apply { background = AyetIkon("secim", vurgu) }, LinearLayout.LayoutParams(dp(20), dp(20)))
+            addView(yazi("Seçmeye Devam Et", 14.5f, vurgu, true).apply { maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            contentDescription = "Seçmeye devam et"
+            setOnClickListener { devam = true; dlg.dismiss(); secimModu = true; secimVurgula(); secimBariGoster(); toast("Başka ayetlere dokunarak seçime ekleyin") }
+        })
+        ic.addView(secSatir)
+
+        // bu âyetteki (vakf) işaretleri
+        val isaretler = secili.flatMap { (_, x) -> vakfIsaretleri(x.sure, x.ayet) }
+        if (isaretler.isNotEmpty()) {
+            ic.addView(yazi("Bu âyetteki işaretler", 13f, yr2, true).apply { gravity = Gravity.CENTER }, lp(ust = 16, alt = 8))
+            val cipler = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
+            for ((kelime, bilgi) in isaretler.distinct().take(6)) {
+                cipler.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL; background = yuvarlak(kutuR, dpf(16)); setPadding(dp(14), dp(6), dp(12), dp(6))
+                    addView(TextView(context).apply { text = kelime; typeface = trHat; textSize = 21f; setTextColor(yr); includeFontPadding = true })
+                    addView(yazi("${bilgi.second} (${bilgi.first})", 14f, yr).apply { maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
+                    addView(yazi("›", 18f, yr2), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity, diyalogTema()).setTitle("${bilgi.second} (${bilgi.first})").setMessage(bilgi.third)
+                            .setPositiveButton("Tamam", null).show()
+                    }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            ic.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(cipler) }, lp(-1, -2))
+        }
+        // notu varsa göster
+        val not = Mushaf.ayetNotu(this, a.sure, a.ayet)
+        if (not.isNotEmpty()) ic.addView(yazi("Notunuz: $not", 14f, yr).apply {
+            background = yuvarlak(kutuR, dpf(14)); setPadding(dp(14), dp(10), dp(14), dp(10)); setLineSpacing(dpf(2), 1f)
+        }, lp(ust = 14))
+
+        // 4'lü ızgara
+        val imli = secili.all { (_, x) -> Mushaf.yerImleri(this).any { it.sure == x.sure && it.ayet == x.ayet } }
+        val begenili = secili.all { (_, x) -> Mushaf.begenildi(this, x.sure, x.ayet) }
+        val dugmeler: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("okunus", "Okunuş") { dlg.dismiss(); ayetMetinGoster(secili.map { it.second }, true) },
+            Triple("meal", "Meal") { dlg.dismiss(); ayetMetinGoster(secili.map { it.second }, false) },
+            Triple("ezber", "Ezberle") { dlg.dismiss(); ezberSure = a.sure; ezberAyet = 0; ezberBaslaAyet = a.ayet; ezSureDurumu = -1; ezberOkumadan = true; goster(Sayfa.EZBER_CALIS) },
+            Triple("dinle", "Dinle") { dlg.dismiss(); if (tek) sayfaDinle(ilkI, 1) else { dinleSecili = secili.map { it.first }; sayfaDinle(ilkI, 4) } },
+            Triple("yerimi", if (imli) "Yer İmli" else "Yer İmi") {
+                for ((_, x) in secili) Mushaf.yerImiEkle(this, YerImi(okunanSayfa, x.sure, x.ayet, System.currentTimeMillis()))
+                toast(if (tek) "Yer imlerine eklendi" else "${secili.size} ayet yer imlerine eklendi"); barGuncelle(); dlg.dismiss()
+            },
+            Triple("begen", if (begenili) "Beğenildi" else "Beğen") {
+                for ((_, x) in secili) Mushaf.begeniAyarla(this, x.sure, x.ayet, !begenili)
+                toast(if (begenili) "Beğeni kaldırıldı" else "Beğendiklerinize eklendi"); devam = true; dlg.dismiss(); ayetSayfasi()
+            },
+            Triple("kaldigim", "Kaldığım Yer") {
+                val x = secili.last().second
+                ayar.kaldigiSayfa = okunanSayfa; ayar.kaldigiSure = x.sure; ayar.kaldigiAyet = x.ayet
+                Mushaf.yerImiEkle(this, YerImi(okunanSayfa, x.sure, x.ayet, System.currentTimeMillis()))
+                toast("Kaldığınız ayet işaretlendi (yer imlerine de eklendi)"); dlg.dismiss()
+            },
+            Triple("not", if (not.isEmpty()) "Not Ekle" else "Notu Düzenle") { dlg.dismiss(); ayetNotuPenceresi(secili.map { it.second }) }
+        )
+        for (satir in dugmeler.chunked(4)) {
+            val s = LinearLayout(this)
+            for ((ikon, ad, f) in satir) {
+                val dolu = (ikon == "yerimi" && imli) || (ikon == "begen" && begenili)
+                s.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(4), 0, dp(4))
+                    contentDescription = ad; setOnClickListener { f() }
+                    addView(View(context).apply {
+                        background = android.graphics.drawable.LayerDrawable(arrayOf(yuvarlak(kutuR, dpf(18)), AyetIkon(ikon, if (dolu) vurgu else yr, dolu)))
+                            .apply { setLayerInset(1, dp(19), dp(19), dp(19), dp(19)) }
+                    }, LinearLayout.LayoutParams(dp(64), dp(64)))
+                    addView(yazi(ad, 13.5f, yr2).apply { gravity = Gravity.CENTER; maxLines = 1 }, lp(ust = 8))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            ic.addView(s, lp(ust = 18))
+        }
+        // devamını dinle
+        if (tek) {
+            val d = LinearLayout(this)
+            fun hap(m: String, f: () -> Unit) = yazi(m, 13.5f, yr, true).apply {
+                gravity = Gravity.CENTER; background = yuvarlak(kutuR, dpf(16)); setPadding(dp(8), dp(12), dp(8), dp(12)); maxLines = 2; setOnClickListener { f() }
+            }
+            d.addView(hap("Buradan sayfa sonuna kadar oku") { dlg.dismiss(); toast("${a.ayet}. âyetten sayfa sonuna kadar okunacak"); sayfaDinle(ilkI, 2) },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            d.addView(hap("Buradan sûre sonuna kadar oku") { dlg.dismiss(); toast("${a.ayet}. âyetten ${su.ad} Sûresi'nin sonuna kadar okunacak"); sayfaDinle(ilkI, 3) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            ic.addView(d, lp(ust = 18))
+        }
+        k.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(ic) })
+        Ceviri.uygula(this, k)
+        dlg.setContentView(k)
+        dlg.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.BOTTOM); setLayout(-1, -2)
+            decorView.setPadding(0, 0, 0, 0)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(0.45f)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+        }
+        dlg.show()
+    }
+
+    /** Seçili ayetlerin okunuşunu ya da mealini gösterir. Okunuş gerekirse internetten alınır. */
+    private fun ayetMetinGoster(l: List<SayfaAyet>, okunus: Boolean) {
+        val su = Kuran.sureler[l.first().sure - 1]
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(8)) }
+        val d = AlertDialog.Builder(this, diyalogTema()).setTitle("${su.ad} Sûresi · ${if (okunus) "Okunuş" else "Meal"}")
+            .setView(ScrollView(this).apply { addView(kap) }).setPositiveButton("Kapat", null).create()
+        fun doldur(metinler: List<Pair<Int, String>>) {
+            kap.removeAllViews()
+            for ((no, m) in metinler) kap.addView(TextView(this).apply {
+                textSize = 16f; setLineSpacing(dpf(3), 1f); setTextColor(if (tema.koyu) Color.WHITE else Color.parseColor("#1E2622"))
+                text = android.text.SpannableStringBuilder().apply {
+                    append("$no. ", StyleSpan(Typeface.BOLD), 0)
+                    append(if (okunus) android.text.Html.fromHtml(m, android.text.Html.FROM_HTML_MODE_LEGACY) else m)
+                }
+            }, lp(alt = 12))
+        }
+        if (!okunus) {
+            val m = Mushaf.gomuluMeal(this, "tr.diyanet")
+            doldur(l.map { it.ayet to it.meal.ifEmpty { m[it.sure * 1000 + it.ayet] ?: "(Meal bulunamadı)" } })
+            d.show(); return
+        }
+        if (l.all { it.okunus.isNotEmpty() }) { doldur(l.map { it.ayet to it.okunus }); d.show(); return }
+        doldur(listOf(l.first().ayet to "Okunuş yükleniyor…")); d.show()
+        val uc = applicationContext; val no = okunanSayfa
+        Thread {
+            val y = runCatching { Mushaf.yukle(uc, no, ayar.mealKaynak, false, true, true) }.getOrNull()
+            runOnUiThread {
+                if (!d.isShowing) return@runOnUiThread
+                val ok = l.map { a -> a.ayet to (y?.firstOrNull { it.sure == a.sure && it.ayet == a.ayet }?.okunus ?: "").ifEmpty { "(Okunuş için internet gerekiyor)" } }
+                doldur(ok)
+            }
+        }.start()
+    }
+
+    private fun ayetNotuPenceresi(l: List<SayfaAyet>) {
+        val a = l.first()
+        val ctw = android.view.ContextThemeWrapper(this, diyalogTema())
+        val et = android.widget.EditText(ctw).apply {
+            setText(Mushaf.ayetNotu(this@MainActivity, a.sure, a.ayet)); hint = "Bu ayetle ilgili notunuz"; minLines = 3; gravity = Gravity.TOP
+        }
+        val su = Kuran.sureler[a.sure - 1]
+        AlertDialog.Builder(this, diyalogTema()).setTitle(if (l.size == 1) "${su.ad} ${a.ayet}. ayet · Not" else "${l.size} ayete not")
+            .setView(FrameLayout(ctw).apply { setPadding(dp(20), dp(6), dp(20), 0); addView(et) })
+            .setPositiveButton("Kaydet") { _, _ ->
+                for (x in l) Mushaf.ayetNotuYaz(this, x.sure, x.ayet, et.text.toString())
+                toast(if (et.text.isBlank()) "Not silindi" else "Not kaydedildi")
+            }
+            .setNegativeButton("Vazgeç", null).show()
     }
 
     // ---- Dinleme (sayfa sayfa, ayet ayet)
@@ -5371,7 +5633,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (i >= sesListesi.size) {
             // Döngü açıksa aynı aralığı tekrar oku
             if (donguBas >= 0 && donguBas < sesListesi.size) { tekrarSayac = 0; ayetSesCal(donguBas); return }
-            if (dinleModu == 2) { dinleModu = 0; caliyor = -1; vurgula(-1); barGuncelle(); sonrakiBirak(); return }
+            if (dinleModu == 2 || dinleModu == 4) { dinleModu = 0; caliyor = -1; vurgula(-1); barGuncelle(); sonrakiBirak(); return }
             // Sayfa bitti: sonraki sayfaya geç ve okumaya devam et (hazırlanan ses yeni sayfada hemen başlar)
             if (okunanSayfa < Mushaf.SAYFA_SAYISI) { sayfaSonuDevam = true; sayfaSonuMod = dinleModu; okuAc(okunanSayfa + 1) } else { caliyor = -1; barGuncelle(); sonrakiBirak() }
             return
@@ -5407,6 +5669,7 @@ class MainActivity : Activity(), SensorEventListener {
                 if (tekrarSayac < ayar.ayetTekrar) { runCatching { mp.seekTo(0); mp.start() }.onFailure { ayetSesCal(i) }; return@setOnCompletionListener }
                 tekrarSayac = 0
                 val sureBitti = ay != null && ay.ayet >= Kuran.sureler[ay.sure - 1].ayetSayisi
+                if (dinleModu == 4) { val s = dinleSecili.firstOrNull { it > i }; if (s == null) { dinleModu = 0; medyaDurdur(); vurgula(-1); barGuncelle() } else ayetSesCal(s); return@setOnCompletionListener }
                 if (dinleModu == 1 || (dinleModu == 3 && sureBitti)) { dinleModu = 0; medyaDurdur(); vurgula(-1); barGuncelle() } else ayetSesCal(i + 1)
             }
             mp.setOnErrorListener { _, _, _ -> if (medya === mp) sesHatasi(i, kaynak); true }
@@ -5766,6 +6029,7 @@ class MainActivity : Activity(), SensorEventListener {
         val zemin = kt(1); val yaziR = kt(2); val yazi2R = kt(3); val sus = kt(4)
         window.decorView.keepScreenOn = ayar.ekranAcik
         ayar.kaldigiSayfa = okunanSayfa
+        secimTemizle()
         ortakOku?.let { (kod, n) -> OrtakHatim.yerYaz(this, kod, n, okunanSayfa, ortakVeri?.takeIf { it.kod == kod }) }
         // Hatim: sayfada 15 sn kalınınca okunmuş sayılır
         handler.removeCallbacks(hatimSayac)
