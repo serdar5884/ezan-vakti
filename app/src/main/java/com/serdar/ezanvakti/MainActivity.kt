@@ -847,17 +847,21 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     // ---- Kurulum adımları (1-4): beyaz zemin, sol üstte geri oku, altta noktalar ve siyah "Devam Et"
-    private val KS_SIYAH = Color.parseColor("#111111")
-    private val KS_SOLUK = Color.parseColor("#6E6E73")
-    private val KS_ZEMIN = Color.parseColor("#F5F5F5")
-    private val KS_CIZGI = Color.parseColor("#E4E4E4")
+    // Karşılamanın koyu yeşil (kadında gül kurusu) zemini üstünde: beyaz yazı, altın vurgu, yarı saydam kartlar
+    private val KS_SIYAH = Color.WHITE
+    private val KS_SOLUK = Color.parseColor("#CCFFFFFF")
+    private val KS_ZEMIN = Color.parseColor("#1FFFFFFF")
+    private val KS_CIZGI = Color.parseColor("#40FFFFFF")
+    private val KS_PASIF = Color.parseColor("#55FFFFFF")
+    private val KS_ALTIN get() = Color.parseColor(if (ayar.cinsiyet == 2) "#F6C1CC" else "#F2CC6B")
+    private val KS_KOYU = Color.parseColor("#1B2A22")
     private val KURULUM_OLCEK = listOf(0.9f, 1f, 1.12f, 1.25f)
     private var kurulumSaat: Runnable? = null
 
     private fun ksAnahtar(acik: Boolean, f: (Boolean) -> Unit) = Switch(this).apply {
         val ray = android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_checked), GradientDrawable().apply { setColor(KS_SIYAH); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
-            addState(intArrayOf(), GradientDrawable().apply { setColor(Color.parseColor("#D9D9D9")); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
+            addState(intArrayOf(android.R.attr.state_checked), GradientDrawable().apply { setColor(KS_ALTIN); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
+            addState(intArrayOf(), GradientDrawable().apply { setColor(KS_PASIF); cornerRadius = dpf(16); setSize(dp(54), dp(32)) })
         }
         trackDrawable = ray
         thumbDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(4), Color.TRANSPARENT); setSize(dp(32), dp(32)) }
@@ -889,9 +893,9 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun ksBaslik(metin: String) = yazi(metin.uppercase(java.util.Locale("tr")), 12.5f, KS_SOLUK, true).apply { letterSpacing = 0.12f }
 
-    private fun ksDugme(metin: String, dolu: Boolean, f: () -> Unit) = yazi(metin, 17f, if (dolu) Color.WHITE else KS_SIYAH, true).apply {
+    private fun ksDugme(metin: String, dolu: Boolean, f: () -> Unit) = yazi(metin, 17f, if (dolu) KS_KOYU else Color.WHITE, true).apply {
         typeface = yaziKalin; gravity = Gravity.CENTER; setPadding(dp(12), dp(16), dp(12), dp(16))
-        background = if (dolu) yuvarlak(KS_SIYAH, dpf(18)) else yuvarlak(Color.WHITE, dpf(18), dp(1), Color.parseColor("#D0D0D0"))
+        background = if (dolu) yuvarlak(KS_ALTIN, dpf(28)) else yuvarlak(KS_ZEMIN, dpf(28), dp(1), KS_PASIF)
         setOnClickListener { f() }
     }
 
@@ -964,7 +968,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun ksTemaKarti(t: Tema, secili: Boolean, f: () -> Unit): View {
         val kutu = FrameLayout(this).apply {
             clipToOutline = true
-            background = yuvarlak(t.alt, dpf(22), dp(if (secili) 3 else 1), if (secili) KS_SIYAH else KS_CIZGI)
+            background = yuvarlak(t.alt, dpf(22), dp(if (secili) 3 else 1), if (secili) KS_ALTIN else KS_CIZGI)
             setOnClickListener { f() }
         }
         val ic = FrameLayout(this).apply { clipToOutline = true; background = yuvarlak(t.orta, dpf(20)) }
@@ -1036,10 +1040,10 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun kurulumCiz(ortu: FrameLayout) {
-        cubukRenkleri(Color.WHITE, Color.WHITE, false)
+        cubukRenkleri(karsilamaTema().ust, karsilamaTema().menu, true)
         val adim = karsilamaAdim
         fun ilerle() { karsilamaAdim++; karsilamaCiz() }
-        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(22), dp(12), dp(22), dp(18)) }
+        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(12), dp(22), dp(18)) }
         // Üst: geri oku, sağda "Atla"
         val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         ust.addView(yazi("←", 28f, KS_SIYAH).apply {
@@ -1059,11 +1063,11 @@ class MainActivity : Activity(), SensorEventListener {
         val icerik = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(12)) }
         fun baslik(ikon: String?, b: String, a: String) {
             val s = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            if (ikon != null) s.addView(yazi(ikon, 22f, KS_SIYAH).apply { gravity = Gravity.CENTER; background = yuvarlak(KS_ZEMIN, dpf(16), dp(1), KS_CIZGI) },
+            if (ikon != null) s.addView(yazi(ikon, 22f, KS_SIYAH).apply { gravity = Gravity.CENTER; background = yuvarlak(KS_ZEMIN, dpf(16), dp(1), KS_ALTIN) },
                 LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(14) })
             val m = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             m.addView(yazi(b, 30f, KS_SIYAH, true).apply { typeface = yaziCokKalin })
-            m.addView(yazi(a, 15.5f, KS_SOLUK).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
+            m.addView(yazi(a, 15.5f, KS_ALTIN).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
             s.addView(m, LinearLayout.LayoutParams(0, -2, 1f))
             icerik.addView(s)
         }
@@ -1075,7 +1079,7 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(ksDugme("⌖  GPS ile bul", false) { gpsBul() }, lp(ust = 10))
                 icerik.addView(LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(yazi("✓", 17f, KS_SIYAH, true), LinearLayout.LayoutParams(dp(26), -2))
+                    addView(yazi("✓", 17f, KS_ALTIN, true), LinearLayout.LayoutParams(dp(26), -2))
                     addView(yazi(ayar.konumAdi.replace(" (Konumum)", ""), 16f, KS_SIYAH, true))
                 }, lp(ust = 14))
                 icerik.addView(ksBaslik("Cinsiyet"), lp(ust = 24, alt = 8))
@@ -1084,12 +1088,12 @@ class MainActivity : Activity(), SensorEventListener {
                     val sec = ayar.cinsiyet == kod
                     val kutu = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(8), dp(8), dp(8), dp(8))
-                        background = yuvarlak(KS_ZEMIN, dpf(20), dp(if (sec) 2 else 1), if (sec) KS_SIYAH else KS_CIZGI)
+                        background = yuvarlak(KS_ZEMIN, dpf(20), dp(if (sec) 2 else 1), if (sec) KS_ALTIN else KS_CIZGI)
                         setOnClickListener { cinsiyetSec(kod); karsilamaCiz() }
                     }
                     val rid = resources.getIdentifier(if (kod == 1) "cins_erkek" else "cins_kadin", "drawable", packageName)
                     if (rid != 0) kutu.addView(ImageView(this).apply { setImageResource(rid); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(84)))
-                    kutu.addView(yazi(ad, 15f, KS_SIYAH, sec).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+                    kutu.addView(yazi(ad, 15f, if (sec) KS_ALTIN else KS_SIYAH, sec).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
                     cins.addView(kutu, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(if (kod == 1) 0 else 5), 0, dp(if (kod == 1) 5 else 0), 0) })
                 }
                 icerik.addView(cins)
@@ -1099,7 +1103,7 @@ class MainActivity : Activity(), SensorEventListener {
                     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
                     background = yuvarlak(KS_ZEMIN, dpf(20), dp(1), KS_CIZGI)
                     addView(yazi("${Ceviri.bayrak(this@MainActivity)}  Dil / Language", 16f, KS_SIYAH, true), LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(yazi(Ceviri.dilAdi(this@MainActivity) + "  ›", 15f, KS_SOLUK, true))
+                    addView(yazi(Ceviri.dilAdi(this@MainActivity) + "  ›", 15f, KS_ALTIN, true))
                     setOnClickListener { dilSec() }
                 })
             }
@@ -1108,7 +1112,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val izinli = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                 if (izinli) icerik.addView(LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(yazi("✓", 17f, KS_SIYAH, true), LinearLayout.LayoutParams(dp(26), -2))
+                    addView(yazi("✓", 17f, KS_ALTIN, true), LinearLayout.LayoutParams(dp(26), -2))
                     addView(yazi("Bildirimler açık", 16f, KS_SIYAH, true))
                 }, lp(ust = 18))
                 val vakitler = listOf(0, 2, 3, 4, 5)
@@ -1136,7 +1140,7 @@ class MainActivity : Activity(), SensorEventListener {
             3 -> {
                 icerik.addView(ksVakitKarti(tema))
                 icerik.addView(yazi("Temanı seç", 30f, KS_SIYAH, true).apply { typeface = yaziCokKalin }, lp(ust = 24))
-                icerik.addView(yazi("Kaydırarak görünümü değiştir, sana uyanı seç.", 15.5f, KS_SOLUK), lp(ust = 6))
+                icerik.addView(yazi("Kaydırarak görünümü değiştir, sana uyanı seç.", 15.5f, KS_ALTIN), lp(ust = 6))
                 val liste = Temalar.sirali(ayar.cinsiyet)
                 val seritKap = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER }
                 val serit = LinearLayout(this).apply { setPadding(0, dp(16), 0, dp(8)) }
@@ -1172,9 +1176,9 @@ class MainActivity : Activity(), SensorEventListener {
                 ks.addView(yazi("A", 15f, KS_SOLUK, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(24), -2))
                 ks.addView(SeekBar(this).apply {
                     max = KURULUM_OLCEK.size - 1; progress = secili
-                    progressTintList = android.content.res.ColorStateList.valueOf(KS_SIYAH)
-                    thumbTintList = android.content.res.ColorStateList.valueOf(KS_SIYAH)
-                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#BDBDBD"))
+                    progressTintList = android.content.res.ColorStateList.valueOf(KS_ALTIN)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(KS_ALTIN)
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(KS_PASIF)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) {}
                         override fun onStartTrackingTouch(s: SeekBar?) {}
@@ -1191,7 +1195,7 @@ class MainActivity : Activity(), SensorEventListener {
             4 -> {
                 kaydir = false
                 icerik.addView(yazi("Ana ekranın nasıl görünsün?", 30f, KS_SIYAH, true).apply { typeface = yaziCokKalin })
-                icerik.addView(yazi("Ana sayfanın üstünde sıradaki vakte ne kadar kaldığını bu bölüm gösterecek. Kaydırarak düzenini seç.", 15.5f, KS_SOLUK).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
+                icerik.addView(yazi("Ana sayfanın üstünde sıradaki vakte ne kadar kaldığını bu bölüm gösterecek. Kaydırarak düzenini seç.", 15.5f, KS_ALTIN).apply { setLineSpacing(0f, 1.15f) }, lp(ust = 6))
                 val adlar = listOf(
                     "Vakit sayacı" to "Ortada geri sayım halkası, sıradaki vakit ve saati.",
                     "Günün zamanları" to "İşrak, kuşluk, gece bölümleri, teheccüd ve seher vakitleri.",
@@ -1207,7 +1211,7 @@ class MainActivity : Activity(), SensorEventListener {
                 fun yaz(i: Int) {
                     ad.text = adlar[i].first; ac.text = adlar[i].second
                     nokta.removeAllViews()
-                    for (j in adlar.indices) nokta.addView(View(this).apply { background = yuvarlak(if (j == i) KS_SIYAH else Color.parseColor("#D0D0D0"), dpf(4)) },
+                    for (j in adlar.indices) nokta.addView(View(this).apply { background = yuvarlak(if (j == i) KS_ALTIN else KS_PASIF, dpf(4)) },
                         LinearLayout.LayoutParams(if (j == i) dp(20) else dp(8), dp(8)).apply { setMargins(dp(3), 0, dp(3), 0) })
                     Ceviri.uygula(this, ad); Ceviri.uygula(this, ac)
                 }
@@ -1217,14 +1221,14 @@ class MainActivity : Activity(), SensorEventListener {
                 icerik.addView(nokta, lp(ust = 4))
                 icerik.addView(ad, lp(ust = 14))
                 icerik.addView(ac, lp(ust = 4))
-                icerik.addView(yazi("Sonradan ana sayfada üstteki sekmelerden değiştirebilirsin.", 13f, Color.parseColor("#9A9AA0")), lp(ust = 10))
+                icerik.addView(yazi("Sonradan ana sayfada üstteki sekmelerden değiştirebilirsin.", 13f, KS_SOLUK), lp(ust = 10))
             }
         }
         if (kaydir) k.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }, LinearLayout.LayoutParams(-1, 0, 1f))
         else k.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(icerik) }, LinearLayout.LayoutParams(-1, 0, 1f))
         // Adım noktaları (6 adım)
         val noktalar = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        for (i in 0 until 6) noktalar.addView(View(this).apply { background = yuvarlak(if (i == adim) KS_SIYAH else Color.parseColor("#D0D0D0"), dpf(4)) },
+        for (i in 0 until 6) noktalar.addView(View(this).apply { background = yuvarlak(if (i == adim) KS_ALTIN else KS_PASIF, dpf(4)) },
             LinearLayout.LayoutParams(if (i == adim) dp(26) else dp(8), dp(8)).apply { setMargins(dp(3), 0, dp(3), 0) })
         k.addView(noktalar, lp(ust = 10, alt = 14))
         k.addView(ksDugme("Devam Et", true) {
