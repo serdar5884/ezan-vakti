@@ -1201,7 +1201,7 @@ class MainActivity : Activity(), SensorEventListener {
                     "Günün zamanları" to "İşrak, kuşluk, gece bölümleri, teheccüd ve seher vakitleri.",
                     "Işıklı minareler" to "Gece cami fotoğrafı üstünde kalan süre ve vakitler.",
                     "Hilal ve cami" to "Hilalli cami fotoğrafı üstünde kalan süre ve vakitler.")
-                val kay = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.5f)
+                val kay = SayfaliKaydirici(this, Long.MAX_VALUE / 4, 0.36f)
                 FotoVakit.SIRA.forEach { a -> kay.ekle(FrameLayout(this).apply { setPadding(dp(6), dp(8), dp(6), dp(12)); addView(ksGorunumOnizleme(a), FrameLayout.LayoutParams(-1, -1)) }) }
                 val bas = FotoVakit.SIRA.indexOf(ayar.anaGorunum).coerceAtLeast(0)
                 kay.basla(bas)
