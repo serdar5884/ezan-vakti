@@ -4928,7 +4928,7 @@ class MainActivity : Activity(), SensorEventListener {
             setPadding(dp(16), dp(6), dp(6), dp(6))
         }
         bar.addView(View(this).apply { background = AyetIkon("tik", kt(4)) }, LinearLayout.LayoutParams(dp(22), dp(22)))
-        bar.addView(yazi(if (ayetSecim.isEmpty()) "Ayetlere dokunarak seçin" else "${ayetSecim.size} ayet seçildi", 15f, yr, true).apply { maxLines = 1 },
+        bar.addView(yazi(if (ayetSecim.isEmpty()) "Ayete dokunun" else "${ayetSecim.size} ayet seçildi", 15f, yr, true).apply { maxLines = 1 },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
         bar.addView(yazi("Vazgeç", 14f, kt(3), true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { secimTemizle() } })
         bar.addView(yazi("Tamam", 14.5f, Color.WHITE, true).apply {
