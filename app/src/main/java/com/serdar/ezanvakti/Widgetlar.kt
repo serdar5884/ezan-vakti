@@ -583,7 +583,13 @@ object DurumBildirimi {
         val kalanDk = (kalanMs.coerceAtLeast(0) + 59_999) / 60_000
         val ad = VakitHesap.ADLAR[d.sonrakiIndex]
         val baslik = if (mod == 2) "${ayar.konumAdi} • Sıradaki: $ad ${Alarmlar.saat(d.sonrakiZaman)}"
-        else "$ad vaktine ${WidgetGuncelle.kalanUzun(kalanMs)} kaldı"
+        else "$ad ${Alarmlar.saat(d.sonrakiZaman)} vaktine ${WidgetGuncelle.kalanUzun(kalanMs)} kaldı"
+        // Başlıkta sonraki vaktin saati de görünür: "Yatsı 18:50 vaktine" (saat kalın)
+        val sonrakiSaat = Alarmlar.saat(d.sonrakiZaman)
+        val adSaat = android.text.SpannableString("$ad $sonrakiSaat vaktine").apply {
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), ad.length + 1, ad.length + 1 + sonrakiSaat.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         val vurgulu = if (d.simdikiIndex == -1) 5 else d.simdikiIndex
 
         fun gorunum(layout: Int, tabloZorla: Boolean): RemoteViews {
@@ -592,7 +598,7 @@ object DurumBildirimi {
                 rv.setTextViewText(R.id.n_baslik, baslik)
                 rv.setViewVisibility(R.id.n_sayac, View.GONE); rv.setViewVisibility(R.id.n_kaldi, View.GONE)
             } else {
-                rv.setTextViewText(R.id.n_baslik, "$ad vaktine")
+                rv.setTextViewText(R.id.n_baslik, adSaat)
                 rv.setViewVisibility(R.id.n_sayac, View.VISIBLE); rv.setViewVisibility(R.id.n_kaldi, View.VISIBLE)
                 WidgetGuncelle.sayac(rv, R.id.n_sayac, d.sonrakiZaman)
             }
