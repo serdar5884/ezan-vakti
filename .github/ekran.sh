@@ -1,13 +1,14 @@
 #!/bin/bash
 mkdir -p ekranlar
 sleep 20; adb wait-for-device; adb shell getprop sys.boot_completed
+adb shell settings put global hide_error_dialogs 1
 P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
 adb emu geo fix 28.9784 41.0082 2>/dev/null
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-sleep 12
+sleep 25
 snap() { adb exec-out screencap -p > ekranlar/$1.png; }
 dump() { timeout 25 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ekranlar/$1.xml >/dev/null 2>&1; }
 # Metni içeren ilk öğeye dokun
