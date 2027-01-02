@@ -1,5 +1,6 @@
 #!/bin/bash
 mkdir -p ekranlar
+adb wait-for-device; sleep 20
 P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
@@ -43,7 +44,7 @@ adb shell input swipe 540 1700 540 700 400; sleep 2; snap 02b_bildirim_asagi
 dokun "Devam Et"; sleep 3; snap 03_tema
 adb shell input swipe 900 1250 200 1250 400; sleep 2; snap 03b_tema_kaydir
 adb shell input tap 540 1250; sleep 3; snap 03c_tema_secildi
-dokun "Büyüt"; sleep 6; snap 03d_yazi_buyuk
+dokun "Büyüt"; sleep 8; adb wait-for-device; snap 03d_yazi_buyuk
 dokun "Devam Et"; sleep 3; snap 04_gorunum
 adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04b_gorunum
 adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04c_gorunum
