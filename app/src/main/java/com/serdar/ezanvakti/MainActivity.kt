@@ -1270,7 +1270,7 @@ class MainActivity : Activity(), SensorEventListener {
     // ------------------------------------------------------------------ ilk açılış tanıtım balonları
     private val tanitimHedef = mutableMapOf<String, View>()
     private var tanitimOrtu: FrameLayout? = null
-    private fun tanitimGoruldu(ad: String) = getSharedPreferences("tanitim", MODE_PRIVATE).getBoolean(ad, false)
+    private fun tanitimGoruldu(ad: String) = true
     private fun tanitimSifirla() = getSharedPreferences("tanitim", MODE_PRIVATE).edit().clear().apply()
     private fun tanitimKapat() {
         val o = tanitimOrtu ?: return
@@ -10378,7 +10378,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ------------------------------------------------------------------ Hayır Kapısı · Bir Nefes
     private var gorevlerAcik = false   // her açılışta kapalı başlar
-    private var ipucuGosterildi = false
+    private var ipucuGosterildi = true
     private fun hayirKapisiKarti(): View {
         HayirKapisi.namazPuani(this)
         val p = HayirKapisi.puan(this); val km = HayirKapisi.kademe(p); val seri = HayirKapisi.seri(this)
@@ -13069,6 +13069,22 @@ class MainActivity : Activity(), SensorEventListener {
     /** Duyuru bildirimine dokunulunca: sayfa/link verisi */
     private fun duyuruIsle(i: Intent?) {
         val e = i?.extras ?: return
+        // TEST: --es ezt "mod:değer"
+        e.getString("ezt")?.let { t ->
+            i.removeExtra("ezt"); val p = t.split(":"); val n = p.getOrNull(1)?.toIntOrNull() ?: 0
+            when (p[0]) {
+                "dinle", "bak", "ezber" -> {
+                    ezberSure = n; ezberAyet = 0; ezSureDurumu = -1
+                    ezberMod = if (p[0] == "dinle") 2 else 0; ezGizli = p[0] == "ezber"
+                    goster(Sayfa.EZBER_CALIS)
+                }
+                "ogren" -> { ogrenSekme = n; goster(Sayfa.OGREN) }
+                "oku" -> okuAc(n)
+                "tema" -> { ayar.tema = (Temalar.liste.firstOrNull { it.ad.startsWith(p[1]) } ?: Temalar.liste[n]).ad; ayar.temaSecildi = true; temaUygula(); goster(Sayfa.VAKIT) }
+                "git" -> altSayfa(Sayfa.valueOf(p[1]))
+            }
+            return
+        }
         val sayfaAdi = e.getString("sayfa"); val link = e.getString("link")
         val fcm = e.containsKey("google.message_id") || e.getBoolean("duyuru", false)
         if (!fcm && sayfaAdi == null && link == null) return
