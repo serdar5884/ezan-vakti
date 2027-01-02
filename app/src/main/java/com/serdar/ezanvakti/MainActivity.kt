@@ -12458,6 +12458,13 @@ class MainActivity : Activity(), SensorEventListener {
     /** Duyuru bildirimine dokunulunca: sayfa/link verisi */
     private fun duyuruIsle(i: Intent?) {
         val e = i?.extras ?: return
+        // TEST: --es ezt "mod:sure" (mod: dinle / bak / ezber)
+        e.getString("ezt")?.let { t ->
+            i.removeExtra("ezt"); val p = t.split(":")
+            ezberSure = p.getOrNull(1)?.toIntOrNull() ?: 113; ezberAyet = 0; ezSureDurumu = -1
+            when (p[0]) { "dinle" -> ezberMod = 2; "bak" -> { ezberMod = 0; ezGizli = false }; else -> { ezberMod = 0; ezGizli = true } }
+            goster(Sayfa.EZBER_CALIS); return
+        }
         val sayfaAdi = e.getString("sayfa"); val link = e.getString("link")
         val fcm = e.containsKey("google.message_id") || e.getBoolean("duyuru", false)
         if (!fcm && sayfaAdi == null && link == null) return
