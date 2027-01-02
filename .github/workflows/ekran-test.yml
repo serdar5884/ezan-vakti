@@ -58,4 +58,4 @@ jobs:
           git init -q -b ekranlar
           git config user.email ci@example.com; git config user.name ci
           git add -A; git commit -qm "ekranlar ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar:ekranlar-ezber-hifzim
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ekranlar:ekranlar-surum-birlesik
