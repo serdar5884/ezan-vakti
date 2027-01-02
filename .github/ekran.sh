@@ -47,9 +47,9 @@ adb shell input swipe 900 1250 200 1250 400; sleep 2; snap 03b_tema_kaydir
 adb shell input tap 540 1250; sleep 3; snap 03c_tema_secildi
 dokun "Büyüt"; sleep 8; adb wait-for-device; dokun "Close app"; sleep 2; snap 03d_yazi_buyuk
 dokun "Devam Et"; sleep 3; snap 04_gorunum
-adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04b_gorunum
-adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04c_gorunum
-adb shell input swipe 950 1100 100 1100 400; sleep 3; snap 04d_gorunum
+adb shell input swipe 100 1000 950 1000 400; sleep 3; snap 04b_gorunum
+adb shell input swipe 100 1000 950 1000 400; sleep 3; snap 04c_gorunum
+adb shell input swipe 950 1000 100 1000 400; sleep 2; adb shell input swipe 950 1000 100 1000 400; sleep 2; adb shell input swipe 950 1000 100 1000 400; sleep 3; snap 04d_gorunum
 dokun "Devam Et"; sleep 3; snap 05_son
 dokun "Bismillah"; sleep 6
 gec; sleep 2
