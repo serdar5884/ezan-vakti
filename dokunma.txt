@@ -1,0 +1,30 @@
+Başlayalım -> 540 2217
+Devam -> 540 2138
+Devam -> 540 2138
+Bismillah -> 540 2217
+Geç -> 160 710
+Geç -> 
+Okumaya başla -> 540 985
+Geç -> 160 717
+İleri -> 
+İleri -> 
+İleri -> 
+İleri -> 
+İleri -> 
+İleri -> 
+Başla -> 
+metin 0.59 0.71 -> 751 1733
+Seçmeye devam -> 774 1141
+metin 0.72 0.66 -> 701 1924
+Tamam -> 913 2019
+metin 0.59 0.71 -> 751 1733
+Meal -> 416 1659
+metin 0.59 0.71 -> 751 1733
+Okunuş -> 170 1659
+metin 0.59 0.71 -> 751 1733
+Beğen -> 416 1961
+Not Ekle -> 909 1961
+Kaydet -> 
+metin 0.59 0.71 -> 
+Vakf -> 
+metin 0.45 0.5 -> 540 1526
