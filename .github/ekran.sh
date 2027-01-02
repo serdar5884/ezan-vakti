@@ -1,5 +1,6 @@
 #!/bin/bash
 mkdir -p ekranlar
+sleep 20; adb wait-for-device; adb shell getprop sys.boot_completed
 P=com.serdar.ezanvakti
 adb install -r EzanVakti.apk > ekranlar/kurulum.txt 2>&1
 for izin in POST_NOTIFICATIONS ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$izin 2>/dev/null; done
