@@ -61,7 +61,7 @@ PY
   [ -n "$b" ] && adb shell input tap $b
 }
 git_ kuran; sleep 2; snap 02_kuran
-dokun "Fâtiha"; sleep 8; gec; sleep 2
+dokun "Okumaya başla"; sleep 8; dump 02b; gec; sleep 2
 for i in 1 2 3 4 5 6; do dokun "İleri"; sleep 1; done; dokun "Başla"; sleep 2
 snap 03_fatiha; dump 03_fatiha
 metindokun 0.78 0.5; sleep 3; snap 04_ayet_sayfasi; dump 04_ayet_sayfasi
