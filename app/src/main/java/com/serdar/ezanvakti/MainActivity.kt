@@ -389,6 +389,8 @@ class MainActivity : Activity(), SensorEventListener {
         Duyurular.dinleyici = { if (onPlanda && !isFinishing && (sayfa == Sayfa.VAKIT)) goster(Sayfa.VAKIT); panelCiz?.invoke() }
         Duyurular.topla(this)
         yenidenAcilis()
+        PuanIste.gunSay(this)
+        if (sayfa == Sayfa.VAKIT) handler.postDelayed({ if (onPlanda && sayfa == Sayfa.VAKIT) PuanIste.kullanimKontrol(this) }, 2500)
         val gunDegisti = cizilenGun != null && cizilenGun != LocalDate.now()
         if (gunDegisti) { seciliGun = LocalDate.now(); takipGun = LocalDate.now() }
         // Sayfayı yalnızca gerektiğinde yeniden kur (ezber dinlemesi, ses, kaydırma yeri bozulmasın)
@@ -3834,9 +3836,11 @@ class MainActivity : Activity(), SensorEventListener {
     private var tekrarSayac = 0
     private val hatimSayac = Runnable {
         if (sayfa == Sayfa.SURE && okunanSayfa == hatimSayfa) {
+            val yeniOkundu = !Hatim.okunduMu(this, hatimSayfa)
             val bitti = Hatim.okundu(this, hatimSayfa)
             if (OkumaPlani.kontrol(this)) { toast("✓ Bugünkü okuman tamam · +25 puan"); handler.postDelayed({ kutlamaKontrol() }, 800) }
             if (bitti) hatimBitti()
+            else if (yeniOkundu && cuzTamamMi(hatimSayfa)) handler.postDelayed({ if (onPlanda) PuanIste.basari(this) }, 1500)
         }
     }
 
@@ -3845,7 +3849,16 @@ class MainActivity : Activity(), SensorEventListener {
         AlertDialog.Builder(this, diyalogTema()).setTitle("🎉 Hatim tamamlandı!")
             .setMessage("Allah kabul etsin. Bu ${Hatim.tamamlanan(this) + 1}. hatminiz. Yeni hatme başlansın mı?")
             .setPositiveButton("Yeni hatim") { _, _ -> Hatim.yeniHatim(this, true) }
-            .setNegativeButton("Sonra", null).show()
+            .setNegativeButton("Sonra", null)
+            .setOnDismissListener { handler.postDelayed({ if (onPlanda) PuanIste.basari(this) }, 600) }.show()
+    }
+
+    /** Sayfanın ait olduğu cüzün bütün sayfaları okunduysa true */
+    private fun cuzTamamMi(s: Int): Boolean {
+        val c = Mushaf.cuzOf(s)
+        val bas = Mushaf.CUZ_SAYFA[c - 1]
+        val son = if (c < Mushaf.CUZ_SAYFA.size) Mushaf.CUZ_SAYFA[c] - 1 else Mushaf.SAYFA_SAYISI
+        return (bas..son).all { Hatim.okunduMu(this, it) }
     }
     private var ayetKartlari = mutableListOf<View>()
     private var sureAyetleri: List<Ayet> = emptyList()
@@ -7299,7 +7312,9 @@ class MainActivity : Activity(), SensorEventListener {
         if (!duaDegerlendi.add(parca)) return
         duaDilim[parca] = dilim; duaDilimOkunan[parca] = okunan
         val ok = dilim.isNotEmpty() && dilim.all { it == 1 }
+        val onceTam = DuaEzber.ezberlenenSayi(this, d) >= DuaEzber.toplam(d)
         if (ok) DuaEzber.dogruOkundu(this, d.id, parca) else DuaEzber.hataliOkundu(this, d.id, parca)
+        if (ok && !onceTam && DuaEzber.ezberlenenSayi(this, d) >= DuaEzber.toplam(d)) handler.postDelayed({ if (onPlanda) PuanIste.basari(this) }, 2000)
         duaOturumSonuc.add(parca to ok)
         if (ok) titret(40)
     }
@@ -8605,7 +8620,12 @@ class MainActivity : Activity(), SensorEventListener {
                     Ezber.hataliOkundu(this, ezberSure, no)
                 }
                 duyulmadi -> Ezber.calisildi(this, ezberSure, no)   // duyulmayan kelime varken ezber sayılmaz, hata da sayılmaz
-                else -> Ezber.dogruOkundu(this, ezberSure, no)
+                else -> {
+                    val top = Kuran.sureler[ezberSure - 1].ayetSayisi
+                    val onceTam = Ezber.ezberlenenSayi(this, ezberSure, top) >= top
+                    Ezber.dogruOkundu(this, ezberSure, no)
+                    if (!onceTam && Ezber.ezberlenenSayi(this, ezberSure, top) >= top) handler.postDelayed({ if (onPlanda) PuanIste.basari(this) }, 2000)
+                }
             }
         }
         if (ezImlec < ezKelime.size) ezberAyet = ezAyetIdx[ezImlec]
